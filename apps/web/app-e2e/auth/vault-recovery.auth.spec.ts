@@ -265,9 +265,10 @@ test('revokes a PIN device and recovers and pairs across signed generations', as
 
     await selectRecover(recovered, owner.file, '371054');
 
+    // Argon2id derivation and network round trips can exceed the default timeout on CI.
     await expect(
       recovered.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 30_000 });
 
     await selectRecover(recovered, freshFile, '371054');
 
@@ -362,7 +363,9 @@ test('recovers with the original profile gone and deletes only the selected vaul
 
     await recover.click();
 
-    await expect(peer.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' })).toBeVisible();
+    await expect(peer.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' })).toBeVisible({
+      timeout: 30_000,
+    });
 
     await file.setInputFiles(other.file);
 
@@ -372,7 +375,9 @@ test('recovers with the original profile gone and deletes only the selected vaul
 
     await recover.click();
 
-    await expect(peer.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' })).toBeVisible();
+    await expect(peer.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' })).toBeVisible({
+      timeout: 30_000,
+    });
 
     await file.setInputFiles(first.file);
 
@@ -395,7 +400,9 @@ test('recovers with the original profile gone and deletes only the selected vaul
 
     await recover.click();
 
-    await expect(peer.getByRole('status').filter({ hasText: 'Private storage is unavailable' })).toBeVisible();
+    await expect(peer.getByRole('status').filter({ hasText: 'Private storage is unavailable' })).toBeVisible({
+      timeout: 30_000,
+    });
 
     await localPin(peer).fill('371054');
 
@@ -405,9 +412,9 @@ test('recovers with the original profile gone and deletes only the selected vaul
 
     await expect(
       peer.getByRole('status').filter({ hasText: /couldn’t verify|Private storage is unavailable/ }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 30_000 });
 
-    await expect(peer.getByRole('link', { name: 'Open vault note', exact: true })).toHaveCount(0);
+    await expect(peer.getByRole('link', { name: 'Open vault note', exact: true })).toHaveCount(0, { timeout: 30_000 });
 
     await test.step('Retry committed recovery and open the restored note', async () => {
       await localPin(peer).fill(pin);
@@ -418,7 +425,7 @@ test('recovers with the original profile gone and deletes only the selected vaul
 
       const open = peer.getByRole('link', { name: 'Open vault note', exact: true });
 
-      await expect(open).toBeVisible({ timeout: 15_000 });
+      await expect(open).toBeVisible({ timeout: 30_000 });
 
       await open.click({ timeout: 10_000 });
 
@@ -657,7 +664,7 @@ test('recovers a competing setup using one deliberately created passkey after ca
 
     await create.click();
 
-    await expect(peer.getByRole('status').filter({ hasText: 'Unlock canceled' })).toBeVisible();
+    await expect(peer.getByRole('status').filter({ hasText: 'Unlock canceled' })).toBeVisible({ timeout: 30_000 });
 
     const afterCreate = await credentialIds();
 
