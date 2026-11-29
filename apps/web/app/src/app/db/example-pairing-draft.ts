@@ -5,6 +5,8 @@ import {
   deviceProofMessage,
   keyDomainId,
   VaultError,
+  protocolIdSchema,
+  signingPinSchema,
   wrappingContextSchema,
   type WrappingContext,
   type DeviceProof,
@@ -16,17 +18,25 @@ import {
   deviceCustodyContext,
 } from '@visomi-stack/web-frontend-db';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Location } from '@angular/common';
+import type { Location } from '@angular/common';
 import { signal } from '@angular/core';
-import { Router } from '@angular/router';
+import type { Router } from '@angular/router';
 import { z } from 'zod';
 
 import type { VaultSession } from '../shared/vault/vault-session';
-import { AuthHttp } from '../auth/shared/http';
+import type { AuthHttp } from '../auth/shared/http';
 import type { DatabaseHttp } from '../shared/db/http';
 
 import { registeredVaultMethod } from './example-vault-enrollment';
-import { examplePrivatePath, type rosterSchema, type ExampleTarget } from './example-contracts';
+import { examplePrivatePath, vaultReviewParams, type ExampleTarget } from './example-contracts';
+
+const verifiedPairingSchema = z.strictObject({
+  requestId: protocolIdSchema,
+  signer: signingPinSchema,
+  verified: z.literal(true),
+});
+
+type VerifiedPairing = z.infer<typeof verifiedPairingSchema>;
 
 export class ExamplePairingDraft {
   readonly dedicated = signal(false);
@@ -40,7 +50,7 @@ export class ExamplePairingDraft {
   ) {}
 
   draftKey(owner: string) {
-    return 'visomi.vault-pairing.v1:' + owner + ':' + this.target.tenantId + ':' + this.target.scopeId;
+    return `visomi.vault-pairing.v1:${owner}:${this.target.tenantId}:${this.target.scopeId}`;
   }
 
   readDraft(ownerId: string, key: WrappingContext['key']) {
@@ -64,6 +74,7 @@ export class ExamplePairingDraft {
         dedicated: z.literal(true).optional(),
         published: z.boolean().optional(),
         recovering: z.boolean().optional(),
+        verifiedPairing: verifiedPairingSchema.optional(),
       })
       .safeParse(value);
 
@@ -71,17 +82,25 @@ export class ExamplePairingDraft {
       return;
     }
 
-    const { context, proof } = draft.data;
+    const { context, proof, verifiedPairing } = draft.data;
 
     if (
       context.ownerId !== ownerId ||
       context.origin !== this.view.location.origin ||
-      keyDomainId(ownerId, context.key) !== keyDomainId(ownerId, key) ||
-      (proof &&
-        (proof.deviceId !== context.deviceId ||
-          proof.ownerId !== ownerId ||
-          keyDomainId(ownerId, proof.key) !== keyDomainId(ownerId, key)))
+      context.key.generation > key.generation ||
+      keyDomainId(ownerId, context.key) !== keyDomainId(ownerId, { ...key, generation: context.key.generation }) ||
+      (verifiedPairing && verifiedPairing.requestId !== proof?.requestId)
     ) {
+      return;
+    }
+
+    const proofDoesNotMatchContext =
+      proof &&
+      (proof.deviceId !== context.deviceId ||
+        proof.ownerId !== ownerId ||
+        keyDomainId(ownerId, proof.key) !== keyDomainId(ownerId, context.key));
+
+    if (proofDoesNotMatchContext) {
       return;
     }
 
@@ -90,16 +109,23 @@ export class ExamplePairingDraft {
 
   save(
     context: WrappingContext,
-    state: { proof?: DeviceProof; published?: boolean; recovering?: boolean; dedicated?: boolean } = {},
+    state: {
+      proof?: DeviceProof;
+      published?: boolean;
+      recovering?: boolean;
+      dedicated?: boolean;
+      verifiedPairing?: VerifiedPairing;
+    } = {},
   ) {
     const previous = this.readDraft(context.ownerId, context.key);
-    const dedicated = state.dedicated || (previous?.context.deviceId === context.deviceId && previous.dedicated);
+    const retained = previous?.context.deviceId === context.deviceId && previous.dedicated === true;
+    const dedicated = state.dedicated === true || retained;
 
-    this.dedicated.set(Boolean(dedicated));
+    this.dedicated.set(dedicated);
 
     this.view.localStorage.setItem(
       this.draftKey(context.ownerId),
-      JSON.stringify({ ...state, context, dedicated: dedicated || undefined }),
+      JSON.stringify({ ...state, context, dedicated: dedicated ? true : undefined }),
     );
   }
 
@@ -109,29 +135,15 @@ export class ExamplePairingDraft {
     );
   }
 
-  async resume(ownerId: string, registry: ReturnType<typeof rosterSchema.parse>, signal: AbortSignal) {
-    const draft = this.readDraft(ownerId, registry.key);
+  async resume(ownerId: string, key: KeyDomain, abortSignal: AbortSignal) {
+    const draft = this.readDraft(ownerId, key);
 
     this.dedicated.set(draft?.dedicated === true);
 
     if (draft?.proof && !draft.recovering) {
-      if (
-        !draft.published &&
-        Date.parse(draft.proof.expiresAt) > Date.now() &&
-        !registry.devices.some((device) => device.id === draft.context.deviceId)
-      ) {
-        try {
-          await this.publish(draft.context, draft.proof, signal);
-        } catch (error) {
-          if (!this.retired(error)) {
-            throw error;
-          }
-        }
-      }
-
       const fingerprint = await new WebCryptoDevices(this.view.crypto).fingerprint(draft.proof);
 
-      signal.throwIfAborted();
+      abortSignal.throwIfAborted();
 
       return {
         context: draft.context,
@@ -139,41 +151,24 @@ export class ExamplePairingDraft {
         fingerprint,
         token: JSON.stringify(draft.proof),
         reviewLink: this.reviewLink(draft.proof),
+        authenticatedSigner: draft.verifiedPairing?.signer,
       };
     }
 
     return null;
   }
 
-  async available(proof: DeviceProof, signal: AbortSignal) {
-    if (Date.parse(proof.expiresAt) <= Date.now()) {
-      return false;
-    }
-
-    try {
-      await this.api.vault(examplePrivatePath(this.target) + '/devices/pairing/' + proof.requestId, undefined, signal);
-
-      return true;
-    } catch (error) {
-      if (this.retired(error)) {
-        return false;
-      }
-
-      throw error;
-    }
-  }
-
   reviewLink(proof: DeviceProof) {
     const link = this.router.createUrlTree(['/security'], {
-      queryParams: { sample: 'vault-backup', ...this.target, requestId: proof.requestId },
+      queryParams: vaultReviewParams({ ...this.target, requestId: proof.requestId }),
     });
 
     return new URL(this.location.prepareExternalUrl(this.router.serializeUrl(link)), this.view.location.origin).href;
   }
 
-  async publish(context: WrappingContext, proof: DeviceProof, signal: AbortSignal) {
+  async publish(context: WrappingContext, proof: DeviceProof, abortSignal: AbortSignal) {
     const published = await this.api
-      .vault(examplePrivatePath(this.target) + '/devices/pairing', proof, signal)
+      .vault(`${examplePrivatePath(this.target)}/devices/pairing`, proof, abortSignal)
       .catch((error: unknown) => {
         if (this.retired(error)) {
           this.save(context);
@@ -206,7 +201,21 @@ export async function openPairingDevice(options: {
   supplied?: Uint8Array;
   signal: AbortSignal;
 }) {
-  const { auth, view, rpId, vault, drafts, backed, ownerId, key, draft, usePin, createNew, supplied, signal } = options;
+  const {
+    auth,
+    view,
+    rpId,
+    vault,
+    drafts,
+    backed,
+    ownerId,
+    key,
+    draft,
+    usePin,
+    createNew,
+    supplied,
+    signal: abortSignal,
+  } = options;
   const base = {
     key,
     ownerId,
@@ -222,7 +231,7 @@ export async function openPairingDevice(options: {
   } else if (usePin) {
     context = { ...base, methodId: createPinMethodId(view.crypto) };
   } else if (backed && !createNew) {
-    const selected = await registeredVaultMethod(view, rpId, base, auth, signal);
+    const selected = await registeredVaultMethod(view, rpId, base, auth, abortSignal);
 
     context = selected.binding;
     unlock = selected.unlock;
@@ -234,14 +243,14 @@ export async function openPairingDevice(options: {
         credentials: view.navigator.credentials,
         crypto: view.crypto,
       },
-      signal,
+      abortSignal,
     );
 
     context = { ...base, methodId };
   }
 
   try {
-    signal.throwIfAborted();
+    abortSignal.throwIfAborted();
 
     if (backed && context.deviceId !== draft?.context.deviceId) {
       drafts.save(context, { dedicated: createNew });

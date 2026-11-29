@@ -6,6 +6,9 @@ import {
   type DeliveryBinding,
   type DeviceAction,
   type DeviceChallenge,
+  type DeviceDelivery,
+  type MembershipHead,
+  type MembershipPayload,
   type ApprovedDelivery,
   type SigningPin,
   type VaultStorage,
@@ -65,19 +68,17 @@ export class DeviceCustody {
       previousCheckpoint: null,
     };
     this.devices = new WebCryptoDevices(crypto);
-    this.vault = new BrowserVault(
-      this.binding.ownerId,
-      storage,
-      unlock,
-      new WebCryptoCipher(crypto),
-      (state) => {
-        if (state !== 'ready') {
-          this.identity = undefined;
-          this.epoch++;
+    this.vault = new BrowserVault(this.binding.ownerId, storage, unlock, new WebCryptoCipher(crypto), {
+      changed: (state) => {
+        if (!(state !== 'ready')) {
+          return;
         }
+
+        this.identity = undefined;
+        this.epoch++;
       },
       channel,
-    );
+    });
   }
 
   get ready(): boolean {
@@ -203,6 +204,50 @@ export class DeviceCustody {
       return raw;
     } catch (error) {
       raw?.fill(0);
+
+      throw error;
+    }
+  }
+
+  async signMembership(payload: MembershipPayload, prior?: MembershipHead) {
+    const { identity, epoch } = this.active();
+
+    if (
+      payload.signer !== this.binding.deviceId ||
+      payload.key.product !== this.binding.key.product ||
+      payload.key.scope.tenantId !== this.binding.key.scope.tenantId
+    ) {
+      throw new VaultError('corrupt');
+    }
+
+    const record = await this.devices.signMembership(identity, payload, prior);
+
+    this.current(epoch);
+
+    return record;
+  }
+
+  /** Open a contextual delivery taken from an already verified membership log. */
+  async openMembership(binding: DeliveryBinding, delivery: DeviceDelivery): Promise<Uint8Array> {
+    const { identity, epoch } = this.active();
+
+    if (
+      binding.ownerId !== this.binding.ownerId ||
+      binding.deviceId !== this.binding.deviceId ||
+      binding.key.product !== this.binding.key.product ||
+      binding.key.scope.tenantId !== this.binding.key.scope.tenantId
+    ) {
+      throw new VaultError('corrupt');
+    }
+
+    const raw = await this.devices.open(identity.encryption.privateKey, binding, delivery);
+
+    try {
+      this.current(epoch);
+
+      return raw;
+    } catch (error) {
+      raw.fill(0);
 
       throw error;
     }

@@ -3,7 +3,6 @@ import {
   dataContextSchema,
   keyDomainId,
   protocolIdSchema,
-  parseProductPolicy,
   wrappedKeySchema,
   deliveryBindingSchema,
   vaultUnitId,
@@ -23,11 +22,20 @@ import {
   type KeyDomain,
 } from '@visomi-stack/shared-db';
 
-import { WebCryptoCipher } from '../crypto/cipher';
+import type { WebCryptoCipher } from '../crypto/cipher';
 import type { WebCryptoDevices } from '../crypto/devices';
 
+import { assertRecoveryPolicy, withRecoverySecret } from './recovery';
+import { vaultFailureState } from './vault-failure';
 import { LocalPasskeyEnrollment, type LocalPasskeyStorage } from './local-passkey';
-import { historicalBinding, storeHistoricalKey, withStoredKey } from './stored-key';
+import {
+  hasStoredHistory,
+  historicalBinding,
+  requireNextGeneration,
+  storeGenerationKey,
+  storeHistoricalKey,
+  withStoredKey,
+} from './stored-key';
 
 type KeySetup = { supplied?: Uint8Array; exhausted?: boolean; unlock?: VaultUnlock };
 
@@ -35,6 +43,8 @@ type KeySetup = { supplied?: Uint8Array; exhausted?: boolean; unlock?: VaultUnlo
 export class BrowserVault implements VaultPort {
   private readonly recoveryOperations = new Set<VaultUnlock>();
   private readonly localEnrollment = new LocalPasskeyEnrollment();
+  private readonly changed: (state: VaultState) => void;
+  private readonly channel?: BroadcastChannel;
 
   private phase: VaultState = 'locked';
   private epoch = 0;
@@ -48,14 +58,16 @@ export class BrowserVault implements VaultPort {
     private readonly storage: VaultStorage & { readonly localPasskeys?: LocalPasskeyStorage },
     private readonly unlocker: VaultUnlock,
     private readonly crypto: WebCryptoCipher,
-    private readonly changed: (state: VaultState) => void = () => undefined,
-    private readonly channel?: BroadcastChannel,
+    options: { changed?: (state: VaultState) => void; channel?: BroadcastChannel } = {},
   ) {
+    this.changed = options.changed ?? (() => undefined);
+    this.channel = options.channel;
+
     if (!protocolIdSchema.safeParse(ownerId).success) {
       throw new VaultError('unavailable');
     }
 
-    channel?.addEventListener('message', this.message);
+    this.channel?.addEventListener('message', this.message);
   }
 
   get state(): VaultState {
@@ -77,18 +89,51 @@ export class BrowserVault implements VaultPort {
 
   /** Caller verifies the signed recipient grant first. Keep current writing authority selected. */
   async installHistory(key: KeyDomain, supplied: Uint8Array): Promise<void> {
-    if (!this.binding || !this.key) {
-      throw new VaultError('locked');
-    }
-
     const epoch = this.epoch;
-    const binding = historicalBinding(this.binding, key);
+    const binding = this.retainedBinding(key);
 
     try {
-      await storeHistoricalKey(this.storage, this.unlocker, this.crypto, binding, supplied, () => this.current(epoch));
+      await storeHistoricalKey(this.storage, this.unlocker, this.crypto, {
+        binding,
+        supplied,
+        current: () => this.current(epoch),
+      });
     } catch (error) {
       throw this.failure(error, epoch);
     }
+  }
+
+  async hasHistory(key: KeyDomain): Promise<boolean> {
+    const epoch = this.epoch;
+
+    return hasStoredHistory(this.storage, this.retainedBinding(key), () => this.current(epoch));
+  }
+
+  /** Advance a verified delivery. Pass allowPasskey only during an explicit unlock. */
+  async advanceGeneration(context: WrappingContext, supplied: Uint8Array, allowPasskey = false): Promise<void> {
+    const binding = this.context(context);
+    const current = this.binding;
+
+    if (!current || !this.key || supplied.length !== 32) {
+      throw new VaultError('corrupt');
+    }
+
+    requireNextGeneration(current, binding);
+
+    if (binding.method === 'passkey-prf' && !allowPasskey) {
+      throw new VaultError('unlock-to-update');
+    }
+
+    const epoch = this.epoch;
+    const { key, wrapped } = await storeGenerationKey(this.storage, this.unlocker, this.crypto, {
+      binding,
+      current: () => this.current(epoch),
+      supplied,
+    });
+
+    this.current(epoch);
+    this.epoch++;
+    this.selectKey(binding, key, wrapped);
   }
 
   unlock(context: WrappingContext, unlock = this.unlocker): Promise<void> {
@@ -223,11 +268,7 @@ export class BrowserVault implements VaultPort {
       throw new VaultError('corrupt');
     }
 
-    if (!this.binding || !this.key) {
-      throw new VaultError('locked');
-    }
-
-    const binding = historicalBinding(this.binding, parsed.data.key);
+    const binding = this.retainedBinding(parsed.data.key);
 
     return this.withRawKey((raw) => devices.seal(raw, parsed.data), binding);
   }
@@ -235,21 +276,13 @@ export class BrowserVault implements VaultPort {
   async createRecovery(policy: ProductPolicy, context: WrappingContext, recovery: VaultUnlock): Promise<WrappedKey> {
     const binding = this.context(context);
 
-    this.recoveryPolicy(policy, binding);
+    assertRecoveryPolicy(policy, binding, this.key ? this.binding : undefined, true);
     this.recoveryOperations.add(recovery);
 
     try {
-      const result = await this.withRawKey(async (raw) => {
-        const secret = await recovery.secret(binding);
-
-        try {
-          const envelope = await this.crypto.wrap(secret, raw, binding);
-
-          return envelope;
-        } finally {
-          secret.fill(0);
-        }
-      });
+      const result = await this.withRawKey((raw) =>
+        withRecoverySecret(recovery, binding, (secret) => this.crypto.wrap(secret, raw, binding)),
+      );
 
       return result;
     } finally {
@@ -278,33 +311,29 @@ export class BrowserVault implements VaultPort {
 
     const epoch = this.epoch;
 
-    return this.withRawKey(async (raw) => {
-      const deliveries: DeviceDelivery[] = [];
-
-      for (const recipient of parsed.data) {
-        this.current(epoch);
-        const delivery = await devices.seal(raw, recipient);
-
-        this.current(epoch);
-        deliveries.push(delivery);
-      }
-
-      return deliveries;
-    });
+    return this.withRawKey((raw) => devices.sealBatch(raw, parsed.data, () => this.current(epoch)));
   }
 
   async installRecovery(
     policy: ProductPolicy,
-    recoveryContext: WrappingContext,
-    envelope: WrappedKey,
-    recovery: VaultUnlock,
-    localContext: WrappingContext,
-    minimumGeneration: number,
+    {
+      recoveryContext,
+      envelope,
+      recovery,
+      localContext,
+      minimumGeneration,
+    }: {
+      recoveryContext: WrappingContext;
+      envelope: WrappedKey;
+      recovery: VaultUnlock;
+      localContext: WrappingContext;
+      minimumGeneration: number;
+    },
   ): Promise<void> {
     const binding = this.context(recoveryContext);
     const local = this.context(localContext);
 
-    this.recoveryPolicy(policy, binding, false);
+    assertRecoveryPolicy(policy, binding);
     const parsed = wrappedKeySchema.safeParse(envelope);
 
     if (
@@ -417,10 +446,7 @@ export class BrowserVault implements VaultPort {
       const key = await this.crypto.importDataKey(raw);
 
       this.current(epoch);
-      this.key = key;
-      this.binding = binding;
-      this.localPinEnvelope = this.storage.localPasskeys && binding.method === 'pin-argon2id' ? wrapped : undefined;
-      this.setState('ready');
+      this.selectKey(binding, key, wrapped);
     } catch (error) {
       throw this.failure(error, epoch);
     } finally {
@@ -464,68 +490,51 @@ export class BrowserVault implements VaultPort {
     }
   }
 
+  private async persistGeneration(
+    binding: WrappingContext,
+    unlock: VaultUnlock,
+    supplied?: Uint8Array,
+    exhausted?: boolean,
+  ) {
+    const epoch = this.epoch;
+    const { key, wrapped } = await storeGenerationKey(this.storage, unlock, this.crypto, {
+      binding,
+      current: () => this.current(epoch),
+      supplied,
+      exhausted,
+    });
+
+    this.current(epoch);
+    this.selectKey(binding, key, wrapped);
+  }
+
+  private selectKey(binding: WrappingContext, key: CryptoKey, wrapped: WrappedKey) {
+    this.key = key;
+    this.binding = binding;
+    this.localPinEnvelope = this.storage.localPasskeys && binding.method === 'pin-argon2id' ? wrapped : undefined;
+    this.setState('ready');
+  }
+
   private async initializeKey(context: WrappingContext, options: KeySetup = {}): Promise<void> {
     const { supplied, exhausted = false, unlock = this.unlocker } = options;
 
     this.lock(false);
     const epoch = this.epoch;
     const binding = this.context(context);
-    const id = keyDomainId(this.ownerId, binding.key);
-    let secret: Uint8Array | undefined;
-    let raw: Uint8Array | undefined = supplied ? Uint8Array.from(supplied) : undefined;
 
     try {
-      const current = await this.storage.getKey(id);
-
-      this.current(epoch);
-
-      if (current) {
-        throw new VaultError('revision-conflict');
-      }
-
-      const unlockedSecret = await unlock.secret(binding);
-
-      secret = unlockedSecret;
-      this.current(epoch);
-      raw ??= this.crypto.randomBytes(32);
-      const wrapped = await this.crypto.wrap(secret, raw, binding);
-      const key = await this.crypto.importDataKey(raw);
-
-      this.current(epoch);
-
-      await this.storage.putKey(id, wrapped, exhausted);
-
-      this.current(epoch);
-      this.key = key;
-      this.binding = binding;
-      this.localPinEnvelope = this.storage.localPasskeys && binding.method === 'pin-argon2id' ? wrapped : undefined;
-      this.setState('ready');
+      await this.persistGeneration(binding, unlock, supplied, exhausted);
     } catch (error) {
       throw this.failure(error, epoch);
-    } finally {
-      secret?.fill(0);
-      raw?.fill(0);
     }
   }
 
-  private recoveryPolicy(input: ProductPolicy, context: WrappingContext, requireUnlocked = true): void {
-    const policy = parseProductPolicy(input);
-    const binding = this.context(context);
-    const domain = policy.domains.find((domain) => domain.domain === binding.key.domain);
-
-    if (
-      binding.method !== 'recovery-key' ||
-      policy.product !== binding.key.product ||
-      domain?.readers !== 'client-keys-only' ||
-      domain.recovery !== 'user-held-recovery-key' ||
-      domain.keyScope !== binding.key.scope.kind ||
-      (requireUnlocked &&
-        (!this.binding ||
-          !this.key ||
-          keyDomainId(this.ownerId, this.binding.key) !== keyDomainId(this.ownerId, binding.key)))
-    ) {
-      throw new VaultError('recovery-required');
+  private retainedBinding(key: KeyDomain) {
+    if (!this.binding || !this.key) {
+      throw new VaultError('locked');
     }
+
+    return historicalBinding(this.binding, key);
   }
 
   private async withRawKey<T>(
@@ -540,7 +549,11 @@ export class BrowserVault implements VaultPort {
     const epoch = this.epoch;
 
     try {
-      const result = await withStoredKey(this.storage, unlock, this.crypto, binding, () => this.current(epoch), work);
+      const result = await withStoredKey(this.storage, unlock, this.crypto, {
+        binding,
+        current: () => this.current(epoch),
+        work,
+      });
 
       return result;
     } catch (error) {
@@ -597,22 +610,8 @@ export class BrowserVault implements VaultPort {
       return new VaultError('stale-operation');
     }
 
-    const code =
-      error instanceof VaultError ? error.code : error instanceof CryptoContractError ? error.code : 'unavailable';
-    const state: VaultState =
-      code === 'quota' || code === 'quota-exceeded'
-        ? 'quota'
-        : code === 'recovery-required'
-          ? 'recovery-required'
-          : code === 'unsupported-prf'
-            ? 'unsupported-prf'
-            : code === 'cancelled'
-              ? 'cancelled'
-              : code === 'origin-mismatch'
-                ? 'origin-mismatch'
-                : ['integrity-failure', 'context-mismatch', 'key-invalid', 'malformed', 'corrupt'].includes(code)
-                  ? 'corrupt'
-                  : 'unavailable';
+    const code = error instanceof VaultError || error instanceof CryptoContractError ? error.code : 'unavailable';
+    const state = vaultFailureState(code);
 
     this.setState(state);
 

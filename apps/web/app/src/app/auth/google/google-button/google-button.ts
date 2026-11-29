@@ -1,6 +1,6 @@
+import type { ElementRef } from '@angular/core';
 import {
   Component,
-  ElementRef,
   afterRenderEffect,
   computed,
   inject,
@@ -62,27 +62,25 @@ export class GoogleButton {
 
     void this.action.run(
       () =>
-        this.google.button(
-          this.button().nativeElement,
-          this.intent(),
-          (result) => {
+        this.google.button(this.button().nativeElement, this.intent(), {
+          complete: (result) => {
             this.completed.emit(result);
 
             if (this.intent() === 'link' && 'access' in result) {
               this.render();
             }
           },
-          (error) => {
+          failed: (error) => {
             void this.action.run(async () => {
               throw error;
             });
           },
-          () => !this.disabled(),
-          (active) => {
+          allowed: () => !this.disabled(),
+          processing: (active) => {
             this.pending.set(active);
             this.processing.emit(active);
           },
-        ),
+        }),
       { name: retry ? 'retry' : 'load' },
     );
   }

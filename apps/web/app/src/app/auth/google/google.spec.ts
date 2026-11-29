@@ -76,7 +76,12 @@ it('uses the server nonce and submits a Google credential only once', async () =
   const failed = vi.fn();
   const processing = vi.fn();
   let allowed = false;
-  const ready = api.button(document.createElement('div'), 'login', complete, failed, () => allowed, processing);
+  const ready = api.button(document.createElement('div'), 'login', {
+    complete,
+    failed,
+    allowed: () => allowed,
+    processing,
+  });
 
   await Promise.resolve();
 
@@ -126,7 +131,7 @@ it('releases reauthentication and permits a new Google attempt after session inv
   const processing = vi.fn();
   const element = document.createElement('div');
   const render = async (flowId: string) => {
-    const ready = api.button(element, 'reauth', complete, failed, undefined, processing);
+    const ready = api.button(element, 'reauth', { complete, failed, processing });
 
     await Promise.resolve();
 
@@ -183,7 +188,7 @@ it('does not complete a Google callback after its owning view is destroyed', asy
   const http = TestBed.inject(HttpTestingController);
   const complete = vi.fn();
   const failed = vi.fn();
-  const ready = api.button(document.createElement('div'), 'reauth', complete, failed);
+  const ready = api.button(document.createElement('div'), 'reauth', { complete, failed });
 
   await Promise.resolve();
 
@@ -212,7 +217,7 @@ it('loads the localized provider script with the Angular CSP nonce', async () =>
   TestBed.overrideProvider(CSP_NONCE, { useValue: 'synthetic-angular-nonce' });
   const api = TestBed.inject(Google);
   const http = TestBed.inject(HttpTestingController);
-  const ready = api.button(document.createElement('div'), 'login', vi.fn(), vi.fn());
+  const ready = api.button(document.createElement('div'), 'login', { complete: vi.fn(), failed: vi.fn() });
 
   await Promise.resolve();
 

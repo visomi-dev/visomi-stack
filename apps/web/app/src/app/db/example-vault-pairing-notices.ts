@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
-import { Service, afterNextRender, effect, inject, signal } from '@angular/core';
-import { exampleVaultPairingListSchema, syntheticHybridPolicy } from '@visomi-stack/shared-db';
+import { Service, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { PRIMARY_OUTLET, Router } from '@angular/router';
+import { exampleVaultPairingListSchema, syntheticHybridPolicy, type WrappingContext } from '@visomi-stack/shared-db';
 import type { z } from 'zod';
 
 import { BrowserRealtimeSession } from '../auth/session/browser-realtime-session';
@@ -20,14 +21,35 @@ export class ExampleVaultPairingNotices {
   private readonly database = inject(ClientDatabase);
   private readonly examples = inject(ExampleAvailability);
   private readonly realtime = inject(BrowserRealtimeSession, { optional: true });
+  private readonly router = inject(Router);
   private readonly view = inject(DOCUMENT).defaultView;
 
   private readonly rendered = signal(false);
   private readonly notices = signal<Request[]>([]);
 
-  readonly pending = this.notices.asReadonly();
+  private readonly reviewRequest = computed(() => {
+    const url = this.router.lastSuccessfulNavigation()?.finalUrl;
 
-  private async load(signal: AbortSignal): Promise<void> {
+    if (
+      url?.root.children[PRIMARY_OUTLET]?.segments[0]?.path === 'security' &&
+      url.queryParamMap.get('sample') === 'vault-backup'
+    ) {
+      return url.queryParamMap.get('requestId');
+    }
+
+    return null;
+  });
+  private readonly reviewing = computed(() => Boolean(this.reviewRequest()));
+
+  private wakeNotices?: () => void;
+
+  readonly pending = computed(() => {
+    const review = this.reviewRequest();
+
+    return this.notices().filter(({ requestId }) => requestId !== review);
+  });
+
+  private async load(abortSignal: AbortSignal): Promise<void> {
     try {
       const owner = this.session.user()?.id;
 
@@ -35,35 +57,27 @@ export class ExampleVaultPairingNotices {
         return;
       }
 
-      const storage = await this.database.vault(owner, signal);
-      const scopes = new Set<string>();
+      const storage = await this.database.vault(owner, abortSignal);
+      let scopes: Set<string>;
 
       try {
         const bindings = await storage.latestBindings(owner);
 
-        for (const { key } of bindings) {
-          if (
-            key.product === syntheticHybridPolicy.product &&
-            key.domain === 'private-resources' &&
-            key.scope.kind === 'resource'
-          ) {
-            scopes.add(key.scope.tenantId + '/' + key.scope.resourceId);
-          }
-        }
+        scopes = reviewableScopes(bindings);
       } finally {
         storage.close();
       }
-      signal.throwIfAborted();
+      abortSignal.throwIfAborted();
 
       // Only browsers with a local vault binding can review requests. Unlinked browsers need no inbox poll.
-      const raw = await (scopes.size ? this.api.vault('/pairing-requests', undefined, signal) : []);
+      const raw = await (scopes.size ? this.api.vault('/pairing-requests', undefined, abortSignal) : []);
       const requests = exampleVaultPairingListSchema.parse(raw);
 
-      if (!signal.aborted) {
-        this.notices.set(requests.filter((request) => scopes.has(request.tenantId + '/' + request.scopeId)));
+      if (!abortSignal.aborted) {
+        this.notices.set(requests.filter((request) => scopes.has(`${request.tenantId}/${request.scopeId}`)));
       }
     } catch {
-      if (!signal.aborted) {
+      if (!abortSignal.aborted) {
         this.notices.set([]);
       }
     }
@@ -72,8 +86,6 @@ export class ExampleVaultPairingNotices {
   private readonly activate = afterNextRender(() => this.rendered.set(true));
 
   private readonly watch = effect((cleanup) => {
-    this.realtime?.vaultPairingChanges();
-    this.realtime?.connected();
     this.session.operationVersion();
 
     if (!this.rendered() || !this.examples.enabled() || !this.view) {
@@ -83,15 +95,46 @@ export class ExampleVaultPairingNotices {
     }
 
     const controller = new AbortController();
-    const stop = watchVaultPairing(
+    const { wake, stop } = watchVaultPairing(
       this.view,
       () => this.load(controller.signal),
-      () => !!this.realtime?.connected(),
+      () => Boolean(this.realtime?.connected()),
     );
 
+    this.wakeNotices = wake;
+
     cleanup(() => {
+      this.wakeNotices = undefined;
       stop();
       controller.abort();
     });
   });
+
+  private readonly pairingHints = effect(() => {
+    // The active review handles exchange hints. Poll for other requests, including a fresh attempt.
+    if (this.reviewing()) {
+      return;
+    }
+
+    this.realtime?.connected();
+    this.realtime?.vaultPairingChanges();
+
+    untracked(() => this.wakeNotices?.());
+  });
+}
+
+function reviewableScopes(bindings: readonly WrappingContext[]): Set<string> {
+  const scopes = new Set<string>();
+
+  for (const { key } of bindings) {
+    if (
+      key.product === syntheticHybridPolicy.product &&
+      key.domain === 'private-resources' &&
+      key.scope.kind === 'resource'
+    ) {
+      scopes.add(`${key.scope.tenantId}/${key.scope.resourceId}`);
+    }
+  }
+
+  return scopes;
 }
