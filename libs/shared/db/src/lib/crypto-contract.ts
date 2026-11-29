@@ -12,7 +12,7 @@ export function canonicalBase64url(value: string): boolean {
     return false;
   }
 
-  const last = alphabet.indexOf(value[value.length - 1]);
+  const last = alphabet.indexOf(value.at(-1) ?? '');
 
   switch (value.length % 4) {
     case 2:
@@ -230,7 +230,7 @@ export function deserializeDataEnvelope(serialized: string): DataEnvelope {
 
 /** Runtime-neutral boundary; a platform supplies its own opaque key handle. */
 export type VaultCrypto<Key> = {
-  importDataKey(bytes: Uint8Array): Promise<Key>;
-  seal(key: Key, context: DataContext, plaintext: Uint8Array): Promise<DataEnvelope>;
-  open(key: Key, expected: DataContext, envelope: unknown): Promise<Uint8Array>;
+  importDataKey: (bytes: Uint8Array) => Promise<Key>;
+  seal: (key: Key, context: DataContext, plaintext: Uint8Array) => Promise<DataEnvelope>;
+  open: (key: Key, expected: DataContext, envelope: unknown) => Promise<Uint8Array>;
 };

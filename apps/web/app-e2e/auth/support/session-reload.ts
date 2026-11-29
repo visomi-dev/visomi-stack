@@ -59,7 +59,7 @@ export async function expectAuthenticatedDocument(
     const route = home ? 'home' : vaultRoute;
     const redirect = destination?.pathname.endsWith('/auth/sign-in') ? 'sign-in' : 'other';
 
-    await info.attach('document-' + route, {
+    await info.attach(`document-${route}`, {
       body: JSON.stringify({
         route,
         initialStatus: first.status(),
@@ -81,7 +81,7 @@ export async function expectAuthenticatedDocument(
 
     const browser = await hydrationSession(page);
 
-    await info.attach('hydration-' + route, { body: JSON.stringify(browser), contentType: 'application/json' });
+    await info.attach(`hydration-${route}`, { body: JSON.stringify(browser), contentType: 'application/json' });
 
     expect(browser).toEqual({ status: 200, access: 'full' });
 

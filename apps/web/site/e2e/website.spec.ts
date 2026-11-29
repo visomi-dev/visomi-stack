@@ -229,7 +229,7 @@ for (const width of [320, 360, 768, 1440]) {
 
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-        const suffix = route.replace(/\//g, '') || 'home';
+        const suffix = route.replaceAll('/', '') || 'home';
 
         await page.screenshot({ path: info.outputPath(`${suffix}-viewport.png`), animations: 'disabled' });
 
@@ -260,7 +260,7 @@ test('the colored vision panel retains readable contrast in both themes', async 
         context.clearRect(0, 0, 1, 1);
         context.fillStyle = color;
         context.fillRect(0, 0, 1, 1);
-        const rgb = Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        const rgb = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
 
         return rgb
           .map((channel) => channel / 255)
@@ -269,7 +269,7 @@ test('the colored vision panel retains readable contrast in both themes', async 
       };
       const background = luminance(getComputedStyle(section).backgroundColor);
 
-      return Array.from(section.querySelectorAll('h2, h3, p, a, span')).map((element) => {
+      return [...section.querySelectorAll('h2, h3, p, a, span')].map((element) => {
         const foreground = luminance(getComputedStyle(element).color);
 
         return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);

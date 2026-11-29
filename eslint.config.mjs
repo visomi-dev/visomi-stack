@@ -10,9 +10,9 @@ import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 
 import maxLogicalNesting from './tools/lint-rules/max-logical-nesting.mjs';
+import { scriptFiles, scriptLintConfig } from './tools/lint-rules/script-config.mjs';
 import templateSiblingNewlines from './tools/lint-rules/template-sibling-newlines.mjs';
 
-const importXFiles = ['**/*.ts', '**/*.tsx', '**/*.cts', '**/*.mts', '**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs'];
 const workspacePlugin = {
   rules: {
     'max-logical-nesting': maxLogicalNesting,
@@ -119,11 +119,11 @@ export default [
   },
   {
     ...importX.flatConfigs.recommended,
-    files: importXFiles,
+    files: scriptFiles,
   },
   {
     ...importX.flatConfigs.typescript,
-    files: importXFiles,
+    files: scriptFiles,
   },
   {
     ignores: ['**/dist', '**/vite.config.*.timestamp*', '**/vitest.config.*.timestamp*', '**/node_modules'],
@@ -135,7 +135,7 @@ export default [
     },
   },
   {
-    files: importXFiles,
+    files: scriptFiles,
     languageOptions: {
       parser: tsParser,
       ecmaVersion: 'latest',
@@ -275,6 +275,31 @@ export default [
       'unicorn/no-null': 'off',
       curly: ['error', 'all'],
       'no-nested-ternary': 'error',
+      'no-else-return': ['error', { allowElseIf: false }],
+      'no-lonely-if': 'error',
+      'object-shorthand': 'error',
+      eqeqeq: ['error', 'smart'],
+      'no-useless-return': 'error',
+      'unicorn/no-negated-condition': 'error',
+      'max-depth': ['error', 3],
+      'unicorn/no-negated-array-predicate': 'error',
+      'unicorn/no-unreadable-array-destructuring': 'error',
+      'unicorn/prefer-else-if': 'error',
+      'unicorn/prefer-string-replace-all': 'error',
+      'unicorn/prefer-spread': 'error',
+      'unicorn/prefer-at': 'error',
+      'no-implicit-coercion': 'error',
+      'prefer-arrow-callback': 'error',
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      '@typescript-eslint/method-signature-style': 'error',
+      '@typescript-eslint/array-type': 'error',
+      '@typescript-eslint/consistent-indexed-object-style': 'error',
+      'unicorn/prefer-early-return': 'error',
+      complexity: ['error', 15],
+      'max-params': ['error', 5],
+      'prefer-template': 'error',
+      'unicorn/consistent-function-scoping': 'error',
+      '@typescript-eslint/no-shadow': 'error',
       'workspace/max-logical-nesting': 'error',
       '@stylistic/max-len': [
         'error',
@@ -321,6 +346,7 @@ export default [
       '@stylistic/padding-line-between-statements': statementPadding,
     },
   },
+  ...scriptLintConfig(import.meta.dirname),
   {
     files: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {

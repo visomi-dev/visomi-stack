@@ -70,12 +70,12 @@ export class PasswordCredentials {
         this.action.run(
           async () => {
             this.passkeys.cancel();
-            const { email, password } = this.model();
+            const { email: address, password } = this.model();
 
             try {
               const operation = this.signup
-                ? this.passwords.signup(email, password)
-                : this.passwords.signin(email, password);
+                ? this.passwords.signup(address, password)
+                : this.passwords.signin(address, password);
               const pending = await operation;
 
               this.journey.start(this.signup ? 'email' : 'password', pending);

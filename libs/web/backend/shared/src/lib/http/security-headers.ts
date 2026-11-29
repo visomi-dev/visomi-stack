@@ -4,12 +4,13 @@ import type { ServerResponse } from 'node:http';
 import type { RequestHandler, Response } from 'express';
 import helmet from 'helmet';
 
+const nonceSource = (_request: unknown, response: ServerResponse) =>
+  `'nonce-${(response as Response).locals['cspNonce']}'`;
+
 export function securityHeaders(
   options: { production?: boolean; nonce?: boolean; google?: boolean; wasm?: boolean } = {},
 ): RequestHandler {
   const production = options.production ?? process.env['NODE_ENV'] === 'production';
-  const nonceSource = (_request: unknown, response: ServerResponse) =>
-    `'nonce-${(response as Response).locals['cspNonce']}'`;
   const sources = ["'self'", ...(options.nonce ? [nonceSource] : [])];
   const headers = helmet({
     contentSecurityPolicy: {

@@ -29,10 +29,17 @@ export function createBrowserVault(
   view: Window,
   rpId: string,
   context: WrappingContext,
-  storage: Awaited<ReturnType<ClientDatabase['vault']>>,
-  pin: Uint8Array | undefined,
-  onLock: (event: MessageEvent<unknown>) => void,
-  onState: (state: VaultState) => void,
+  {
+    storage,
+    pin,
+    onLock,
+    onState,
+  }: {
+    storage: Awaited<ReturnType<ClientDatabase['vault']>>;
+    pin: Uint8Array | undefined;
+    onLock: (event: MessageEvent<unknown>) => void;
+    onState: (state: VaultState) => void;
+  },
 ): BrowserVault {
   let channel: BroadcastChannel | undefined;
 
@@ -46,7 +53,10 @@ export function createBrowserVault(
   const unlock =
     context.method === 'pin-argon2id' ? new PinUnlock(async () => Uint8Array.from(pin!)) : browserPrfUnlock(view, rpId);
 
-  return new BrowserVault(context.ownerId, storage, unlock, new WebCryptoCipher(view.crypto), onState, channel);
+  return new BrowserVault(context.ownerId, storage, unlock, new WebCryptoCipher(view.crypto), {
+    changed: onState,
+    channel,
+  });
 }
 
 /** Open the note and its signing identity under the same explicit gesture. */
@@ -70,7 +80,7 @@ export async function openVaultDevice(
   const provision = options.provision ?? false;
 
   if (!evaluated && (!options.combinePrf || pin || vault.isOpen(binding))) {
-    await vault.connect(binding, rpId, initialize, pin, undefined, options.initialKey);
+    await vault.connect(binding, rpId, initialize, { pin, initialKey: options.initialKey });
 
     current();
 
@@ -88,7 +98,7 @@ export async function openVaultDevice(
   try {
     current();
 
-    await vault.connect(binding, rpId, initialize, undefined, unlock, options.initialKey);
+    await vault.connect(binding, rpId, initialize, { unlock, initialKey: options.initialKey });
 
     current();
 
@@ -126,8 +136,7 @@ export async function openLocalVault(options: {
   current();
 
   if (
-    !binding ||
-    binding.ownerId !== ownerId ||
+    binding?.ownerId !== ownerId ||
     (pin
       ? binding.method !== 'pin-argon2id'
       : !vault.isOpen(binding) && !(allowPasskey && binding.method === 'passkey-prf'))

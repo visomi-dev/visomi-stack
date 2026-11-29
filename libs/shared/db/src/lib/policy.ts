@@ -65,6 +65,33 @@ const noServerProcessing = z.strictObject({
   jobs: z.literal(false),
 });
 
+function requireScopeMetadata(
+  policy: {
+    location: 'cloud' | 'local' | 'synchronized';
+    authorization: { scope: 'tenant' | 'group' | 'resource' };
+    visibleMetadata: z.infer<typeof domainFields.visibleMetadata>;
+  },
+  reject: () => void,
+): void {
+  if (policy.location === 'synchronized') {
+    const required = ['tenant-id', 'object-id', 'revision', 'generation', 'tombstone', 'checkpoint'] as const;
+
+    if (required.some((field) => !policy.visibleMetadata.includes(field))) {
+      reject();
+    }
+  }
+
+  if (policy.location === 'local' || policy.authorization.scope === 'tenant') {
+    return;
+  }
+
+  const scopeMetadata = policy.authorization.scope === 'group' ? 'group-id' : 'resource-id';
+
+  if (!policy.visibleMetadata.includes(scopeMetadata)) {
+    reject();
+  }
+}
+
 export const domainPolicySchema = z
   .discriminatedUnion('readers', [
     z.strictObject({
@@ -106,28 +133,16 @@ export const domainPolicySchema = z
       reject();
     }
 
-    if (policy.location === 'synchronized') {
-      const required = ['tenant-id', 'object-id', 'revision', 'generation', 'tombstone', 'checkpoint'] as const;
+    requireScopeMetadata(policy, reject);
 
-      if (required.some((field) => !policy.visibleMetadata.includes(field))) {
-        reject();
-      }
+    if (policy.readers !== 'client-keys-only' || policy.location === 'local') {
+      return;
     }
 
-    if (policy.location !== 'local' && policy.authorization.scope !== 'tenant') {
-      const scopeMetadata = policy.authorization.scope === 'group' ? 'group-id' : 'resource-id';
+    const scopeMetadata = { tenant: 'tenant-id', group: 'group-id', resource: 'resource-id' } as const;
 
-      if (!policy.visibleMetadata.includes(scopeMetadata)) {
-        reject();
-      }
-    }
-
-    if (policy.readers === 'client-keys-only' && policy.location !== 'local') {
-      const scopeMetadata = { tenant: 'tenant-id', group: 'group-id', resource: 'resource-id' } as const;
-
-      if (!policy.visibleMetadata.includes(scopeMetadata[policy.keyScope])) {
-        reject();
-      }
+    if (!policy.visibleMetadata.includes(scopeMetadata[policy.keyScope])) {
+      reject();
     }
   });
 

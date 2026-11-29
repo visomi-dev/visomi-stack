@@ -27,7 +27,8 @@ import { publicHash, verifyDeviceAction, verifyDeviceProof } from './device-proo
 import { keyPredicate, VaultAccess } from './vault-access';
 import { requiredHistoryGenerations, requireHistory } from './device-history';
 import { appendMembership, membershipRows } from './membership';
-import { approvalSchema, bootstrapSchema, enrollmentRequestSchema, enrollmentApprovalSchema } from './device-schemas';
+import type { approvalSchema } from './device-schemas';
+import { bootstrapSchema, enrollmentRequestSchema, enrollmentApprovalSchema } from './device-schemas';
 
 const { keyScopes, keyDevices, keyChallenges } = vaultSchema;
 

@@ -69,7 +69,7 @@ export class BrowserPrivacy {
     }
 
     const sync = () => {
-      this.automatic.set(!!reporter.consent.permit());
+      this.automatic.set(Boolean(reporter.consent.permit()));
       this.pending.set(reporter.pending());
     };
 

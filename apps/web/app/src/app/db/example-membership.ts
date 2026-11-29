@@ -35,8 +35,7 @@ export async function checkMembership(
   ownerId: string,
   storage: IndexedDbReplicaStorage,
   expected: Omit<WrappingContext['key'], 'generation'>,
-  anchor?: MembershipPin,
-  legacyGeneration = 1,
+  { anchor, legacyGeneration = 1 }: { anchor?: MembershipPin; legacyGeneration?: number } = {},
 ): Promise<VerifiedMembership | undefined> {
   const id = replicaId(ownerId, expected, expected.scope);
   const prior = await storage.membershipPin(id);
@@ -57,27 +56,38 @@ export async function checkMembership(
 
   const head = await verifyMembershipLog(membershipCrypto(crypto), registry.membership, pin, ownerId, expectedKey);
 
-  if (
-    head.pin.epoch !== registry.epoch ||
-    (head.rotating && registry.phase !== 'rotating') ||
-    (anchor &&
-      !registry.membership.records.some(
-        (record) => record.next === anchor.checkpoint && record.payload.epoch === anchor.epoch,
-      ))
-  ) {
-    throw new VaultError('corrupt');
-  }
+  requireRegistryHead(head, registry, registry.membership.records, anchor);
 
   requireMembershipRoster(
     head,
     registry.devices
       .filter(({ revokedAt }) => !revokedAt)
-      .map(({ id, ownerId, signing, encryption }) => ({ id, ownerId, signing, encryption })),
+      .map(({ id: deviceId, ownerId: memberOwnerId, signing, encryption }) => ({
+        id: deviceId,
+        ownerId: memberOwnerId,
+        signing,
+        encryption,
+      })),
   );
 
   await storage.advanceMembership(id, prior, head.pin);
 
   return { head, records: registry.membership.records };
+}
+
+function requireRegistryHead(
+  head: MembershipHead,
+  registry: ExampleRoster,
+  records: readonly MembershipRecord[],
+  anchor?: MembershipPin,
+): void {
+  if (
+    head.pin.epoch !== registry.epoch ||
+    (head.rotating && registry.phase !== 'rotating') ||
+    (anchor && records.every((record) => !(record.next === anchor.checkpoint && record.payload.epoch === anchor.epoch)))
+  ) {
+    throw new VaultError('corrupt');
+  }
 }
 
 export function membershipChange(
@@ -252,44 +262,8 @@ export async function commitMembership(
 
   signal.throwIfAborted();
 
-  const raw = await api.vault(path + '/devices/' + change.kind, record, signal);
-  const revocation = change.kind === 'revoke' ? membershipRevocationReceiptSchema.parse(raw) : undefined;
-  const receipt = revocation ?? membershipStateSchema.parse(raw);
-  const phase = head.rotating ? 'rotating' : 'ready';
-  const pending = new Set(revocation?.removalRequested);
-
-  if (
-    receipt.epoch !== head.pin.epoch ||
-    receipt.generation !== head.key.generation ||
-    (receipt.phase && receipt.phase !== phase)
-  ) {
-    throw new VaultError('corrupt');
-  }
-
-  const invalidRevocationReceipt =
-    revocation &&
-    (revocation.checkpoint !== head.pin.checkpoint ||
-      pending.size !== revocation.removalRequested.length ||
-      [...pending].some((deviceId) => !head.members.has(deviceId)));
-
-  if (invalidRevocationReceipt) {
-    throw new VaultError('corrupt');
-  }
-
-  // Membership comes from the verified transition. The receipt only acknowledges the write and reports pending freezes.
-  const devices = registry.devices.filter((device) => head.members.has(device.id));
-  const roster = revocation
-    ? devices.map((device) => ({ ...device, removalRequested: pending.has(device.id) }))
-    : devices;
-
-  if (change.kind === 'approve') {
-    roster.push(approvedDevice(change.proof));
-  }
-
-  requireMembershipRoster(
-    head,
-    roster.map(({ id, ownerId, signing, encryption }) => ({ id, ownerId, signing, encryption })),
-  );
+  const raw = await api.vault(`${path}/devices/${change.kind}`, record, signal);
+  const { phase, roster } = acceptedMembershipRoster(head, registry, change, raw);
 
   signal.throwIfAborted();
 
@@ -310,6 +284,63 @@ export async function commitMembership(
   };
 }
 
+function acceptedMembershipRoster(
+  head: MembershipHead,
+  registry: ExampleRoster,
+  change: MembershipPayload['change'],
+  raw: unknown,
+) {
+  const revocation = change.kind === 'revoke' ? membershipRevocationReceiptSchema.parse(raw) : undefined;
+  const receipt = revocation ?? membershipStateSchema.parse(raw);
+  const phase: 'ready' | 'rotating' = head.rotating ? 'rotating' : 'ready';
+  const pending = new Set(revocation?.removalRequested);
+
+  requireCommitReceipt(head, receipt, phase, revocation, pending);
+
+  // Membership comes from the verified transition. The receipt only acknowledges the write and reports pending freezes.
+  const devices = registry.devices.filter((device) => head.members.has(device.id));
+  const roster = revocation
+    ? devices.map((device) => ({ ...device, removalRequested: pending.has(device.id) }))
+    : devices;
+
+  if (change.kind === 'approve') {
+    roster.push(approvedDevice(change.proof));
+  }
+
+  requireMembershipRoster(
+    head,
+    roster.map(({ id: deviceId, ownerId, signing, encryption }) => ({ id: deviceId, ownerId, signing, encryption })),
+  );
+
+  return { phase, roster };
+}
+
+function requireCommitReceipt(
+  head: MembershipHead,
+  receipt: ReturnType<typeof membershipStateSchema.parse>,
+  phase: 'rotating' | 'ready',
+  revocation: ReturnType<typeof membershipRevocationReceiptSchema.parse> | undefined,
+  pending: ReadonlySet<string>,
+): void {
+  if (
+    receipt.epoch !== head.pin.epoch ||
+    receipt.generation !== head.key.generation ||
+    (receipt.phase && receipt.phase !== phase)
+  ) {
+    throw new VaultError('corrupt');
+  }
+
+  const invalidRevocationReceipt =
+    revocation &&
+    (revocation.checkpoint !== head.pin.checkpoint ||
+      pending.size !== revocation.removalRequested.length ||
+      [...pending].some((deviceId) => !head.members.has(deviceId)));
+
+  if (invalidRevocationReceipt) {
+    throw new VaultError('corrupt');
+  }
+}
+
 export async function matchesCurrentDevice(registry: ExampleRoster, binding: WrappingContext, custody: DeviceCustody) {
   const keys = await custody.publicKeys();
   const member = registry.devices.find((row) => row.id === binding.deviceId && !row.revokedAt && !row.removalRequested);
@@ -324,11 +355,14 @@ export async function readVaultMembership(
   vault: VaultSession,
   path: string,
   { binding, storage, signal, custody }: LocalAccess,
-  expected: Omit<WrappingContext['key'], 'generation'>,
-  committed?: CheckedMembership,
-  allowPasskey = false,
+  {
+    expected,
+    committed,
+    allowPasskey = false,
+  }: { expected: Omit<WrappingContext['key'], 'generation'>; committed?: CheckedMembership; allowPasskey?: boolean },
 ) {
-  const { registry, verified } = await (committed ?? fetchMembership(api, path, binding, storage, expected, signal));
+  const { registry, verified } = await (committed ??
+    fetchMembership(api, path, { binding, storage, expected, signal }));
   const matches = await matchesCurrentDevice(registry, binding, custody);
 
   signal.throwIfAborted();
@@ -376,21 +410,23 @@ export async function readVaultMembership(
 async function fetchMembership(
   api: DatabaseHttp,
   path: string,
-  binding: WrappingContext,
-  storage: IndexedDbReplicaStorage,
-  expected: Omit<WrappingContext['key'], 'generation'>,
-  signal: AbortSignal,
-): Promise<CheckedMembership> {
-  const response = await api.vault(path + '/devices', undefined, signal);
-  const registry = rosterSchema.parse(response);
-  const verified = await checkMembership(
-    registry,
-    binding.ownerId,
+  {
+    binding,
     storage,
     expected,
-    undefined,
-    binding.key.generation,
-  );
+    signal,
+  }: {
+    binding: WrappingContext;
+    storage: IndexedDbReplicaStorage;
+    expected: Omit<WrappingContext['key'], 'generation'>;
+    signal: AbortSignal;
+  },
+): Promise<CheckedMembership> {
+  const response = await api.vault(`${path}/devices`, undefined, signal);
+  const registry = rosterSchema.parse(response);
+  const verified = await checkMembership(registry, binding.ownerId, storage, expected, {
+    legacyGeneration: binding.key.generation,
+  });
 
   return { registry, verified };
 }
@@ -447,8 +483,7 @@ export async function updateVaultMembership(
       .filter(({ revokedAt }) => !revokedAt)
       .map(({ id, ownerId, signing, encryption, legacyChallenge }) => {
         if (
-          !legacyChallenge ||
-          legacyChallenge.deviceId !== id ||
+          legacyChallenge?.deviceId !== id ||
           legacyChallenge.ownerId !== ownerId ||
           legacyChallenge.keys.signing !== signing ||
           legacyChallenge.keys.encryption !== encryption

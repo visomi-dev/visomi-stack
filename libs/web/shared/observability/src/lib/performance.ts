@@ -48,7 +48,7 @@ export function createBrowserPerformance(
 
       const payload: BrowserPerformanceReport = { application, screen, measurements };
 
-      await transport(browser.location.origin + '/telemetry/performance', {
+      await transport(`${browser.location.origin}/telemetry/performance`, {
         ...telemetryPost,
         headers: { 'content-type': 'application/json', 'x-browser-telemetry': config.token },
         body: JSON.stringify(payload),
@@ -122,7 +122,7 @@ export function startBrowserPerformance(
           if (capturing()) {
             send(
               browserPerformanceMetrics.flatMap((name) =>
-                typeof record.attributes[name] === 'number' ? [{ name, value: record.attributes[name] as number }] : [],
+                typeof record.attributes[name] === 'number' ? [{ name, value: record.attributes[name] }] : [],
               ),
             );
           }

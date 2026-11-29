@@ -32,8 +32,7 @@ export class VaultAccess {
     const policy = this.access.policy.domains.find((entry) => entry.domain === domain);
 
     if (
-      !policy ||
-      policy.readers !== 'client-keys-only' ||
+      policy?.readers !== 'client-keys-only' ||
       policy.location !== 'synchronized' ||
       policy.authorization.recordRules !== 'inherit'
     ) {

@@ -23,6 +23,27 @@ import { validatePersistenceComposition } from './composition';
 import { PersistenceMaintenance } from './maintenance';
 import { cloudChangeRecipients, cloudExamplePolicy, useCloudRecordRole } from './cloud-example';
 
+const actor = (request: Request) => ({ sessionId: request.sessionID, principal: requireFull(request.user) });
+
+const target = (params: { tenantId: string; scopeId: string }) => ({
+  tenantId: params.tenantId,
+  scopeId: params.scopeId,
+});
+
+const errors: ErrorRequestHandler = (error, _request, _response, next) => {
+  const type = (error as { type?: string })?.type;
+
+  if (HttpError.is(error)) {
+    next(error);
+  } else if (type === 'entity.too.large') {
+    next(new HttpError(413, 'request_invalid'));
+  } else if (type === 'entity.parse.failed') {
+    next(new HttpError(400, 'request_invalid'));
+  } else {
+    next(new HttpError(503, 'persistence_unavailable'));
+  }
+};
+
 export function createPersistenceRouter(
   auth: AuthRuntime,
   policy: ProductPolicy,
@@ -38,11 +59,6 @@ export function createPersistenceRouter(
     publishCloudChange && { recipients: cloudChangeRecipients, publish: publishCloudChange },
   );
   const maintenance = new PersistenceMaintenance(access, objects);
-  const actor = (request: Request) => ({ sessionId: request.sessionID, principal: requireFull(request.user) });
-  const target = (params: { tenantId: string; scopeId: string }) => ({
-    tenantId: params.tenantId,
-    scopeId: params.scopeId,
-  });
 
   router.use((_request, response, next) => {
     response.set('cache-control', 'no-store');
@@ -226,20 +242,6 @@ export function createPersistenceRouter(
     ]);
     registerVaultRoutes(router, access, objects, auth.realtimePublisher);
   }
-
-  const errors: ErrorRequestHandler = (error, _request, _response, next) => {
-    const type = (error as { type?: string })?.type;
-
-    if (HttpError.is(error)) {
-      next(error);
-    } else if (type === 'entity.too.large') {
-      next(new HttpError(413, 'request_invalid'));
-    } else if (type === 'entity.parse.failed') {
-      next(new HttpError(400, 'request_invalid'));
-    } else {
-      next(new HttpError(503, 'persistence_unavailable'));
-    }
-  };
 
   router.use(errors);
 

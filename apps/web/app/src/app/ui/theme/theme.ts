@@ -105,10 +105,12 @@ export class Theme {
 
       this.systemDark.set(media.matches);
 
-      if (wasDark !== this.isDark()) {
-        this.changed.set(true);
-        this.transition();
+      if (!(wasDark !== this.isDark())) {
+        return;
       }
+
+      this.changed.set(true);
+      this.transition();
     };
 
     this.systemDark.set(media.matches);

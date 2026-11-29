@@ -10,6 +10,7 @@ import {
   deviceProofSchema,
   devicePublicKeysSchema,
   type DeviceChallenge,
+  type DeviceProof,
   type DeviceDelivery,
 } from './device-contract';
 import { keyDomainId, VaultError } from './vault-contract';
@@ -83,8 +84,8 @@ export type MembershipHead = {
 
 /** SHA-256 over UTF-8 and P-256/SHA-256 over the exact canonical message. */
 export type MembershipCrypto = {
-  digest(message: string): Promise<string>;
-  verify(signing: string, signature: string, message: string): Promise<boolean>;
+  digest: (message: string) => Promise<string>;
+  verify: (signing: string, signature: string, message: string) => Promise<boolean>;
 };
 const byId = ([left]: readonly [string, unknown], [right]: readonly [string, unknown]) => {
   if (left < right) {
@@ -180,12 +181,7 @@ export async function nextMembership(
   return applyMembership(crypto, payload, prior, new Set(prior?.previouslyEnrolled));
 }
 
-async function applyMembership(
-  crypto: MembershipCrypto,
-  payload: MembershipPayload,
-  prior: MembershipHead | undefined,
-  previouslyEnrolled: Set<string>,
-): Promise<MembershipHead> {
+function requireMembershipContinuation(payload: MembershipPayload, prior: MembershipHead | undefined): void {
   const { ownerId, key, epoch, signer, previous, change } = payload;
   const genesis = change.kind === 'bootstrap' || change.kind === 'upgrade';
 
@@ -204,6 +200,28 @@ async function applyMembership(
   if (invalidContinuation || (change.kind === 'bootstrap' && key.generation !== 1)) {
     throw new VaultError('corrupt');
   }
+}
+
+function bootstrapChallenge(payload: MembershipPayload, device: DeviceProof) {
+  const { epoch, signer, ownerId } = payload;
+  const { proof, ...challenge } = device;
+
+  if (epoch !== 1 || signer !== challenge.deviceId || ownerId !== challenge.ownerId) {
+    throw new VaultError('corrupt');
+  }
+
+  return { proof, challenge };
+}
+
+async function applyMembership(
+  crypto: MembershipCrypto,
+  payload: MembershipPayload,
+  prior: MembershipHead | undefined,
+  previouslyEnrolled: Set<string>,
+): Promise<MembershipHead> {
+  const { ownerId, key, epoch, signer, change } = payload;
+
+  requireMembershipContinuation(payload, prior);
 
   const members = new Map(prior?.members);
   const add = (challenge: DeviceChallenge, memberKind: MembershipMember['memberKind']) => {
@@ -228,15 +246,46 @@ async function applyMembership(
       throw new VaultError('corrupt');
     }
   };
+
+  async function verifyHistory(challenge: DeviceChallenge, history: readonly DeviceDelivery[]): Promise<void> {
+    let last = 0;
+
+    for (const delivery of history) {
+      const { generation } = delivery.binding.key;
+
+      if (generation <= last || generation >= key.generation) {
+        throw new VaultError('corrupt');
+      }
+
+      await checkDelivery(challenge, generation, delivery);
+
+      last = generation;
+    }
+  }
+
+  async function verifyRotation(deliveries: readonly DeviceDelivery[], wasRotating: boolean): Promise<void> {
+    const recipients = new Set(deliveries.map(({ binding }) => binding.deviceId));
+
+    if (!wasRotating || recipients.size !== members.size || deliveries.length !== members.size) {
+      throw new VaultError('corrupt');
+    }
+
+    for (const delivery of deliveries) {
+      const member = members.get(delivery.binding.deviceId);
+
+      if (!member) {
+        throw new VaultError('corrupt');
+      }
+
+      await checkDelivery(member.challenge, key.generation, delivery);
+    }
+  }
+
   let rotating = prior?.rotating ?? false;
 
   switch (change.kind) {
     case 'bootstrap': {
-      const { proof, ...challenge } = change.proof;
-
-      if (epoch !== 1 || signer !== challenge.deviceId || ownerId !== challenge.ownerId) {
-        throw new VaultError('corrupt');
-      }
+      const { proof, challenge } = bootstrapChallenge(payload, change.proof);
 
       await verify(crypto, challenge.keys.signing, proof, deviceProofMessage(challenge));
 
@@ -268,46 +317,17 @@ async function applyMembership(
 
       await checkDelivery(challenge, key.generation, change.delivery);
 
-      let last = 0;
+      await verifyHistory(challenge, change.history ?? []);
 
-      for (const delivery of change.history ?? []) {
-        const { generation } = delivery.binding.key;
-
-        if (generation <= last || generation >= key.generation) {
-          throw new VaultError('corrupt');
-        }
-
-        await checkDelivery(challenge, generation, delivery);
-
-        last = generation;
-      }
       break;
     }
     case 'revoke':
-      for (const id of change.deviceIds) {
-        if (id === signer || !members.delete(id)) {
-          throw new VaultError('corrupt');
-        }
-      }
+      revokeMembers(members, signer, change.deviceIds);
 
       rotating = true;
       break;
     case 'rotate': {
-      const recipients = new Set(change.deliveries.map(({ binding }) => binding.deviceId));
-
-      if (!rotating || recipients.size !== members.size || change.deliveries.length !== members.size) {
-        throw new VaultError('corrupt');
-      }
-
-      for (const delivery of change.deliveries) {
-        const member = members.get(delivery.binding.deviceId);
-
-        if (!member) {
-          throw new VaultError('corrupt');
-        }
-
-        await checkDelivery(member.challenge, key.generation, delivery);
-      }
+      await verifyRotation(change.deliveries, rotating);
 
       rotating = false;
       break;
@@ -317,6 +337,14 @@ async function applyMembership(
   const checkpoint = await membershipCheckpoint(crypto, payload, members);
 
   return { ownerId, key, pin: { epoch, checkpoint }, members, previouslyEnrolled, rotating };
+}
+
+function revokeMembers(members: Map<string, MembershipMember>, signer: string, ids: readonly string[]): void {
+  for (const id of ids) {
+    if (id === signer || !members.delete(id)) {
+      throw new VaultError('corrupt');
+    }
+  }
 }
 
 export async function verifyMembershipRecord(crypto: MembershipCrypto, input: unknown, prior?: MembershipHead) {

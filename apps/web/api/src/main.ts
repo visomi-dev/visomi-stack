@@ -35,12 +35,13 @@ let backupObjects: BackupObjects | undefined;
 
 try {
   if (process.env.DATABASE_URL) {
+    const { GOOGLE_AUTH_CLIENT_ID: googleClientId, AUTH_TOTP_ENCRYPTION_KEY: totpKey } = process.env;
     const config = authConfig({
       origin: process.env.AUTH_ORIGIN!,
       rpId: process.env.AUTH_RP_ID!,
       secret: process.env.SESSION_SECRET!,
-      googleClientId: process.env.GOOGLE_AUTH_CLIENT_ID || undefined,
-      totpKey: process.env.AUTH_TOTP_ENCRYPTION_KEY || undefined,
+      googleClientId: googleClientId?.length ? googleClientId : undefined,
+      totpKey: totpKey?.length ? totpKey : undefined,
     });
 
     const smtp = smtpConfig(process.env);
@@ -147,20 +148,12 @@ if (startupFailed || !Number.isInteger(port) || port < 0 || port > 65535) {
       return;
     }
 
-    server.listen(port, host, async () => {
+    server.listen(port, host, () => {
       observability.event('runtime.started');
 
       if (process.env.NX_READY_SIGNAL_SOCKET) {
-        try {
-          const load = new Function('specifier', 'return import(specifier)') as (
-            specifier: string,
-          ) => Promise<{ emitReadySignal(server: unknown): boolean }>;
-          const ready = await load('@nx/js/ready-signal');
-
-          ready.emitReadySignal(server);
-        } catch {
-          // Nx readiness is optional for standalone execution.
-        }
+        // Nx readiness is optional for standalone execution.
+        signalReadiness().catch(() => undefined);
       }
     });
   };
@@ -173,4 +166,13 @@ if (startupFailed || !Number.isInteger(port) || port < 0 || port > 65535) {
   } else {
     listen();
   }
+}
+
+async function signalReadiness(): Promise<void> {
+  const load = new Function('specifier', 'return import(specifier)') as (
+    specifier: string,
+  ) => Promise<{ emitReadySignal: (server: unknown) => boolean }>;
+  const ready = await load('@nx/js/ready-signal');
+
+  ready.emitReadySignal(server);
 }

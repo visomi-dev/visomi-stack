@@ -5,11 +5,13 @@ import { expect, openAccount, signup, test } from './support/fixtures';
 import { browserConsentKey } from '@visomi-stack/web-shared-observability';
 
 async function capture(page: Page, info: TestInfo, filename: string) {
-  if (info.project.name === 'auth-chromium') {
-    await page.evaluate(() => document.fonts.ready);
-
-    await page.screenshot({ path: info.outputPath(filename), animations: 'disabled' });
+  if (!(info.project.name === 'auth-chromium')) {
+    return;
   }
+
+  await page.evaluate(() => document.fonts.ready);
+
+  await page.screenshot({ path: info.outputPath(filename), animations: 'disabled' });
 }
 
 test('keeps the continuous shell, compact navigation and nested account destinations keyboard accessible', async ({

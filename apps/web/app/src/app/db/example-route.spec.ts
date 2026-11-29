@@ -99,9 +99,9 @@ function fixture(
   };
   const requests: { path: string; body: unknown; signal?: AbortSignal }[] = [];
   const api = {
-    async vault(path: string, body?: unknown, signal?: AbortSignal) {
-      requests.push({ path, body, signal });
-      const delayed = intercept?.(path, body, signal);
+    async vault(path: string, body?: unknown, abortSignal?: AbortSignal) {
+      requests.push({ path, body, signal: abortSignal });
+      const delayed = intercept?.(path, body, abortSignal);
 
       if (delayed) {
         return delayed;
@@ -238,7 +238,7 @@ function deferred<T>() {
 }
 
 async function navigateBacked(harness: RouterTestingHarness) {
-  await harness.navigateByUrl('/db-example/vault?' + new URLSearchParams(a));
+  await harness.navigateByUrl(`/db-example/vault?${new URLSearchParams(a)}`);
 
   const page = workspace(harness);
 
@@ -639,7 +639,7 @@ it.each(['passkey-prf', 'pin-argon2id'] as const)(
       origin: document.location.origin,
     };
 
-    f.privateResource.vault.localLatestBinding.mockResolvedValue(local as never);
+    f.privateResource.vault.localLatestBinding.mockResolvedValue(local);
 
     const harness = await RouterTestingHarness.create();
     const page = await navigate(harness, a);
