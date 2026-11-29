@@ -277,7 +277,11 @@ export class BrowserSession implements Session {
     }
 
     this.destroyRef.onDestroy(() => view.removeEventListener('focus', refresh));
-    void this.load(true);
-    void this.loadProviders();
+    void this.load(true).then(() => {
+      // Signed-in settings load provider options on demand.
+      if (!this.full()) {
+        void this.loadProviders();
+      }
+    });
   });
 }

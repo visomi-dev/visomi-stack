@@ -5,6 +5,7 @@ import {
   VaultError,
   type DeviceProof,
   type KeyDomain,
+  type MembershipHead,
   type WrappingContext,
 } from '@visomi-stack/shared-db';
 import {
@@ -19,6 +20,13 @@ import type { DatabaseHttp } from '../shared/db/http';
 import type { VaultSession } from '../shared/vault/vault-session';
 
 import { readRecoveryText, writeRecoveryText } from './example-recovery-text';
+import {
+  deliverScopeHistory,
+  membershipChange,
+  verifiedGrants,
+  type ExampleRoster,
+  type VerifiedMembership,
+} from './example-membership';
 
 export async function proofRecipient(devices: WebCryptoDevices, proof: DeviceProof) {
   const fingerprint = await devices.fingerprint(proof);
@@ -63,6 +71,77 @@ export async function prepareRecovery(
   initialKey?: Uint8Array,
   pin?: Uint8Array,
 ) {
+  const { proof, recipient, delivery, signer, material, length } = await prepareIdentity(
+    api,
+    path,
+    vault,
+    binding,
+    custody,
+    signal,
+    initialKey,
+    pin,
+  );
+  const body = { proof, delivery };
+  const action = await approvalAction(crypto, binding.key, binding.deviceId, epoch, body);
+  const authorization = await custody.sign(action);
+
+  signal.throwIfAborted();
+  const file = writeRecoveryText(binding.origin, recipient, signer, material, length);
+
+  return { file, approval: { ...body, authorization } };
+}
+
+export async function prepareCheckpointRecovery(
+  api: DatabaseHttp,
+  path: string,
+  vault: VaultSession,
+  binding: WrappingContext,
+  custody: DeviceCustody,
+  head: MembershipHead,
+  signal: AbortSignal,
+  initialKey?: Uint8Array,
+  pin?: Uint8Array,
+  generations: readonly number[] = [],
+) {
+  const { proof, recipient, delivery, signer, material, length } = await prepareIdentity(
+    api,
+    path,
+    vault,
+    binding,
+    custody,
+    signal,
+    initialKey,
+    pin,
+  );
+  const history = await deliverScopeHistory(vault, binding, recipient, generations);
+  const payload = membershipChange(binding, head, {
+    kind: 'approve',
+    memberKind: 'recovery',
+    proof,
+    delivery,
+    ...(history.length ? { history } : {}),
+  });
+  const record = await custody.signMembership(payload, head);
+
+  signal.throwIfAborted();
+  const file = writeRecoveryText(binding.origin, recipient, signer, material, length, {
+    epoch: payload.epoch,
+    checkpoint: record.next,
+  });
+
+  return { file, record, expiresAt: proof.expiresAt };
+}
+
+async function prepareIdentity(
+  api: DatabaseHttp,
+  path: string,
+  vault: VaultSession,
+  binding: WrappingContext,
+  custody: DeviceCustody,
+  signal: AbortSignal,
+  initialKey?: Uint8Array,
+  pin?: Uint8Array,
+) {
   const devices = new WebCryptoDevices(crypto);
   let material = '';
   let length = 0;
@@ -86,29 +165,120 @@ export async function prepareRecovery(
   const proof = await devices.prove(identity, challenge);
   const recipient = await proofRecipient(devices, proof);
   const delivery = await (initialKey ? devices.seal(initialKey, recipient) : vault.deliver(binding, recipient, pin));
-  const body = { proof, delivery };
-  const action = await approvalAction(crypto, binding.key, binding.deviceId, epoch, body);
-  const authorization = await custody.sign(action);
   const creator = await custody.publicKeys();
   const signer = { deviceId: binding.deviceId, signing: creator.signing };
 
   signal.throwIfAborted();
-  const file = writeRecoveryText(binding.origin, recipient, signer, material, length);
 
-  return { file, approval: { ...body, authorization } };
+  return { proof, recipient, delivery, signer, material, length };
 }
 
 /** The saved file pins both the recipient challenge and the original approver independently of the cloud roster. */
-export async function readRecovery(file: File, key: KeyDomain, ownerId: string, origin: string) {
-  const { bytes, signer, recipient } = await readRecoveryText(file, key, ownerId, origin);
+export async function readRecovery(
+  file: File,
+  key: Parameters<typeof readRecoveryText>[1],
+  ownerId: string,
+  origin: string,
+) {
+  const { bytes, signer, recipient, pin } = await readRecoveryText(file, key, ownerId, origin);
 
   try {
     const identity = await restoreDeviceIdentity(crypto, bytes);
 
-    return { identity, recipient, signer };
+    return { identity, recipient, signer, pin };
   } finally {
     bytes.fill(0);
   }
+}
+
+export function requireRecoveryGeneration(
+  authority: Awaited<ReturnType<typeof readRecovery>>,
+  registry: Pick<ExampleRoster, 'key' | 'membership'>,
+): void {
+  if (
+    authority.recipient.key.generation > registry.key.generation ||
+    (!authority.pin && (registry.membership || registry.key.generation !== 1))
+  ) {
+    throw new VaultError('recovery-required');
+  }
+}
+
+export async function recoverCheckpointApproval(
+  api: DatabaseHttp,
+  path: string,
+  recovery: Awaited<ReturnType<typeof readRecovery>>,
+  proof: DeviceProof,
+  membership: VerifiedMembership,
+  enrolled: boolean,
+  signal: AbortSignal,
+  generations: readonly number[],
+) {
+  const devices = new WebCryptoDevices(crypto);
+  const { head } = membership;
+  const id = recovery.recipient.deviceId;
+  const recoveryMember = head.members.get(id);
+  const { signing, encryption } = await devices.publicKeys(recovery.identity);
+
+  if (
+    recoveryMember?.memberKind !== 'recovery' ||
+    recoveryMember.challenge.keys.signing !== signing ||
+    recoveryMember.challenge.keys.encryption !== encryption
+  ) {
+    throw new VaultError('recovery-required');
+  }
+
+  if (!enrolled) {
+    const recipient = await proofRecipient(devices, proof);
+    const grants = verifiedGrants(membership, id);
+    const history = [];
+    let delivery;
+
+    for (const generation of [...generations, head.key.generation]) {
+      const grant = grants.get(generation);
+
+      if (!grant) {
+        throw new VaultError('recovery-required');
+      }
+
+      const raw = await devices.open(recovery.identity.encryption.privateKey, grant.binding, grant);
+
+      try {
+        const sealed = await devices.seal(raw, { ...recipient, key: { ...recipient.key, generation } });
+
+        if (generation === head.key.generation) {
+          delivery = sealed;
+        } else {
+          history.push(sealed);
+        }
+      } finally {
+        raw.fill(0);
+      }
+    }
+
+    if (!delivery) {
+      throw new VaultError('recovery-required');
+    }
+
+    const payload = {
+      ownerId: head.ownerId,
+      signer: id,
+      key: head.key,
+      epoch: head.pin.epoch + 1,
+      previous: head.pin.checkpoint,
+      change: {
+        kind: 'approve' as const,
+        memberKind: 'device' as const,
+        proof,
+        delivery,
+        ...(history.length ? { history } : {}),
+      },
+    };
+    const record = await devices.signMembership(recovery.identity, payload, head);
+
+    await api.vault(path + '/devices/approve', record, signal);
+  }
+
+  return { deviceId: id, signing, membership: head.pin };
 }
 
 export async function recoverApproval(

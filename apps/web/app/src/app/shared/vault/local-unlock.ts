@@ -1,5 +1,11 @@
-import { PrfUnlock, replicaId } from '@visomi-stack/web-frontend-db';
-import { VaultError, type WrappingContext, type KeyDomain, type VaultUnlock } from '@visomi-stack/shared-db';
+import { BrowserVault, PinUnlock, PrfUnlock, WebCryptoCipher, replicaId } from '@visomi-stack/web-frontend-db';
+import {
+  VaultError,
+  type VaultState,
+  type WrappingContext,
+  type KeyDomain,
+  type VaultUnlock,
+} from '@visomi-stack/shared-db';
 
 import type { ClientDatabase } from '../db/database';
 
@@ -17,6 +23,30 @@ export function devicePrfUnlock(view: Window | null, binding: WrappingContext, r
   }
 
   return browserPrfUnlock(view, rpId).forDevice(binding, signal);
+}
+
+export function createBrowserVault(
+  view: Window,
+  rpId: string,
+  context: WrappingContext,
+  storage: Awaited<ReturnType<ClientDatabase['vault']>>,
+  pin: Uint8Array | undefined,
+  onLock: (event: MessageEvent<unknown>) => void,
+  onState: (state: VaultState) => void,
+): BrowserVault {
+  let channel: BroadcastChannel | undefined;
+
+  try {
+    channel = new BroadcastChannel(`visomi-vault-lock:${context.ownerId}`);
+    channel.addEventListener('message', onLock);
+  } catch {
+    /* Explicit lock still works if cross-tab channels are unavailable. */
+  }
+
+  const unlock =
+    context.method === 'pin-argon2id' ? new PinUnlock(async () => Uint8Array.from(pin!)) : browserPrfUnlock(view, rpId);
+
+  return new BrowserVault(context.ownerId, storage, unlock, new WebCryptoCipher(view.crypto), onState, channel);
 }
 
 /** Open the note and its signing identity under the same explicit gesture. */

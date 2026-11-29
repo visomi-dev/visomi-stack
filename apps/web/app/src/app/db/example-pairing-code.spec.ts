@@ -1,13 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  membershipRecipient,
+  verifyMembershipRecord,
   type DeviceProof,
   type PairingCodeExchange,
   type PairingCodeMessage,
   type SigningPin,
   pairingCodeExchangeSchema,
 } from '@visomi-stack/shared-db';
-import { encodeBytes } from '@visomi-stack/web-frontend-db';
+import { encodeBytes, membershipCrypto, WebCryptoDevices, type DeviceCustody } from '@visomi-stack/web-frontend-db';
 import { expect, it, vi } from 'vitest';
+
+import type { DatabaseHttp } from '../shared/db/http';
+import type { VaultSession } from '../shared/vault/vault-session';
 
 import {
   ApproverPairingCode,
@@ -15,7 +20,9 @@ import {
   generatePairingCode,
   pairingCodeIdentifiers,
 } from './example-pairing-code';
+import { membershipChange } from './example-membership';
 import { ExamplePairingExchange } from './example-pairing-exchange';
+import { prepareCheckpointRecovery } from './example-vault-recovery';
 
 const id = (last: string) => `00000000-0000-4000-8000-00000000000${last}`;
 const bytes = (length: number, fill = 0) => encodeBytes(new Uint8Array(length).fill(fill));
@@ -174,22 +181,180 @@ it.each(['retired', 'expired'] as const)('ends the approver wait when an unconfi
   }
 });
 
+it('confirms a committed A1 when its write response times out', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'performance'] });
+  const controller = new AbortController();
+  let acknowledge!: () => void;
+  const sent = new Promise<void>((resolve) => {
+    acknowledge = resolve;
+  });
+
+  try {
+    const recipient = await RecipientPairingCode.start(crypto, controller.signal);
+    const relay: PairingCodeExchange = { r1: recipient.r1, a1: null, r2: null };
+    const send = vi.fn(async (_proof: DeviceProof, _signal: AbortSignal, message?: PairingCodeMessage) => {
+      if (message?.step === 'a1') {
+        relay.a1 = message.a1;
+
+        const r2 = await recipient.finish(proof, message.a1);
+
+        relay.r2 = r2;
+        acknowledge();
+
+        throw new HttpErrorResponse({ status: 408 });
+      }
+
+      return relay;
+    });
+    const exchange = new ExamplePairingExchange(
+      pairingWindow(),
+      send,
+      () => false,
+      () => false,
+      vi.fn(),
+    );
+    const attempt = exchange.authenticateRecipient(
+      proof,
+      signer,
+      new ApproverPairingCode(recipient.code),
+      controller.signal,
+    );
+    const approved = expect(attempt).resolves.toBeUndefined();
+
+    await sent;
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    await approved;
+
+    expect(send.mock.calls.filter(([, , message]) => message?.step === 'a1')).toHaveLength(1);
+  } finally {
+    controller.abort();
+    vi.useRealTimers();
+  }
+});
+
 it('authenticates both peers once and refuses to replay either finish message', async () => {
   const recipient = await RecipientPairingCode.start(crypto, new AbortController().signal);
   const approver = new ApproverPairingCode(recipient.code);
-  const identifiers = await ids(proof, signer);
-  const a1 = await approver.start(recipient.r1, signer, identifiers);
+  const a1 = await approver.start(crypto, proof, recipient.r1, signer);
 
-  await expect(approver.start(recipient.r1, signer, identifiers)).rejects.toThrow();
+  await expect(approver.start(crypto, proof, recipient.r1, signer)).rejects.toThrow();
 
-  const receivedIdentifiers = await ids(proof, a1.signer);
-  const r2 = recipient.finish(a1, receivedIdentifiers);
+  const r2 = await recipient.finish(proof, a1);
 
   expect(pairingCodeExchangeSchema.safeParse({ r1: recipient.r1, a1, r2 }).success).toBe(true);
-  expect(() => recipient.finish(a1, identifiers)).toThrow();
+
+  await expect(recipient.finish(proof, a1)).rejects.toThrow();
+
   expect(recipient.code).toBe('');
   expect(() => approver.finish(r2)).not.toThrow();
   expect(() => approver.finish(r2)).toThrow();
+});
+
+it('authenticates the checkpoint after recovery enrollment and rotation and rejects a substituted pin', async () => {
+  const { proof: _syntheticSignature, ...enrollment } = proof;
+  const devices = new WebCryptoDevices(crypto);
+  const runtime = membershipCrypto(crypto);
+  const identity = await devices.createIdentity();
+  const keys = await devices.publicKeys(identity);
+  const bootstrapProof = await devices.prove(identity, {
+    ...enrollment,
+    deviceId: signer.deviceId,
+    keys,
+  });
+  const bootstrap = await devices.signMembership(identity, {
+    ownerId: proof.ownerId,
+    key: proof.key,
+    signer: signer.deviceId,
+    epoch: 1,
+    previous: null,
+    change: { kind: 'bootstrap', proof: bootstrapProof, memberKind: 'device' },
+  });
+  const genesis = await verifyMembershipRecord(runtime, bootstrap);
+  const api = {
+    vault: async (_path, request) => ({ ...enrollment, ...(request as object), requestId: id('9') }),
+  } satisfies Pick<DatabaseHttp, 'vault'>;
+  const custody = {
+    publicKeys: async () => keys,
+    signMembership: (payload, prior) => devices.signMembership(identity, payload, prior),
+  } satisfies Pick<DeviceCustody, 'publicKeys' | 'signMembership'>;
+  const binding = {
+    ownerId: proof.ownerId,
+    key: proof.key,
+    deviceId: signer.deviceId,
+    method: 'passkey-prf',
+    methodId: 'AQ',
+    origin: 'https://vault.example.test',
+  } as const;
+  const { file, record } = await prepareCheckpointRecovery(
+    api as DatabaseHttp,
+    '/synthetic',
+    {} as VaultSession,
+    binding,
+    custody as DeviceCustody,
+    genesis,
+    new AbortController().signal,
+    new Uint8Array(32),
+  );
+  const head = await verifyMembershipRecord(runtime, record, genesis);
+  const text = await file.text();
+
+  expect(file.type).toBe('text/plain');
+  expect(text).toContain('Format: visomi.vault-recovery.v3\n');
+  expect(text).toContain(`Generation: 1\nCheckpoint: ${head.pin.checkpoint}\nEpoch: 2\n`);
+
+  const recovery = record.payload.change;
+
+  if (recovery.kind !== 'approve') {
+    throw new Error('Expected a recovery approval');
+  }
+
+  const removed = await devices.signMembership(
+    identity,
+    membershipChange(binding, head, { kind: 'revoke', deviceIds: [recovery.proof.deviceId] }),
+    head,
+  );
+  const beforeRotation = await verifyMembershipRecord(runtime, removed, head);
+  const key = { ...proof.key, generation: 2 };
+  const recipient = await membershipRecipient(runtime, bootstrapProof, key);
+  const delivery = await devices.seal(new Uint8Array(32), recipient);
+  const rotated = await devices.signMembership(
+    identity,
+    membershipChange(binding, beforeRotation, { kind: 'rotate', deliveries: [delivery] }),
+    beforeRotation,
+  );
+  const afterRotation = await verifyMembershipRecord(runtime, rotated, beforeRotation);
+  const laterProof = { ...proof, key, requestId: id('8') };
+
+  const cases = [
+    [proof, head.pin, head.pin],
+    [proof, head.pin, { ...head.pin, epoch: genesis.pin.epoch }],
+    [proof, head.pin, { ...head.pin, checkpoint: genesis.pin.checkpoint }],
+    [laterProof, afterRotation.pin, afterRotation.pin],
+  ] as const;
+
+  for (const [request, offered, membership] of cases) {
+    const client = await RecipientPairingCode.start(crypto, new AbortController().signal);
+    const approver = new ApproverPairingCode(client.code);
+    const offeredSigner = { deviceId: signer.deviceId, signing: keys.signing, membership: offered };
+    const a1 = await approver.start(crypto, request, client.r1, offeredSigner);
+    const received = pairingCodeExchangeSchema.parse(
+      JSON.parse(JSON.stringify({ r1: client.r1, a1: { ...a1, signer: { ...a1.signer, membership } }, r2: null })),
+    );
+    const finished = client.finish(request, received.a1!);
+
+    if (membership === offered) {
+      const r2 = await finished;
+
+      expect(received.a1?.signer.membership).toEqual(offered);
+      expect(() => approver.finish(r2)).not.toThrow();
+    } else {
+      await expect(finished).rejects.toThrow();
+
+      approver.clear();
+    }
+  }
 });
 
 it.each([
@@ -205,95 +370,98 @@ it.each([
   const recipient = await RecipientPairingCode.start(crypto, new AbortController().signal);
   const code = recipient.code;
   const approver = new ApproverPairingCode(wrongCode ? (code.startsWith('0') ? '1' : '0') + code.slice(1) : code);
-  const approverIdentifiers = await ids(review, signer);
-  const a1 = await approver.start(recipient.r1, signer, approverIdentifiers);
+  const a1 = await approver.start(crypto, review, recipient.r1, signer);
   const exchanged = { ...a1, signer: receivedSigner };
-  const identifiers = await ids(proof, exchanged.signer);
 
-  expect(() => recipient.finish(exchanged, identifiers)).toThrow();
+  await expect(recipient.finish(proof, exchanged)).rejects.toThrow();
+
   expect(recipient.code).toBe('');
-  expect(() => recipient.finish(exchanged, identifiers)).toThrow();
+
+  await expect(recipient.finish(proof, exchanged)).rejects.toThrow();
+
   expect(() => approver.finish(bytes(64))).toThrow();
   expect(() => approver.finish(bytes(64))).toThrow();
 });
 
-it('resumes with the authenticated signer after a committed R2 loses its reply', async () => {
-  const view = pairingWindow();
-  const signal = new AbortController();
-  const relay: PairingCodeExchange = { r1: null, a1: null, r2: null };
-  const retired = new HttpErrorResponse({ status: 404 });
-  const send = async (_proof: DeviceProof, _signal: AbortSignal, message?: PairingCodeMessage) => {
-    if (message?.step === 'r1') {
-      relay.r1 = message.r1;
+it.each([new Error('Synthetic lost response'), new HttpErrorResponse({ status: 408 })])(
+  'resumes with the authenticated signer after a committed R2 loses its reply (%#)',
+  async (failure) => {
+    const view = pairingWindow();
+    const signal = new AbortController();
+    const relay: PairingCodeExchange = { r1: null, a1: null, r2: null };
+    const retired = new HttpErrorResponse({ status: 404 });
+    const send = async (_proof: DeviceProof, _signal: AbortSignal, message?: PairingCodeMessage) => {
+      if (message?.step === 'r1') {
+        relay.r1 = message.r1;
+      }
+
+      if (message?.step === 'r2') {
+        relay.r2 = message.r2;
+
+        throw failure;
+      }
+
+      return relay;
+    };
+    const cancel = vi.fn();
+    const recipient = new ExamplePairingExchange(
+      view,
+      send,
+      () => false,
+      () => false,
+      cancel,
+    );
+    const checkpoint = vi.fn<(signer?: SigningPin) => void>();
+
+    await recipient.startRecipient(proof, signal.signal);
+
+    const approver = new ApproverPairingCode(recipient.code().replace(/ /g, ''));
+    const answer = await approver.start(crypto, proof, relay.r1!, signer);
+
+    relay.a1 = answer;
+    const stop = recipient.watchRecipient(proof, signal.signal, checkpoint, async () => false, vi.fn());
+
+    try {
+      await vi.waitFor(() => expect(relay.r2).toBeTruthy());
+
+      expect(recipient.code()).toBe('');
+      expect(checkpoint).toHaveBeenCalledExactlyOnceWith(signer);
+      expect(() => approver.finish(relay.r2!)).not.toThrow();
+    } finally {
+      stop();
+      signal.abort();
+      expect(cancel).not.toHaveBeenCalled();
     }
 
-    if (message?.step === 'r2') {
-      relay.r2 = message.r2;
+    const resumed = new ExamplePairingExchange(
+      view,
+      async () => {
+        throw retired;
+      },
+      () => false,
+      (error) => error === retired,
+      cancel,
+    );
+    const approved = vi.fn();
+    const controller = new AbortController();
+    const approval = { epoch: 2 };
 
-      throw new Error('Synthetic lost response');
+    resumed.resume(checkpoint.mock.calls[0][0], proof);
+
+    const stopResumed = resumed.watchRecipient(proof, controller.signal, vi.fn(), async () => approval, approved);
+
+    try {
+      await vi.waitFor(() => expect(approved).toHaveBeenCalledExactlyOnceWith(true, approval));
+
+      expect(resumed.authenticatedSigner).toEqual(signer);
+    } finally {
+      stopResumed();
+      controller.abort();
+      resumed.clearRecipient();
+      expect(cancel).not.toHaveBeenCalled();
     }
-
-    return relay;
-  };
-  const cancel = vi.fn();
-  const recipient = new ExamplePairingExchange(
-    view,
-    send,
-    () => false,
-    () => false,
-    cancel,
-  );
-  const checkpoint = vi.fn<(signer?: SigningPin) => void>();
-  const identifiers = await ids(proof, signer);
-
-  await recipient.startRecipient(proof, signal.signal);
-
-  const approver = new ApproverPairingCode(recipient.code().replace(/ /g, ''));
-  const answer = await approver.start(relay.r1!, signer, identifiers);
-
-  relay.a1 = answer;
-  const stop = recipient.watchRecipient(proof, signal.signal, checkpoint, async () => false, vi.fn());
-
-  try {
-    await vi.waitFor(() => expect(relay.r2).toBeTruthy());
-
-    expect(recipient.code()).toBe('');
-    expect(checkpoint).toHaveBeenCalledExactlyOnceWith(signer);
-    expect(() => approver.finish(relay.r2!)).not.toThrow();
-  } finally {
-    stop();
-    signal.abort();
-    expect(cancel).not.toHaveBeenCalled();
-  }
-
-  const resumed = new ExamplePairingExchange(
-    view,
-    async () => {
-      throw retired;
-    },
-    () => false,
-    (error) => error === retired,
-    cancel,
-  );
-  const approved = vi.fn();
-  const controller = new AbortController();
-  const approval = { epoch: 2 };
-
-  resumed.resume(checkpoint.mock.calls[0][0], proof);
-
-  const stopResumed = resumed.watchRecipient(proof, controller.signal, vi.fn(), async () => approval, approved);
-
-  try {
-    await vi.waitFor(() => expect(approved).toHaveBeenCalledExactlyOnceWith(true, approval));
-
-    expect(resumed.authenticatedSigner).toEqual(signer);
-  } finally {
-    stopResumed();
-    controller.abort();
-    resumed.clearRecipient();
-    expect(cancel).not.toHaveBeenCalled();
-  }
-});
+  },
+);
 
 it('asks the relay to retire the request when the recipient cannot confirm the code', async () => {
   const controller = new AbortController();
@@ -320,9 +488,7 @@ it('asks the relay to retire the request when the recipient cannot confirm the c
   const code = recipient.code().replaceAll(' ', '');
   const wrong = String((Number(code[0]) + 1) % 10) + code.slice(1);
   const approver = new ApproverPairingCode(wrong);
-  const identifiers = await ids(proof, signer);
-
-  const answer = await approver.start(relay.r1!, signer, identifiers);
+  const answer = await approver.start(crypto, proof, relay.r1!, signer);
 
   relay.a1 = answer;
   const stop = recipient.watchRecipient(proof, controller.signal, checkpoint, async () => false, vi.fn());

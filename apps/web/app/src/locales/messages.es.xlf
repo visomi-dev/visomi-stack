@@ -1102,10 +1102,6 @@
         <source>Set up an empty private resource</source>
         <target>Configurar un recurso privado vacío</target>
       </trans-unit>
-      <trans-unit id="vaultLock" datatype="html">
-        <source> Lock private resources </source>
-        <target>Bloquear recursos privados</target>
-      </trans-unit>
       <trans-unit id="vaultPrivateText" datatype="html">
         <source>Private text</source>
         <target>Texto privado</target>
@@ -1218,41 +1214,9 @@
         <source>Enter a 6-digit PIN. When setting it up, enter the same PIN twice.</source>
         <target>Escribe un PIN de 6 dígitos. Al configurarlo, escribe el mismo PIN dos veces.</target>
       </trans-unit>
-      <trans-unit id="vaultPanelPinWarning" datatype="html">
-        <source>This vault uses a PIN on this device. Anyone with a copy of the encrypted data can try PINs offline. A passkey provides stronger protection.</source>
-        <target>Este vault usa un PIN en este dispositivo. Si alguien consigue una copia de los datos cifrados, puede probar los PIN sin conexión. Una clave de acceso ofrece mayor protección.</target>
-      </trans-unit>
-      <trans-unit id="vaultPanelPinUnlock" datatype="html">
-        <source>Unlock with PIN</source>
-        <target>Desbloquear con PIN</target>
-      </trans-unit>
-      <trans-unit id="vaultSeparation" datatype="html">
-        <source>You’re signed in. Unlock this resource separately on this device.</source>
-        <target>Ya iniciaste sesión. Para abrir este recurso, desbloquéalo en este dispositivo.</target>
-      </trans-unit>
-      <trans-unit id="vaultInitialize" datatype="html">
-        <source>Set up an empty vault on this device</source>
-        <target>Configurar un vault vacío en este dispositivo</target>
-      </trans-unit>
-      <trans-unit id="vaultLocalDescription" datatype="html">
-        <source>This content is stored encrypted on this device. Keep a recovery method or an encrypted backup if your product supports one.</source>
-        <target>Este contenido se guarda cifrado en el dispositivo. Conserva un método de recuperación o un respaldo cifrado si tu producto lo permite.</target>
-      </trans-unit>
-      <trans-unit id="vaultRead" datatype="html">
-        <source>Read on this device</source>
-        <target>Leer en este dispositivo</target>
-      </trans-unit>
       <trans-unit id="vaultDemoTitle" datatype="html">
         <source>Vault example</source>
         <target>Ejemplo de bóveda</target>
-      </trans-unit>
-      <trans-unit id="vaultDemoRead" datatype="html">
-        <source>Open the example note</source>
-        <target>Abrir la nota de ejemplo</target>
-      </trans-unit>
-      <trans-unit id="vaultDemoCreate" datatype="html">
-        <source>Set up the example vault</source>
-        <target>Configurar la bóveda de ejemplo</target>
       </trans-unit>
       <trans-unit id="authVerifyingCode" datatype="html">
         <source>Verifying code…</source>
@@ -1622,10 +1586,6 @@
         <source>Finish pairing</source>
         <target>Terminar de vincular</target>
       </trans-unit>
-      <trans-unit id="vaultDevicesPinDescription" datatype="html">
-        <source> Passkey unlock is unavailable. A PIN can unlock this vault on this device and is easier to guess if someone copies the encrypted storage. </source>
-        <target>No se puede desbloquear con una clave de acceso. Puedes usar un PIN en este dispositivo. Si alguien copia los datos cifrados, el PIN es más fácil de adivinar.</target>
-      </trans-unit>
       <trans-unit id="vaultDevicesRequestWithPin" datatype="html">
         <source> Request pairing with PIN </source>
         <target>Solicitar vinculación con PIN</target>
@@ -1794,10 +1754,6 @@
         <source>Vault note</source>
         <target>Nota de la bóveda</target>
       </trans-unit>
-      <trans-unit id="vaultBackedSampleNeedsPairing" datatype="html">
-        <source> To restore the note on this browser, link it to your vault. Approve the request on a device where you can already open the note. </source>
-        <target>Para abrir la nota en este navegador, vincúlalo a tu bóveda. Aprueba la solicitud desde un dispositivo donde ya puedas leerla.</target>
-      </trans-unit>
       <trans-unit id="vaultBackupStorageDisabled" datatype="html">
         <source>Vault backups are unavailable right now. Try again later.</source>
         <target>Por ahora no se pueden guardar respaldos de la bóveda. Inténtalo más tarde.</target>
@@ -1965,10 +1921,6 @@
       <trans-unit id="vaultAutoHelp" datatype="html">
         <source>Changes are saved automatically. The vault locks after five minutes of inactivity.</source>
         <target>Los cambios se guardan automáticamente. La bóveda se bloquea después de cinco minutos sin actividad.</target>
-      </trans-unit>
-      <trans-unit id="vaultSetupGuidance" datatype="html">
-        <source> Keep access to a linked device. If you lose access to every device, resetting your password won’t recover your note. </source>
-        <target>Conserva al menos un dispositivo vinculado. Si pierdes el acceso a todos, cambiar tu contraseña no te permitirá recuperar la nota.</target>
       </trans-unit>
       <trans-unit id="vaultSetupMethodTitle" datatype="html">
         <source>Choose an unlock method</source>
@@ -2229,6 +2181,94 @@
       <trans-unit id="vaultRecoveryExpired" datatype="html">
         <source>Recovery setup expired. Start again and save the new file.</source>
         <target>Caducó la configuración de recuperación. Vuelve a empezar y guarda el archivo nuevo.</target>
+      </trans-unit>
+      <trans-unit id="vaultThisMember" datatype="html">
+        <source>This device</source>
+        <target>Este dispositivo</target>
+      </trans-unit>
+      <trans-unit id="vaultOtherMember" datatype="html">
+        <source>Other device</source>
+        <target>Otro dispositivo</target>
+      </trans-unit>
+      <trans-unit id="vaultRecoveryMember" datatype="html">
+        <source>Recovery key</source>
+        <target>Clave de recuperación</target>
+      </trans-unit>
+      <trans-unit id="vaultMemberApproved" datatype="html">
+        <source>Approved <x id="INTERPOLATION" equiv-text="{{ member.approvedAt | date: 'mediumDate' }}"/></source>
+        <target>Se aprobó el <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="vaultMemberDateUnavailable" datatype="html">
+        <source>Approval date unavailable</source>
+        <target>Fecha de aprobación no disponible</target>
+      </trans-unit>
+      <trans-unit id="vaultRevokeMember" datatype="html">
+        <source>Revoke device</source>
+        <target>Revocar dispositivo</target>
+      </trans-unit>
+      <trans-unit id="vaultFinishSecuring" datatype="html">
+        <source>Finish securing this vault</source>
+        <target>Terminar de proteger esta bóveda</target>
+      </trans-unit>
+      <trans-unit id="vaultLegacyAccess" datatype="html">
+        <source>Upgrade vault access to verify devices and enable revocation.</source>
+        <target>Actualiza el acceso a la bóveda para verificar y revocar dispositivos.</target>
+      </trans-unit>
+      <trans-unit id="vaultUpgradeAccess" datatype="html">
+        <source>Upgrade vault access</source>
+        <target>Actualizar el acceso a la bóveda</target>
+      </trans-unit>
+      <trans-unit id="vaultConfirmUpgrade" datatype="html">
+        <source>Confirm current vault access</source>
+        <target>Confirma el acceso actual a la bóveda</target>
+      </trans-unit>
+      <trans-unit id="vaultUpgradeTrust" datatype="html">
+        <source>Confirm that you recognize the devices shown. Your confirmation establishes the trusted starting list. Mark any recovery keys before upgrading.</source>
+        <target>Confirma que reconoces los dispositivos de la lista. Esta confirmación establece la lista inicial de confianza. Marca las claves de recuperación antes de actualizar.</target>
+      </trans-unit>
+      <trans-unit id="vaultConfirmUpgradeThisDevice" datatype="html">
+        <source>This device</source>
+        <target>Este dispositivo</target>
+      </trans-unit>
+      <trans-unit id="vaultMarkRecovery" datatype="html">
+        <source>This is a recovery key</source>
+        <target>Esta es una clave de recuperación</target>
+      </trans-unit>
+      <trans-unit id="vaultConfirmSecuring" datatype="html">
+        <source>Secure this vault</source>
+        <target>Proteger esta bóveda</target>
+      </trans-unit>
+      <trans-unit id="vaultConfirmAffected" datatype="html">
+        <source>The devices and recovery keys listed below will lose access to new data.</source>
+        <target>Los dispositivos y las claves de recuperación de esta lista perderán el acceso a los datos nuevos.</target>
+      </trans-unit>
+      <trans-unit id="vaultConfirmRecoveryReplacement" datatype="html">
+        <source>Vault security will change. Save a new recovery file when prompted because earlier files will stop working.</source>
+        <target>La seguridad de la bóveda cambiará. Guarda un archivo de recuperación nuevo cuando se te indique, porque los anteriores dejarán de funcionar.</target>
+      </trans-unit>
+      <trans-unit id="vaultAccessRetry" datatype="html">
+        <source>Vault access could not be updated. Close this dialog and review the current list before trying again.</source>
+        <target>No se pudo actualizar el acceso a la bóveda. Cierra este cuadro y revisa la lista actual antes de intentarlo de nuevo.</target>
+      </trans-unit>
+      <trans-unit id="vaultAccessCancel" datatype="html">
+        <source>Cancel</source>
+        <target>Cancelar</target>
+      </trans-unit>
+      <trans-unit id="vaultAccessConfirm" datatype="html">
+        <source>Confirm</source>
+        <target>Confirmar</target>
+      </trans-unit>
+      <trans-unit id="vaultNewRecoveryNeeded" datatype="html">
+        <source>Save a new recovery file. Earlier files no longer work.</source>
+        <target>Guarda un archivo de recuperación nuevo. Los archivos anteriores ya no funcionan.</target>
+      </trans-unit>
+      <trans-unit id="vaultRotationComplete" datatype="html">
+        <source>Vault secured. Save a new recovery file. Earlier recovery files no longer work.</source>
+        <target>La bóveda está protegida. Guarda un archivo de recuperación nuevo. Los archivos de recuperación anteriores ya no funcionan.</target>
+      </trans-unit>
+      <trans-unit id="vaultMembershipUpgraded" datatype="html">
+        <source>Vault access upgraded. Create a new recovery file for future recovery.</source>
+        <target>Se actualizó el acceso a la bóveda. Crea un archivo de recuperación nuevo para el futuro.</target>
       </trans-unit>
     </body>
   </file>

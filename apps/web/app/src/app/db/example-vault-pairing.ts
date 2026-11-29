@@ -24,8 +24,8 @@ import { ExamplePairingEnrollment } from './example-pairing-enrollment';
 import { ExamplePairingDraft, openPairingDevice } from './example-pairing-draft';
 import { ApproverPairingCode } from './example-pairing-code';
 import { ExamplePairingExchange } from './example-pairing-exchange';
-import { readRecovery } from './example-vault-recovery';
-import { examplePrivatePath, type ExampleTarget, type rosterSchema } from './example-contracts';
+import { readRecovery, requireRecoveryGeneration } from './example-vault-recovery';
+import { exampleLocalKey, examplePrivatePath, type ExampleTarget } from './example-contracts';
 
 type PendingPairing = {
   context: WrappingContext;
@@ -120,13 +120,14 @@ export class ExampleVaultPairing {
     });
 
     await this.run(async (signal, ownerId) => {
-      const registry = await this.enrollment.roster(ownerId, signal);
-      const existing = await this.enrollment.registeredBinding(registry);
+      const local = await this.enrollment.openApprover(ownerId);
+      const registry = await (local ? undefined : this.enrollment.roster(ownerId, signal));
+      const existing = await (registry ? this.enrollment.registeredBinding(registry) : local);
 
       signal.throwIfAborted();
       this.existing.set(existing ?? null);
 
-      if (this.backed && !existing) {
+      if (registry && backed && !existing) {
         const pending = await this.drafts.resume(ownerId, registry.key, signal);
 
         signal.throwIfAborted();
@@ -140,15 +141,17 @@ export class ExampleVaultPairing {
 
       this.ready.set(true);
 
-      if (backed || !existing || !this.vault.canResume(existing)) {
+      if (backed || !registry || !existing || !this.vault.canResume(existing)) {
         return;
       }
 
       const custody = await this.vault.device(existing, this.rpId);
       const keys = await custody.publicKeys();
+      const membership = await this.enrollment.membership(registry, ownerId, signal);
       const fingerprint = await this.enrollment.signerFingerprint({
         deviceId: existing.deviceId,
         signing: keys.signing,
+        membership: membership?.head.pin,
       });
 
       signal.throwIfAborted();
@@ -201,6 +204,10 @@ export class ExampleVaultPairing {
           throw new VaultError('unavailable');
         }
 
+        const recovery = this.recoveryFile();
+        const authority = await (recovery
+          ? readRecovery(recovery, exampleLocalKey(this.target), ownerId, this.view.location.origin)
+          : undefined);
         const registry = await this.enrollment.roster(ownerId, signal);
         const existing = await this.enrollment.registeredBinding(registry);
 
@@ -208,10 +215,10 @@ export class ExampleVaultPairing {
           throw new VaultError('revision-conflict');
         }
 
-        const recovery = this.recoveryFile();
-        const authority = await (recovery
-          ? readRecovery(recovery, registry.key, ownerId, this.view.location.origin)
-          : undefined);
+        if (authority) {
+          requireRecoveryGeneration(authority, registry);
+        }
+
         const draft = this.backed ? this.drafts.readDraft(ownerId, registry.key) : undefined;
         const { context, custody } = await openPairingDevice({
           auth: this.auth,
@@ -259,11 +266,13 @@ export class ExampleVaultPairing {
         if (authority) {
           this.drafts.save(context, { proof, recovering: true });
 
-          const signer = await this.enrollment.recover(authority, proof, registry.epoch, enrolled, signal, () =>
-            this.drafts.save(context),
-          );
+          const reset = () => this.drafts.save(context);
+          const result = await this.enrollment.recover(authority, proof, registry, enrolled, signal, reset);
 
-          await this.enrollment.install(context, proof, fingerprint, signer, signal, { pin: supplied });
+          await this.enrollment.install(context, proof, fingerprint, result.signer, signal, {
+            ...result,
+            pin: supplied,
+          });
 
           this.completed(ownerId);
 
@@ -383,12 +392,8 @@ export class ExampleVaultPairing {
 
     try {
       await this.run(async (signal, ownerId) => {
-        const approval = await this.enrollment.readManualApproval(
-          pending.context,
-          ownerId,
-          signal,
-          verifiedFingerprint,
-        );
+        const { context, proof, fingerprint } = pending;
+        const approval = await this.enrollment.readManualApproval(context, ownerId, signal, verifiedFingerprint);
 
         if (!approval) {
           this.fingerprintMismatch();
@@ -400,9 +405,10 @@ export class ExampleVaultPairing {
           pending.custody?.lock();
         }
 
-        await this.enrollment.install(pending.context, pending.proof, pending.fingerprint, approval.signer, signal, {
+        await this.enrollment.install(context, proof, fingerprint, approval.signer, signal, {
           pin,
           approved: approval.delivery,
+          registry: approval.registry,
         });
 
         this.completed(ownerId);
@@ -412,7 +418,7 @@ export class ExampleVaultPairing {
     }
   }
 
-  async finishBacked(registry?: ReturnType<typeof rosterSchema.parse>): Promise<void> {
+  async finishBacked(): Promise<void> {
     const pending = this.pending();
     const signer = this.exchange.authenticatedSigner;
 
@@ -438,7 +444,6 @@ export class ExampleVaultPairing {
           await this.enrollment.install(pending.context, pending.proof, pending.fingerprint, signer, signal, {
             pin,
             verifyPin: !provisionedPin,
-            registry,
           });
 
           this.completed(ownerId);
@@ -595,14 +600,10 @@ export class ExampleVaultPairing {
           published: true,
           verifiedPairing: signer && { requestId: proof.requestId, signer, verified: true },
         }),
-      async () => {
-        const roster = await this.enrollment.roster(proof.ownerId, signal);
-
-        return roster.devices.some(({ id, revokedAt }) => id === context.deviceId && !revokedAt) ? roster : false;
-      },
-      (auto, registry) => {
+      () => this.enrollment.hasDelivery(context.deviceId, signal),
+      (auto) => {
         if (auto && (context.method !== 'pin-argon2id' || this.exchange.hasPin())) {
-          void this.finishBacked(registry);
+          void this.finishBacked();
         }
       },
     );

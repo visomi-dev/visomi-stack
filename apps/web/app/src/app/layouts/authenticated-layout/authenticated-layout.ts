@@ -31,6 +31,7 @@ import { BrowserPrivacy } from '../../observability/browser-privacy/browser-priv
 import { ConsentNotice } from '../../observability/consent-notice/consent-notice';
 import { PrivacyLink } from '../../observability/privacy-link/privacy-link';
 import { ExampleAvailability } from '../../db/example-availability';
+import { vaultReviewParams } from '../../db/example-contracts';
 import { ExampleVaultPairingNotices } from '../../db/example-vault-pairing-notices';
 
 @Component({
@@ -104,6 +105,7 @@ export class AuthenticatedLayout {
       icon: 'M4 5h16v14H4zM8 5v14m8-7h.01M12 12h.01',
     },
   ] as const;
+
   protected readonly primaryItems = computed(() => [
     this.navbarItems[0],
     ...(this.examples.enabled()
@@ -121,6 +123,7 @@ export class AuthenticatedLayout {
     this.vault.knownBindings().some((binding) => this.vault.canResume(binding)),
   );
 
+  protected readonly vaultReviewParams = vaultReviewParams;
   protected readonly signOutLabel = $localize`:@@authSignOut:Sign out`;
   protected readonly expandSidebar = $localize`:@@shellExpandSidebar:Expand sidebar`;
   protected readonly collapseSidebar = $localize`:@@shellCollapseSidebar:Collapse sidebar`;

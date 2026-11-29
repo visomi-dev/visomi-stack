@@ -9,10 +9,14 @@ import {
   type SigningPin,
 } from '@visomi-stack/shared-db';
 
-import { ApproverPairingCode, RecipientPairingCode, pairingCodeIdentifiers } from './example-pairing-code';
+import { ApproverPairingCode, RecipientPairingCode } from './example-pairing-code';
 import { watchVaultPairing } from './example-vault-pairing-watch';
 
 type RecipientEnd = 'unconfirmed' | 'expired' | 'cancelled';
+
+function requestRejected(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 408;
+}
 
 export class ExamplePairingExchange {
   private readonly attemptedReviews = new Set<string>();
@@ -243,15 +247,20 @@ export class ExamplePairingExchange {
       throw new VaultError('corrupt');
     }
 
-    const identifiers = await pairingCodeIdentifiers(this.view.crypto, proof, signer);
+    signal.throwIfAborted();
+
+    const a1 = await attempt.start(this.view.crypto, proof, exchange.r1, signer);
 
     signal.throwIfAborted();
 
-    const a1 = await attempt.start(exchange.r1, signer, identifiers);
-
-    signal.throwIfAborted();
-
-    await this.send(proof, signal, { step: 'a1', a1 });
+    try {
+      await this.send(proof, signal, { step: 'a1', a1 });
+    } catch (error) {
+      if (requestRejected(error)) {
+        throw error;
+      }
+      // Read the relay next. A lost reply can leave A1 committed.
+    }
 
     const r2 = await this.waitForRecipient(proof, signal);
 
@@ -341,7 +350,7 @@ export class ExamplePairingExchange {
         return null;
       }
 
-      if (error instanceof HttpErrorResponse && error.status > 0 && error.status < 500) {
+      if (requestRejected(error)) {
         throw new VaultError('unavailable');
       }
 
@@ -366,7 +375,6 @@ export class ExamplePairingExchange {
 
     const active = AbortSignal.any([signal, cancellation.signal]);
     const { signer } = answer;
-    const identifiers = await pairingCodeIdentifiers(this.view.crypto, proof, signer);
 
     active.throwIfAborted();
 
@@ -376,7 +384,10 @@ export class ExamplePairingExchange {
 
     this.code.set('');
     this.recipientAttempt = undefined;
-    const r2 = attempt.finish(answer, identifiers);
+
+    const r2 = await attempt.finish(proof, answer);
+
+    active.throwIfAborted();
 
     // Checkpoint the authenticated pin before sending R2. A reload still checks that R2 landed.
     checkpoint(signer);
@@ -385,7 +396,7 @@ export class ExamplePairingExchange {
     try {
       await this.send(proof, active, { step: 'r2', r2 });
     } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status > 0 && error.status < 500) {
+      if (requestRejected(error)) {
         checkpoint();
 
         throw new VaultError('corrupt');

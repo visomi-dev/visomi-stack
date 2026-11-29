@@ -28,7 +28,7 @@ import { AuthHttp } from '../auth/shared/http';
 import type { DatabaseHttp } from '../shared/db/http';
 
 import { registeredVaultMethod } from './example-vault-enrollment';
-import { examplePrivatePath, type ExampleTarget } from './example-contracts';
+import { examplePrivatePath, vaultReviewParams, type ExampleTarget } from './example-contracts';
 
 const verifiedPairingSchema = z.strictObject({
   requestId: protocolIdSchema,
@@ -87,12 +87,13 @@ export class ExamplePairingDraft {
     if (
       context.ownerId !== ownerId ||
       context.origin !== this.view.location.origin ||
-      keyDomainId(ownerId, context.key) !== keyDomainId(ownerId, key) ||
+      context.key.generation > key.generation ||
+      keyDomainId(ownerId, context.key) !== keyDomainId(ownerId, { ...key, generation: context.key.generation }) ||
       (verifiedPairing && verifiedPairing.requestId !== proof?.requestId) ||
       (proof &&
         (proof.deviceId !== context.deviceId ||
           proof.ownerId !== ownerId ||
-          keyDomainId(ownerId, proof.key) !== keyDomainId(ownerId, key)))
+          keyDomainId(ownerId, proof.key) !== keyDomainId(ownerId, context.key)))
     ) {
       return;
     }
@@ -152,7 +153,7 @@ export class ExamplePairingDraft {
 
   reviewLink(proof: DeviceProof) {
     const link = this.router.createUrlTree(['/security'], {
-      queryParams: { sample: 'vault-backup', ...this.target, requestId: proof.requestId },
+      queryParams: vaultReviewParams({ ...this.target, requestId: proof.requestId }),
     });
 
     return new URL(this.location.prepareExternalUrl(this.router.serializeUrl(link)), this.view.location.origin).href;

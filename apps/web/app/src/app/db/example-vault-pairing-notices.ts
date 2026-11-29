@@ -106,7 +106,7 @@ export class ExampleVaultPairingNotices {
     const { wake, stop } = watchVaultPairing(
       this.view,
       () => this.load(controller.signal),
-      () => !this.reviewing() && !!this.realtime?.connected(),
+      () => !!this.realtime?.connected(),
     );
 
     this.wakeNotices = wake;
@@ -119,13 +119,12 @@ export class ExampleVaultPairingNotices {
   });
 
   private readonly pairingHints = effect(() => {
-    this.realtime?.connected();
-
     // The active review handles exchange hints. Poll for other requests, including a fresh attempt.
     if (!this.reviewing()) {
+      this.realtime?.connected();
       this.realtime?.vaultPairingChanges();
-    }
 
-    untracked(() => this.wakeNotices?.());
+      untracked(() => this.wakeNotices?.());
+    }
   });
 }

@@ -1,11 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Service, computed, effect, inject, signal } from '@angular/core';
 import {
-  BrowserVault,
+  type BrowserVault,
   DeviceCustody,
   isVaultPin,
   PinUnlock,
-  WebCryptoCipher,
   WebCryptoDevices,
 } from '@visomi-stack/web-frontend-db';
 import {
@@ -26,7 +25,7 @@ import { Session } from '../../auth/session/session';
 import { ClientDatabase } from '../db/database';
 
 import { custodyId, latestBindings } from './vault-bindings';
-import { browserPrfUnlock, devicePrfUnlock } from './local-unlock';
+import { browserPrfUnlock, createBrowserVault, devicePrfUnlock } from './local-unlock';
 import { watchVaultActivity } from './vault-auto-lock';
 
 /** Browser-only key custody bound to the current cloud account, never an automatic login side effect. */
@@ -194,23 +193,55 @@ export class VaultSession {
     return binding;
   }
 
-  async deliver(context: WrappingContext, recipient: DeliveryBinding, pin?: Uint8Array) {
+  deliver(context: WrappingContext, recipient: DeliveryBinding, pin?: Uint8Array) {
+    return this.withSelected(context, (vault) =>
+      vault.deliver(
+        recipient,
+        new WebCryptoDevices(this.document.defaultView!.crypto),
+        pin ? new PinUnlock(async () => Uint8Array.from(pin)) : undefined,
+      ),
+    );
+  }
+
+  async withSelected<T>(context: WrappingContext, work: (vault: BrowserVault) => Promise<T>): Promise<T> {
     if (!this.isSelected(context) || !this.canResume(context)) {
       throw new VaultError('locked');
     }
 
     const { vault, session, epoch } = this.active();
-    const delivery = await vault.deliver(
-      recipient,
-      new WebCryptoDevices(this.document.defaultView!.crypto),
-      pin ? new PinUnlock(async () => Uint8Array.from(pin)) : undefined,
-    );
+    const result = await work(vault);
 
     if (!this.current(epoch, session)) {
       throw new VaultError('stale-operation');
     }
 
-    return delivery;
+    return result;
+  }
+
+  async advanceGeneration(before: WrappingContext, after: WrappingContext, raw: Uint8Array): Promise<void> {
+    if (!this.isSelected(before) || !this.canResume(before)) {
+      throw new VaultError('locked');
+    }
+
+    const { vault, session, epoch } = this.active();
+    const previous = keyDomainId(before.ownerId, before.key);
+    const next = keyDomainId(after.ownerId, after.key);
+
+    await vault.advanceGeneration(after, raw);
+
+    if (!this.current(epoch, session) || !this.isSelected(before)) {
+      throw new VaultError('stale-operation');
+    }
+
+    this.scopes.delete(previous);
+    this.bindings.delete(previous);
+    this.scopes.get(next)?.close(false);
+    this.scopes.set(next, vault);
+    this.bindings.set(next, after);
+    this.selected.set({ id: next, version: session.version, ownerId: session.ownerId });
+    this.catalog.update((current) => latestBindings(current, [after]));
+    this.clearDisplay();
+    this.revision.update((value) => value + 1);
   }
 
   /** Caller has verified the signed delivery with the independently trusted signer. */
@@ -475,36 +506,19 @@ export class VaultSession {
         throw new VaultError('stale-operation');
       }
 
-      let channel: BroadcastChannel | undefined;
+      const created = createBrowserVault(view, rpId, context, storage, pin, this.lockNotice, (state) => {
+        if (![...this.scopes.values()].includes(created)) {
+          return;
+        }
 
-      try {
-        channel = new BroadcastChannel(`visomi-vault-lock:${context.ownerId}`);
-        channel.addEventListener('message', this.lockNotice);
-      } catch {
-        /* Explicit lock still works if cross-tab channels are unavailable. */
-      }
-      const created = new BrowserVault(
-        context.ownerId,
-        storage,
-        context.method === 'pin-argon2id'
-          ? new PinUnlock(async () => Uint8Array.from(pin!))
-          : browserPrfUnlock(view, rpId),
-        new WebCryptoCipher(view.crypto),
-        (state) => {
-          if (this.scopes.get(id) !== created) {
-            return;
-          }
+        this.cleartext.set('');
 
-          this.cleartext.set('');
+        if (this.scopes.get(this.selected()?.id ?? '') === created) {
+          this.phase.set(state);
+        }
 
-          if (this.selected()?.id === id) {
-            this.phase.set(state);
-          }
-
-          this.revision.update((value) => value + 1);
-        },
-        channel,
-      );
+        this.revision.update((value) => value + 1);
+      });
 
       vault = created;
       this.scopes.set(id, vault);
@@ -534,11 +548,7 @@ export class VaultSession {
     return { ownerId, version: this.session.operationVersion(), signal: this.session.cancellation() };
   }
 
-  private readonly lockNotice = (event: MessageEvent<unknown>) => {
-    if (event.data === 'lock') {
-      this.lock(false);
-    }
-  };
+  private readonly lockNotice = (event: MessageEvent<unknown>) => event.data === 'lock' && this.lock(false);
 
   private active() {
     const selected = this.selected();

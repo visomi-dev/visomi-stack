@@ -1,6 +1,7 @@
 import {
   VaultError,
   scopeTuple,
+  signingPinSchema,
   type DeviceProof,
   type PairingCodeExchange,
   type SigningPin,
@@ -36,16 +37,22 @@ export async function pairingCodeIdentifiers(crypto: Crypto, proof: DeviceProof,
   const { product, domain, scope, generation } = proof.key;
   const binding = [proof.ownerId, product, domain, scopeTuple(scope), generation, proof.requestId];
   const fingerprint = await new WebCryptoDevices(crypto).fingerprint(proof);
-  const identifier = async (role: string, ...device: string[]) => {
-    const bytes = new TextEncoder().encode(JSON.stringify([format, 1, role, ...binding, ...device]));
+  const version = signer.membership ? 2 : 1;
+  const identifier = async (role: string, ...device: (string | number)[]) => {
+    const bytes = new TextEncoder().encode(JSON.stringify([format, version, role, ...binding, ...device]));
     const digest = await crypto.subtle.digest('SHA-256', bytes);
 
-    return `${format}.v1:${role}:${encodeBytes(new Uint8Array(digest))}`;
+    return `${format}.v${version}:${role}:${encodeBytes(new Uint8Array(digest))}`;
   };
   const [client, server] = await Promise.all([
     // The fingerprint binds the enrollment message. Bind the proof's signature bytes as well.
     identifier('recipient', proof.deviceId, fingerprint, proof.proof),
-    identifier('approver', signer.deviceId, signer.signing),
+    identifier(
+      'approver',
+      signer.deviceId,
+      signer.signing,
+      ...(signer.membership ? [signer.membership.epoch, signer.membership.checkpoint] : []),
+    ),
   ]);
 
   return { client, server };
@@ -54,6 +61,7 @@ export async function pairingCodeIdentifiers(crypto: Crypto, proof: DeviceProof,
 export class RecipientPairingCode {
   private constructor(
     private readonly opaque: Opaque,
+    private readonly crypto: Crypto,
     readonly r1: string,
     private state: { password: string; clientLoginState: string } | undefined,
   ) {}
@@ -70,19 +78,20 @@ export class RecipientPairingCode {
 
     const { startLoginRequest, clientLoginState } = opaque.client.startLogin({ password });
 
-    return new RecipientPairingCode(opaque, startLoginRequest, { password, clientLoginState });
+    return new RecipientPairingCode(opaque, crypto, startLoginRequest, { password, clientLoginState });
   }
 
   get code(): string {
     return this.state?.password ?? '';
   }
 
-  finish(answer: Answer, identifiers: Identifiers): string {
+  async finish(proof: DeviceProof, answer: Answer): Promise<string> {
     const state = this.state;
 
     this.clear();
 
     if (state) {
+      const identifiers = await pairingCodeIdentifiers(this.crypto, proof, answer.signer);
       const result = this.opaque.client.finishLogin({ ...state, loginResponse: answer.loginResponse, identifiers });
 
       if (result) {
@@ -103,8 +112,7 @@ export class ApproverPairingCode {
 
   constructor(private password: string) {}
 
-  async start(r1: string, signer: SigningPin, identifiers: Identifiers): Promise<Answer> {
-    const opaque = await loadOpaque();
+  async start(crypto: Crypto, proof: DeviceProof, r1: string, pin: SigningPin): Promise<Answer> {
     const password = this.password;
 
     this.password = '';
@@ -113,6 +121,10 @@ export class ApproverPairingCode {
       throw new VaultError('corrupt');
     }
 
+    // A1 carries the same signer snapshot used to derive the OPAQUE server identifier.
+    const signer = signingPinSchema.parse(pin);
+    const identifiers = await pairingCodeIdentifiers(crypto, proof, signer);
+    const opaque = await loadOpaque();
     const serverSetup = opaque.server.createSetup();
     const userIdentifier = identifiers.client;
     const { clientRegistrationState, registrationRequest } = opaque.client.startRegistration({ password });

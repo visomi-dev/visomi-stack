@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 export function vaultMessage(state: string): string {
   switch (state) {
     case 'recovery_setup_expired':
@@ -43,4 +45,16 @@ export function vaultMessage(state: string): string {
     default:
       return $localize`:@@vaultUnavailable:Private storage is unavailable on this device. The server can’t read your private data.`;
   }
+}
+
+export function vaultWorkspaceNotice(error: unknown, backedSample: boolean, pending: boolean): string {
+  if (backedSample && error instanceof HttpErrorResponse && error.status === 0 && pending) {
+    return '';
+  }
+
+  const code = error instanceof HttpErrorResponse ? error.error?.error : (error as { code?: unknown } | null)?.code;
+
+  return backedSample && code === 'scope_access_denied'
+    ? $localize`:@@vaultBackedSampleDenied:This account doesn’t have access to the backup workspace.`
+    : vaultMessage(typeof code === 'string' ? code : 'unavailable');
 }

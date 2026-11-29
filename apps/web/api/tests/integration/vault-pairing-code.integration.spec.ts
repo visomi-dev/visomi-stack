@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { base, enableBackupObjects, fixture, pairingNotice, resource } from './support/persistence';
-import { authorize, boot, deliver, identity, prove, request, vaultBase } from './support/vault';
+import { boot, deliver, identity, membershipHead, prove, request, transition, vaultBase } from './support/vault';
 
 enableBackupObjects((objects) => objects);
 
@@ -17,6 +17,7 @@ it('relays pairing code messages once and in order for an active challenge in th
 
   await boot({ ...f, target }, first);
 
+  const head = await membershipHead(f.owner, target);
   const recipient = identity();
   const proof = await request(f.owner, target, recipient);
   const { proof: signature, ...challenge } = proof;
@@ -26,7 +27,7 @@ it('relays pairing code messages once and in order for an active challenge in th
   const r1 = Buffer.alloc(96, 1).toString('base64url');
   const a1 = {
     loginResponse: Buffer.alloc(320, 2).toString('base64url'),
-    signer: { deviceId: first.id, signing: first.keys.signing },
+    signer: { deviceId: first.id, signing: first.keys.signing, membership: head.pin },
   };
   const r2 = Buffer.alloc(64, 3).toString('base64url');
   const firstMessage = { step: 'r1', r1 };
@@ -96,10 +97,14 @@ it('relays pairing code messages once and in order for an active challenge in th
 
   await expect(f.owner.call(path)).resolves.toMatchObject({ status: 200, body: { r1, a1, r2 } });
 
-  const body = { proof, delivery: deliver(proof) };
-  const authorization = authorize(first, proof.key, 1, 'approve', body);
+  const approval = await transition(first, head, {
+    kind: 'approve',
+    memberKind: 'device',
+    proof,
+    delivery: deliver(proof),
+  });
 
-  await expect(f.owner.call(`${devices}/approve`, 'POST', { ...body, authorization })).resolves.toMatchObject({
+  await expect(f.owner.call(`${devices}/approve`, 'POST', approval)).resolves.toMatchObject({
     status: 200,
   });
 
@@ -154,13 +159,14 @@ it('retires an abandoned pairing only for its owner and vault, and notifies the 
 
   await boot({ ...f, target }, approver);
 
+  const head = await membershipHead(f.owner, target);
   const proof = await request(f.owner, target, identity());
   const pairing = `${devices}/pairing/${proof.requestId}`;
   const code = pairing + '/code';
   const r1 = Buffer.alloc(96, 1).toString('base64url');
   const a1 = {
     loginResponse: Buffer.alloc(320, 2).toString('base64url'),
-    signer: { deviceId: approver.id, signing: approver.keys.signing },
+    signer: { deviceId: approver.id, signing: approver.keys.signing, membership: head.pin },
   };
 
   await expect(f.owner.call(`${devices}/pairing`, 'POST', proof)).resolves.toMatchObject({ status: 200 });
@@ -204,10 +210,14 @@ it('retires an abandoned pairing only for its owner and vault, and notifies the 
     f.owner.call(code, 'POST', { step: 'r2', r2: Buffer.alloc(64, 3).toString('base64url') }),
   ).resolves.toMatchObject({ status: 404, body: { error: 'device_challenge_invalid' } });
 
-  const body = { proof, delivery: deliver(proof) };
-  const authorization = authorize(approver, proof.key, 1, 'approve', body);
+  const approval = await transition(approver, head, {
+    kind: 'approve',
+    memberKind: 'device',
+    proof,
+    delivery: deliver(proof),
+  });
 
-  await expect(f.owner.call(`${devices}/approve`, 'POST', { ...body, authorization })).resolves.toMatchObject({
+  await expect(f.owner.call(`${devices}/approve`, 'POST', approval)).resolves.toMatchObject({
     status: 400,
     body: { error: 'device_challenge_invalid' },
   });

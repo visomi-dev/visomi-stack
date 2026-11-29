@@ -1,11 +1,13 @@
 import {
   deliveryBindingSchema,
   encodedBytes,
+  membershipPinSchema,
   scopeTuple,
   signingPinSchema,
   VaultError,
   type DeliveryBinding,
   type KeyDomain,
+  type MembershipPin,
   type SigningPin,
 } from '@visomi-stack/shared-db';
 import { decodeBytes } from '@visomi-stack/web-frontend-db';
@@ -14,11 +16,11 @@ const maxFileSize = 20_000;
 const maxMaterialLength = 8192;
 const recoveryHeading = '## Recovery data';
 
-function vaultHeader(origin: string, ownerId: string, key: KeyDomain): string[] {
+function vaultHeader(origin: string, ownerId: string, key: KeyDomain, version: 2 | 3): string[] {
   const [kind, tenant, group, resource] = scopeTuple(key.scope);
 
   return [
-    'Format: visomi.vault-recovery.v2',
+    `Format: visomi.vault-recovery.v${version}`,
     `Origin: ${origin}`,
     `Owner: ${ownerId}`,
     `Product: ${key.product}`,
@@ -37,9 +39,14 @@ export function writeRecoveryText(
   signer: SigningPin,
   material: string,
   length: number,
+  pin?: MembershipPin,
 ): Blob {
   deliveryBindingSchema.parse(recipient);
   signingPinSchema.parse(signer);
+
+  if (pin) {
+    membershipPinSchema.parse(pin);
+  }
 
   if (
     !Number.isSafeInteger(length) ||
@@ -60,7 +67,8 @@ export function writeRecoveryText(
     'Para recuperar el acceso, inicia sesión, abre esta bóveda y elige «Vincular un dispositivo» y «Recuperar con una clave guardada».',
     '',
     recoveryHeading,
-    ...vaultHeader(origin, recipient.ownerId, recipient.key),
+    ...vaultHeader(origin, recipient.ownerId, recipient.key, pin ? 3 : 2),
+    ...(pin ? [`Checkpoint: ${pin.checkpoint}`, `Epoch: ${pin.epoch}`] : []),
     `Recipient device: ${recipient.deviceId}`,
     `Request: ${recipient.requestId}`,
     `Challenge: ${recipient.challenge}`,
@@ -81,7 +89,12 @@ export function writeRecoveryText(
   return file;
 }
 
-export async function readRecoveryText(file: File, key: KeyDomain, ownerId: string, origin: string) {
+export async function readRecoveryText(
+  file: File,
+  key: Omit<KeyDomain, 'generation'> & { generation?: number },
+  ownerId: string,
+  origin: string,
+) {
   if (
     file.size > maxFileSize ||
     !file.name.toLowerCase().endsWith('.txt') ||
@@ -101,8 +114,20 @@ export async function readRecoveryText(file: File, key: KeyDomain, ownerId: stri
     }
 
     const lines = fileLines.slice(heading + 1);
+    const version = lines[0] === 'Format: visomi.vault-recovery.v3' ? 3 : 2;
+    const generationLine = lines[9];
+    const generation = Number(generationLine?.slice('Generation: '.length));
 
-    for (const expected of vaultHeader(origin, ownerId, key)) {
+    if (
+      !Number.isSafeInteger(generation) ||
+      generation < 1 ||
+      generation > (key.generation ?? 2_147_483_647) ||
+      (version === 2 && (generation !== 1 || (key.generation ?? 1) !== 1))
+    ) {
+      throw new VaultError('recovery-required');
+    }
+
+    for (const expected of vaultHeader(origin, ownerId, { ...key, generation }, version)) {
       if (lines.shift() !== expected) {
         throw new VaultError('recovery-required');
       }
@@ -118,8 +143,16 @@ export async function readRecoveryText(file: File, key: KeyDomain, ownerId: stri
 
       return line.slice(start.length);
     };
+    const checkpoint = version === 3 ? field('Checkpoint') : undefined;
+    const epoch = version === 3 ? field('Epoch') : undefined;
+
+    if (epoch && !/^[1-9][0-9]*$/.test(epoch)) {
+      throw new VaultError('recovery-required');
+    }
+
+    const pin = version === 3 ? membershipPinSchema.parse({ checkpoint, epoch: Number(epoch) }) : undefined;
     const recipient = deliveryBindingSchema.parse({
-      key,
+      key: { ...key, generation },
       ownerId,
       deviceId: field('Recipient device'),
       requestId: field('Request'),
@@ -136,7 +169,7 @@ export async function readRecoveryText(file: File, key: KeyDomain, ownerId: stri
       throw new VaultError('recovery-required');
     }
 
-    return { recipient, signer, bytes: decodeBytes(material, length) };
+    return { recipient, signer, pin, bytes: decodeBytes(material, length) };
   } catch {
     // Schema and decoder diagnostics can contain file contents.
     throw new VaultError('recovery-required');

@@ -1,6 +1,7 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { VaultError, type DeviceProof, type SigningPin } from '@visomi-stack/shared-db';
 import { WebCryptoDevices, encodeBytes } from '@visomi-stack/web-frontend-db';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ import { UnlockCapabilities } from '../shared/vault/unlock-capabilities';
 import { VaultSession } from '../shared/vault/vault-session';
 
 import { ExamplePairingEnrollment } from './example-pairing-enrollment';
+import { vaultReviewParams } from './example-contracts';
 import { ExamplePairingDraft } from './example-pairing-draft';
 import { ExamplePairingExchange } from './example-pairing-exchange';
 import { ExampleVaultPairing } from './example-vault-pairing';
@@ -41,11 +43,25 @@ const proof = {
 
 afterEach(() => vi.restoreAllMocks());
 
+it('matches the inbox review URL when the requesting device opened a different note', () => {
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: DatabaseHttp, useValue: {} }] });
+  const router = TestBed.inject(Router);
+  const location = TestBed.inject(Location);
+  const drafts = new ExamplePairingDraft(target, window, router, location, TestBed.inject(DatabaseHttp));
+  const inboxEntry = { ...target, objectId: id(9), requestId: proof.requestId };
+  const inbox = router.createUrlTree(['/security'], { queryParams: vaultReviewParams(inboxEntry) });
+  const recipient = new URL(drafts.reviewLink(proof));
+
+  expect(recipient.pathname + recipient.search).toBe(location.prepareExternalUrl(router.serializeUrl(inbox)));
+  expect(recipient.searchParams.get('objectId')).toBe(target.scopeId);
+  expect(recipient.searchParams.get('requestId')).toBe(proof.requestId);
+});
+
 async function setup(recipient = false) {
   const cancellation = new AbortController();
   const api = { vault: vi.fn().mockResolvedValue(proof) };
 
-  vi.spyOn(ExamplePairingEnrollment.prototype, 'roster').mockResolvedValue({
+  const roster = vi.spyOn(ExamplePairingEnrollment.prototype, 'roster').mockResolvedValue({
     key: proof.key,
     epoch: 1,
     phase: 'ready',
@@ -90,7 +106,12 @@ async function setup(recipient = false) {
       },
       {
         provide: VaultSession,
-        useValue: { cancellation: () => cancellation.signal, canResume: () => true, lockContext: vi.fn() },
+        useValue: {
+          cancellation: () => cancellation.signal,
+          canResume: () => true,
+          localLatestBinding: async () => (recipient ? undefined : context),
+          lockContext: vi.fn(),
+        },
       },
     ],
   });
@@ -99,8 +120,32 @@ async function setup(recipient = false) {
 
   await pairing.initialize(target, 'localhost', true);
 
-  return { pairing, api };
+  return { pairing, api, roster };
 }
+
+it('opens the local approver view without downloading a roster before approval', async () => {
+  const { pairing, roster } = await setup();
+
+  expect(pairing.approverReady()).toBe(true);
+  expect(roster).not.toHaveBeenCalled();
+});
+
+it('rejects a malformed recovery file before consulting the roster or provisioning custody', async () => {
+  const { pairing, api, roster } = await setup(true);
+
+  roster.mockClear();
+  api.vault.mockClear();
+  pairing.recoveryFile.set(new File(['synthetic invalid recovery'], 'recovery.txt', { type: 'text/plain' }));
+  pairing.restartRequest();
+  pairing.pin.set('104608');
+  pairing.confirmPin.set('104608');
+
+  await pairing.request(true);
+
+  expect(pairing.message()).toContain('This device doesn’t have a usable key');
+  expect(roster).not.toHaveBeenCalled();
+  expect(api.vault).not.toHaveBeenCalled();
+});
 
 it('deletes the server request after reload discards the recipient code', async () => {
   const { pairing, api } = await setup(true);

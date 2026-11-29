@@ -68,14 +68,10 @@ export class ExampleVaultDevices {
   readonly target = input.required<ExampleTarget>();
 
   protected readonly hasPendingReview = computed(() => {
-    const { tenantId, scopeId, objectId } = this.target();
+    const { tenantId, scopeId } = this.target();
 
     return (
-      this.notices
-        ?.pending()
-        .some(
-          (request) => request.tenantId === tenantId && request.scopeId === scopeId && request.objectId === objectId,
-        ) ?? false
+      this.notices?.pending().some((request) => request.tenantId === tenantId && request.scopeId === scopeId) ?? false
     );
   });
 

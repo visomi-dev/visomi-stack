@@ -99,6 +99,21 @@ describe('user-held recovery text', () => {
     expect(opened).toEqual(dataKey);
   });
 
+  it('restores the generation and checkpoint from a v3 recovery file after rotation', async () => {
+    const checkpoint = encodeBytes(crypto.getRandomValues(new Uint8Array(32)));
+    const text = fixture.text
+      .replace('Format: visomi.vault-recovery.v2', 'Format: visomi.vault-recovery.v3')
+      .replace('Generation: 1\n', `Generation: 2\nCheckpoint: ${checkpoint}\nEpoch: 5\n`);
+    const file = new File([text], 'synthetic-v3.txt', { type: 'text/plain' });
+    const { ownerId, origin, key } = binding;
+    const restored = await readRecovery(file, { ...key, generation: 2 }, ownerId, origin);
+
+    expect(restored.pin).toEqual({ checkpoint, epoch: 5 });
+    expect(restored.recipient.key).toEqual({ ...key, generation: 2 });
+
+    await expect(readRecovery(file, key, ownerId, origin)).rejects.toMatchObject({ code: 'recovery-required' });
+  });
+
   it('accepts changed help text, a note above the recovery data, and trailing empty lines', async () => {
     const { text, approval } = fixture;
     const heading = '## Recovery data';

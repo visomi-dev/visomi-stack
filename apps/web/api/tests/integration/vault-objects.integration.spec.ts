@@ -31,7 +31,7 @@ import {
   s3Endpoint,
   vaultNotice,
 } from './support/persistence';
-import { authorize, boot, digest, identity, prove, push, request, vaultBase } from './support/vault';
+import { authorize, boot, bootstrapBody, digest, identity, prove, push, request, vaultBase } from './support/vault';
 
 let fault: 'put' | 'readback' | 'delete' | undefined;
 
@@ -105,9 +105,14 @@ it.each(['new', 'legacy'] as const)('lists only committed vaults and resumes %s 
     body: { error: 'key_scope_uninitialized' },
   });
 
-  const proofs = await Promise.all([request(f.owner, target, identity()), request(f.owner, target, identity())]);
   const bootstraps = await Promise.all(
-    proofs.map((proof) => f.owner.call(`${vaultBase(target)}/devices/bootstrap`, 'POST', proof)),
+    [identity(), identity()].map(async (device) => {
+      const proof = await request(f.owner, target, device);
+
+      const bootstrap2 = await bootstrapBody(device, proof);
+
+      return f.owner.call(`${vaultBase(target)}/devices/bootstrap`, 'POST', bootstrap2);
+    }),
   );
 
   expect(bootstraps.map(({ status }) => status).sort()).toEqual([200, 409]);
@@ -125,9 +130,8 @@ it('lists only proved, live pairing requests for the owner and exact Vault Examp
   const workspace = await f.owner.call('/example/vault/workspaces/setup', 'POST', {});
   const target = exampleWorkspaceTargetSchema.parse(workspace.body);
   const devices = `${vaultBase(target)}/devices`;
-  const first = await request(f.owner, target, identity());
 
-  await expect(f.owner.call(`${devices}/bootstrap`, 'POST', first)).resolves.toMatchObject({ status: 200 });
+  await boot({ ...f, target }, identity());
 
   const recipient = identity();
   const proof = await request(f.owner, target, recipient);
@@ -164,9 +168,12 @@ it('lists only proved, live pairing requests for the owner and exact Vault Examp
 
   const second = await f.owner.call(`${base(f.tenant)}/children`, 'POST', { kind: 'resource', objectBackup: true });
   const otherTarget = exampleWorkspaceTargetSchema.parse(second.body);
-  const other = await request(f.owner, otherTarget, identity());
+  const otherDevice = identity();
+  const other = await request(f.owner, otherTarget, otherDevice);
 
-  await expect(f.owner.call(`${vaultBase(otherTarget)}/devices/bootstrap`, 'POST', other)).resolves.toMatchObject({
+  const bootstrap3 = await bootstrapBody(otherDevice, other);
+
+  await expect(f.owner.call(`${vaultBase(otherTarget)}/devices/bootstrap`, 'POST', bootstrap3)).resolves.toMatchObject({
     status: 200,
   });
 

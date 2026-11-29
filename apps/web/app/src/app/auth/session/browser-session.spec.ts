@@ -99,6 +99,21 @@ it('connects after sign-in, replaces a rotated connection and refreshes on revoc
   expect(closeSecond).toHaveBeenCalledOnce();
 });
 
+it('does not fetch sign-in options when bootstrapping a full session', async () => {
+  const http = TestBed.inject(HttpTestingController);
+  const session = TestBed.inject(Session);
+  const fixture = TestBed.createComponent(CodeEntry);
+
+  fixture.detectChanges();
+
+  await vi.waitFor(() => http.expectOne('/api/auth/session').flush(full));
+
+  await fixture.whenStable();
+
+  expect(session.full()).toBe(true);
+  http.expectNone('/api/auth/providers');
+});
+
 it('starts browser revalidation once and releases its focus listener with the injector', async () => {
   const add = vi.spyOn(window, 'addEventListener');
   const remove = vi.spyOn(window, 'removeEventListener');
