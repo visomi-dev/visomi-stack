@@ -283,10 +283,16 @@ it('stores ciphertext privately and publishes only verified references for the c
 
   const { keyDevices, keyScopes } = vaultSchema;
   const scopeRegistry = eq(keyScopes.scopeId, scoped.target.scopeId);
+  const value = push(device, proof);
 
   await resource.db.update(keyScopes).set({ phase: 'rotating' }).where(scopeRegistry);
 
   await expect(watch(session, signWatch())).rejects.toMatchObject({ status: 409, code: 'rotation_required' });
+
+  await expect(f.owner.call(`${path}/push`, 'POST', value)).resolves.toMatchObject({
+    status: 409,
+    body: { error: 'rotation_required' },
+  });
 
   await resource.db.update(keyScopes).set({ phase: 'ready' }).where(scopeRegistry);
 
@@ -339,7 +345,6 @@ it('stores ciphertext privately and publishes only verified references for the c
       body: { events: [] },
     });
 
-    const value = push(device, proof);
     const published = await f.owner.call(`${path}/push`, 'POST', value);
 
     expect(published.status).toBe(200);

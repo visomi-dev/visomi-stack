@@ -14,12 +14,19 @@ import { watchVaultPairing } from './example-vault-pairing-watch';
 
 type RecipientEnd = 'unconfirmed' | 'expired' | 'cancelled';
 
+export class PairingCodeReadUnavailable extends Error {
+  constructor() {
+    super($localize`:@@vaultPairingReadRetry:Couldn’t load the pairing exchange. Enter the code again to retry.`);
+  }
+}
+
 function requestRejected(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 408;
 }
 
 export class ExamplePairingExchange {
   private readonly attemptedReviews = new Set<string>();
+  private readonly buildingReviews = new Set<string>();
 
   private recipientRequest?: DeviceProof;
   private recipientAttempt?: RecipientPairingCode;
@@ -239,17 +246,33 @@ export class ExamplePairingExchange {
       throw new VaultError('corrupt');
     }
 
-    this.attemptedReviews.add(requestId);
-
     const exchange = await this.readPairingCode(proof, signal);
 
-    if (!exchange?.r1 || exchange.a1 || exchange.r2) {
+    if (exchange === undefined) {
+      throw new PairingCodeReadUnavailable();
+    }
+
+    if (
+      !exchange?.r1 ||
+      exchange.a1 ||
+      exchange.r2 ||
+      this.attempted(requestId) ||
+      this.buildingReviews.has(requestId)
+    ) {
       throw new VaultError('corrupt');
     }
 
     signal.throwIfAborted();
+    this.buildingReviews.add(requestId);
 
-    const a1 = await attempt.start(this.view.crypto, proof, exchange.r1, signer);
+    const a1 = await attempt
+      .start(this.view.crypto, proof, exchange.r1, signer)
+      .then((message) => {
+        this.attemptedReviews.add(requestId);
+
+        return message;
+      })
+      .finally(() => this.buildingReviews.delete(requestId));
 
     signal.throwIfAborted();
 

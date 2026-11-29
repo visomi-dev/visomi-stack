@@ -117,7 +117,7 @@ export class ExampleWorkspace {
   readonly canUnlockPin = computed(
     () => this.available() || (this.retainedPin() && !this.navigation.active() && this.sameSession()),
   );
-  readonly vaultReady = computed(() => (!this.backedSample || this.enrolled()) && this.vault.ready());
+  readonly vaultReady = computed(() => (!this.backedSample || this.enrolled()) && this.privateResource.ready());
   readonly canInitialize = computed(
     () =>
       this.methodLoaded() &&
@@ -187,13 +187,16 @@ export class ExampleWorkspace {
   }
 
   async changeMembership(decision: AccessDecision, success: string): Promise<boolean> {
+    let committed = false;
+
     await this.run(async () => {
       await this.privateResource.changeAccess(this.requiredTarget(), decision);
 
-      this.noticeState.set(success);
+      committed = true;
+      this.noticeState.set(this.privateResource.ready() ? success : vaultMessage('unlock-to-update'));
     });
 
-    return this.notice() === success;
+    return committed;
   }
 
   async saveCloud(): Promise<void> {
@@ -377,11 +380,9 @@ export class ExampleWorkspace {
   }
 
   private sameSession(): boolean {
-    return (
-      this.session.full() &&
-      this.session.operationVersion() === this.version &&
-      this.session.user()?.id === this.ownerId
-    );
+    const { session, version, ownerId } = this;
+
+    return session.full() && session.operationVersion() === version && session.user()?.id === ownerId;
   }
 
   private current(signal: AbortSignal): void {

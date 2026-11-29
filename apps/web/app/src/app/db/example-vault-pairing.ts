@@ -23,7 +23,7 @@ import { vaultMessage } from '../shared/vault/vault-messages';
 import { ExamplePairingEnrollment } from './example-pairing-enrollment';
 import { ExamplePairingDraft, openPairingDevice } from './example-pairing-draft';
 import { ApproverPairingCode } from './example-pairing-code';
-import { ExamplePairingExchange } from './example-pairing-exchange';
+import { ExamplePairingExchange, PairingCodeReadUnavailable } from './example-pairing-exchange';
 import { readRecovery, requireRecoveryGeneration } from './example-vault-recovery';
 import { exampleLocalKey, examplePrivatePath, type ExampleTarget } from './example-contracts';
 
@@ -350,8 +350,10 @@ export class ExampleVaultPairing {
 
       try {
         await this.approveProof(proof, ownerId, active, attempt);
-      } catch {
-        if (!reviewSignal.aborted) {
+      } catch (error) {
+        if (!active.aborted && error instanceof PairingCodeReadUnavailable) {
+          this.message.set(error.message);
+        } else if (!reviewSignal.aborted) {
           this.reviewProof.set(null);
           this.reviewFailure.set('ended');
         }

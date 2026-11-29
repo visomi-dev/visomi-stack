@@ -229,7 +229,7 @@ describe('opaque persistence and key lifecycle over authenticated HTTP and Postg
     expect(revoked.status).toBe(200);
     const offline = await f.owner.call(`${vaultBase(f.target)}/sync/push`, 'POST', push(second, key, undefined, 3));
 
-    expect(offline.status).toBe(409);
+    expect(offline.status).toBe(403);
     const locked = await membershipHead(f.owner, f.target);
     const failedRecord = await transition(first, locked, { kind: 'rotate', deliveries: [deliver(proof, 2)] });
 

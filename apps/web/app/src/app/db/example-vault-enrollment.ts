@@ -298,16 +298,22 @@ export async function openWithBindingRefresh(
   try {
     await open();
   } catch (error) {
-    current();
+    try {
+      current();
 
-    if (error instanceof VaultError && error.code === 'unsupported-prf') {
-      unsupportedPrf();
+      if (error instanceof VaultError && error.code === 'unsupported-prf') {
+        unsupportedPrf();
+      }
+
+      await refresh();
+    } catch {
+      // Keep the open failure even if the view or binding refresh failed.
     }
 
     throw error;
-  } finally {
-    current();
-
-    await refresh();
   }
+
+  current();
+
+  await refresh();
 }

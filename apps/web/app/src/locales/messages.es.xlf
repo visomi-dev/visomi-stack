@@ -1466,6 +1466,10 @@
         <source>Enter the 8-digit code shown on the new device.</source>
         <target>Ingresa el código de 8 dígitos que aparece en el dispositivo nuevo.</target>
       </trans-unit>
+      <trans-unit id="vaultPairingReadRetry" datatype="html">
+        <source>Couldn’t load the pairing exchange. Enter the code again to retry.</source>
+        <target>No se pudo cargar el intercambio de vinculación. Vuelve a ingresar el código para reintentar.</target>
+      </trans-unit>
       <trans-unit id="vaultPairingReviewEnded" datatype="html">
         <source>The code wasn’t confirmed or the request was cancelled. Start again on the new device.</source>
         <target>No se confirmó el código o se canceló la solicitud. Vuelve a empezar en el dispositivo nuevo.</target>
@@ -1977,6 +1981,10 @@
       <trans-unit id="vaultUnlockPasskeySession" datatype="html">
         <source>Use your passkey to view your data.</source>
         <target>Usa tu llave de acceso para ver tus datos.</target>
+      </trans-unit>
+      <trans-unit id="vaultUnlockToUpdate" datatype="html">
+        <source>Unlock with your passkey to update this device.</source>
+        <target>Desbloquea con tu llave de acceso para actualizar este dispositivo.</target>
       </trans-unit>
       <trans-unit id="vaultUnlockPinSession" datatype="html">
         <source>Use your PIN to view your data.</source>

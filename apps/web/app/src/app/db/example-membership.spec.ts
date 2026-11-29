@@ -25,7 +25,7 @@ import {
 import { ExamplePairingEnrollment } from './example-pairing-enrollment';
 import { ExampleRecoverySetup } from './example-recovery-setup';
 
-async function fixture(enrolled: boolean) {
+async function fixture(enrolled: boolean, method: WrappingContext['method'] = 'passkey-prf') {
   const runtime = membershipCrypto(crypto);
   const devices = new WebCryptoDevices(crypto);
   const identity = await devices.createIdentity();
@@ -37,7 +37,7 @@ async function fixture(enrolled: boolean) {
     ownerId: crypto.randomUUID(),
     deviceId: crypto.randomUUID(),
     origin: 'https://vault.example.test',
-    method: 'passkey-prf',
+    method,
     methodId: 'AQ',
   };
   const challenge = (deviceId: string): DeviceChallenge => ({
@@ -90,10 +90,10 @@ async function fixture(enrolled: boolean) {
       revokedAt: null,
     })),
   };
-  let pin = first.pin;
+  let pin: MembershipPin | undefined = first.pin;
   const storage = {
     membershipPin: async () => pin,
-    advanceMembership: vi.fn(async (_id: string, previous: MembershipPin, next: MembershipPin) => {
+    advanceMembership: vi.fn(async (_id: string, previous: MembershipPin | undefined, next: MembershipPin) => {
       expect(previous).toEqual(pin);
       pin = next;
     }),
@@ -173,7 +173,7 @@ it('reads and verifies the approver roster once for the PAKE pin and the signed 
 });
 
 it.each([200, 429])('uses one roster for revoke and rotate when rotation returns %i', async (status) => {
-  const { api, vault, path, context, peer, head, refresh } = await fixture(true);
+  const { api, vault, path, context, peer, head, refresh } = await fixture(true, 'pin-argon2id');
   const send = api.vault.getMockImplementation()!;
 
   if (status === 429) {
@@ -253,4 +253,106 @@ it('updates recovery enrollment and the next pull from one verified roster', asy
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('signs an upgrade of the confirmed frozen legacy roster using the local generation-two binding', async () => {
+  const { api, vault, context, path, head, peer } = await fixture(false);
+  const binding = { ...context.binding, key: { ...context.binding.key, generation: 2 } };
+  const local = { ...context, binding };
+  const primary = head.members.get(binding.deviceId)!.challenge;
+  const { proof: _proof, ...peerChallenge } = peer;
+  const frozen = {
+    key: binding.key,
+    epoch: 7,
+    phase: 'rotating' as const,
+    devices: [primary, peerChallenge].map((challenge) => ({
+      id: challenge.deviceId,
+      ownerId: challenge.ownerId,
+      ...challenge.keys,
+      legacyChallenge: challenge,
+      revokedAt: null,
+      removalRequested: challenge.deviceId === peer.deviceId,
+    })),
+  };
+
+  vi.spyOn(context.storage, 'membershipPin').mockResolvedValue(undefined);
+  vi.mocked(context.storage.advanceMembership).mockResolvedValue(undefined);
+  api.vault.mockResolvedValueOnce(frozen).mockResolvedValueOnce({ generation: 2, epoch: 8, phase: 'rotating' });
+
+  const refresh = (committed?: CheckedMembership) =>
+    readVaultMembership(
+      api as unknown as DatabaseHttp,
+      vault as unknown as VaultSession,
+      path,
+      local,
+      binding.key,
+      committed,
+    );
+
+  await expect(
+    updateVaultMembership(
+      api as unknown as DatabaseHttp,
+      path,
+      local,
+      { kind: 'upgrade', roster: frozen, recoveryIds: [] },
+      refresh,
+    ),
+  ).resolves.toMatchObject({ key: binding.key, epoch: 8, phase: 'rotating' });
+
+  const signed = membershipRecordSchema.parse(api.vault.mock.calls[1][1]);
+
+  expect(signed.payload).toMatchObject({
+    key: binding.key,
+    previous: null,
+    change: {
+      kind: 'upgrade',
+      requiresRotation: true,
+      members: frozen.devices.map(({ legacyChallenge }) => ({ challenge: legacyChallenge, memberKind: 'device' })),
+    },
+  });
+
+  expect(vault.advanceGeneration).not.toHaveBeenCalled();
+});
+
+it('defers a signed passkey rotation during refresh and applies it on explicit unlock', async () => {
+  const { api, vault, path, context, peer, head, refresh } = await fixture(true);
+  let rotated: CheckedMembership | undefined;
+  const refreshInBackground = (committed?: CheckedMembership) => {
+    if (committed?.registry.key.generation === 2) {
+      rotated = committed;
+    }
+
+    return refresh(committed);
+  };
+
+  await expect(
+    updateVaultMembership(
+      api as unknown as DatabaseHttp,
+      path,
+      context,
+      { kind: 'secure', ids: [peer.deviceId], checkpoint: head.pin.checkpoint },
+      refreshInBackground,
+    ),
+  ).rejects.toMatchObject({ code: 'unlock-to-update' });
+
+  expect(vault.advanceGeneration).not.toHaveBeenCalled();
+  expect(rotated?.registry.key.generation).toBe(2);
+
+  const result = await readVaultMembership(
+    api as unknown as DatabaseHttp,
+    vault as unknown as VaultSession,
+    path,
+    context,
+    context.binding.key,
+    rotated,
+    true,
+  );
+
+  expect(result.binding?.key.generation).toBe(2);
+  expect(vault.advanceGeneration).toHaveBeenCalledExactlyOnceWith(
+    context.binding,
+    result.binding,
+    expect.any(Uint8Array),
+    true,
+  );
 });

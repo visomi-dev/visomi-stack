@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   keyDomainId,
+  VaultError,
   membershipRecipient,
   type DataContext,
   type DeviceChallenge,
@@ -163,3 +164,65 @@ it.each(['rotating', 'surviving', 'recovered'] as const)(
     }
   },
 );
+
+it('defers passkey wrapping to an explicit unlock and preserves in-flight work on cancellation', async () => {
+  const binding: WrappingContext = {
+    ownerId: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    origin: 'https://synthetic.example.test',
+    method: 'passkey-prf',
+    methodId: 'AQ',
+    key: {
+      product: 'synthetic-example',
+      domain: 'private-resources',
+      scope: { kind: 'tenant', tenantId: crypto.randomUUID() },
+      generation: 1,
+    },
+  };
+  const next = { ...binding, key: { ...binding.key, generation: 2 } };
+  const oldKey = crypto.getRandomValues(new Uint8Array(32));
+  const newKey = crypto.getRandomValues(new Uint8Array(32));
+  const { storage, wrappers } = localStorage();
+  const secret = vi.fn(async (context: WrappingContext) => new Uint8Array(32).fill(context.key.generation));
+  const vault = new BrowserVault(binding.ownerId, storage, { secret, cancel: vi.fn() }, new WebCryptoCipher(crypto));
+
+  try {
+    await vault.install(binding, oldKey);
+
+    await expect(vault.advanceGeneration(next, newKey)).rejects.toMatchObject({ code: 'unlock-to-update' });
+
+    expect(secret).toHaveBeenCalledExactlyOnceWith(binding);
+    expect(wrappers.size).toBe(1);
+    expect(vault.state).toBe('ready');
+
+    let finishReservation!: () => void;
+    const reserved = new Promise<void>((resolve) => (finishReservation = resolve));
+
+    vi.spyOn(storage, 'reserveEncryption').mockReturnValueOnce(reserved);
+    const pending = vault.encrypt(note(binding), encoder.encode('in-flight generation one'));
+    const verified = expect(pending).resolves.toHaveProperty('context.key.generation', 1);
+
+    secret.mockRejectedValueOnce(new VaultError('cancelled'));
+
+    await expect(vault.advanceGeneration(next, newKey, true)).rejects.toMatchObject({ code: 'cancelled' });
+
+    expect(wrappers.size).toBe(1);
+    expect(vault.state).toBe('ready');
+    finishReservation();
+
+    await verified;
+
+    await vault.advanceGeneration(next, newKey, true);
+
+    expect(wrappers.get(keyDomainId(binding.ownerId, next.key))?.context).toEqual(next);
+
+    await expect(vault.encrypt(note(next), encoder.encode('generation two'))).resolves.toHaveProperty(
+      'context.key.generation',
+      2,
+    );
+  } finally {
+    oldKey.fill(0);
+    newKey.fill(0);
+    vault.close(false);
+  }
+});

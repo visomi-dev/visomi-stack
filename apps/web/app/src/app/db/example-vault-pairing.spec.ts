@@ -16,7 +16,7 @@ import { VaultSession } from '../shared/vault/vault-session';
 import { ExamplePairingEnrollment } from './example-pairing-enrollment';
 import { vaultReviewParams } from './example-contracts';
 import { ExamplePairingDraft } from './example-pairing-draft';
-import { ExamplePairingExchange } from './example-pairing-exchange';
+import { ExamplePairingExchange, PairingCodeReadUnavailable } from './example-pairing-exchange';
 import { ExampleVaultPairing } from './example-vault-pairing';
 
 const id = (last: number) => `00000000-0000-4000-8000-00000000000${last}`;
@@ -218,4 +218,35 @@ it('clears the approver form after the exchange ends and blocks another submissi
   await pairing.approveReview('12345678');
 
   expect(verify).toHaveBeenCalledOnce();
+});
+
+it('keeps the current review available after a transient exchange read failure', async () => {
+  const { pairing } = await setup();
+
+  vi.spyOn(ExamplePairingEnrollment.prototype, 'approve').mockImplementation(
+    async (_proof, _owner, _signal, _existing, verify) => {
+      if (typeof verify === 'function') {
+        await verify(signer);
+      }
+
+      return 'approved';
+    },
+  );
+  const verify = vi
+    .spyOn(ExamplePairingExchange.prototype, 'authenticateRecipient')
+    .mockRejectedValueOnce(new PairingCodeReadUnavailable())
+    .mockResolvedValueOnce(undefined);
+
+  await pairing.loadReview(proof.requestId, new AbortController().signal);
+
+  await pairing.approveReview('12345678');
+
+  expect(pairing.reviewProof()).toEqual(proof);
+  expect(pairing.reviewFailure()).toBeNull();
+  expect(pairing.message()).toContain('Enter the code again');
+
+  await pairing.approveReview('12345678');
+
+  expect(verify).toHaveBeenCalledTimes(2);
+  expect(pairing.reviewProof()).toBeNull();
 });

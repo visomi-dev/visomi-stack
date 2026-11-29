@@ -83,10 +83,10 @@ function fixture(
     },
     pending: signal(false),
     synchronized: signal(false),
+    ready: computed(() => state() === 'ready'),
     conflict: signal(false),
     verifiedCursor: signal<number | null>(null),
     membership: signal<VaultAccessView | null>(access ?? null),
-    watchProof: async () => 'synthetic-proof',
     close: vi.fn(),
     resume: vi.fn(async () => undefined),
     unlock: vi.fn(async (_target: ExampleTarget, _rpId: string, _initialize: boolean, _pin?: Uint8Array) => {

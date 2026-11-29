@@ -94,6 +94,7 @@ it.each([
           provide: ExamplePrivateResource,
           useValue: {
             recovery: { pin: signal('') },
+            ready,
             vault: { ready, release: () => ready.set(false), localLatestBinding: async () => binding },
             pending: () => false,
             membership: () => null,

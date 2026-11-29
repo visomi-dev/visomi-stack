@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -181,7 +181,12 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
     withSelected: vi.fn(async () => undefined),
     isOpen: vi.fn(() => true),
     connect: vi.fn(async () => undefined),
-    device: vi.fn(async () => ({ publicKeys: async () => keys, sign: vi.fn(), ready: true, lock: vi.fn() })),
+    device: vi.fn(async () => ({
+      publicKeys: async () => keys,
+      sign: vi.fn(),
+      ready: true,
+      lock: vi.fn(),
+    })),
     ready: signal(true),
     readEnvelope: vi.fn(async () => undefined),
     clearDisplay: vi.fn(),
@@ -190,7 +195,7 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
     release: vi.fn(),
   };
   const api = {
-    vault: vi.fn(async (path: string) =>
+    vault: vi.fn(async (path: string, _body?: { head: { cursor: number } }) =>
       path.endsWith('/devices')
         ? {
             key: binding.key,
@@ -308,7 +313,9 @@ it('restores the retained PIN vault locally and verifies membership on the first
   expect(f.resource.synchronized()).toBe(true);
 });
 
-it('shares one roster across pull pages and stops on a rate limit without committing partial state', async () => {
+it('retries a throttled restore page and commits the complete pull without restarting', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+
   const f = await fixture(1, 1, true);
   const request = f.api.vault.getMockImplementation()!;
   const secondEnvelope = dataEnvelopeSchema.parse({
@@ -320,46 +327,50 @@ it('shares one roster across pull pages and stops on a rate limit without commit
     new TextEncoder().encode(syncCheckpointMessage(2, f.checkpoint, secondEnvelope)),
   );
   const head = { cursor: 2, checkpoint: encodeBytes(new Uint8Array(digest)) };
-  let pages = 0;
+  const cursors: number[] = [];
+  let throttled!: () => void;
+  const rateLimited = new Promise<void>((resolve) => (throttled = resolve));
 
-  f.api.vault.mockImplementation(async (path) => {
+  f.api.vault.mockImplementation(async (path, body?: { head: { cursor: number } }) => {
     const reply = await request(path);
 
     if (!reply.events) {
       return reply;
     }
 
-    pages++;
+    const cursor = body!.head.cursor;
 
-    if (pages === 2) {
-      throw new HttpErrorResponse({ status: 429 });
+    cursors.push(cursor);
+
+    if (cursors.length === 2) {
+      throttled();
+
+      throw new HttpErrorResponse({ status: 429, headers: new HttpHeaders({ 'Retry-After': '2' }) });
     }
 
     return {
       ...reply,
       head,
-      more: pages % 2 === 1,
-      events:
-        pages % 2 === 1 ? reply.events : [{ ...head, previousCheckpoint: f.checkpoint, envelope: secondEnvelope }],
+      more: cursor === 0,
+      events: cursor === 0 ? reply.events : [{ ...head, previousCheckpoint: f.checkpoint, envelope: secondEnvelope }],
     };
   });
 
-  await expect(f.resource.unlock(f.target, 'synthetic.example.test', false)).rejects.toMatchObject({ status: 429 });
+  const restore = f.resource.unlock(f.target, 'synthetic.example.test', false);
 
-  expect(pages).toBe(2);
+  await rateLimited;
+
+  await vi.advanceTimersByTimeAsync(1_999);
+
+  expect(cursors).toEqual([0, 1]);
   expect(f.commit).not.toHaveBeenCalled();
+
+  await vi.advanceTimersByTimeAsync(1);
+
+  await restore;
+
+  expect(cursors).toEqual([0, 1, 1]);
   expect(f.api.vault.mock.calls.filter(([path]) => path.endsWith('/devices'))).toHaveLength(1);
-
-  await f.resource.watchProof(f.target);
-
-  await f.resource.watchProof(f.target);
-
-  expect(f.api.vault.mock.calls.filter(([path]) => path.endsWith('/devices'))).toHaveLength(1);
-
-  await f.resource.synchronize(f.target);
-
-  expect(pages).toBe(4);
-  expect(f.api.vault.mock.calls.filter(([path]) => path.endsWith('/devices'))).toHaveLength(2);
   expect(f.commit).toHaveBeenCalledOnce();
   expect(f.commit).toHaveBeenCalledWith(expect.any(String), f.initial, expect.objectContaining(head), [
     expect.objectContaining({ envelope: f.envelope }),

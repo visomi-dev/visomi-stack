@@ -28,6 +28,8 @@ export function vaultMessage(state: string): string {
       return $localize`:@@vaultQuota:You’ve reached a storage or encryption limit.`;
     case 'recovery-required':
       return $localize`:@@vaultRecovery:This device doesn’t have a usable key. Use the product’s recovery or device approval process. Resetting a password won’t recover private data.`;
+    case 'unlock-to-update':
+      return $localize`:@@vaultUnlockToUpdate:Unlock with your passkey to update this device.`;
     case 'unsupported-prf':
       return $localize`:@@vaultNoPrf:This credential or browser can’t unlock private resources. Use a compatible device. The server can’t unlock this resource.`;
     case 'passkey-not-registered':

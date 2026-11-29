@@ -1883,6 +1883,13 @@
           <context context-type="linenumber">7,11</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="vaultPairingReadRetry" datatype="html">
+        <source>Couldn’t load the pairing exchange. Enter the code again to retry.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example-pairing-exchange.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="vaultPairingReviewEnded" datatype="html">
         <source> The code wasn’t confirmed or the request was cancelled. Start again on the new device. </source>
         <context-group purpose="location">
@@ -4560,6 +4567,13 @@
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/vault/unlock/vault-unlock.html</context>
           <context context-type="linenumber">23,24</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultUnlockToUpdate" datatype="html">
+        <source>Unlock with your passkey to update this device.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-messages.ts</context>
+          <context context-type="linenumber">32</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultUnlockPinSession" datatype="html">

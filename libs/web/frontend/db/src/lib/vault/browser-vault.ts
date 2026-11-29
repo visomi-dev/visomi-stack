@@ -100,8 +100,8 @@ export class BrowserVault implements VaultPort {
     return hasStoredHistory(this.storage, this.retainedBinding(key), () => this.current(epoch));
   }
 
-  /** Advance this unlocked binding after the recipient delivery has been verified. */
-  async advanceGeneration(context: WrappingContext, supplied: Uint8Array): Promise<void> {
+  /** Advance a verified delivery. Pass allowPasskey only during an explicit unlock. */
+  async advanceGeneration(context: WrappingContext, supplied: Uint8Array, allowPasskey = false): Promise<void> {
     const binding = this.context(context);
     const current = this.binding;
 
@@ -110,9 +110,24 @@ export class BrowserVault implements VaultPort {
     }
 
     requireNextGeneration(current, binding);
-    this.epoch++;
 
-    await this.persistGeneration(binding, this.unlocker, supplied);
+    if (binding.method === 'passkey-prf' && !allowPasskey) {
+      throw new VaultError('unlock-to-update');
+    }
+
+    const epoch = this.epoch;
+    const { key, wrapped } = await storeGenerationKey(
+      this.storage,
+      this.unlocker,
+      this.crypto,
+      binding,
+      () => this.current(epoch),
+      supplied,
+    );
+
+    this.current(epoch);
+    this.epoch++;
+    this.selectKey(binding, key, wrapped);
   }
 
   unlock(context: WrappingContext, unlock = this.unlocker): Promise<void> {

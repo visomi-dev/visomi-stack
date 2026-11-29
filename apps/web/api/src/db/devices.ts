@@ -570,6 +570,7 @@ export class KeyDevices {
           eq(keyDevices.id, action.deviceId),
           eq(keyDevices.ownerId, context.actor.principal.id),
           isNull(keyDevices.revokedAt),
+          eq(keyDevices.removalRequested, false),
         ),
       );
 

@@ -140,7 +140,7 @@ new writes use the current generation. Historical re-encryption is a client doma
 operation, never server decryption. Generation/epoch counters are bounded, fail
 closed on exhaustion, and require a separately reviewed migration before reset.
 
-## Signed membership checkpoints v2 (VIS-126 proposal)
+## Signed membership checkpoints v2 (VIS-126)
 
 ### Checkpoint and records
 
@@ -237,18 +237,18 @@ Revoking or rotating requires a fresh fetch and verification of the head within
 the same operation before signing. Any intervening local pin change requires
 verification against the advanced pin.
 
-### Existing generation-1 scopes
+### Existing unsigned scopes
 
-A scope with no v2 log remains legacy at generation 1. It keeps the existing
-pairing and TXT v2 recovery paths, and the example explains that device revocation
-requires an upgrade. Bootstrap proofs were never stored, so old rosters are not
-backfilled as verified history. An unlocked member may sign a distinct upgrade
-genesis containing the complete current roster after the user confirms the
-displayed identities and kinds. The new checkpoint trusts that confirmation as
-the starting membership. The server checks that the confirmed roster is still
-current when it commits the upgrade. The signed genesis preserves an already
-frozen scope’s rotation requirement. Other clients need an independently
-authenticated v2 pin before they can rely on that genesis.
+A scope with no v2 log is legacy. At generation 1 it keeps the existing pairing
+and TXT v2 recovery paths. An unlocked device with the current generation key
+can sign an upgrade genesis at that generation, including scopes the API
+previously rotated. The user confirms the complete current roster and member
+kinds as the starting trust anchor. The signed roster preserves the original
+enrollment challenges, which may come from earlier generations. The server
+checks the generation, roster and rotation requirement against its current
+registry when it commits the upgrade. A frozen scope stays frozen until an
+authorized device signs the required removals and rotation. Other clients need
+an independently authenticated v2 pin before they can rely on that genesis.
 
 ### Security review
 

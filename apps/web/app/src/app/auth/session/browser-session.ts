@@ -166,6 +166,10 @@ export class BrowserSession implements Session {
     this.value.set({ authenticated, user, access, method, nextStep });
     this.state.set('ready');
 
+    if (this.rendered() && previous.access !== 'anonymous' && access === 'anonymous') {
+      void this.loadProviders();
+    }
+
     if (broadcast) {
       this.channel?.postMessage('session-changed');
     }
@@ -178,6 +182,10 @@ export class BrowserSession implements Session {
     this.value.set(anonymousSession);
     this.state.set('ready');
     this.channel?.postMessage('session-changed');
+
+    if (this.rendered()) {
+      void this.loadProviders();
+    }
   }
 
   invalidateToken(): void {

@@ -218,7 +218,7 @@ export class VaultSession {
     return result;
   }
 
-  async advanceGeneration(before: WrappingContext, after: WrappingContext, raw: Uint8Array): Promise<void> {
+  async advanceGeneration(before: WrappingContext, after: WrappingContext, raw: Uint8Array, explicit = false) {
     if (!this.isSelected(before) || !this.canResume(before)) {
       throw new VaultError('locked');
     }
@@ -227,7 +227,7 @@ export class VaultSession {
     const previous = keyDomainId(before.ownerId, before.key);
     const next = keyDomainId(after.ownerId, after.key);
 
-    await vault.advanceGeneration(after, raw);
+    await vault.advanceGeneration(after, raw, explicit);
 
     if (!this.current(epoch, session) || !this.isSelected(before)) {
       throw new VaultError('stale-operation');

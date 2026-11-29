@@ -21,7 +21,7 @@ import {
   pairingCodeIdentifiers,
 } from './example-pairing-code';
 import { membershipChange } from './example-membership';
-import { ExamplePairingExchange } from './example-pairing-exchange';
+import { ExamplePairingExchange, PairingCodeReadUnavailable } from './example-pairing-exchange';
 import { prepareCheckpointRecovery } from './example-vault-recovery';
 
 const id = (last: string) => `00000000-0000-4000-8000-00000000000${last}`;
@@ -181,7 +181,7 @@ it.each(['retired', 'expired'] as const)('ends the approver wait when an unconfi
   }
 });
 
-it('confirms a committed A1 when its write response times out', async () => {
+it.each([0, 503])('retries a transient read (%i) and confirms a committed A1 after a write timeout', async (status) => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'performance'] });
   const controller = new AbortController();
   let acknowledge!: () => void;
@@ -192,20 +192,22 @@ it('confirms a committed A1 when its write response times out', async () => {
   try {
     const recipient = await RecipientPairingCode.start(crypto, controller.signal);
     const relay: PairingCodeExchange = { r1: recipient.r1, a1: null, r2: null };
-    const send = vi.fn(async (_proof: DeviceProof, _signal: AbortSignal, message?: PairingCodeMessage) => {
-      if (message?.step === 'a1') {
-        relay.a1 = message.a1;
+    const send = vi
+      .fn(async (_proof: DeviceProof, _signal: AbortSignal, message?: PairingCodeMessage) => {
+        if (message?.step === 'a1') {
+          relay.a1 = message.a1;
 
-        const r2 = await recipient.finish(proof, message.a1);
+          const r2 = await recipient.finish(proof, message.a1);
 
-        relay.r2 = r2;
-        acknowledge();
+          relay.r2 = r2;
+          acknowledge();
 
-        throw new HttpErrorResponse({ status: 408 });
-      }
+          throw new HttpErrorResponse({ status: 408 });
+        }
 
-      return relay;
-    });
+        return relay;
+      })
+      .mockRejectedValueOnce(new HttpErrorResponse({ status }));
     const exchange = new ExamplePairingExchange(
       pairingWindow(),
       send,
@@ -213,12 +215,13 @@ it('confirms a committed A1 when its write response times out', async () => {
       () => false,
       vi.fn(),
     );
-    const attempt = exchange.authenticateRecipient(
-      proof,
-      signer,
-      new ApproverPairingCode(recipient.code),
-      controller.signal,
-    );
+    const code = new ApproverPairingCode(recipient.code);
+    const authenticate = () => exchange.authenticateRecipient(proof, signer, code, controller.signal);
+
+    await expect(authenticate()).rejects.toBeInstanceOf(PairingCodeReadUnavailable);
+
+    expect(exchange.attempted(proof.requestId)).toBe(false);
+    const attempt = authenticate();
     const approved = expect(attempt).resolves.toBeUndefined();
 
     await sent;
@@ -228,6 +231,7 @@ it('confirms a committed A1 when its write response times out', async () => {
     await approved;
 
     expect(send.mock.calls.filter(([, , message]) => message?.step === 'a1')).toHaveLength(1);
+    expect(exchange.attempted(proof.requestId)).toBe(true);
   } finally {
     controller.abort();
     vi.useRealTimers();

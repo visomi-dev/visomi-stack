@@ -193,7 +193,7 @@ async function applyMembership(
         !prior.members.has(signer) ||
         epoch !== prior.pin.epoch + 1 ||
         key.generation !== prior.key.generation + Number(change.kind === 'rotate'))) ||
-    (genesis && key.generation !== 1)
+    (change.kind === 'bootstrap' && key.generation !== 1)
   ) {
     throw new VaultError('corrupt');
   }
@@ -204,7 +204,9 @@ async function applyMembership(
       previouslyEnrolled.has(challenge.deviceId) ||
       members.size >= 64 ||
       !sameScope(ownerId, key, challenge.key) ||
-      challenge.key.generation !== key.generation
+      (change.kind === 'upgrade'
+        ? challenge.key.generation > key.generation
+        : challenge.key.generation !== key.generation)
     ) {
       throw new VaultError('corrupt');
     }
