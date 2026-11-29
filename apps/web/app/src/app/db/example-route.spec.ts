@@ -418,9 +418,8 @@ it('ignores an aborted late cloud read even when the transport returns it after 
 it('does not refresh A or clear the busy state of B after an already dispatched A write completes', async () => {
   const lateA = deferred<unknown>();
   const lateB = deferred<unknown>();
-  const f = fixture((path, body) =>
-    body !== undefined ? (path === records(a) ? lateA.promise : lateB.promise) : undefined,
-  );
+  const pendingWrite = (path: string) => (path === records(a) ? lateA.promise : lateB.promise);
+  const f = fixture((path, body) => (body === undefined ? undefined : pendingWrite(path)));
   const harness = await RouterTestingHarness.create();
   const page = await navigate(harness, a);
 

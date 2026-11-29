@@ -74,19 +74,26 @@ export function performanceMeasurements(record: {
   attributes?: Record<string, unknown>;
 }): BrowserPerformanceMeasurement[] {
   const attributes = record.attributes ?? {};
-  const values: [unknown, unknown][] =
-    record.eventName === 'browser.web_vital'
-      ? [[attributes['browser.web_vital.name'], attributes['browser.web_vital.value']]]
-      : record.eventName === 'browser.route_transition'
-        ? [[attributes['metric'], attributes['duration']]]
-        : record.eventName === 'browser.navigation_timing'
-          ? [
-              ['dom_interactive', attributes['browser.navigation_timing.dom_interactive']],
-              ['dom_content_loaded', attributes['browser.navigation_timing.dom_content_loaded_event_end']],
-              ['load', attributes['browser.navigation_timing.load_event_end']],
-              ['ttfb', attributes['browser.resource_timing.response_start']],
-            ]
-          : [];
+  let values: [unknown, unknown][];
+
+  switch (record.eventName) {
+    case 'browser.web_vital':
+      values = [[attributes['browser.web_vital.name'], attributes['browser.web_vital.value']]];
+      break;
+    case 'browser.route_transition':
+      values = [[attributes['metric'], attributes['duration']]];
+      break;
+    case 'browser.navigation_timing':
+      values = [
+        ['dom_interactive', attributes['browser.navigation_timing.dom_interactive']],
+        ['dom_content_loaded', attributes['browser.navigation_timing.dom_content_loaded_event_end']],
+        ['load', attributes['browser.navigation_timing.load_event_end']],
+        ['ttfb', attributes['browser.resource_timing.response_start']],
+      ];
+      break;
+    default:
+      return [];
+  }
 
   return values.flatMap(([name, value]) => {
     const approved = browserPerformanceMetrics.find((metric) => metric === name);

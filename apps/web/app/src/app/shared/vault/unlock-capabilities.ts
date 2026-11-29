@@ -27,9 +27,11 @@ export class UnlockCapabilities {
     try {
       const capabilities = await credential.getClientCapabilities?.();
 
-      this.support.set(
-        capabilities ? (capabilities['extension:prf'] === true ? 'available' : 'unavailable') : 'unknown',
-      );
+      if (capabilities) {
+        this.support.set(capabilities['extension:prf'] === true ? 'available' : 'unavailable');
+      } else {
+        this.support.set('unknown');
+      }
     } catch {
       // A failed capability probe is not proof that a credential cannot perform PRF.
       this.support.set('unknown');

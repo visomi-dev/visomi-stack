@@ -59,6 +59,27 @@ describe('opaque persistence and key lifecycle over authenticated HTTP and Postg
     expect(empty.body).toMatchObject({ events: [], more: false, head: { cursor: 0, checkpoint: null } });
   });
 
+  it('rejects a signed approval as the primary bootstrap record', async () => {
+    const f = await fixture();
+    const signer = identity();
+
+    await boot(f, signer);
+
+    const head = await membershipHead(f.owner, f.target);
+    const proof = await request(f.owner, f.target, identity());
+    const primary = await transition(signer, head, {
+      kind: 'approve',
+      memberKind: 'device',
+      proof,
+      delivery: deliver(proof),
+    });
+
+    await expect(f.owner.call(`${vaultBase(f.target)}/devices/bootstrap`, 'POST', { primary })).resolves.toMatchObject({
+      status: 400,
+      body: { error: 'device_proof_invalid' },
+    });
+  });
+
   it('burns failed and expired challenges and rejects context substitution', async () => {
     const f = await fixture();
     const device = identity();

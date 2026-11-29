@@ -113,10 +113,15 @@ async function stop(exitCode: number): Promise<void> {
   } catch {
     databaseClosed = false;
   }
-  observability.event(
-    !databaseClosed || exitCode ? 'runtime.failed' : 'runtime.stopped',
-    !databaseClosed ? 'shutdown_failed' : exitCode ? 'startup_failed' : 'none',
-  );
+
+  if (!databaseClosed) {
+    observability.event('runtime.failed', 'shutdown_failed');
+  } else if (exitCode) {
+    observability.event('runtime.failed', 'startup_failed');
+  } else {
+    observability.event('runtime.stopped', 'none');
+  }
+
   const flushed = await observability.shutdown(1000);
 
   clearTimeout(deadline);

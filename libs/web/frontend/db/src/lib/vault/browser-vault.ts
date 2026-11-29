@@ -595,22 +595,8 @@ export class BrowserVault implements VaultPort {
       return new VaultError('stale-operation');
     }
 
-    const code =
-      error instanceof VaultError ? error.code : error instanceof CryptoContractError ? error.code : 'unavailable';
-    const state: VaultState =
-      code === 'quota' || code === 'quota-exceeded'
-        ? 'quota'
-        : code === 'recovery-required'
-          ? 'recovery-required'
-          : code === 'unsupported-prf'
-            ? 'unsupported-prf'
-            : code === 'cancelled'
-              ? 'cancelled'
-              : code === 'origin-mismatch'
-                ? 'origin-mismatch'
-                : ['integrity-failure', 'context-mismatch', 'key-invalid', 'malformed', 'corrupt'].includes(code)
-                  ? 'corrupt'
-                  : 'unavailable';
+    const code = error instanceof VaultError || error instanceof CryptoContractError ? error.code : 'unavailable';
+    const state = vaultFailureState(code);
 
     this.setState(state);
 
@@ -630,5 +616,22 @@ export class BrowserVault implements VaultPort {
   private setState(state: VaultState): void {
     this.phase = state;
     this.changed(state);
+  }
+}
+
+function vaultFailureState(code: VaultError['code'] | CryptoContractError['code']): VaultState {
+  switch (code) {
+    case 'quota':
+    case 'quota-exceeded':
+      return 'quota';
+    case 'recovery-required':
+    case 'unsupported-prf':
+    case 'cancelled':
+    case 'origin-mismatch':
+      return code;
+    default:
+      return ['integrity-failure', 'context-mismatch', 'key-invalid', 'malformed', 'corrupt'].includes(code)
+        ? 'corrupt'
+        : 'unavailable';
   }
 }

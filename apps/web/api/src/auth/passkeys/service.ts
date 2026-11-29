@@ -169,11 +169,15 @@ export class Passkeys {
 
     const [candidate] = await this.database.select().from(credentials).where(eq(credentials.credentialId, response.id));
 
-    if (
-      !candidate ||
-      (candidate.pendingGrantId &&
-        (enrollment?.grantId !== candidate.pendingGrantId || enrollment.methodId !== candidate.id))
-    ) {
+    if (!candidate) {
+      throw new HttpError(400, 'passkey_invalid');
+    }
+
+    const pendingGrant = candidate.pendingGrantId;
+    const enrollmentMismatch =
+      pendingGrant && (enrollment?.grantId !== pendingGrant || enrollment.methodId !== candidate.id);
+
+    if (enrollmentMismatch) {
       throw new HttpError(400, 'passkey_invalid');
     }
 

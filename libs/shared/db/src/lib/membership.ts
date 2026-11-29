@@ -86,8 +86,13 @@ export type MembershipCrypto = {
   digest(message: string): Promise<string>;
   verify(signing: string, signature: string, message: string): Promise<boolean>;
 };
-const byId = ([left]: readonly [string, unknown], [right]: readonly [string, unknown]) =>
-  left < right ? -1 : left > right ? 1 : 0;
+const byId = ([left]: readonly [string, unknown], [right]: readonly [string, unknown]) => {
+  if (left < right) {
+    return -1;
+  }
+
+  return left > right ? 1 : 0;
+};
 
 export function membershipMessage(payload: MembershipPayload): string {
   const { ownerId, key, epoch, signer, previous, change } = membershipPayloadSchema.parse(payload);
@@ -184,17 +189,19 @@ async function applyMembership(
   const { ownerId, key, epoch, signer, previous, change } = payload;
   const genesis = change.kind === 'bootstrap' || change.kind === 'upgrade';
 
-  if (
-    genesis !== !prior ||
-    previous !== (prior?.pin.checkpoint ?? null) ||
-    (prior &&
-      (ownerId !== prior.ownerId ||
-        !sameScope(ownerId, prior.key, key) ||
-        !prior.members.has(signer) ||
-        epoch !== prior.pin.epoch + 1 ||
-        key.generation !== prior.key.generation + Number(change.kind === 'rotate'))) ||
-    (change.kind === 'bootstrap' && key.generation !== 1)
-  ) {
+  if (genesis !== !prior || previous !== (prior?.pin.checkpoint ?? null)) {
+    throw new VaultError('corrupt');
+  }
+
+  const invalidContinuation =
+    prior &&
+    (ownerId !== prior.ownerId ||
+      !sameScope(ownerId, prior.key, key) ||
+      !prior.members.has(signer) ||
+      epoch !== prior.pin.epoch + 1 ||
+      key.generation !== prior.key.generation + Number(change.kind === 'rotate'));
+
+  if (invalidContinuation || (change.kind === 'bootstrap' && key.generation !== 1)) {
     throw new VaultError('corrupt');
   }
 

@@ -336,34 +336,36 @@ try {
         assert.ok(!span.status?.message);
         const keys = span.attributes.map((attribute) => attribute.key);
 
+        const allowed = ['operation', 'outcome'];
+
+        switch (span.name) {
+          case 'frontend.performance':
+            allowed.push(
+              'frontend.application',
+              'frontend.screen',
+              'frontend.performance.lcp',
+              'frontend.performance.route_completed',
+            );
+            break;
+          case 'frontend.error':
+            allowed.push(
+              'frontend.application',
+              'frontend.error.code',
+              'frontend.error.kind',
+              'frontend.screen',
+              'frontend.release',
+              'code.asset',
+              'code.line',
+              'code.column',
+            );
+            break;
+          default:
+            // Badger's Jaeger model roundtrip uses the legacy HTTP status attribute name.
+            allowed.push('http.response.status_code', 'http.status_code');
+        }
+
         assert.ok(
-          // Badger's Jaeger model roundtrip uses the legacy HTTP status attribute name.
-          keys.every((key) =>
-            (span.name === 'frontend.performance'
-              ? [
-                  'operation',
-                  'outcome',
-                  'frontend.application',
-                  'frontend.screen',
-                  'frontend.performance.lcp',
-                  'frontend.performance.route_completed',
-                ]
-              : span.name === 'frontend.error'
-                ? [
-                    'operation',
-                    'outcome',
-                    'frontend.application',
-                    'frontend.error.code',
-                    'frontend.error.kind',
-                    'frontend.screen',
-                    'frontend.release',
-                    'code.asset',
-                    'code.line',
-                    'code.column',
-                  ]
-                : ['operation', 'outcome', 'http.response.status_code', 'http.status_code']
-            ).includes(key),
-          ),
+          keys.every((key) => allowed.includes(key)),
           `Span attributes must remain allowlisted: ${keys.join(', ')}`,
         );
       }

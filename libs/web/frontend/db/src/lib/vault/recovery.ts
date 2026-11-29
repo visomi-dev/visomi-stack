@@ -78,11 +78,18 @@ export function assertRecoveryPolicy(
     policy.product !== binding.key.product ||
     domain?.readers !== 'client-keys-only' ||
     domain.recovery !== 'user-held-recovery-key' ||
-    domain.keyScope !== binding.key.scope.kind ||
-    (requireUnlocked &&
-      (!current || keyDomainId(binding.ownerId, current.key) !== keyDomainId(binding.ownerId, binding.key)))
+    domain.keyScope !== binding.key.scope.kind
   ) {
     throw new VaultError('recovery-required');
+  }
+
+  if (requireUnlocked) {
+    const activeScopeMatches =
+      current && keyDomainId(binding.ownerId, current.key) === keyDomainId(binding.ownerId, binding.key);
+
+    if (!activeScopeMatches) {
+      throw new VaultError('recovery-required');
+    }
   }
 }
 

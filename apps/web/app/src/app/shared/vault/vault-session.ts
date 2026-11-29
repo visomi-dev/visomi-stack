@@ -161,13 +161,13 @@ export class VaultSession {
     unlock?: VaultUnlock,
     initialKey?: Uint8Array,
   ): Promise<void> {
-    return this.openBinding(context, rpId, initialize, pin, (vault) =>
-      initialKey && initialize
-        ? vault.install(context, initialKey, unlock)
-        : initialize
-          ? vault.initialize(context, unlock)
-          : vault.unlock(context, unlock),
-    );
+    return this.openBinding(context, rpId, initialize, pin, (vault) => {
+      if (!initialize) {
+        return vault.unlock(context, unlock);
+      }
+
+      return initialKey ? vault.install(context, initialKey, unlock) : vault.initialize(context, unlock);
+    });
   }
 
   connectLocalPasskey(context: WrappingContext, rpId: string): Promise<void> {

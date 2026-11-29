@@ -123,10 +123,9 @@ export const domainPolicySchema = z
     }
 
     if (policy.readers === 'client-keys-only' && policy.location !== 'local') {
-      const scopeMetadata =
-        policy.keyScope === 'tenant' ? 'tenant-id' : policy.keyScope === 'group' ? 'group-id' : 'resource-id';
+      const scopeMetadata = { tenant: 'tenant-id', group: 'group-id', resource: 'resource-id' } as const;
 
-      if (!policy.visibleMetadata.includes(scopeMetadata)) {
+      if (!policy.visibleMetadata.includes(scopeMetadata[policy.keyScope])) {
         reject();
       }
     }
@@ -144,7 +143,11 @@ export const productPolicySchema = z
     const names = policy.domains.map((domain) => domain.domain);
     const hasServer = policy.domains.some((domain) => domain.readers === 'server-authorized');
     const hasClient = policy.domains.some((domain) => domain.readers === 'client-keys-only');
-    const mode = hasServer && hasClient ? 'hybrid' : hasServer ? 'saas' : 'zk';
+    let mode: 'hybrid' | 'saas' | 'zk' = 'zk';
+
+    if (hasServer) {
+      mode = hasClient ? 'hybrid' : 'saas';
+    }
 
     if (names.includes('identity') || new Set(names).size !== names.length || mode !== policy.mode) {
       context.addIssue({ code: 'custom', message: 'persistence_policy_invalid' });

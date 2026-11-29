@@ -32,7 +32,11 @@ export class Theme {
   readonly colorScheme = computed(() => {
     const preference = this.preference();
 
-    return preference === 'system' ? (this.systemDark() ? 'dark' : 'light') : preference;
+    if (preference !== 'system') {
+      return preference;
+    }
+
+    return this.systemDark() ? 'dark' : 'light';
   });
   readonly isDark = computed(() => this.colorScheme() === 'dark');
 

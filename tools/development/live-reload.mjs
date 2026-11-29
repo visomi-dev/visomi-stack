@@ -430,7 +430,13 @@ export async function startDevelopment({ cwd = root, env = process.env } = {}) {
     }
 
     const watcher = watch(path, { recursive }, (_event, name) => {
-      if (!stopping && (!name || (isSource(String(name)) && filter(String(name))))) {
+      if (stopping) {
+        return;
+      }
+
+      const relevantSourceChange = !name || (isSource(String(name)) && filter(String(name)));
+
+      if (relevantSourceChange) {
         queue.request();
       }
     });

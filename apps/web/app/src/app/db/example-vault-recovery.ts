@@ -195,10 +195,13 @@ export function requireRecoveryGeneration(
   authority: Awaited<ReturnType<typeof readRecovery>>,
   registry: Pick<ExampleRoster, 'key' | 'membership'>,
 ): void {
-  if (
-    authority.recipient.key.generation > registry.key.generation ||
-    (!authority.pin && (registry.membership || registry.key.generation !== 1))
-  ) {
+  if (authority.recipient.key.generation > registry.key.generation) {
+    throw new VaultError('recovery-required');
+  }
+
+  const missingRequiredCheckpoint = !authority.pin && (registry.membership || registry.key.generation !== 1);
+
+  if (missingRequiredCheckpoint) {
     throw new VaultError('recovery-required');
   }
 }

@@ -101,18 +101,7 @@ export class KeyDevices {
         throw new HttpError(404, 'device_challenge_invalid');
       }
 
-      const slot = {
-        r1: keyChallenges.pairingR1,
-        a1: keyChallenges.pairingA1,
-        r2: keyChallenges.pairingR2,
-      }[message.step];
-      const previous = { r1: undefined, a1: keyChallenges.pairingR1, r2: keyChallenges.pairingA1 }[message.step];
-      const values =
-        message.step === 'r1'
-          ? { pairingR1: message.r1 }
-          : message.step === 'a1'
-            ? { pairingA1: message.a1 }
-            : { pairingR2: message.r2 };
+      const { slot, previous, values } = pairingStepUpdate(message);
       const [accepted] = await context.tx
         .update(keyChallenges)
         .set(values)
@@ -188,18 +177,21 @@ export class KeyDevices {
     const first = primary.payload.change;
     const second = recovery?.payload.change;
 
-    if (
-      first.kind !== 'bootstrap' ||
-      (second &&
-        (second.kind !== 'approve' ||
-          second.memberKind !== 'recovery' ||
-          second.proof.ownerId !== actor.principal.id ||
-          recovery?.payload.signer !== first.proof.deviceId))
-    ) {
+    if (first.kind !== 'bootstrap') {
       throw new HttpError(400, 'device_proof_invalid');
     }
 
-    if (second?.kind === 'approve') {
+    if (second) {
+      const isOwnRecoveryApproval =
+        second.kind === 'approve' &&
+        second.memberKind === 'recovery' &&
+        second.proof.ownerId === actor.principal.id &&
+        recovery?.payload.signer === first.proof.deviceId;
+
+      if (!isOwnRecoveryApproval) {
+        throw new HttpError(400, 'device_proof_invalid');
+      }
+
       await this.consume(actor, target, domain, second.proof);
 
       verifyDeviceProof(second.proof);
@@ -603,5 +595,18 @@ export class KeyDevices {
       eq(keyDevices.scopeId, context.scope.id),
       eq(keyDevices.domain, domain),
     );
+  }
+}
+
+function pairingStepUpdate(message: PairingCodeMessage) {
+  const { pairingR1, pairingA1, pairingR2 } = keyChallenges;
+
+  switch (message.step) {
+    case 'r1':
+      return { slot: pairingR1, previous: undefined, values: { pairingR1: message.r1 } };
+    case 'a1':
+      return { slot: pairingA1, previous: pairingR1, values: { pairingA1: message.a1 } };
+    case 'r2':
+      return { slot: pairingR2, previous: pairingA1, values: { pairingR2: message.r2 } };
   }
 }

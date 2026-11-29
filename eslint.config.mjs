@@ -9,9 +9,16 @@ import perfectionist from 'eslint-plugin-perfectionist';
 import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 
+import maxLogicalNesting from './tools/lint-rules/max-logical-nesting.mjs';
 import templateSiblingNewlines from './tools/lint-rules/template-sibling-newlines.mjs';
 
 const importXFiles = ['**/*.ts', '**/*.tsx', '**/*.cts', '**/*.mts', '**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs'];
+const workspacePlugin = {
+  rules: {
+    'max-logical-nesting': maxLogicalNesting,
+    'template-sibling-newlines': templateSiblingNewlines,
+  },
+};
 
 const functionOrClassDeclaration = {
   selector:
@@ -103,10 +110,11 @@ export default [
   {
     files: ['**/*.html'],
     languageOptions: { parser: templateParser },
+    rules: { 'workspace/max-logical-nesting': 'error' },
   },
   {
     files: ['**/*.html', '**/*.astro'],
-    plugins: { workspace: { rules: { 'template-sibling-newlines': templateSiblingNewlines } } },
+    plugins: { workspace: workspacePlugin },
     rules: { 'workspace/template-sibling-newlines': 'error' },
   },
   {
@@ -138,6 +146,7 @@ export default [
       unicorn: eslintPluginUnicorn,
       perfectionist,
       '@stylistic': stylistic,
+      workspace: workspacePlugin,
     },
     settings: {
       'import-x/ignore': ['^astro:'],
@@ -265,6 +274,8 @@ export default [
       ],
       'unicorn/no-null': 'off',
       curly: ['error', 'all'],
+      'no-nested-ternary': 'error',
+      'workspace/max-logical-nesting': 'error',
       '@stylistic/max-len': [
         'error',
         {

@@ -101,18 +101,18 @@ export class ExampleWorkspace {
 
   readonly vault = this.privateResource.vault;
   readonly status = computed(() => vaultMessage(this.vault.state()));
-  readonly showPin = computed(
-    () =>
-      this.methodLoaded() &&
-      (this.binding()?.method === 'pin-argon2id' ||
-        (!this.binding() && (this.capabilities.prf() === 'unavailable' || this.pinSetupSelected()))),
-  );
-  readonly showPrf = computed(
-    () =>
-      this.methodLoaded() &&
-      (this.binding()?.method === 'passkey-prf' ||
-        (!this.binding() && ['available', 'unknown'].includes(this.capabilities.prf()))),
-  );
+  readonly showPin = computed(() => {
+    const binding = this.methodLoaded() ? this.binding() : undefined;
+    const canSetUpPin = binding === null && (this.capabilities.prf() === 'unavailable' || this.pinSetupSelected());
+
+    return binding?.method === 'pin-argon2id' || canSetUpPin;
+  });
+  readonly showPrf = computed(() => {
+    const binding = this.methodLoaded() ? this.binding() : undefined;
+    const canSetUpPrf = binding === null && ['available', 'unknown'].includes(this.capabilities.prf());
+
+    return binding?.method === 'passkey-prf' || canSetUpPrf;
+  });
   readonly hasBinding = computed(() => this.binding() !== null);
   readonly canUnlockPin = computed(
     () => this.available() || (this.retainedPin() && !this.navigation.active() && this.sameSession()),
@@ -248,7 +248,11 @@ export class ExampleWorkspace {
       const resuming = this.resumingPinSetup();
       const pinSelected = resuming || this.pinSetupSelected();
 
-      if (initialize && (!this.showPin() || (this.backedSample && (!this.canInitialize() || !pinSelected)))) {
+      const pinSetupBlocked = initialize && !this.showPin();
+      const backedSetupIncomplete =
+        initialize && !pinSetupBlocked && this.backedSample && (!this.canInitialize() || !pinSelected);
+
+      if (pinSetupBlocked || backedSetupIncomplete) {
         throw new VaultError('unsupported-prf');
       }
 
@@ -313,6 +317,7 @@ export class ExampleWorkspace {
   private async openSelectedVault(signal: AbortSignal, initialize: boolean, pin?: Uint8Array) {
     const deferServer = Boolean(pin && !initialize && !this.available());
     const target = this.requiredTarget(deferServer);
+    const syncMode = this.backedSample && !initialize && !pin ? 'verify' : 'sync';
 
     await openWithBindingRefresh(
       () =>
@@ -321,7 +326,7 @@ export class ExampleWorkspace {
           this.policy.current()?.rpId ?? '',
           initialize,
           pin,
-          deferServer ? 'local' : this.backedSample && !initialize && !pin ? 'verify' : 'sync',
+          deferServer ? 'local' : syncMode,
         ),
       () => this.loadBinding(target, signal, deferServer),
       () => this.current(signal),
@@ -356,11 +361,11 @@ export class ExampleWorkspace {
 
   private async loadBinding(target: ExampleTarget, signal: AbortSignal, localOnly = false): Promise<void> {
     const binding = await this.vault.localLatestBinding(exampleLocalKey(target));
-    const state = await (!this.backedSample
-      ? { binding, phase: 'unknown' as const }
-      : localOnly
+    const readEnrollment = () =>
+      localOnly
         ? this.workspaceDirectory.verifiedEnrollment(binding, signal)
-        : this.workspaceDirectory.enrollment(target, binding, signal));
+        : this.workspaceDirectory.enrollment(target, binding, signal);
+    const state = await (this.backedSample ? readEnrollment() : { binding, phase: 'unknown' as const });
 
     this.current(signal);
 

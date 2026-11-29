@@ -29,7 +29,7 @@ async function openFlow({ path, access }: (typeof flows)[number]) {
     user: { id: 'synthetic', email: 'demo@example.test', emailVerified: access !== 'unverified' },
     access,
     method: 'password',
-    nextStep: access === 'unverified' ? 'verify_email' : access === 'enrollment' ? 'enroll_method' : null,
+    nextStep: ({ unverified: 'verify_email', enrollment: 'enroll_method', full: null } as const)[access],
   });
   const session = {
     snapshot,

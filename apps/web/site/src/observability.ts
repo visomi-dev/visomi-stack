@@ -122,8 +122,17 @@ if (notice && (settings || !consent.decided())) {
     }
 
     accept.disabled = consent.blocked();
-    status.textContent =
-      status.dataset[accept.disabled ? 'blocked' : grant ? 'on' : consent.decided() ? 'off' : ''] ?? '';
+    let statusKey: 'blocked' | 'on' | 'off' | '' = '';
+
+    if (accept.disabled) {
+      statusKey = 'blocked';
+    } else if (grant) {
+      statusKey = 'on';
+    } else if (consent.decided()) {
+      statusKey = 'off';
+    }
+
+    status.textContent = status.dataset[statusKey] ?? '';
   };
 
   notice.hidden = false;

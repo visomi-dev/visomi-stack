@@ -19,7 +19,11 @@ export class VaultSyncStatus {
     const phase = this.phase();
 
     if (!this.online()) {
-      return this.pending() ? 'waiting' : phase === 'idle' ? 'idle' : 'offline';
+      if (this.pending()) {
+        return 'waiting';
+      }
+
+      return phase === 'idle' ? 'idle' : 'offline';
     }
 
     if (this.pending() && (phase === 'idle' || phase === 'synced')) {

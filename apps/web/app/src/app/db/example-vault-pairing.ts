@@ -249,10 +249,11 @@ export class ExampleVaultPairing {
           );
           const challenge = deviceChallengeSchema.parse(raw);
 
-          if (
-            keyDomainId(ownerId, challenge.key) !== keyDomainId(ownerId, registry.key) ||
-            (this.backed && (challenge.ownerId !== ownerId || challenge.deviceId !== context.deviceId))
-          ) {
+          const keyDomainMismatch = keyDomainId(ownerId, challenge.key) !== keyDomainId(ownerId, registry.key);
+          const checkTarget = !keyDomainMismatch && this.backed;
+          const wrongTarget = checkTarget && (challenge.ownerId !== ownerId || challenge.deviceId !== context.deviceId);
+
+          if (keyDomainMismatch || wrongTarget) {
             throw new VaultError('corrupt');
           }
 

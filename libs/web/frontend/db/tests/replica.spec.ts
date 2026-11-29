@@ -190,8 +190,14 @@ describe('actual Chromium ciphertext replicas', () => {
                 more: remaining.at(-1)?.cursor === 1,
               };
 
-              if (remaining[0] && (corrupt || (corruptSecond && pin.cursor === 1))) {
-                return { ...page, events: [{ ...remaining[0], checkpoint: api.encodeBytes(new Uint8Array(32)) }] };
+              const nextEvent = remaining[0];
+
+              if (nextEvent) {
+                const shouldCorruptCheckpoint = corrupt || (corruptSecond && pin.cursor === 1);
+
+                if (shouldCorruptCheckpoint) {
+                  return { ...page, events: [{ ...nextEvent, checkpoint: api.encodeBytes(new Uint8Array(32)) }] };
+                }
               }
 
               return page;

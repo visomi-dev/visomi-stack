@@ -89,12 +89,18 @@ export class ExamplePairingDraft {
       context.origin !== this.view.location.origin ||
       context.key.generation > key.generation ||
       keyDomainId(ownerId, context.key) !== keyDomainId(ownerId, { ...key, generation: context.key.generation }) ||
-      (verifiedPairing && verifiedPairing.requestId !== proof?.requestId) ||
-      (proof &&
-        (proof.deviceId !== context.deviceId ||
-          proof.ownerId !== ownerId ||
-          keyDomainId(ownerId, proof.key) !== keyDomainId(ownerId, context.key)))
+      (verifiedPairing && verifiedPairing.requestId !== proof?.requestId)
     ) {
+      return;
+    }
+
+    const proofDoesNotMatchContext =
+      proof &&
+      (proof.deviceId !== context.deviceId ||
+        proof.ownerId !== ownerId ||
+        keyDomainId(ownerId, proof.key) !== keyDomainId(ownerId, context.key));
+
+    if (proofDoesNotMatchContext) {
       return;
     }
 

@@ -261,12 +261,18 @@ export async function commitMembership(
   if (
     receipt.epoch !== head.pin.epoch ||
     receipt.generation !== head.key.generation ||
-    (receipt.phase && receipt.phase !== phase) ||
-    (revocation &&
-      (revocation.checkpoint !== head.pin.checkpoint ||
-        pending.size !== revocation.removalRequested.length ||
-        [...pending].some((deviceId) => !head.members.has(deviceId))))
+    (receipt.phase && receipt.phase !== phase)
   ) {
+    throw new VaultError('corrupt');
+  }
+
+  const invalidRevocationReceipt =
+    revocation &&
+    (revocation.checkpoint !== head.pin.checkpoint ||
+      pending.size !== revocation.removalRequested.length ||
+      [...pending].some((deviceId) => !head.members.has(deviceId)));
+
+  if (invalidRevocationReceipt) {
     throw new VaultError('corrupt');
   }
 
@@ -410,14 +416,17 @@ export async function updateVaultMembership(
       // The outcome of a lost write response is unknown until a separate reconciliation read.
       const latest = await refresh().catch(() => undefined);
 
-      if (
-        latest?.verified &&
-        (latest.verified.records.some(({ next }) => next === record.next) ||
-          (record.payload.change.kind === 'rotate' &&
-            latest.registry.phase === 'ready' &&
-            latest.registry.key.generation >= record.payload.key.generation))
-      ) {
-        return latest;
+      if (latest?.verified) {
+        const transitionRecorded = latest.verified.records.some(({ next }) => next === record.next);
+        const rotationCompleted =
+          !transitionRecorded &&
+          record.payload.change.kind === 'rotate' &&
+          latest.registry.phase === 'ready' &&
+          latest.registry.key.generation >= record.payload.key.generation;
+
+        if (transitionRecorded || rotationCompleted) {
+          return latest;
+        }
       }
 
       throw error;

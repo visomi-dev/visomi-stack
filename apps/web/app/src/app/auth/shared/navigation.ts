@@ -39,12 +39,14 @@ export class AuthNavigation {
   async complete(result?: Notified): Promise<void> {
     this.failedNotification.set(result?.notificationSent === false);
 
-    await this.router.navigateByUrl(
-      this.session.status() !== 'ready'
-        ? '/auth/sign-in'
-        : this.session.full()
-          ? (this.returnPath() ?? '/home')
-          : destination(this.session.snapshot()),
-    );
+    if (this.session.status() !== 'ready') {
+      await this.router.navigateByUrl('/auth/sign-in');
+
+      return;
+    }
+
+    const target = this.session.full() ? (this.returnPath() ?? '/home') : destination(this.session.snapshot());
+
+    await this.router.navigateByUrl(target);
   }
 }

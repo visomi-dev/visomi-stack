@@ -118,13 +118,19 @@ export async function readRecoveryText(
     const generationLine = lines[9];
     const generation = Number(generationLine?.slice('Generation: '.length));
 
-    if (
-      !Number.isSafeInteger(generation) ||
-      generation < 1 ||
-      generation > (key.generation ?? 2_147_483_647) ||
-      (version === 2 && (generation !== 1 || (key.generation ?? 1) !== 1))
-    ) {
+    const generationOutOfRange =
+      !Number.isSafeInteger(generation) || generation < 1 || generation > (key.generation ?? 2_147_483_647);
+
+    if (generationOutOfRange) {
       throw new VaultError('recovery-required');
+    }
+
+    if (version === 2) {
+      const matchesFirstGeneration = generation === 1 && (key.generation ?? 1) === 1;
+
+      if (!matchesFirstGeneration) {
+        throw new VaultError('recovery-required');
+      }
     }
 
     for (const expected of vaultHeader(origin, ownerId, { ...key, generation }, version)) {

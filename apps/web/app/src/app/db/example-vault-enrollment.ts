@@ -84,7 +84,8 @@ export async function openExampleDevice(options: {
       throw new VaultError('recovery-required');
     }
 
-    const provision = custodyExists ? (backedSample && !enrolled ? 'resume' : false) : true;
+    const existingProvision = backedSample && !enrolled ? 'resume' : false;
+    const provision = custodyExists ? existingProvision : true;
     const custody = await openVaultDevice(vault, binding, rpId, {
       initialize: !existing,
       initialKey: options.initialKey,

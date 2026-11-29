@@ -420,11 +420,13 @@ export class CloudWorkspace {
       case 'cloud_mail_unavailable':
         return $localize`:@@cloudShareMailUnavailable:Email is unavailable right now. You can share a link.`;
       default:
-        return denied
-          ? $localize`:@@cloudExampleDenied:This account doesn’t have access to the test workspace.`
-          : status === 503
-            ? $localize`:@@cloudExampleStorageUnavailable:Cloud storage is unavailable right now. Try again later.`
-            : $localize`:@@cloudExampleError:We couldn’t complete that action. Try again.`;
+        if (denied) {
+          return $localize`:@@cloudExampleDenied:This account doesn’t have access to the test workspace.`;
+        }
+
+        return status === 503
+          ? $localize`:@@cloudExampleStorageUnavailable:Cloud storage is unavailable right now. Try again later.`
+          : $localize`:@@cloudExampleError:We couldn’t complete that action. Try again.`;
     }
   }
 

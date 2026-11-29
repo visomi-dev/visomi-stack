@@ -20,16 +20,20 @@ export function sessionView(request: Request) {
     csrfToken: request.session.csrf,
     access: user?.level ?? 'anonymous',
     method: user?.method ?? null,
-    nextStep: !user
-      ? null
-      : user.level === 'full'
-        ? null
-        : user.level === 'unverified'
-          ? user.email
-            ? 'verify_email'
-            : 'add_email'
-          : 'enroll_method',
+    nextStep: sessionNextStep(user),
   };
+}
+
+function sessionNextStep(user: Request['user']) {
+  if (!user || user.level === 'full') {
+    return null;
+  }
+
+  if (user.level === 'unverified') {
+    return user.email ? 'verify_email' : 'add_email';
+  }
+
+  return 'enroll_method';
 }
 
 export function destroySession(request: Request): Promise<void> {

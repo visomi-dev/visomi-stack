@@ -61,14 +61,23 @@ it('binds historical grants to the current signer, recipient, generation and exa
     const proof = await request(f.owner, f.target, recipient);
     const delivery = deliver(proof);
     const historical = deliver(proof, 1);
-    const history: DeviceDelivery[] =
-      variant === 'future'
-        ? [delivery]
-        : variant === 'duplicate'
-          ? [historical, historical]
-          : variant === 'recipient'
-            ? [{ ...historical, binding: { ...historical.binding, ownerId: signer.id } }]
-            : [historical];
+    let history: DeviceDelivery[];
+
+    switch (variant) {
+      case 'future':
+        history = [delivery];
+        break;
+      case 'duplicate':
+        history = [historical, historical];
+        break;
+      case 'recipient':
+        history = [{ ...historical, binding: { ...historical.binding, ownerId: signer.id } }];
+        break;
+      case 'unsigned':
+        history = [historical];
+        break;
+    }
+
     const change = { kind: 'approve' as const, memberKind: 'device' as const, proof, delivery };
     const record = await transition(signer, head, variant === 'unsigned' ? change : { ...change, history });
     const input = { ...record, payload: { ...record.payload, change: { ...change, history } } };

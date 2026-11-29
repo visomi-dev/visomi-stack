@@ -436,14 +436,15 @@ export class ExamplePrivateResource {
     ).catch((error: unknown) => {
       this.current(signal);
 
-      if (
-        error instanceof VaultError &&
-        (error.code === 'unlock-to-update' || (allowPasskey && error.code === 'cancelled'))
-      ) {
+      const code = error instanceof VaultError ? error.code : undefined;
+      const unlockRequired = code === 'unlock-to-update';
+      const passkeyCancelled = allowPasskey && code === 'cancelled';
+
+      if (unlockRequired || passkeyCancelled) {
         this.replica?.stop();
         this.generationUpdateState.set(true);
 
-        if (committed && error.code === 'unlock-to-update') {
+        if (committed && unlockRequired) {
           return { ...committed, deferred: true as const };
         }
       }

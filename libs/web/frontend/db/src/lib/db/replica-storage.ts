@@ -109,13 +109,9 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
         return;
       }
 
-      if (
-        current?.checkpoint !== expected?.checkpoint ||
-        current?.epoch !== expected?.epoch ||
-        (current &&
-          (parsed.epoch < current.epoch ||
-            (parsed.epoch === current.epoch && parsed.checkpoint !== current.checkpoint)))
-      ) {
+      const pinChanged = current?.checkpoint !== expected?.checkpoint || current?.epoch !== expected?.epoch;
+
+      if (pinChanged || (current && parsed.epoch <= current.epoch)) {
         throw new VaultError('revision-conflict');
       }
 

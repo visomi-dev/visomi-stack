@@ -35,7 +35,11 @@ export function watchVaultPairing(
       checking = false;
 
       if (!stopped) {
-        schedule(queued ? wakeDelay() : connected() ? 30_000 : 10_000);
+        if (queued) {
+          schedule(wakeDelay());
+        } else {
+          schedule(connected() ? 30_000 : 10_000);
+        }
       }
     }
   };

@@ -52,12 +52,16 @@ export class AuthHttp {
         throw new DOMException('Cancelled', 'AbortError');
       }
 
-      if (
-        error instanceof HttpErrorResponse &&
-        (['session_expired', 'authentication_required'].includes(error.error?.error) ||
-          (!['GET', 'HEAD', 'OPTIONS'].includes(method) && (error.status === 0 || error.status >= 500)))
-      ) {
-        await this.session.load(true);
+      if (error instanceof HttpErrorResponse) {
+        const invalidSession = ['session_expired', 'authentication_required'].includes(error.error?.error);
+        const uncertainWrite =
+          !invalidSession &&
+          !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+          (error.status === 0 || error.status >= 500);
+
+        if (invalidSession || uncertainWrite) {
+          await this.session.load(true);
+        }
       }
 
       throw error;
