@@ -205,14 +205,23 @@ describe('isolated PostgreSQL authentication persistence', () => {
     const store = sessionStore(resource.pool);
     const sid = randomUUID();
     const data = payload();
+    const sessionLifetime = 30 * 24 * 60 * 60_000;
 
-    data.cookie.maxAge = 24 * 60 * 60_000;
+    data.cookie.maxAge = 2 * sessionLifetime;
 
     await save(store, sid, data);
 
     const [bounded] = await resource.db.select().from(sessions).where(eq(sessions.sid, sid));
 
-    expect(bounded.expire.getTime() - bounded.createdAt.getTime()).toBeLessThanOrEqual(8 * 60 * 60_000);
+    expect(bounded.expire.getTime() - bounded.createdAt.getTime()).toBe(sessionLifetime);
+
+    const [renewed] = await resource.db
+      .update(sessions)
+      .set({ expire: new Date(Date.now() + 2 * sessionLifetime) })
+      .where(eq(sessions.sid, sid))
+      .returning({ expire: sessions.expire });
+
+    expect(renewed.expire).toEqual(bounded.expire);
 
     await resource.db
       .update(sessions)
