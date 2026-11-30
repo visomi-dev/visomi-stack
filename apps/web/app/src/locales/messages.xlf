@@ -3242,48 +3242,6 @@
           <context context-type="linenumber">427,428</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="vaultLegacyAccess" datatype="html">
-        <source> Upgrade vault access to verify devices and enable revocation. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">432,435</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultUpgradeAccess" datatype="html">
-        <source> Upgrade vault access </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">446,448</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultConfirmUpgrade" datatype="html">
-        <source> Confirm current vault access </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">462,463</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultUpgradeTrust" datatype="html">
-        <source> Confirm that you recognize the devices shown. Your confirmation establishes the trusted starting list. Mark any recovery keys before upgrading. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">466,467</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultConfirmUpgradeThisDevice" datatype="html">
-        <source>This device</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">477,479</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultMarkRecovery" datatype="html">
-        <source>This is a recovery key</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">487,488</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="vaultConfirmSecuring" datatype="html">
         <source>Secure this vault</source>
         <context-group purpose="location">
@@ -3524,13 +3482,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
           <context context-type="linenumber">863,867</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultMembershipUpgraded" datatype="html">
-        <source>Vault access upgraded. Create a new recovery file for future recovery.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.ts</context>
-          <context context-type="linenumber">158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRotationComplete" datatype="html">
