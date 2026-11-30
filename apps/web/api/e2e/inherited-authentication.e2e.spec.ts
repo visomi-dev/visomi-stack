@@ -154,14 +154,17 @@ test('sets production cookie protections only when TLS forwarding comes from a t
       headers: { 'x-forwarded-proto': 'https' },
     });
     const cookie = secure.headers()['set-cookie'];
+    const expires = /(?:^|;\s*)Expires=([^;]+)/.exec(cookie)?.[1];
+    const lifetime = (Date.parse(expires ?? '') - Date.parse(secure.headers()['date'])) / 1000;
 
     expect(secure.status()).toBe(200);
     expect(cookie).toContain('__Host-visomi.sid=');
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('Secure');
-    expect(cookie).toContain('SameSite=Strict');
+    expect(cookie).toContain('SameSite=Lax');
     expect(cookie).toContain('Path=/');
     expect(cookie).not.toContain('Domain=');
+    expect(Math.abs(lifetime - 30 * 24 * 60 * 60)).toBeLessThanOrEqual(5);
     expect(ignored.headers()['set-cookie']).toBeUndefined();
   } finally {
     await trusted.close();

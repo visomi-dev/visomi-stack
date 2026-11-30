@@ -131,7 +131,7 @@ export async function browserSession(current: SessionActor['principal']) {
         expires: expires.toISOString(),
         httpOnly: true,
         path: '/',
-        sameSite: 'strict',
+        sameSite: 'lax',
       },
       csrf,
       passport: { user: current },
