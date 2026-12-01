@@ -3,8 +3,10 @@ import { Service, inject, signal } from '@angular/core';
 import { Router, type UrlTree } from '@angular/router';
 
 import { Session } from '../session/session';
-import type { Notified } from '../session/models';
+import type { Notified, Pending, SessionView } from '../session/models';
 import { destination, safeReturnTo } from '../session/navigation';
+
+import type { Journey } from './journey';
 
 @Service()
 export class AuthNavigation {
@@ -36,17 +38,32 @@ export class AuthNavigation {
     return this.router.parseUrl(this.returnPath() ?? '/security');
   }
 
-  async complete(result?: Notified): Promise<void> {
+  async complete(result?: Notified): Promise<boolean> {
     this.failedNotification.set(result?.notificationSent === false);
 
     if (this.session.status() !== 'ready') {
-      await this.router.navigateByUrl('/auth/sign-in');
-
-      return;
+      return this.router.navigateByUrl('/auth/sign-in');
     }
 
     const target = this.session.full() ? (this.returnPath() ?? '/home') : destination(this.session.snapshot());
 
-    await this.router.navigateByUrl(target);
+    return this.router.navigateByUrl(target);
+  }
+
+  async completeGoogle(result: SessionView | (Pending & { factor: 'email' }), journey: Journey): Promise<void> {
+    let navigation: Promise<boolean>;
+
+    if ('access' in result) {
+      navigation = this.complete();
+    } else {
+      journey.start('google', result);
+      navigation = this.router.navigate(['/auth/google/verify-email'], { queryParams: this.returnQuery() });
+    }
+
+    const navigated = await navigation;
+
+    if (!navigated) {
+      throw new Error('navigation_cancelled');
+    }
   }
 }

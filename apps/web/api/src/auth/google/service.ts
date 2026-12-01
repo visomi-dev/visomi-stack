@@ -14,7 +14,6 @@ import {
   lastMethod,
   lockEmail,
   lockIdentity,
-  lockSession,
   principal,
   requireFull,
   updatedPrincipal,
@@ -202,7 +201,7 @@ export class Google {
       let user: User | undefined;
 
       if (candidate.purpose === 'google_login') {
-        const loginUser = await googleLoginUser(tx, sid, email, linked);
+        const loginUser = await googleLoginUser(tx, email, linked);
 
         user = loginUser;
       } else {
@@ -268,7 +267,6 @@ export class Google {
 
 async function googleLoginUser(
   tx: Transaction,
-  sid: string,
   email: string,
   linked: typeof federatedIdentities.$inferSelect | undefined,
 ) {
@@ -303,8 +301,6 @@ async function googleLoginUser(
       user = unverified;
     }
   }
-
-  await lockSession(tx, sid);
 
   return user;
 }

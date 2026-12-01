@@ -34,10 +34,13 @@ export class GoogleButton {
 
   private readonly button = viewChild.required<ElementRef<HTMLElement>>('button');
 
+  protected readonly submitted = signal(false);
+
   readonly action = inject(Action);
 
   readonly intent = input<'login' | 'link' | 'reauth'>('login');
   readonly checking = input(false);
+
   protected readonly loading = computed(
     () =>
       this.intent() === 'login' &&
@@ -59,11 +62,13 @@ export class GoogleButton {
 
   render(retry = false): void {
     this.initializing.set(false);
+    this.submitted.set(false);
 
     void this.action.run(
       () =>
         this.google.button(this.button().nativeElement, this.intent(), {
           complete: (result) => {
+            this.submitted.set(true);
             this.completed.emit(result);
 
             if (this.intent() === 'link' && 'access' in result) {
