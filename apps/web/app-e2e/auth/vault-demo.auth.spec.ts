@@ -128,9 +128,17 @@ test('sets up one synchronized Vault with an explicitly chosen PIN and reopens i
 
   await expect(pinOption).toBeVisible();
 
+  await expect(page.getByText('Passkey unlock is unavailable here.', { exact: true })).toBeVisible();
+
+  await expect(page.locator('#vault-pin-warning')).toBeVisible();
+
   await expect(page.locator('app-pin-input')).toHaveCount(0);
 
   await pinOption.click();
+
+  await expect(pin).toBeFocused();
+
+  await expect(page.getByRole('button', { name: 'Use a passkey instead', exact: true })).toHaveCount(0);
 
   await pin.fill('048261');
 
@@ -651,7 +659,36 @@ test.describe('Vault passkey setup in Chromium', () => {
 
     await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
 
-    await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
+    const method = page.getByRole('region', { name: 'Choose an unlock method', exact: true });
+    const passkey = method.getByRole('button', { name: 'Set up with a passkey', exact: true });
+    const choosePin = method.getByRole('button', { name: 'Use a PIN instead', exact: true });
+    const choosePasskey = method.getByRole('button', { name: 'Use a passkey instead', exact: true });
+    const pin = method.getByLabel('Local unlock PIN', { exact: true });
+    const warning = method.locator('#vault-pin-warning');
+
+    await expect(method.getByText('Step 1 of 3 · Choose a method', { exact: true })).toBeVisible();
+
+    await expect(warning).toHaveCount(0);
+
+    await choosePin.click();
+
+    await expect(pin).toBeFocused();
+
+    await expect(warning).toBeVisible();
+
+    await expect(passkey).toHaveCount(0);
+
+    await choosePasskey.press('Enter');
+
+    await expect(passkey).toBeFocused();
+
+    await expect(warning).toHaveCount(0);
+
+    await expect(pin).toHaveCount(0);
+
+    await passkey.click();
+
+    await expect(page.getByText('Step 2 of 3 · Save the recovery key', { exact: true })).toBeVisible();
 
     await saveRecoveryKey(page);
 

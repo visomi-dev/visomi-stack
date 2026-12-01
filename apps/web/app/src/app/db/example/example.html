@@ -216,77 +216,97 @@
 
       <h2 appUI uiSize="sm" id="vault-setup-heading" i18n="@@vaultSetupMethodTitle">Choose an unlock method</h2>
 
-      @if (workspace.showPrf() && !workspace.pinSetupSelected()) {
-        <div appUI="card" tone="subtle" padding="sm">
-          <p appUI tone="muted" id="vault-passkey-help" i18n="@@vaultSetupConfirm">
-            Use a passkey already registered to this account.
-          </p>
+      @let enteringPin = workspace.pinSetupSelected() || workspace.resumingPinSetup();
+      @if (workspace.showPrf() && !enteringPin) {
+        <p appUI tone="muted" id="vault-passkey-help" i18n="@@vaultSetupConfirm">
+          Use a passkey already registered to this account.
+        </p>
+
+        <button
+          appUI
+          type="button"
+          class="self-start"
+          #passkeySetupButton
+          aria-describedby="vault-passkey-help"
+          [disabled]="workspace.busy()"
+          (click)="workspace.unlock(true)"
+          i18n="@@vaultPrfSetup"
+        >
+          Set up with a passkey
+        </button>
+
+        @if (!workspace.hasBinding()) {
+          <div class="flex items-center gap-3">
+            <hr appUI class="flex-1" aria-hidden="true" />
+
+            <span appUI tone="muted" i18n="@@vaultSetupOr">or</span>
+
+            <hr appUI class="flex-1" aria-hidden="true" />
+          </div>
 
           <button
             appUI
             type="button"
+            variant="secondary"
             class="self-start"
-            aria-describedby="vault-passkey-help"
             [disabled]="workspace.busy()"
-            (click)="workspace.unlock(true)"
-            i18n="@@vaultPrfSetup"
+            (click)="choosePinSetup()"
           >
-            Set up with a passkey
+            <span i18n="@@vaultAlternativePin">Use a PIN instead</span>
           </button>
+        }
+      } @else if (workspace.showPin()) {
+        @if (!workspace.showPrf() && !enteringPin) {
+          <p appUI tone="muted" i18n="@@vaultSetupPrfUnavailable">Passkey unlock is unavailable here.</p>
+        }
+
+        <div appUI="alert" tone="warning" id="vault-pin-warning">
+          <ng-container [ngTemplateOutlet]="pinWarning" />
         </div>
-      }
 
-      @if (workspace.showPin() || (workspace.showPrf() && !workspace.hasBinding())) {
-        @let enteringPin = workspace.pinSetupSelected() || workspace.resumingPinSetup();
-        <div appUI="card" tone="subtle" padding="sm">
-          @if (!workspace.showPrf() && !enteringPin) {
-            <p appUI tone="muted" i18n="@@vaultSetupPrfUnavailable">Passkey unlock is unavailable here.</p>
-          }
+        @if (enteringPin) {
+          <form
+            class="grid gap-4"
+            aria-describedby="vault-pin-warning"
+            (submit)="$event.preventDefault(); workspace.unlockWithPin(true)"
+          >
+            <ng-container [ngTemplateOutlet]="localPin" />
 
-          <div appUI="alert" tone="warning" id="vault-pin-warning">
-            <ng-container [ngTemplateOutlet]="pinWarning" />
-          </div>
+            @if (!workspace.resumingPinSetup()) {
+              <ng-container [ngTemplateOutlet]="confirmPin" />
+            }
 
-          @if (enteringPin) {
-            <form
-              class="grid gap-4"
-              aria-describedby="vault-pin-warning"
-              (submit)="$event.preventDefault(); workspace.unlockWithPin(true)"
-            >
-              <ng-container [ngTemplateOutlet]="localPin" />
+            <button appUI type="submit" class="justify-self-start" [disabled]="workspace.busy()" i18n="@@vaultPinSetup">
+              Set up with PIN
+            </button>
+          </form>
 
-              @if (!workspace.resumingPinSetup()) {
-                <ng-container [ngTemplateOutlet]="confirmPin" />
-              }
-
-              <button
-                appUI
-                type="submit"
-                class="justify-self-start"
-                [disabled]="workspace.busy()"
-                i18n="@@vaultPinSetup"
-              >
-                Set up with PIN
-              </button>
-            </form>
-          } @else {
+          @if (workspace.showPrf()) {
             <button
               appUI
               type="button"
-              class="self-start"
-              aria-describedby="vault-pin-warning"
-              [variant]="workspace.showPrf() ? 'secondary' : 'primary'"
+              variant="ghost"
+              uiSize="sm"
+              class="self-start underline"
               [disabled]="workspace.busy()"
-              (click)="workspace.selectPinSetup()"
+              (click)="choosePasskeySetup()"
+              i18n="@@vaultAlternativePasskey"
             >
-              @if (workspace.showPrf()) {
-                <span i18n="@@vaultAlternativePin">Use a PIN instead</span>
-              } @else {
-                <span i18n="@@vaultDemoUsePin">Use a PIN on this device</span>
-              }
+              Use a passkey instead
             </button>
           }
-        </div>
+        } @else {
+          <button
+            appUI
+            type="button"
+            class="self-start"
+            aria-describedby="vault-pin-warning"
+            [disabled]="workspace.busy()"
+            (click)="choosePinSetup()"
+          >
+            <span i18n="@@vaultDemoUsePin">Use a PIN on this device</span>
+          </button>
+        }
       }
     </section>
   } @else if (workspace.backedSample) {
@@ -754,23 +774,11 @@
 </ng-template>
 
 <ng-template #setupSteps let-step>
-  <ol class="flex flex-wrap gap-2" role="list" aria-label="Vault setup steps" i18n-aria-label="@@vaultSetupSteps">
-    <li [attr.aria-current]="step === 1 ? 'step' : null">
-      <span appUI="badge" [tone]="step === 1 ? 'accent' : 'neutral'" i18n="@@vaultSetupStepMethod">
-        1. Choose a method
-      </span>
-    </li>
-
-    <li [attr.aria-current]="step === 2 ? 'step' : null">
-      <span appUI="badge" [tone]="step === 2 ? 'accent' : 'neutral'" i18n="@@vaultSetupStepRecovery">
-        2. Save the recovery key
-      </span>
-    </li>
-
-    <li>
-      <span appUI="badge" i18n="@@vaultSetupStepNote">3. Write a note</span>
-    </li>
-  </ol>
+  @if (step === 1) {
+    <p appUI tone="muted" i18n="@@vaultSetupProgressMethod">Step 1 of 3 · Choose a method</p>
+  } @else {
+    <p appUI tone="muted" i18n="@@vaultSetupProgressRecovery">Step 2 of 3 · Save the recovery key</p>
+  }
 </ng-template>
 
 <ng-template #pinWarning>

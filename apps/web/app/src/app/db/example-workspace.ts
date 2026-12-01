@@ -151,9 +151,9 @@ export class ExampleWorkspace {
     await this.run((abortSignal) => this.workspaceDirectory.load(abortSignal, after));
   }
 
-  selectPinSetup(): void {
+  selectPinSetup(selected = true): void {
     if (this.canInitialize() && !this.hasBinding()) {
-      this.pinSetupSelected.set(true);
+      this.pinSetupSelected.set(selected);
     }
   }
 

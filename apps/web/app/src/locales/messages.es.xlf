@@ -1942,21 +1942,17 @@
         <source>Choose an unlock method</source>
         <target>Elige un método de desbloqueo</target>
       </trans-unit>
-      <trans-unit id="vaultSetupSteps" datatype="html">
-        <source>Vault setup steps</source>
-        <target>Pasos para configurar la bóveda</target>
+      <trans-unit id="vaultSetupProgressMethod" datatype="html">
+        <source>Step 1 of 3 · Choose a method</source>
+        <target>Paso 1 de 3 · Elige un método</target>
       </trans-unit>
-      <trans-unit id="vaultSetupStepMethod" datatype="html">
-        <source>1. Choose a method</source>
-        <target>1. Elige un método</target>
+      <trans-unit id="vaultSetupProgressRecovery" datatype="html">
+        <source>Step 2 of 3 · Save the recovery key</source>
+        <target>Paso 2 de 3 · Guarda la clave de recuperación</target>
       </trans-unit>
-      <trans-unit id="vaultSetupStepRecovery" datatype="html">
-        <source>2. Save the recovery key</source>
-        <target>2. Guarda la clave de recuperación</target>
-      </trans-unit>
-      <trans-unit id="vaultSetupStepNote" datatype="html">
-        <source>3. Write a note</source>
-        <target>3. Escribe una nota</target>
+      <trans-unit id="vaultSetupOr" datatype="html">
+        <source>or</source>
+        <target>o</target>
       </trans-unit>
       <trans-unit id="vaultSetupConfirm" datatype="html">
         <source>Use a passkey already registered to this account.</source>
@@ -2121,6 +2117,10 @@
       <trans-unit id="vaultAlternativePin" datatype="html">
         <source>Use a PIN instead</source>
         <target>Usar un PIN en su lugar</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternativePasskey" datatype="html">
+        <source>Use a passkey instead</source>
+        <target>Usar una clave de acceso en su lugar</target>
       </trans-unit>
       <trans-unit id="vaultNewCredentialOptions" datatype="html">
         <source>Other passkey options</source>
