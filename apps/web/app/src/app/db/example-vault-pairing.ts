@@ -78,7 +78,7 @@ export class ExampleVaultPairing {
   readonly message = signal('');
   readonly existing = signal<WrappingContext | null>(null);
   readonly pinSelected = signal(false);
-  readonly recoveryFile = signal<File | null>(null);
+  readonly recoveryInput = signal<File | string | null>(null);
   readonly ready = signal(false);
   readonly paired = signal(false);
   readonly approverFingerprint = signal('');
@@ -198,7 +198,7 @@ export class ExampleVaultPairing {
           throw new VaultError('unavailable');
         }
 
-        const recovery = this.recoveryFile();
+        const recovery = this.recoveryInput();
         const authority = await (recovery
           ? readRecovery(recovery, exampleLocalKey(this.target), ownerId, this.view.location.origin)
           : undefined);
@@ -503,7 +503,7 @@ export class ExampleVaultPairing {
     }
 
     this.pending.set(null);
-    this.recoveryFile.set(null);
+    this.recoveryInput.set(null);
     this.paired.set(true);
     this.message.set($localize`:@@vaultDevicesPaired:Device paired. You can open the test private resource here.`);
   }

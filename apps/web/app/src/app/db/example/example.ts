@@ -1,5 +1,14 @@
 import type { ElementRef } from '@angular/core';
-import { afterRenderEffect, Component, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import {
+  afterNextRender,
+  afterRenderEffect,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
@@ -67,6 +76,7 @@ export class DatabaseExample {
   protected readonly decision = signal<{ ids: string[]; affected: string[]; checkpoint: string } | null>(null);
   protected readonly accessError = signal(false);
   protected readonly accessSubmitting = signal(false);
+  protected readonly prefersRecoveryCopy = signal(false);
 
   readonly workspace = inject(ExampleWorkspace);
   protected readonly canEnrollRecovery = computed(
@@ -179,6 +189,10 @@ export class DatabaseExample {
     }
   }
 
+  protected copyRecoveryKey(): void {
+    void this.workspace.privateResource.recovery.copyRecoveryKey(this.document.defaultView?.navigator.clipboard);
+  }
+
   protected confirmRecovery(): void {
     this.focusRecoveryResult = this.workspace.backedSample;
     this.workspace.privateResource.recovery.confirmRecovery();
@@ -195,6 +209,12 @@ export class DatabaseExample {
     this.workspace.pinConfirmation.set('');
     this.setupFocus.set('passkey');
   }
+
+  private readonly detectRecoveryCopyPreference = afterNextRender(() => {
+    this.prefersRecoveryCopy.set(
+      this.document.defaultView?.matchMedia?.('(pointer: coarse) and (hover: none)').matches ?? false,
+    );
+  });
 
   private readonly focusSetupMethod = afterRenderEffect({
     write: () => {

@@ -15,8 +15,17 @@ import { ExampleWorkspace } from '../example-workspace';
 import { DatabaseExample } from './example';
 import { VaultExampleNavigation } from './vault/vault-example-navigation';
 
-it('switches vault setup methods and moves focus to the active control', async () => {
-  const recoveryDownload = signal('');
+import { button as buttonStyles, linkButton as linkButtonStyles } from '@visomi-stack/web-frontend-ui';
+
+afterEach(() => vi.unstubAllGlobals());
+
+async function setup() {
+  const recovery = {
+    pin: signal(''),
+    recoveryDownload: signal(''),
+    recoverySaved: signal(false),
+    copyStatus: signal<'copied' | 'failed' | null>(null),
+  };
   const target = {
     tenantId: '11111111-1111-4111-8111-111111111111',
     scopeId: '22222222-2222-4222-8222-222222222222',
@@ -60,7 +69,7 @@ it('switches vault setup methods and moves focus to the active control', async (
       {
         provide: ExamplePrivateResource,
         useValue: {
-          recovery: { pin: signal(''), recoveryDownload, downloaded: () => false },
+          recovery,
           vault: { release: vi.fn(), localLatestBinding: async () => undefined },
           membership: () => null,
           ready: () => false,
@@ -82,6 +91,11 @@ it('switches vault setup methods and moves focus to the active control', async (
 
   await vi.waitFor(() => expect(workspace.canInitialize() && !workspace.busy()).toBe(true));
 
+  return { harness, host, recovery, workspace };
+}
+
+it('switches vault setup methods and moves focus to the active control', async () => {
+  const { harness, host, recovery, workspace } = await setup();
   const card = host.querySelector('[aria-labelledby="vault-setup-heading"]')!;
   const button = (label: string) =>
     [...card.querySelectorAll('button')].find((candidate) => candidate.textContent.trim() === label)!;
@@ -127,11 +141,60 @@ it('switches vault setup methods and moves focus to the active control', async (
   expect(warning()).toBeNull();
   expect(card.querySelector('form')).toBeNull();
 
-  recoveryDownload.set('blob:synthetic-recovery');
+  recovery.recoveryDownload.set('blob:synthetic-recovery');
 
   await harness.fixture.whenStable();
 
-  const recovery = host.querySelector('[aria-labelledby="vault-recovery-heading"]');
+  const step = host.querySelector('[aria-labelledby="vault-recovery-heading"]');
 
-  expect(recovery?.firstElementChild?.textContent).toBe('Step 2 of 3');
+  expect(step?.firstElementChild?.textContent).toBe('Step 2 of 3');
+});
+
+it.each([true, false])('offers the recovery actions for touch capability %s', async (touch) => {
+  const matchMedia = vi.fn(() => ({ matches: touch }));
+
+  vi.stubGlobal('matchMedia', matchMedia);
+
+  const { harness, host, recovery } = await setup();
+
+  recovery.recoveryDownload.set('blob:synthetic-recovery');
+  harness.detectChanges();
+
+  await harness.fixture.whenStable();
+
+  const step = host.querySelector('[aria-labelledby="vault-recovery-heading"]')!;
+  const download = () => step.querySelector<HTMLAnchorElement>('a[download]');
+  const copy = step.querySelector('button')!;
+  const confirm = step.querySelectorAll('button')[1];
+  const status = step.querySelector('[role="status"]')!;
+
+  expect(matchMedia).toHaveBeenCalledWith('(pointer: coarse) and (hover: none)');
+  expect(copy.textContent.trim()).toBe('Copy recovery key');
+  expect([...copy.classList]).toEqual(
+    expect.arrayContaining(buttonStyles.classes({ variant: touch ? 'primary' : 'secondary', size: 'md' }).split(' ')),
+  );
+
+  expect(confirm.disabled).toBe(true);
+
+  if (touch) {
+    expect(download()).toBeNull();
+  } else {
+    expect([...download()!.classList]).toEqual(
+      expect.arrayContaining(linkButtonStyles.classes({ variant: 'primary', size: 'md' }).split(' ')),
+    );
+  }
+
+  recovery.copyStatus.set('failed');
+  harness.detectChanges();
+
+  expect(download()?.textContent.trim()).toBe('Download recovery key (.txt)');
+  expect(status.textContent.trim()).toBe('Couldn’t copy the recovery key. You can download it instead.');
+  expect(confirm.disabled).toBe(true);
+
+  recovery.copyStatus.set('copied');
+  recovery.recoverySaved.set(true);
+  harness.detectChanges();
+
+  expect(status.textContent.trim()).toBe('Recovery key copied.');
+  expect(confirm.disabled).toBe(false);
 });

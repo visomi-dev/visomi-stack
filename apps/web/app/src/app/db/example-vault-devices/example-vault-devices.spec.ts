@@ -72,7 +72,7 @@ async function fixture(enrolled: boolean) {
             pending: () => null,
             approverReady: () => false,
             loadReview: vi.fn(),
-            recoveryFile: () => new File([], 'synthetic-recovery.txt'),
+            recoveryInput: () => new File([], 'synthetic-recovery.txt'),
             capabilities: { prf: () => 'available' },
             pinSelected: () => false,
             busy: () => true,
