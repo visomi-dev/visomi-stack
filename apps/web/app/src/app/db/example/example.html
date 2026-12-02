@@ -526,7 +526,7 @@
                 Save a recovery key for this vault while you can open it.
               </p>
 
-              @if (workspace.showPin()) {
+              @if (workspace.primaryPin()) {
                 <app-field control-id="recovery-pin" label="Confirm local PIN" i18n-label="@@vaultRecoveryPin">
                   <app-pin-input
                     [digits]="6"

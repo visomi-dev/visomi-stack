@@ -11,7 +11,7 @@ import { ClientDatabase } from '../shared/db/database';
 import { DatabaseHttp } from '../shared/db/http';
 import { UnlockCapabilities } from '../shared/vault/unlock-capabilities';
 import { VaultSession } from '../shared/vault/vault-session';
-import { vaultMessage } from '../shared/vault/vault-messages';
+import { vaultPrimaryMessage, vaultMessage } from '../shared/vault/vault-messages';
 
 import { ExamplePairingEnrollment } from './example-pairing-enrollment';
 import { requestPairingProof, refreshPairingProof } from './example-pairing-proof';
@@ -90,7 +90,7 @@ export class ExampleVaultPairing {
   readonly approverReady = computed(() => {
     const existing = this.existing();
 
-    return existing !== null && this.vault.canResume(existing);
+    return existing !== null && this.vault.canResume(existing) && this.vault.openedWithPrimary(existing);
   });
   readonly approval = computed(() => this.exchange.approval());
   readonly code = computed(() => this.exchange.code());
@@ -345,6 +345,12 @@ export class ExampleVaultPairing {
       try {
         await this.approveProof(proof, ownerId, active, attempt);
       } catch (error) {
+        if (error instanceof VaultError && error.code === 'primary-required') {
+          this.message.set(vaultPrimaryMessage(this.existing()?.method));
+
+          return;
+        }
+
         if (!active.aborted && error instanceof PairingCodeReadUnavailable) {
           this.message.set(error.message);
         } else if (!reviewSignal.aborted) {

@@ -6,6 +6,7 @@ import { ActivatedRoute } from '@angular/router';
 import { encodeBytes, membershipCrypto } from '@visomi-stack/web-frontend-db';
 import { IndexedDbReplicaStorage } from '@visomi-stack/web-frontend-db/storage';
 import {
+  VaultError,
   dataEnvelopeSchema,
   deviceProofMessage,
   membershipMessage,
@@ -179,7 +180,9 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
     localLatestBinding: vi.fn(async () => binding),
     canResume: vi.fn(() => true),
     withSelected: vi.fn(async () => undefined),
-    isOpen: vi.fn(() => true),
+    openedWithPrimary: vi.fn(() => true),
+    requirePrimary: vi.fn(),
+    resume: vi.fn(() => true),
     connect: vi.fn(async () => undefined),
     device: vi.fn(async () => ({
       publicKeys: async () => keys,
@@ -259,7 +262,7 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
 it('promotes a staged bootstrap pin after a lost reply and reuses it for the opening pull', async () => {
   const f = await fixture(1, 1, true, true);
 
-  await f.resource.unlock(f.target, 'synthetic.example.test', false, undefined, 'verify');
+  await f.resource.unlock(f.target, 'synthetic.example.test', false, undefined, { mode: 'verify' });
 
   expect(f.storage.bootstrapPin).toHaveBeenCalledOnce();
   expect(f.storage.advanceMembership).toHaveBeenCalledExactlyOnceWith(
@@ -276,6 +279,16 @@ it('promotes a staged bootstrap pin after a lost reply and reuses it for the ope
   expect(f.commit).toHaveBeenCalledOnce();
   expect(f.resource.verifiedCursor()).toBe(0);
   expect(f.resource.synchronized()).toBe(true);
+  f.api.vault.mockClear();
+  f.vault.requirePrimary.mockImplementation(() => {
+    throw new VaultError('primary-required');
+  });
+
+  const action = f.resource.changeAccess(f.target, { ids: [], checkpoint: '' });
+
+  await expect(action).rejects.toHaveProperty('code', 'primary-required');
+
+  expect(f.api.vault).not.toHaveBeenCalled();
 });
 
 it('keeps the retained PIN vault open when the signed membership refresh is throttled', async () => {
@@ -301,7 +314,7 @@ it('restores the retained PIN vault locally and verifies membership on the first
 
   f.vault.localLatestBinding.mockResolvedValue(local);
 
-  await f.resource.unlock(f.target, '', false, pin, 'local');
+  await f.resource.unlock(f.target, '', false, pin, { mode: 'local' });
 
   expect(f.api.vault).not.toHaveBeenCalled();
   expect(f.vault.lockContext).not.toHaveBeenCalled();
@@ -505,10 +518,8 @@ it('restores an already opened local scope for its new view with a membership re
 
   expect(f.api.vault.mock.calls).toEqual([[expect.stringMatching(/\/devices$/), undefined, expect.any(AbortSignal)]]);
   expect(f.vault.canResume).toHaveBeenCalledWith(f.binding);
-  expect(f.vault.connect).toHaveBeenCalledWith(f.binding, 'synthetic.example.test', false, {
-    unlock: undefined,
-    initialKey: undefined,
-  });
+  expect(f.vault.resume).toHaveBeenCalledWith(f.binding);
+  expect(f.vault.connect).not.toHaveBeenCalled();
 
   expect(f.vault.readEnvelope).toHaveBeenCalledWith(f.envelope);
   f.resource.close();
