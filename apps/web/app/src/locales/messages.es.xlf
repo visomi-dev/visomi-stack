@@ -2115,12 +2115,16 @@
         <target>Recuperar con una clave guardada</target>
       </trans-unit>
       <trans-unit id="vaultRestoreHelp" datatype="html">
-        <source>Select the .txt recovery file you saved for this vault, then choose how to unlock it on this device.</source>
-        <target>Selecciona el archivo de recuperación .txt que guardaste para esta bóveda y elige cómo abrirla en este dispositivo.</target>
+        <source>Choose the .txt file or paste the recovery key you saved for this vault, then choose how to unlock it on this device.</source>
+        <target>Selecciona el archivo .txt o pega la clave de recuperación que guardaste para esta bóveda. Luego elige cómo desbloquearla en este dispositivo.</target>
       </trans-unit>
       <trans-unit id="vaultRecoveryFile" datatype="html">
         <source>Vault recovery key file</source>
         <target>Archivo de la clave de recuperación</target>
+      </trans-unit>
+      <trans-unit id="vaultRecoveryPaste" datatype="html">
+        <source>Or paste your recovery key</source>
+        <target>O pega tu clave de recuperación</target>
       </trans-unit>
       <trans-unit id="vaultPairPinHelp" datatype="html">
         <source>A local PIN unlocks this vault on this device. Someone with a copy of its encrypted storage can try PINs offline.</source>
@@ -2179,20 +2183,40 @@
         <target>Guarda tu clave de recuperación</target>
       </trans-unit>
       <trans-unit id="vaultSaveRecoveryHelp" datatype="html">
-        <source>Keep this file somewhere safe outside this device. You’ll need it to recover this vault if you lose access to your devices.</source>
-        <target>Guarda este archivo en un lugar seguro fuera de este dispositivo. Lo necesitarás para recuperar esta bóveda si pierdes el acceso a tus dispositivos.</target>
+        <source>Keep this key somewhere safe outside this device. You’ll need it to recover this vault if you lose access to your devices.</source>
+        <target>Guarda esta clave en un lugar seguro fuera de este dispositivo. La necesitarás para recuperar esta bóveda si pierdes el acceso a tus dispositivos.</target>
       </trans-unit>
       <trans-unit id="vaultDownloadRecovery" datatype="html">
         <source>Download recovery key (.txt)</source>
         <target>Descargar clave de recuperación (.txt)</target>
       </trans-unit>
+      <trans-unit id="vaultCopyRecovery" datatype="html">
+        <source>Copy recovery key</source>
+        <target>Copiar clave de recuperación</target>
+      </trans-unit>
+      <trans-unit id="vaultCopyRecoveryHelp" datatype="html">
+        <source>After copying, paste it into your password manager or notes.</source>
+        <target>Después de copiarla, pégala en tu gestor de contraseñas o en tus notas.</target>
+      </trans-unit>
+      <trans-unit id="vaultCopyRecoveryFailed" datatype="html">
+        <source>Couldn’t copy the recovery key. You can download it instead.</source>
+        <target>No se pudo copiar la clave de recuperación. Puedes descargarla.</target>
+      </trans-unit>
+      <trans-unit id="vaultRecoveryCopied" datatype="html">
+        <source>Recovery key copied.</source>
+        <target>Se copió la clave de recuperación.</target>
+      </trans-unit>
+      <trans-unit id="vaultRecoveryConfirmCopyHelp" datatype="html">
+        <source>Copy the key to enable confirmation.</source>
+        <target>Copia la clave para habilitar la confirmación.</target>
+      </trans-unit>
       <trans-unit id="vaultRecoveryConfirmHelp" datatype="html">
-        <source>Download the file to enable confirmation.</source>
-        <target>Descarga el archivo para habilitar la confirmación.</target>
+        <source>Download or copy the key to enable confirmation.</source>
+        <target>Descarga o copia la clave para habilitar la confirmación.</target>
       </trans-unit>
       <trans-unit id="vaultRecoveryConfirmReady" datatype="html">
-        <source>Confirm once you’ve saved the file.</source>
-        <target>Confirma después de guardar el archivo.</target>
+        <source>Confirm once you’ve saved the key.</source>
+        <target>Confirma después de guardar la clave.</target>
       </trans-unit>
       <trans-unit id="vaultConfirmRecovery" datatype="html">
         <source>I saved my recovery key</source>
