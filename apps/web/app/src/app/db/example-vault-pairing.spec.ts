@@ -110,6 +110,8 @@ async function setup(recipient = false) {
         useValue: {
           cancellation: () => cancellation.signal,
           canResume: () => true,
+          openedWithPrimary: () => true,
+          requirePrimary: vi.fn(),
           localLatestBinding: async () => (recipient ? undefined : context),
           lockContext: vi.fn(),
         },

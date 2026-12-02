@@ -127,7 +127,11 @@
           </form>
         }
       } @else {
-        <p appUI i18n="@@vaultDevicesUnlockFirst">Unlock the note on this device before approving another one.</p>
+        @if (pairingPrimaryPrompt(); as prompt) {
+          <p appUI role="status">{{ prompt }}</p>
+        } @else {
+          <p appUI i18n="@@vaultDevicesUnlockFirst">Unlock the note on this device before approving another one.</p>
+        }
 
         <a appUI [routerLink]="resourceLink()" [queryParams]="resourceParams()" i18n="@@vaultDevicesOpen">
           Open vault note
@@ -352,6 +356,110 @@
     }
   }
 </section>
+
+@if (backed() && primaryMethod()) {
+  <section appUI="card" aria-labelledby="vault-local-methods" [attr.aria-busy]="methodBusy()">
+    <h2 appUI uiSize="sm" id="vault-local-methods" i18n="@@vaultLocalMethodsHeading">Unlock methods on this device</h2>
+
+    <p appUI tone="muted" i18n="@@vaultLocalMethodsScope">These settings apply to this browser on this device.</p>
+
+    <ul class="list-disc space-y-1 pl-5">
+      @if (primaryMethod() === 'pin-argon2id') {
+        <li i18n="@@vaultPrimaryPin">PIN (primary)</li>
+      } @else {
+        <li i18n="@@vaultPrimaryPasskey">Passkey (primary)</li>
+      }
+
+      @if (alternate()?.method === 'pin-argon2id') {
+        <li i18n="@@vaultAlternatePin">PIN</li>
+      }
+
+      @if (alternate()?.method === 'passkey-prf') {
+        <li i18n="@@vaultAlternatePasskey">Passkey</li>
+      }
+    </ul>
+
+    @if (!alternate()) {
+      @if (!usableMethods()) {
+        <p appUI i18n="@@vaultUnlockBeforeAdding">Unlock this vault to add another method.</p>
+      } @else if (primaryMethod() === 'pin-argon2id') {
+        <button
+          appUI
+          type="button"
+          class="self-start"
+          [disabled]="methodBusy()"
+          (click)="enrollAlternate()"
+          i18n="@@vaultAddLocalPasskey"
+        >
+          Add a passkey
+        </button>
+      } @else {
+        <details appUI>
+          <summary i18n="@@vaultAddLocalPin">Add a PIN</summary>
+
+          <form class="grid max-w-md gap-4" (submit)="enrollAlternate($event)">
+            <div appUI="alert" tone="warning" id="vault-pin-protection-warning" i18n="@@vaultAlternatePinWarning">
+              Anyone with a copy of this browser’s data can guess a 6-digit PIN offline. Adding a PIN lowers the
+              protection of this device’s vault.
+            </div>
+
+            <app-field control-id="vault-alternate-pin" label="Local unlock PIN" i18n-label="@@vaultPinLabel">
+              <app-pin-input
+                required
+                [digits]="6"
+                [value]="newPin()"
+                [disabled]="methodBusy()"
+                (valueChange)="newPin.set($event)"
+              />
+            </app-field>
+
+            <app-field
+              control-id="vault-alternate-pin-confirm"
+              label="Confirm your new PIN"
+              i18n-label="@@vaultPinConfirm"
+            >
+              <app-pin-input
+                required
+                [digits]="6"
+                [value]="confirmPin()"
+                [disabled]="methodBusy()"
+                (valueChange)="confirmPin.set($event)"
+              />
+            </app-field>
+
+            <label appUI class="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                required
+                aria-describedby="vault-pin-protection-warning"
+                [checked]="pinConsent()"
+                [disabled]="methodBusy()"
+                (change)="pinConsent.set(consent.checked)"
+                #consent
+              />
+
+              <span i18n="@@vaultAlternatePinConsent">I understand and want to add a PIN.</span>
+            </label>
+
+            <button
+              appUI
+              type="submit"
+              class="justify-self-start"
+              [disabled]="methodBusy() || !pinConsent()"
+              i18n="@@vaultConfirmLocalPin"
+            >
+              Confirm and add PIN
+            </button>
+          </form>
+        </details>
+      }
+    }
+
+    @if (methodNotice()) {
+      <div appUI="alert" role="status">{{ methodNotice() }}</div>
+    }
+  </section>
+}
 
 <ng-template #approverPin>
   @if (pairing.existing()?.method === 'pin-argon2id') {

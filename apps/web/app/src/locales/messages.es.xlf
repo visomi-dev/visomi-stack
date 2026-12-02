@@ -2262,6 +2262,78 @@
         <source>Vault secured. Save a new recovery file. Earlier recovery files no longer work.</source>
         <target>La bóveda está protegida. Guarda un archivo de recuperación nuevo. Los archivos de recuperación anteriores ya no funcionan.</target>
       </trans-unit>
+      <trans-unit id="vaultLocalMethodsHeading" datatype="html">
+        <source>Unlock methods on this device</source>
+        <target>Métodos de desbloqueo en este dispositivo</target>
+      </trans-unit>
+      <trans-unit id="vaultLocalMethodsScope" datatype="html">
+        <source>These settings apply to this browser on this device.</source>
+        <target>Estos ajustes se aplican a este navegador en este dispositivo.</target>
+      </trans-unit>
+      <trans-unit id="vaultPrimaryPin" datatype="html">
+        <source>PIN (primary)</source>
+        <target>PIN (principal)</target>
+      </trans-unit>
+      <trans-unit id="vaultPrimaryPasskey" datatype="html">
+        <source>Passkey (primary)</source>
+        <target>Passkey (principal)</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternatePin" datatype="html">
+        <source>PIN</source>
+        <target>PIN</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternatePasskey" datatype="html">
+        <source>Passkey</source>
+        <target>Passkey</target>
+      </trans-unit>
+      <trans-unit id="vaultUnlockBeforeAdding" datatype="html">
+        <source>Unlock this vault to add another method.</source>
+        <target>Desbloquea esta bóveda para añadir otro método.</target>
+      </trans-unit>
+      <trans-unit id="vaultAddLocalPasskey" datatype="html">
+        <source>Add a passkey</source>
+        <target>Añadir una passkey</target>
+      </trans-unit>
+      <trans-unit id="vaultAddLocalPin" datatype="html">
+        <source>Add a PIN</source>
+        <target>Añadir un PIN</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternatePinWarning" datatype="html">
+        <source>Anyone with a copy of this browser’s data can guess a 6-digit PIN offline. Adding a PIN lowers the protection of this device’s vault.</source>
+        <target>Cualquiera que tenga una copia de los datos de este navegador puede adivinar un PIN de 6 dígitos sin conexión. Añadir un PIN reduce la protección de la bóveda de este dispositivo.</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternatePinConsent" datatype="html">
+        <source>I understand and want to add a PIN.</source>
+        <target>Entiendo el riesgo y quiero añadir un PIN.</target>
+      </trans-unit>
+      <trans-unit id="vaultConfirmLocalPin" datatype="html">
+        <source>Confirm and add PIN</source>
+        <target>Confirmar y añadir el PIN</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternateAdded" datatype="html">
+        <source>Unlock method added in this browser on this device.</source>
+        <target>Se añadió el método de desbloqueo en este navegador en este dispositivo.</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternateCancelled" datatype="html">
+        <source>Adding an unlock method was canceled.</source>
+        <target>Se canceló la adición del método de desbloqueo.</target>
+      </trans-unit>
+      <trans-unit id="vaultPrimaryPinRequired" datatype="html">
+        <source>Lock the vault and unlock with your primary PIN to continue.</source>
+        <target>Bloquea la bóveda y desbloquéala con tu PIN principal para continuar.</target>
+      </trans-unit>
+      <trans-unit id="vaultPrimaryPasskeyRequired" datatype="html">
+        <source>Lock the vault and unlock with your primary passkey to continue.</source>
+        <target>Bloquea la bóveda y desbloquéala con tu passkey principal para continuar.</target>
+      </trans-unit>
+      <trans-unit id="vaultAlternatePinRetry" datatype="html">
+        <source>That PIN didn’t unlock the vault. Try again or use your passkey.</source>
+        <target>Ese PIN no desbloqueó la bóveda. Inténtalo de nuevo o usa tu passkey.</target>
+      </trans-unit>
+      <trans-unit id="vaultUnlockBothMethods" datatype="html">
+        <source>Use your passkey or PIN to unlock this vault.</source>
+        <target>Usa tu passkey o tu PIN para desbloquear esta bóveda.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

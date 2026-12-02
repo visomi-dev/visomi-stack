@@ -2,7 +2,7 @@ import { IndexedDbVaultStorage } from '@visomi-stack/web-frontend-db/storage';
 import { DOCUMENT } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BrowserVault, DeviceCustody, PrfUnlock, WebCryptoCipher } from '@visomi-stack/web-frontend-db';
+import { BrowserVault, DeviceCustody, PinUnlock, PrfUnlock, WebCryptoCipher } from '@visomi-stack/web-frontend-db';
 import { VaultError, type WrappingContext } from '@visomi-stack/shared-db';
 
 import { Session } from '../../auth/session/session';
@@ -315,3 +315,31 @@ it('keeps an unrelated opened scope available when another local unlock fails', 
 });
 
 const noop = () => undefined;
+
+it('keeps the primary binding and gates sensitive work after both alternate wrappers open', async () => {
+  const f = fixture();
+  const alternate = { ...binding, method: 'pin-argon2id' as const, methodId: 'A'.repeat(43) };
+  const cancellation = new AbortController().signal;
+
+  vi.spyOn(PinUnlock.prototype, 'secret').mockResolvedValue(new Uint8Array(32));
+  vi.spyOn(DeviceCustody.prototype, 'unlock').mockResolvedValue(undefined);
+  vi.spyOn(DeviceCustody.prototype, 'ready', 'get').mockReturnValue(true);
+  f.openStorage.mockResolvedValue({
+    localPasskeys: { getPair: async () => ({ resource: { alternate: { context: alternate } } }) },
+    close: vi.fn(),
+  } as unknown as IndexedDbVaultStorage);
+
+  await f.vault.openAlternate(binding, alternate, 'synthetic.example.test', cancellation, new Uint8Array(6));
+
+  expect(f.vault.ready()).toBe(false);
+  expect(f.vault.canResume(binding)).toBe(false);
+
+  f.vault.completeAlternate(binding);
+
+  expect(f.vault.ready()).toBe(true);
+  expect(f.vault.canResume(binding)).toBe(true);
+  expect(f.vault.isSelected(binding)).toBe(true);
+  expect(f.vault.knownBindings()).toEqual([binding]);
+  expect(f.vault.openedWithPrimary(binding)).toBe(false);
+  expect(() => f.vault.requirePrimary(binding)).toThrow(expect.objectContaining({ code: 'primary-required' }));
+});

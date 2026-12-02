@@ -106,6 +106,7 @@ async function fixture(enrolled: boolean, method: WrappingContext['method'] = 'p
   } as unknown as DeviceCustody;
   const vault = {
     canResume: () => true,
+    requirePrimary: vi.fn(),
     resume: () => true,
     device: async () => custody,
     deliver: (_binding: WrappingContext, recipient: DeliveryBinding) => devices.seal(new Uint8Array(32), recipient),
