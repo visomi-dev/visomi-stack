@@ -213,7 +213,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">384,388</context>
+          <context context-type="linenumber">389,393</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authAccountEmailDescription" datatype="html">
@@ -346,7 +346,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">176,180</context>
+          <context context-type="linenumber">177,181</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/not-found-layout/not-found-layout.html</context>
@@ -400,7 +400,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">128</context>
+          <context context-type="linenumber">133</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authGoogleRetry" datatype="html">
@@ -545,7 +545,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">201,205</context>
+          <context context-type="linenumber">206,210</context>
         </context-group>
       </trans-unit>
       <trans-unit id="themeToggle" datatype="html">
@@ -556,7 +556,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">167</context>
+          <context context-type="linenumber">168</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/not-found-layout/not-found-layout.html</context>
@@ -575,7 +575,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">132</context>
+          <context context-type="linenumber">137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authPasskeysManageDescription" datatype="html">
@@ -937,7 +937,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">133</context>
+          <context context-type="linenumber">138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authPasswordPolicy" datatype="html">
@@ -1427,7 +1427,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">772,776</context>
+          <context context-type="linenumber">789,793</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authSecurity" datatype="html">
@@ -1438,7 +1438,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">399,402</context>
+          <context context-type="linenumber">404,407</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authSecurityDescription" datatype="html">
@@ -1496,7 +1496,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">134</context>
+          <context context-type="linenumber">139</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authSessionsDescription" datatype="html">
@@ -1905,7 +1905,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">602,606</context>
+          <context context-type="linenumber">619,623</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesDescription" datatype="html">
@@ -1948,7 +1948,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">281,282</context>
+          <context context-type="linenumber">285,286</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingLoadingReview" datatype="html">
@@ -2015,7 +2015,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">259</context>
+          <context context-type="linenumber">263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesUnlockFirst" datatype="html">
@@ -2078,362 +2078,362 @@
         <source> Copy review link </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">212,213</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingOpenLink" datatype="html">
         <source> Review link for the other device </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">222,223</context>
+          <context context-type="linenumber">223,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingCancel" datatype="html">
         <source> Cancel pairing </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">233,234</context>
+          <context context-type="linenumber">235,236</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingInstalling" datatype="html">
         <source>Finishing pairing on this device.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">240,242</context>
+          <context context-type="linenumber">242,244</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPinLabel" datatype="html">
         <source>Local unlock PIN</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">244</context>
+          <context context-type="linenumber">246</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">296</context>
+          <context context-type="linenumber">300</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">406</context>
+          <context context-type="linenumber">412</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">491</context>
+          <context context-type="linenumber">497</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">734,735</context>
+          <context context-type="linenumber">751,752</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/vault/unlock/vault-unlock.html</context>
-          <context context-type="linenumber">48,49</context>
+          <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingUnlockToFinish" datatype="html">
-        <source>Unlock to finish linking</source>
+        <source> Unlock to finish linking </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">254,256</context>
+          <context context-type="linenumber">257,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesRecipientFingerprint" datatype="html">
         <source>New device fingerprint</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">265,267</context>
+          <context context-type="linenumber">269,271</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.ts</context>
-          <context context-type="linenumber">126</context>
+          <context context-type="linenumber">127</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesFinishInstructions" datatype="html">
         <source> Share the request and fingerprint with the approving device. Then enter the fingerprint you see directly on that device. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">272,277</context>
+          <context context-type="linenumber">276,281</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesFinish" datatype="html">
-        <source>Finish pairing</source>
+        <source> Finish pairing </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">307,309</context>
+          <context context-type="linenumber">312,314</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingNeedsLinkedDevice" datatype="html">
         <source> Open this review link on a device that can already unlock this vault. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">312,315</context>
+          <context context-type="linenumber">318,321</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRestoreFile" datatype="html">
         <source>Recover with a saved key</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">321,323</context>
+          <context context-type="linenumber">327,329</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRestoreHelp" datatype="html">
         <source> Select the .txt recovery file you saved for this vault, then choose how to unlock it on this device. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">325,327</context>
+          <context context-type="linenumber">331,333</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoveryFile" datatype="html">
         <source>Vault recovery key file</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">328</context>
+          <context context-type="linenumber">334</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingUseDevice" datatype="html">
         <source> Use device pairing instead </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">350,351</context>
+          <context context-type="linenumber">356,357</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultLocalMethodsHeading" datatype="html">
         <source>Unlock methods on this device</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">362,364</context>
+          <context context-type="linenumber">368,370</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultLocalMethodsScope" datatype="html">
         <source>These settings apply to this browser on this device.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">364,366</context>
+          <context context-type="linenumber">370,372</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPrimaryPin" datatype="html">
         <source>PIN (primary)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">368,370</context>
+          <context context-type="linenumber">374,376</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPrimaryPasskey" datatype="html">
         <source>Passkey (primary)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">370,373</context>
+          <context context-type="linenumber">376,379</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternatePin" datatype="html">
         <source>PIN</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">375,377</context>
+          <context context-type="linenumber">381,383</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternatePasskey" datatype="html">
         <source>Passkey</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">378,382</context>
+          <context context-type="linenumber">384,388</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultUnlockBeforeAdding" datatype="html">
         <source>Unlock this vault to add another method.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">384,385</context>
+          <context context-type="linenumber">390,391</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAddLocalPasskey" datatype="html">
         <source> Add a passkey </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">394,396</context>
+          <context context-type="linenumber">400,402</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAddLocalPin" datatype="html">
         <source>Add a PIN</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">398,400</context>
+          <context context-type="linenumber">404,406</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternatePinWarning" datatype="html">
         <source> Anyone with a copy of this browser’s data can guess a 6-digit PIN offline. Adding a PIN lowers the protection of this device’s vault. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">402,404</context>
+          <context context-type="linenumber">408,410</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPinConfirm" datatype="html">
         <source>Confirm your new PIN</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">418,419</context>
+          <context context-type="linenumber">424,425</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">501</context>
+          <context context-type="linenumber">507</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">752</context>
+          <context context-type="linenumber">769</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternatePinConsent" datatype="html">
         <source>I understand and want to add a PIN.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">441,444</context>
+          <context context-type="linenumber">447,450</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultConfirmLocalPin" datatype="html">
         <source> Confirm and add PIN </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">451,452</context>
+          <context context-type="linenumber">457,458</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoveryPin" datatype="html">
         <source>Confirm local PIN</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">466</context>
+          <context context-type="linenumber">472</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">530</context>
+          <context context-type="linenumber">808</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesApprove" datatype="html">
         <source> Approve this device </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">479,483</context>
+          <context context-type="linenumber">485,489</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairPinHelp" datatype="html">
         <source> A local PIN unlocks this vault on this device. Someone with a copy of its encrypted storage can try PINs offline. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">487,491</context>
+          <context context-type="linenumber">493,497</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoverPin" datatype="html">
         <source>Recover with PIN</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">513,515</context>
+          <context context-type="linenumber">519,521</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesRequestWithPin" datatype="html">
         <source>Request pairing with PIN</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">515,518</context>
+          <context context-type="linenumber">521,524</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairDesktop" datatype="html">
         <source> If your passkey is on your phone, choose that option in the browser and scan the QR code. Keep Bluetooth on for both devices. If passkey unlock is unavailable, you can set a PIN on this device. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">522,525</context>
+          <context context-type="linenumber">528,531</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoverPasskey" datatype="html">
         <source>Recover with a passkey</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">534,536</context>
+          <context context-type="linenumber">541,543</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDevicesRequestWithPasskey" datatype="html">
         <source>Request pairing with a passkey</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">536,540</context>
+          <context context-type="linenumber">543,547</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternativePin" datatype="html">
         <source> Use a PIN instead </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">549,552</context>
+          <context context-type="linenumber">557,560</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">255,257</context>
+          <context context-type="linenumber">285,287</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultNewCredentialOptions" datatype="html">
         <source>Other passkey options</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">553,555</context>
+          <context context-type="linenumber">561,563</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingPhoneHelp" datatype="html">
         <source> To use your phone’s passkey, follow the browser’s QR prompts and keep Bluetooth on for both devices. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">557,560</context>
+          <context context-type="linenumber">565,568</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultResumeLocalCredential" datatype="html">
         <source>Continue with this device’s passkey</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">569,571</context>
+          <context context-type="linenumber">577,579</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultCreateLocalCredential" datatype="html">
         <source>Create a new passkey for this device</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.html</context>
-          <context context-type="linenumber">571,573</context>
+          <context context-type="linenumber">579,581</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingSpokenCode" datatype="html">
         <source>Pairing code, <x id="digits" equiv-text="digits"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.ts</context>
-          <context context-type="linenumber">122</context>
+          <context context-type="linenumber">123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingCodeLabel" datatype="html">
         <source>Pairing code</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.ts</context>
-          <context context-type="linenumber">125</context>
+          <context context-type="linenumber">126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingLinkCopied" datatype="html">
         <source>Review link copied.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.ts</context>
-          <context context-type="linenumber">150</context>
+          <context context-type="linenumber">151</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingLinkCopyFailed" datatype="html">
         <source>Select and copy the review link below.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.ts</context>
-          <context context-type="linenumber">152</context>
+          <context context-type="linenumber">153</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternateAdded" datatype="html">
         <source>Unlock method added in this browser on this device.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.ts</context>
-          <context context-type="linenumber">187</context>
+          <context context-type="linenumber">188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternateCancelled" datatype="html">
         <source>Adding an unlock method was canceled.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example-vault-devices/example-vault-devices.ts</context>
-          <context context-type="linenumber">208</context>
+          <context context-type="linenumber">209</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingCodeApproved" datatype="html">
@@ -2493,7 +2493,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">116</context>
+          <context context-type="linenumber">121</context>
         </context-group>
       </trans-unit>
       <trans-unit id="cloudExampleDescription" datatype="html">
@@ -2567,7 +2567,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">57,58</context>
         </context-group>
       </trans-unit>
       <trans-unit id="cloudOpenWorkspace" datatype="html">
@@ -2585,7 +2585,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">117,119</context>
+          <context context-type="linenumber">134,136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="cloudNoWorkspaces" datatype="html">
@@ -2610,7 +2610,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">147,149</context>
+          <context context-type="linenumber">171,173</context>
         </context-group>
       </trans-unit>
       <trans-unit id="exampleLoadingWorkspaces" datatype="html">
@@ -2621,7 +2621,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">150,152</context>
+          <context context-type="linenumber">174,176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="cloudExampleInvalidLink" datatype="html">
@@ -2899,7 +2899,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">160,162</context>
+          <context context-type="linenumber">184,186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="cloudExampleSaved" datatype="html">
@@ -3043,7 +3043,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">105</context>
+          <context context-type="linenumber">110</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceExampleHeading" datatype="html">
@@ -3075,15 +3075,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">212,213</context>
+          <context context-type="linenumber">236,237</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">354,356</context>
+          <context context-type="linenumber">395,397</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/vault/unlock/vault-unlock.html</context>
-          <context context-type="linenumber">74,77</context>
+          <context context-type="linenumber">75,78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultBackupUnavailable" datatype="html">
@@ -3107,512 +3107,540 @@
           <context context-type="linenumber">43,45</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="vaultOpenWorkspace" datatype="html">
-        <source>Open vault</source>
+      <trans-unit id="vaultWorkspaceTitle" datatype="html">
+        <source> Vault · <x id="START_TAG_TIME" ctype="x-time" equiv-text="&lt;time [attr.datetime]=&quot;item.createdAt&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ item.createdAt | date: &apos;medium&apos; }}"/><x id="CLOSE_TAG_TIME" ctype="x-time" equiv-text="&lt;/time&gt;"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">56,58</context>
+          <context context-type="linenumber">51,53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDeleteWarning" datatype="html">
         <source> Permanently delete this vault and its cloud backup? Other vaults will stay available. Copies already saved on devices may remain. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">66,67</context>
+          <context context-type="linenumber">65,66</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultOpenWorkspace" datatype="html">
+        <source> Open vault </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">79,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDeleteConfirm" datatype="html">
         <source> Permanently delete this vault </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">77,78</context>
+          <context context-type="linenumber">92,93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDeleteCancel" datatype="html">
         <source> Cancel </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">88,89</context>
+          <context context-type="linenumber">104,105</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDelete" datatype="html">
-        <source> Delete vault </source>
+        <source>Delete vault</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">99,100</context>
+          <context context-type="linenumber">115,116</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultResumeSetup" datatype="html">
         <source>Continue vault setup</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">126,127</context>
+          <context context-type="linenumber">149,150</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultCreateAnother" datatype="html">
         <source>Create another vault</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">128,130</context>
+          <context context-type="linenumber">151,153</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDemoSetup" datatype="html">
         <source>Set up my vault</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">130,132</context>
+          <context context-type="linenumber">153,155</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultBackupStorageDisabled" datatype="html">
         <source> Vault backups are unavailable right now. Try again later. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">135,138</context>
+          <context context-type="linenumber">158,161</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultSetupProgressRecovery" datatype="html">
+        <source>Step 2 of 3</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">189,192</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSaveRecoveryTitle" datatype="html">
         <source> Save your recovery key </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">169,172</context>
+          <context context-type="linenumber">193,196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSaveRecoveryHelp" datatype="html">
         <source> Keep this file somewhere safe outside this device. You’ll need it to recover this vault if you lose access to your devices. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">173,177</context>
+          <context context-type="linenumber">197,201</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDownloadRecovery" datatype="html">
         <source> Download recovery key (.txt) </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">185,188</context>
+          <context context-type="linenumber">209,212</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoveryConfirmReady" datatype="html">
         <source>Confirm once you’ve saved the file.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">191,193</context>
+          <context context-type="linenumber">215,217</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoveryConfirmHelp" datatype="html">
         <source>Download the file to enable confirmation.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">193,195</context>
+          <context context-type="linenumber">217,219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultConfirmRecovery" datatype="html">
         <source> I saved my recovery key </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">207,209</context>
+          <context context-type="linenumber">231,233</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultSetupProgressMethod" datatype="html">
+        <source>Step 1 of 3</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">239,241</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultSetupPinTitle" datatype="html">
+        <source>Set up a PIN</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">244,245</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSetupMethodTitle" datatype="html">
         <source>Choose an unlock method</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">217,219</context>
+          <context context-type="linenumber">246,248</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSetupConfirm" datatype="html">
         <source> Use a passkey already registered to this account. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">222,225</context>
+          <context context-type="linenumber">252,255</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPrfSetup" datatype="html">
         <source> Set up with a passkey </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">235,237</context>
+          <context context-type="linenumber">265,267</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSetupOr" datatype="html">
         <source>or</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">242,244</context>
+          <context context-type="linenumber">272,274</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSetupPrfUnavailable" datatype="html">
         <source>Passkey unlock is unavailable here.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">260,263</context>
+          <context context-type="linenumber">290,293</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultPinRisk" datatype="html">
+        <source> Anyone with a copy of your encrypted data can try every PIN offline, so a PIN offers less protection than a passkey. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">294,296</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultPinConnectionHelp" datatype="html">
+        <source> Setup requires a connection. After setup, you can unlock offline if you’re already signed in. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">299,302</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPinSetup" datatype="html">
         <source> Set up with PIN </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">280,281</context>
+          <context context-type="linenumber">321,322</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAlternativePasskey" datatype="html">
         <source> Use a passkey instead </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">295,297</context>
+          <context context-type="linenumber">336,338</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDemoUsePin" datatype="html">
         <source>Use a PIN on this device</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">307,309</context>
+          <context context-type="linenumber">348,350</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultBackedSampleNote" datatype="html">
         <source> Vault note </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">315,318</context>
+          <context context-type="linenumber">356,359</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultYourNote" datatype="html">
         <source>Your note</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">321,322</context>
+          <context context-type="linenumber">362,363</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAutoHelp" datatype="html">
         <source>Changes are saved automatically. The vault locks after five minutes of inactivity.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">323,324</context>
+          <context context-type="linenumber">364,365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultLocalSaveFailed" datatype="html">
         <source> Your changes haven’t been saved on this device yet. Keep this page open and try again. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">347,349</context>
+          <context context-type="linenumber">388,390</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDraftPending" datatype="html">
         <source>Saving on this device…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">350,351</context>
+          <context context-type="linenumber">391,392</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultBackupPending" datatype="html">
         <source>Saved on this device. Waiting for backup.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">352,353</context>
+          <context context-type="linenumber">393,394</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultLocalRetry" datatype="html">
         <source> Try saving again </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">368,369</context>
+          <context context-type="linenumber">409,410</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultDeviceRestoreOptions" datatype="html">
         <source> To restore the note on this browser, link it from a device that can open your vault or use your saved recovery key in Vault devices. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">375,379</context>
+          <context context-type="linenumber">416,420</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAccessHeading" datatype="html">
         <source> Vault access </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">386,389</context>
+          <context context-type="linenumber">427,430</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultThisMember" datatype="html">
-        <source>This device</source>
+        <source>This device (this browser)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">397,398</context>
+          <context context-type="linenumber">440,441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoveryMember" datatype="html">
         <source>Recovery key</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">399,400</context>
+          <context context-type="linenumber">442,443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultOtherMember" datatype="html">
-        <source>Other device</source>
+        <source>Another device</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">401,403</context>
+          <context context-type="linenumber">444,445</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultMemberApproved" datatype="html">
         <source> Approved <x id="INTERPOLATION" equiv-text="{{ member.approvedAt | date: &apos;mediumDate&apos; }}"/> </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">409,410</context>
+          <context context-type="linenumber">454,455</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultMemberDateUnavailable" datatype="html">
         <source>Approval date unavailable</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">412,414</context>
+          <context context-type="linenumber">457,459</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRevokeMember" datatype="html">
         <source> Revoke device </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">429,430</context>
+          <context context-type="linenumber">475,476</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultFinishSecuring" datatype="html">
         <source> Finish securing this vault </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">449,450</context>
+          <context context-type="linenumber">501,502</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultConfirmSecuring" datatype="html">
         <source>Secure this vault</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">463,465</context>
+          <context context-type="linenumber">515,517</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultConfirmAffected" datatype="html">
         <source> The devices and recovery keys listed below will lose access to new data. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">467,468</context>
+          <context context-type="linenumber">519,520</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultConfirmRecoveryReplacement" datatype="html">
         <source> Vault security will change. Save a new recovery file when prompted because earlier files will stop working. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">478,480</context>
+          <context context-type="linenumber">530,532</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAccessRetry" datatype="html">
         <source> Vault access could not be updated. Close this dialog and review the current list before trying again. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">484,485</context>
+          <context context-type="linenumber">536,537</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAccessCancel" datatype="html">
         <source> Cancel </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">497,498</context>
+          <context context-type="linenumber">550,551</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultAccessConfirm" datatype="html">
         <source> Confirm </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">507,508</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultNewRecoveryNeeded" datatype="html">
-        <source> Save a new recovery file. Earlier files no longer work. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">517,519</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultManageRecovery" datatype="html">
-        <source>Recovery key</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">522,524</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultAddRecoveryHelp" datatype="html">
-        <source> Save a recovery key for this vault while you can open it. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">526,528</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="vaultAddRecovery" datatype="html">
-        <source> Set up a recovery key </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">549,550</context>
+          <context context-type="linenumber">561,562</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultLinkDeviceHelp" datatype="html">
         <source>Open this vault on another device.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">557,559</context>
+          <context context-type="linenumber">574,576</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceCloudHeading" datatype="html">
         <source>Operational note · service-readable</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">566,568</context>
+          <context context-type="linenumber">583,585</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceCloudLabel" datatype="html">
         <source>Operational content</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">571,572</context>
+          <context context-type="linenumber">588,589</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceCloudDescription" datatype="html">
         <source>Authorized services can read and process the contents of this note.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">573,574</context>
+          <context context-type="linenumber">590,591</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceSaveCloud" datatype="html">
         <source> Save operational note </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">592,594</context>
+          <context context-type="linenumber">609,611</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultHeading" datatype="html">
         <source>Private resource</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">598,600</context>
+          <context context-type="linenumber">615,617</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistencePrivateLimits" datatype="html">
         <source> Private content is encrypted before synchronization. This synthetic profile has no recovery: losing all usable keys can permanently lose access. Password reset does not recover private content. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">609,613</context>
+          <context context-type="linenumber">626,630</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultUnlock" datatype="html">
         <source> Unlock with a passkey </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">622,623</context>
+          <context context-type="linenumber">639,640</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceInitializePrivate" datatype="html">
         <source> Set up an empty private resource </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">634,636</context>
+          <context context-type="linenumber">651,653</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPinInitialize" datatype="html">
         <source> Set up an empty private resource with PIN </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">658,660</context>
+          <context context-type="linenumber">675,677</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPrivateText" datatype="html">
         <source>Private text</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">667,668</context>
+          <context context-type="linenumber">684,685</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistencePrivateDescription" datatype="html">
         <source>Only ciphertext is stored locally and synchronized. An encrypted pending change stays on this device until synchronization succeeds.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">669,670</context>
+          <context context-type="linenumber">686,687</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSave" datatype="html">
         <source> Save encrypted change </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">696,697</context>
+          <context context-type="linenumber">713,714</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceSynchronize" datatype="html">
         <source>Synchronize encrypted changes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">706,708</context>
+          <context context-type="linenumber">723,725</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistencePending" datatype="html">
         <source> An encrypted change is waiting to sync. Keep the data on this device until it syncs. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">713,715</context>
+          <context context-type="linenumber">730,732</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPinLength" datatype="html">
         <source>6 digits</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">736,737</context>
+          <context context-type="linenumber">753,754</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/vault/unlock/vault-unlock.html</context>
-          <context context-type="linenumber">50,51</context>
+          <context context-type="linenumber">51,52</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="vaultSetupProgressMethod" datatype="html">
-        <source>Step 1 of 3 · Choose a method</source>
+      <trans-unit id="vaultNewRecoveryNeeded" datatype="html">
+        <source>Save a new recovery file. Earlier files no longer work.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">778,780</context>
+          <context context-type="linenumber">796,799</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="vaultSetupProgressRecovery" datatype="html">
-        <source>Step 2 of 3 · Save the recovery key</source>
+      <trans-unit id="vaultManageRecovery" datatype="html">
+        <source>Manage recovery key</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">780,784</context>
+          <context context-type="linenumber">800,802</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultAddRecoveryHelp" datatype="html">
+        <source> Save a recovery key for this vault while you can open it. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">804,807</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultAddRecovery" datatype="html">
+        <source> Set up a recovery key </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
+          <context context-type="linenumber">827,829</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPinWarning" datatype="html">
         <source> If passkeys aren’t supported, you can use a 6-digit PIN. Anyone with a copy of your encrypted data can try every PIN offline, so a PIN offers less protection. Setup requires a connection. After setup, you can unlock offline if you’re already signed in. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">786,790</context>
+          <context context-type="linenumber">836,840</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceConflictChoice" datatype="html">
         <source> Choose which version to keep. Keeping your pending version replaces the synchronized content after checking for new changes. Discarding removes your pending copy from this device. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">795,799</context>
+          <context context-type="linenumber">845,849</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceKeepPending" datatype="html">
         <source> Keep my pending version and synchronize </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">807,810</context>
+          <context context-type="linenumber">859,862</context>
         </context-group>
       </trans-unit>
       <trans-unit id="persistenceDiscardPending" datatype="html">
         <source> Discard my pending change and use the synchronized version </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">818,822</context>
+          <context context-type="linenumber">872,876</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRotationComplete" datatype="html">
         <source>Vault secured. Save a new recovery file. Earlier recovery files no longer work.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.ts</context>
-          <context context-type="linenumber">165</context>
+          <context context-type="linenumber">171</context>
         </context-group>
       </trans-unit>
       <trans-unit id="skip" datatype="html">
@@ -3642,15 +3670,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">205</context>
+          <context context-type="linenumber">210</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">254,257</context>
+          <context context-type="linenumber">259,262</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">285</context>
+          <context context-type="linenumber">290</context>
         </context-group>
       </trans-unit>
       <trans-unit id="foundations" datatype="html">
@@ -4368,77 +4396,77 @@
         <source>A device is waiting to link to your vault.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">185,187</context>
+          <context context-type="linenumber">190,192</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultPairingReview" datatype="html">
         <source> Review request </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">188,190</context>
+          <context context-type="linenumber">193,195</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authSessionUnavailable" datatype="html">
         <source> Your session changed or we couldn’t verify it. Sign in again to continue. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">198,201</context>
+          <context context-type="linenumber">203,206</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shellMenu" datatype="html">
         <source>Menu</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">241,243</context>
+          <context context-type="linenumber">246,248</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shellCloseNavigation" datatype="html">
         <source>Close navigation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">262,263</context>
+          <context context-type="linenumber">267,268</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shellSecuritySettings" datatype="html">
         <source>Security settings</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">418,421</context>
+          <context context-type="linenumber">423,426</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultLockNow" datatype="html">
         <source> Lock vault now </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.html</context>
-          <context context-type="linenumber">459,461</context>
+          <context context-type="linenumber">464,466</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authHome" datatype="html">
         <source>Home</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">102</context>
+          <context context-type="linenumber">107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shellExpandSidebar" datatype="html">
         <source>Expand sidebar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">129</context>
+          <context context-type="linenumber">134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shellCollapseSidebar" datatype="html">
         <source>Collapse sidebar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">130</context>
+          <context context-type="linenumber">135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shellAccountMenu" datatype="html">
         <source>Account menu</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/layouts/authenticated-layout/authenticated-layout.ts</context>
-          <context context-type="linenumber">136</context>
+          <context context-type="linenumber">141</context>
         </context-group>
       </trans-unit>
       <trans-unit id="authNotFound" datatype="html">
@@ -4609,53 +4637,60 @@
           <context context-type="linenumber">107</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="vaultSyncShortComplete" datatype="html">
+        <source> Synced </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.html</context>
+          <context context-type="linenumber">41,45</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="vaultSyncLastSuccess" datatype="html">
         <source>Last synced</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.html</context>
-          <context context-type="linenumber">38,40</context>
+          <context context-type="linenumber">48,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSyncRetry" datatype="html">
         <source>Retry Vault sync</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.html</context>
-          <context context-type="linenumber">54,55</context>
+          <context context-type="linenumber">64,65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSyncInProgress" datatype="html">
         <source>Syncing Vault…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.ts</context>
-          <context context-type="linenumber">32</context>
+          <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSyncComplete" datatype="html">
         <source>Vault synced</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">35</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSyncFailed" datatype="html">
         <source>Vault sync failed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.ts</context>
-          <context context-type="linenumber">36</context>
+          <context context-type="linenumber">37</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSyncWaiting" datatype="html">
         <source>Waiting for backup</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.ts</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="linenumber">39</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSyncOffline" datatype="html">
         <source>Vault offline</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-sync-indicator/vault-sync-indicator.ts</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">41</context>
         </context-group>
       </trans-unit>
       <trans-unit id="pageLoading" datatype="html">
@@ -4697,14 +4732,14 @@
         <source> Use a passkey </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/vault/unlock/vault-unlock.html</context>
-          <context context-type="linenumber">40,42</context>
+          <context context-type="linenumber">41,43</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultUnlockLinkAnotherDevice" datatype="html">
         <source> Link another device </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/vault/unlock/vault-unlock.html</context>
-          <context context-type="linenumber">69,73</context>
+          <context context-type="linenumber">70,74</context>
         </context-group>
       </trans-unit>
     </body>

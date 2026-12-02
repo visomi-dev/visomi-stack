@@ -164,7 +164,7 @@
           <button
             appUI
             type="button"
-            class="self-start"
+            class="w-full sm:w-fit"
             (click)="pairing.restartRequest()"
             i18n="@@vaultPairingStartAgain"
           >
@@ -205,6 +205,7 @@
                   variant="secondary"
                   type="button"
                   size="sm"
+                  class="w-full sm:w-fit"
                   (click)="copyReviewLink(link)"
                   i18n="@@vaultPairingCopyLink"
                 >
@@ -227,6 +228,7 @@
                   variant="ghost"
                   type="button"
                   size="sm"
+                  class="w-full sm:w-fit"
                   (click)="pairing.cancelRequest()"
                   i18n="@@vaultPairingCancel"
                 >
@@ -251,7 +253,9 @@
                 </app-field>
               }
 
-              <button appUI type="submit" i18n="@@vaultPairingUnlockToFinish">Unlock to finish linking</button>
+              <button appUI type="submit" class="w-full sm:w-fit" i18n="@@vaultPairingUnlockToFinish">
+                Unlock to finish linking
+              </button>
             </form>
           }
         }
@@ -304,7 +308,9 @@
             </app-field>
           }
 
-          <button appUI type="submit" [disabled]="pairing.busy()" i18n="@@vaultDevicesFinish">Finish pairing</button>
+          <button appUI type="submit" class="w-full sm:w-fit" [disabled]="pairing.busy()" i18n="@@vaultDevicesFinish">
+            Finish pairing
+          </button>
         </form>
       }
     } @else if (review()) {
@@ -343,7 +349,7 @@
                 appUI
                 variant="ghost"
                 type="button"
-                class="justify-self-start"
+                class="w-full sm:w-fit"
                 (click)="file.value = ''; pairing.recoveryFile.set(null)"
                 i18n="@@vaultPairingUseDevice"
               >
@@ -386,7 +392,7 @@
         <button
           appUI
           type="button"
-          class="self-start"
+          class="w-full sm:w-fit"
           [disabled]="methodBusy()"
           (click)="enrollAlternate()"
           i18n="@@vaultAddLocalPasskey"
@@ -444,7 +450,7 @@
             <button
               appUI
               type="submit"
-              class="justify-self-start"
+              class="w-full sm:w-fit"
               [disabled]="methodBusy() || !pinConsent()"
               i18n="@@vaultConfirmLocalPin"
             >
@@ -475,7 +481,7 @@
 </ng-template>
 
 <ng-template #approveButton>
-  <button appUI type="submit" class="justify-self-start" [disabled]="pairing.busy()" i18n="@@vaultDevicesApprove">
+  <button appUI type="submit" class="w-full sm:w-fit" [disabled]="pairing.busy()" i18n="@@vaultDevicesApprove">
     Approve this device
   </button>
 </ng-template>
@@ -508,7 +514,7 @@
         />
       </app-field>
 
-      <button appUI type="submit" [disabled]="pairing.busy()">
+      <button appUI type="submit" class="w-full sm:w-fit" [disabled]="pairing.busy()">
         @if (pairing.recoveryFile()) {
           <span i18n="@@vaultRecoverPin">Recover with PIN</span>
         } @else {
@@ -527,6 +533,7 @@
     <button
       appUI
       type="button"
+      class="w-full sm:w-fit"
       [disabled]="pairing.busy() || pairing.capabilities.prf() === 'checking'"
       (click)="pairing.request()"
     >
@@ -542,6 +549,7 @@
         appUI
         variant="secondary"
         type="button"
+        class="w-full sm:w-fit"
         [disabled]="pairing.busy()"
         (click)="pairing.pinSelected.set(true)"
         i18n="@@vaultAlternativePin"
@@ -560,7 +568,7 @@
           <button
             appUI
             variant="secondary"
-            class="justify-self-start"
+            class="w-full sm:w-fit"
             type="button"
             [disabled]="pairing.busy()"
             (click)="pairing.request(false, true)"

@@ -138,6 +138,10 @@ test('sets up one synchronized Vault with an explicitly chosen PIN and reopens i
 
   await expect(pin).toBeFocused();
 
+  await expect(page.getByRole('heading', { name: 'Set up a PIN', exact: true })).toBeVisible();
+
+  await expect(page.getByText('Passkey unlock is unavailable here.', { exact: true })).toBeVisible();
+
   await expect(page.getByRole('button', { name: 'Use a passkey instead', exact: true })).toHaveCount(0);
 
   await pin.fill('048261');
@@ -660,13 +664,14 @@ test.describe('Vault passkey setup in Chromium', () => {
     await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
 
     const method = page.getByRole('region', { name: 'Choose an unlock method', exact: true });
-    const passkey = method.getByRole('button', { name: 'Set up with a passkey', exact: true });
+    const pinSetup = page.getByRole('region', { name: 'Set up a PIN', exact: true });
+    const passkey = page.getByRole('button', { name: 'Set up with a passkey', exact: true });
     const choosePin = method.getByRole('button', { name: 'Use a PIN instead', exact: true });
-    const choosePasskey = method.getByRole('button', { name: 'Use a passkey instead', exact: true });
-    const pin = method.getByLabel('Local unlock PIN', { exact: true });
-    const warning = method.locator('#vault-pin-warning');
+    const choosePasskey = pinSetup.getByRole('button', { name: 'Use a passkey instead', exact: true });
+    const pin = page.getByLabel('Local unlock PIN', { exact: true });
+    const warning = page.locator('#vault-pin-warning');
 
-    await expect(method.getByText('Step 1 of 3 · Choose a method', { exact: true })).toBeVisible();
+    await expect(method.getByText('Step 1 of 3', { exact: true })).toBeVisible();
 
     await expect(warning).toHaveCount(0);
 
@@ -674,7 +679,11 @@ test.describe('Vault passkey setup in Chromium', () => {
 
     await expect(pin).toBeFocused();
 
-    await expect(warning).toBeVisible();
+    await expect(warning).toHaveText(
+      'Anyone with a copy of your encrypted data can try every PIN offline, so a PIN offers less protection than a passkey.',
+    );
+
+    await expect(pinSetup.getByText('Setup requires a connection.', { exact: false })).toBeVisible();
 
     await expect(passkey).toHaveCount(0);
 
@@ -688,7 +697,7 @@ test.describe('Vault passkey setup in Chromium', () => {
 
     await passkey.click();
 
-    await expect(page.getByText('Step 2 of 3 · Save the recovery key', { exact: true })).toBeVisible();
+    await expect(page.getByText('Step 2 of 3', { exact: true })).toBeVisible();
 
     await saveRecoveryKey(page);
 

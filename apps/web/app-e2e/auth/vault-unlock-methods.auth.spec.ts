@@ -159,10 +159,7 @@ for (const primary of ['PIN', 'passkey']) {
 
     await publish(page, alternateEdit);
 
-    await page
-      .locator('summary')
-      .filter({ hasText: /^Recovery key$/ })
-      .click();
+    await page.getByText('Manage recovery key', { exact: true }).click();
 
     await page.getByRole('button', { name: 'Set up a recovery key', exact: true }).click();
 
