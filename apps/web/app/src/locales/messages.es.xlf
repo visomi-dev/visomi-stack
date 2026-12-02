@@ -1206,6 +1206,14 @@
         <source>If passkeys aren’t supported, you can use a 6-digit PIN. Anyone with a copy of your encrypted data can try every PIN offline, so a PIN offers less protection. Setup requires a connection. After setup, you can unlock offline if you’re already signed in.</source>
         <target>Si tu dispositivo no admite claves de acceso, puedes usar un PIN de 6 dígitos. Quien tenga una copia de tus datos cifrados puede probar todos los PIN sin conexión. Por eso, un PIN protege menos que una clave de acceso. Para configurarlo necesitas conexión. Después puedes desbloquear sin conexión si ya iniciaste sesión.</target>
       </trans-unit>
+      <trans-unit id="vaultPinRisk" datatype="html">
+        <source> Anyone with a copy of your encrypted data can try every PIN offline, so a PIN offers less protection than a passkey. </source>
+        <target>Quien tenga una copia de tus datos cifrados puede probar todos los PIN sin conexión, por lo que un PIN ofrece menos protección que una clave de acceso.</target>
+      </trans-unit>
+      <trans-unit id="vaultPinConnectionHelp" datatype="html">
+        <source> Setup requires a connection. After setup, you can unlock offline if you’re already signed in. </source>
+        <target>La configuración requiere conexión. Después, puedes desbloquear la bóveda sin conexión si ya iniciaste sesión.</target>
+      </trans-unit>
       <trans-unit id="vaultPinLength" datatype="html">
         <source>6 digits</source>
         <target>6 dígitos</target>
@@ -1515,7 +1523,7 @@
         <target>Terminando la vinculación en este dispositivo.</target>
       </trans-unit>
       <trans-unit id="vaultPairingUnlockToFinish" datatype="html">
-        <source>Unlock to finish linking</source>
+        <source> Unlock to finish linking </source>
         <target>Desbloquear para terminar la vinculación</target>
       </trans-unit>
       <trans-unit id="vaultPairingCodeApproved" datatype="html">
@@ -1599,7 +1607,7 @@
         <target>Comparte la solicitud y la huella con el dispositivo que va a aprobar. Después escribe la huella que aparece en ese dispositivo.</target>
       </trans-unit>
       <trans-unit id="vaultDevicesFinish" datatype="html">
-        <source>Finish pairing</source>
+        <source> Finish pairing </source>
         <target>Terminar de vincular</target>
       </trans-unit>
       <trans-unit id="vaultDevicesRequestWithPin" datatype="html">
@@ -1745,6 +1753,10 @@
       <trans-unit id="vaultSyncComplete" datatype="html">
         <source>Vault synced</source>
         <target>Bóveda sincronizada</target>
+      </trans-unit>
+      <trans-unit id="vaultSyncShortComplete" datatype="html">
+        <source> Synced </source>
+        <target>Al día</target>
       </trans-unit>
       <trans-unit id="vaultSyncFailed" datatype="html">
         <source>Vault sync failed</source>
@@ -1942,13 +1954,17 @@
         <source>Choose an unlock method</source>
         <target>Elige un método de desbloqueo</target>
       </trans-unit>
+      <trans-unit id="vaultSetupPinTitle" datatype="html">
+        <source>Set up a PIN</source>
+        <target>Configura un PIN</target>
+      </trans-unit>
       <trans-unit id="vaultSetupProgressMethod" datatype="html">
-        <source>Step 1 of 3 · Choose a method</source>
-        <target>Paso 1 de 3 · Elige un método</target>
+        <source>Step 1 of 3</source>
+        <target>Paso 1 de 3</target>
       </trans-unit>
       <trans-unit id="vaultSetupProgressRecovery" datatype="html">
-        <source>Step 2 of 3 · Save the recovery key</source>
-        <target>Paso 2 de 3 · Guarda la clave de recuperación</target>
+        <source>Step 2 of 3</source>
+        <target>Paso 2 de 3</target>
       </trans-unit>
       <trans-unit id="vaultSetupOr" datatype="html">
         <source>or</source>
@@ -2031,8 +2047,12 @@
         <target>Tus bóvedas</target>
       </trans-unit>
       <trans-unit id="vaultOpenWorkspace" datatype="html">
-        <source>Open vault</source>
+        <source> Open vault </source>
         <target>Abrir bóveda</target>
+      </trans-unit>
+      <trans-unit id="vaultWorkspaceTitle" datatype="html">
+        <source> Vault · <x id="START_TAG_TIME" ctype="x-time" equiv-text="&lt;time [attr.datetime]=&quot;item.createdAt&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ item.createdAt | date: &apos;medium&apos; }}"/><x id="CLOSE_TAG_TIME" ctype="x-time" equiv-text="&lt;/time&gt;"/></source>
+        <target>Bóveda · <x id="START_TAG_TIME"/><x id="INTERPOLATION"/><x id="CLOSE_TAG_TIME"/></target>
       </trans-unit>
       <trans-unit id="exampleWorkspaceReference" datatype="html">
         <source>ID <x id="INTERPOLATION" equiv-text="{{ item.scopeId }}"/></source>
@@ -2179,8 +2199,8 @@
         <target>Ya guardé mi clave de recuperación</target>
       </trans-unit>
       <trans-unit id="vaultManageRecovery" datatype="html">
-        <source>Recovery key</source>
-        <target>Clave de recuperación</target>
+        <source>Manage recovery key</source>
+        <target>Gestionar clave de recuperación</target>
       </trans-unit>
       <trans-unit id="vaultAddRecoveryHelp" datatype="html">
         <source>Save a recovery key for this vault while you can open it.</source>
@@ -2203,11 +2223,11 @@
         <target>Caducó la configuración de recuperación. Vuelve a empezar y guarda el archivo nuevo.</target>
       </trans-unit>
       <trans-unit id="vaultThisMember" datatype="html">
-        <source>This device</source>
-        <target>Este dispositivo</target>
+        <source>This device (this browser)</source>
+        <target>Este dispositivo (este navegador)</target>
       </trans-unit>
       <trans-unit id="vaultOtherMember" datatype="html">
-        <source>Other device</source>
+        <source>Another device</source>
         <target>Otro dispositivo</target>
       </trans-unit>
       <trans-unit id="vaultRecoveryMember" datatype="html">

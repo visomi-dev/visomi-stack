@@ -87,7 +87,8 @@ it('switches vault setup methods and moves focus to the active control', async (
     [...card.querySelectorAll('button')].find((candidate) => candidate.textContent.trim() === label)!;
   const warning = () => card.querySelector('#vault-pin-warning');
 
-  expect(card.firstElementChild?.textContent).toBe('Step 1 of 3 · Choose a method');
+  expect(card.firstElementChild?.textContent).toBe('Step 1 of 3');
+  expect(card.querySelector('h2')?.textContent?.trim()).toBe('Choose an unlock method');
   expect(card.querySelector('[appUI="card"]')).toBeNull();
   expect(warning()).toBeNull();
 
@@ -100,7 +101,12 @@ it('switches vault setup methods and moves focus to the active control', async (
 
   expect(workspace.pinSetupSelected()).toBe(true);
   expect(host.ownerDocument.activeElement).toBe(card.querySelector('#vault-pin'));
-  expect(warning()).toBeTruthy();
+  expect(card.querySelector('h2')?.textContent?.trim()).toBe('Set up a PIN');
+  expect(warning()?.textContent?.trim().replaceAll(/\s+/g, ' ')).toBe(
+    'Anyone with a copy of your encrypted data can try every PIN offline, so a PIN offers less protection than a passkey.',
+  );
+
+  expect(warning()?.nextElementSibling?.textContent).toContain('Setup requires a connection.');
   expect(card.querySelector('form')?.getAttribute('aria-describedby')).toBe('vault-pin-warning');
   expect(card.querySelector('#vault-pin-confirm')).toBeTruthy();
 
@@ -127,5 +133,5 @@ it('switches vault setup methods and moves focus to the active control', async (
 
   const recovery = host.querySelector('[aria-labelledby="vault-recovery-heading"]');
 
-  expect(recovery?.firstElementChild?.textContent).toBe('Step 2 of 3 · Save the recovery key');
+  expect(recovery?.firstElementChild?.textContent).toBe('Step 2 of 3');
 });

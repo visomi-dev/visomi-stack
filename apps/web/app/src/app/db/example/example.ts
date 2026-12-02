@@ -82,9 +82,15 @@ export class DatabaseExample {
           ...row,
           current: row.id === access.deviceId,
           kind: access.verified.head.members.get(row.id)?.memberKind,
-        })) ?? []
+        }))
+        .sort(
+          (left, right) =>
+            Number(right.current) - Number(left.current) ||
+            Number(left.kind === 'recovery') - Number(right.kind === 'recovery'),
+        ) ?? []
     );
   });
+  protected readonly recoveryMember = computed(() => this.accessMembers().find(({ kind }) => kind === 'recovery'));
   protected readonly needsRecoveryFile = computed(() => {
     const head = this.workspace.privateResource.membership()?.verified.head;
 

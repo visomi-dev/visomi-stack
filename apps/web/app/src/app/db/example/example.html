@@ -42,64 +42,81 @@
         <section class="grid gap-3" aria-labelledby="existing-vaults">
           <h2 appUI id="existing-vaults" i18n="@@vaultExistingWorkspaces">Your vaults</h2>
 
-          <ul class="grid gap-2">
+          <ul class="grid gap-3">
             @for (item of workspaces.items; track item.scopeId) {
-              <li>
-                <button
-                  appUI
-                  type="button"
-                  variant="secondary"
-                  class="max-w-full flex-wrap"
-                  [disabled]="workspace.busy() || item.deletingBackup"
-                  (click)="workspace.openWorkspace(item)"
-                >
-                  <span i18n="@@vaultOpenWorkspace">Open vault</span>
+              <li class="min-w-0">
+                <article appUI padding="sm">
+                  <div class="grid gap-1">
+                    <h3 appUI uiSize="sm" i18n="@@vaultWorkspaceTitle">
+                      Vault ·
+                      <time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'medium' }}</time>
+                    </h3>
 
-                  <time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'medium' }}</time>
+                    <p appUI tone="muted" class="min-w-0">
+                      <span class="block truncate" [attr.title]="item.scopeId" i18n="@@exampleWorkspaceReference">
+                        ID {{ item.scopeId }}
+                      </span>
+                    </p>
+                  </div>
 
-                  <span class="break-all" i18n="@@exampleWorkspaceReference">ID {{ item.scopeId }}</span>
-                </button>
-
-                @if (item.owner) {
-                  @if (workspace.deleting()?.scopeId === item.scopeId) {
+                  @let confirmingDelete = item.owner && workspace.deleting()?.scopeId === item.scopeId;
+                  @if (confirmingDelete) {
                     <p appUI i18n="@@vaultDeleteWarning">
                       Permanently delete this vault and its cloud backup? Other vaults will stay available. Copies
                       already saved on devices may remain.
                     </p>
-
-                    <button
-                      appUI
-                      type="button"
-                      [disabled]="workspace.busy()"
-                      (click)="workspace.deleteSelected()"
-                      i18n="@@vaultDeleteConfirm"
-                    >
-                      Permanently delete this vault
-                    </button>
-
-                    <button
-                      appUI
-                      variant="secondary"
-                      type="button"
-                      [disabled]="workspace.busy()"
-                      (click)="workspace.deleting.set(null)"
-                      i18n="@@vaultDeleteCancel"
-                    >
-                      Cancel
-                    </button>
-                  } @else {
-                    <button
-                      appUI
-                      variant="secondary"
-                      type="button"
-                      [disabled]="workspace.busy()"
-                      (click)="workspace.deleting.set(item)"
-                      i18n="@@vaultDelete"
-                    >
-                      Delete vault
-                    </button>
                   }
-                }
+
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      appUI
+                      type="button"
+                      class="w-full sm:w-fit"
+                      [disabled]="workspace.busy() || item.deletingBackup"
+                      (click)="workspace.openWorkspace(item)"
+                      i18n="@@vaultOpenWorkspace"
+                    >
+                      Open vault
+                    </button>
+
+                    @if (confirmingDelete) {
+                      <button
+                        appUI
+                        variant="danger"
+                        type="button"
+                        class="w-full sm:w-fit"
+                        [disabled]="workspace.busy()"
+                        (click)="workspace.deleteSelected()"
+                        i18n="@@vaultDeleteConfirm"
+                      >
+                        Permanently delete this vault
+                      </button>
+
+                      <button
+                        appUI
+                        variant="secondary"
+                        type="button"
+                        class="w-full sm:w-fit"
+                        [disabled]="workspace.busy()"
+                        (click)="workspace.deleting.set(null)"
+                        i18n="@@vaultDeleteCancel"
+                      >
+                        Cancel
+                      </button>
+                    } @else if (item.owner) {
+                      <button
+                        appUI
+                        variant="secondary"
+                        type="button"
+                        class="w-full sm:w-fit"
+                        [disabled]="workspace.busy()"
+                        (click)="workspace.deleting.set(item)"
+                      >
+                        <span class="text-red-700 dark:text-red-300" i18n="@@vaultDelete">Delete vault</span>
+                      </button>
+                    }
+                  </div>
+                </article>
               </li>
             }
           </ul>
@@ -109,7 +126,7 @@
               appUI
               type="button"
               variant="secondary"
-              class="justify-self-start"
+              class="w-full sm:w-fit"
               [disabled]="workspace.busy()"
               (click)="workspace.discoverWorkspaces(next)"
               i18n="@@exampleMoreWorkspaces"
@@ -121,7 +138,13 @@
       }
 
       @if (workspace.objectBackups()) {
-        <button appUI type="button" [disabled]="workspace.busy()" (click)="workspace.createWorkspace()">
+        <button
+          appUI
+          type="button"
+          class="w-full sm:w-fit"
+          [disabled]="workspace.busy()"
+          (click)="workspace.createWorkspace()"
+        >
           @if (workspaces.pendingSetup) {
             <span i18n="@@vaultResumeSetup">Continue vault setup</span>
           } @else if (workspaces.items.length) {
@@ -140,6 +163,7 @@
         appUI
         type="button"
         variant="secondary"
+        class="w-full sm:w-fit"
         [disabled]="workspace.busy()"
         (click)="workspace.discoverWorkspaces()"
         i18n="@@exampleRetryWorkspaces"
@@ -162,7 +186,7 @@
   } @else if (recoveryUrl) {
     <section appUI="card" aria-labelledby="vault-recovery-heading">
       @if (workspace.backedSample && !workspace.enrolled()) {
-        <ng-container [ngTemplateOutlet]="setupSteps" [ngTemplateOutletContext]="{ $implicit: 2 }" />
+        <p appUI tone="muted" i18n="@@vaultSetupProgressRecovery">Step 2 of 3</p>
       }
 
       <h2 appUI uiSize="sm" id="vault-recovery-heading" tabindex="-1" #recoveryHeading i18n="@@vaultSaveRecoveryTitle">
@@ -176,7 +200,7 @@
 
       <a
         appUI="button"
-        class="self-start"
+        class="w-full sm:w-fit"
         [href]="recoveryUrl"
         [download]="'vault-recovery-' + workspace.target()?.scopeId + '.txt'"
         (click)="workspace.privateResource.recovery.downloaded.set(true)"
@@ -198,7 +222,7 @@
           appUI
           variant="secondary"
           type="button"
-          class="justify-self-start"
+          class="w-full sm:w-fit"
           aria-describedby="vault-recovery-confirm-help"
           [disabled]="!workspace.privateResource.recovery.downloaded()"
           (click)="confirmRecovery()"
@@ -212,11 +236,17 @@
     <p role="status" i18n="@@vaultLoading">Loading the vault…</p>
   } @else if (workspace.backedSample && workspace.canInitialize()) {
     <section appUI="card" aria-labelledby="vault-setup-heading">
-      <ng-container [ngTemplateOutlet]="setupSteps" [ngTemplateOutletContext]="{ $implicit: 1 }" />
-
-      <h2 appUI uiSize="sm" id="vault-setup-heading" i18n="@@vaultSetupMethodTitle">Choose an unlock method</h2>
+      <p appUI tone="muted" i18n="@@vaultSetupProgressMethod">Step 1 of 3</p>
 
       @let enteringPin = workspace.pinSetupSelected() || workspace.resumingPinSetup();
+      <h2 appUI uiSize="sm" id="vault-setup-heading">
+        @if (enteringPin) {
+          <ng-container i18n="@@vaultSetupPinTitle">Set up a PIN</ng-container>
+        } @else {
+          <ng-container i18n="@@vaultSetupMethodTitle">Choose an unlock method</ng-container>
+        }
+      </h2>
+
       @if (workspace.showPrf() && !enteringPin) {
         <p appUI tone="muted" id="vault-passkey-help" i18n="@@vaultSetupConfirm">
           Use a passkey already registered to this account.
@@ -225,7 +255,7 @@
         <button
           appUI
           type="button"
-          class="self-start"
+          class="w-full sm:w-fit"
           #passkeySetupButton
           aria-describedby="vault-passkey-help"
           [disabled]="workspace.busy()"
@@ -248,7 +278,7 @@
             appUI
             type="button"
             variant="secondary"
-            class="self-start"
+            class="w-full sm:w-fit"
             [disabled]="workspace.busy()"
             (click)="choosePinSetup()"
           >
@@ -256,13 +286,18 @@
           </button>
         }
       } @else if (workspace.showPin()) {
-        @if (!workspace.showPrf() && !enteringPin) {
+        @if (workspace.capabilities.prf() === 'unavailable') {
           <p appUI tone="muted" i18n="@@vaultSetupPrfUnavailable">Passkey unlock is unavailable here.</p>
         }
 
-        <div appUI="alert" tone="warning" id="vault-pin-warning">
-          <ng-container [ngTemplateOutlet]="pinWarning" />
+        <div appUI="alert" tone="warning" id="vault-pin-warning" i18n="@@vaultPinRisk">
+          Anyone with a copy of your encrypted data can try every PIN offline, so a PIN offers less protection than a
+          passkey.
         </div>
+
+        <p appUI tone="muted" i18n="@@vaultPinConnectionHelp">
+          Setup requires a connection. After setup, you can unlock offline if you’re already signed in.
+        </p>
 
         @if (enteringPin) {
           <form
@@ -276,7 +311,13 @@
               <ng-container [ngTemplateOutlet]="confirmPin" />
             }
 
-            <button appUI type="submit" class="justify-self-start" [disabled]="workspace.busy()" i18n="@@vaultPinSetup">
+            <button
+              appUI
+              type="submit"
+              class="mt-2 w-full sm:w-fit"
+              [disabled]="workspace.busy()"
+              i18n="@@vaultPinSetup"
+            >
               Set up with PIN
             </button>
           </form>
@@ -287,7 +328,7 @@
               type="button"
               variant="ghost"
               uiSize="sm"
-              class="self-start underline"
+              class="mt-2 self-center underline sm:self-start"
               [disabled]="workspace.busy()"
               (click)="choosePasskeySetup()"
               i18n="@@vaultAlternativePasskey"
@@ -299,7 +340,7 @@
           <button
             appUI
             type="button"
-            class="self-start"
+            class="w-full sm:w-fit"
             aria-describedby="vault-pin-warning"
             [disabled]="workspace.busy()"
             (click)="choosePinSetup()"
@@ -360,7 +401,7 @@
             appUI
             variant="secondary"
             type="button"
-            class="self-start"
+            class="w-full sm:w-fit"
             [disabled]="workspace.busy()"
             (click)="workspace.saveDraft()"
             i18n="@@vaultLocalRetry"
@@ -390,45 +431,56 @@
         @if (access) {
           <ul class="grid gap-2">
             @for (member of accessMembers(); track member.id) {
-              <li appUI="card" padding="sm" class="flex flex-wrap items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <p appUI>
-                    @if (member.current) {
-                      <span i18n="@@vaultThisMember">This device</span>
-                    } @else if (member.kind === 'recovery') {
-                      <span i18n="@@vaultRecoveryMember">Recovery key</span>
-                    } @else {
-                      <span i18n="@@vaultOtherMember">Other device</span>
+              <li class="min-w-0">
+                <article appUI padding="sm">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1 basis-full sm:basis-48">
+                      <p appUI>
+                        @if (member.current) {
+                          <span i18n="@@vaultThisMember">This device (this browser)</span>
+                        } @else if (member.kind === 'recovery') {
+                          <span i18n="@@vaultRecoveryMember">Recovery key</span>
+                        } @else {
+                          <span i18n="@@vaultOtherMember">Another device</span>
+                        }
+                      </p>
+
+                      <p appUI tone="muted" [id]="'vault-member-' + member.id">
+                        <span class="block truncate" [attr.title]="member.id">{{ member.id }}</span>
+                      </p>
+
+                      @if (member.approvedAt) {
+                        <p appUI tone="muted" i18n="@@vaultMemberApproved">
+                          Approved {{ member.approvedAt | date: 'mediumDate' }}
+                        </p>
+                      } @else {
+                        <p appUI tone="muted" i18n="@@vaultMemberDateUnavailable">Approval date unavailable</p>
+                      }
+                    </div>
+
+                    @if (!member.current && member.kind === 'device' && access.registry.phase === 'ready') {
+                      <button
+                        appUI
+                        variant="secondary"
+                        type="button"
+                        class="w-full sm:w-fit"
+                        aria-haspopup="dialog"
+                        aria-controls="vault-access-dialog"
+                        [attr.aria-describedby]="'vault-member-' + member.id"
+                        #accessTrigger
+                        [id]="'vault-revoke-' + member.id"
+                        (click)="reviewAccess(accessTrigger, member.id)"
+                        i18n="@@vaultRevokeMember"
+                      >
+                        Revoke device
+                      </button>
                     }
-                  </p>
+                  </div>
 
-                  <p appUI tone="muted" class="break-all" [id]="'vault-member-' + member.id">{{ member.id }}</p>
-
-                  @if (member.approvedAt) {
-                    <p appUI tone="muted" i18n="@@vaultMemberApproved">
-                      Approved {{ member.approvedAt | date: 'mediumDate' }}
-                    </p>
-                  } @else {
-                    <p appUI tone="muted" i18n="@@vaultMemberDateUnavailable">Approval date unavailable</p>
+                  @if (member === recoveryMember()) {
+                    <ng-container [ngTemplateOutlet]="manageRecovery" />
                   }
-                </div>
-
-                @if (!member.current && member.kind === 'device' && access.registry.phase === 'ready') {
-                  <button
-                    appUI
-                    variant="secondary"
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-controls="vault-access-dialog"
-                    [attr.aria-describedby]="'vault-member-' + member.id"
-                    #accessTrigger
-                    [id]="'vault-revoke-' + member.id"
-                    (click)="reviewAccess(accessTrigger, member.id)"
-                    i18n="@@vaultRevokeMember"
-                  >
-                    Revoke device
-                  </button>
-                }
+                </article>
               </li>
             }
           </ul>
@@ -438,7 +490,7 @@
               appUI
               variant="secondary"
               type="button"
-              class="justify-self-start"
+              class="w-full sm:w-fit"
               aria-haspopup="dialog"
               aria-controls="vault-access-dialog"
               #accessTrigger
@@ -490,6 +542,7 @@
                   appUI
                   variant="secondary"
                   type="button"
+                  class="w-full sm:w-fit"
                   (click)="closeAccess(accessDialog)"
                   [disabled]="accessSubmitting()"
                   i18n="@@vaultAccessCancel"
@@ -500,6 +553,7 @@
                 <button
                   appUI
                   type="button"
+                  class="w-full sm:w-fit"
                   [disabled]="workspace.busy() || accessError()"
                   (click)="confirmAccess(accessDialog)"
                   i18n="@@vaultAccessConfirm"
@@ -511,45 +565,8 @@
           }
         </dialog>
 
-        @if (canEnrollRecovery()) {
-          @if (needsRecoveryFile()) {
-            <p appUI role="status" i18n="@@vaultNewRecoveryNeeded">
-              Save a new recovery file. Earlier files no longer work.
-            </p>
-          }
-
-          <details appUI [open]="needsRecoveryFile()">
-            <summary i18n="@@vaultManageRecovery">Recovery key</summary>
-
-            <div class="grid gap-3">
-              <p appUI tone="muted" i18n="@@vaultAddRecoveryHelp">
-                Save a recovery key for this vault while you can open it.
-              </p>
-
-              @if (workspace.primaryPin()) {
-                <app-field control-id="recovery-pin" label="Confirm local PIN" i18n-label="@@vaultRecoveryPin">
-                  <app-pin-input
-                    [digits]="6"
-                    [disabled]="workspace.busy()"
-                    [value]="workspace.recoveryPin()"
-                    (valueChange)="workspace.recoveryPin.set($event)"
-                  />
-                </app-field>
-              }
-
-              <button
-                appUI
-                variant="secondary"
-                type="button"
-                [disabled]="workspace.busy()"
-                class="justify-self-start"
-                (click)="workspace.enrollRecovery()"
-                i18n="@@vaultAddRecovery"
-              >
-                Set up a recovery key
-              </button>
-            </div>
-          </details>
+        @if (!recoveryMember()) {
+          <ng-container [ngTemplateOutlet]="manageRecovery" />
         }
 
         @if (workspace.canPair()) {
@@ -764,7 +781,7 @@
   <a
     appUI="button"
     variant="secondary"
-    class="self-start"
+    class="w-full sm:w-fit"
     routerLink="/security"
     [queryParams]="workspace.pairingParams()"
     i18n="@@vaultLinkDevice"
@@ -773,11 +790,44 @@
   </a>
 </ng-template>
 
-<ng-template #setupSteps let-step>
-  @if (step === 1) {
-    <p appUI tone="muted" i18n="@@vaultSetupProgressMethod">Step 1 of 3 · Choose a method</p>
-  } @else {
-    <p appUI tone="muted" i18n="@@vaultSetupProgressRecovery">Step 2 of 3 · Save the recovery key</p>
+<ng-template #manageRecovery>
+  @if (canEnrollRecovery()) {
+    @if (needsRecoveryFile()) {
+      <p appUI role="status" i18n="@@vaultNewRecoveryNeeded">Save a new recovery file. Earlier files no longer work.</p>
+    }
+
+    <details appUI [open]="needsRecoveryFile()">
+      <summary i18n="@@vaultManageRecovery">Manage recovery key</summary>
+
+      <div class="grid gap-3">
+        <p appUI tone="muted" i18n="@@vaultAddRecoveryHelp">
+          Save a recovery key for this vault while you can open it.
+        </p>
+
+        @if (workspace.primaryPin()) {
+          <app-field control-id="recovery-pin" label="Confirm local PIN" i18n-label="@@vaultRecoveryPin">
+            <app-pin-input
+              [digits]="6"
+              [disabled]="workspace.busy()"
+              [value]="workspace.recoveryPin()"
+              (valueChange)="workspace.recoveryPin.set($event)"
+            />
+          </app-field>
+        }
+
+        <button
+          appUI
+          variant="secondary"
+          type="button"
+          class="w-full sm:w-fit"
+          [disabled]="workspace.busy()"
+          (click)="workspace.enrollRecovery()"
+          i18n="@@vaultAddRecovery"
+        >
+          Set up a recovery key
+        </button>
+      </div>
+    </details>
   }
 </ng-template>
 
@@ -800,6 +850,8 @@
       <button
         appUI
         type="button"
+        [class.w-full]="workspace.backedSample"
+        [class.sm:w-fit]="workspace.backedSample"
         [disabled]="workspace.busy()"
         (click)="workspace.resolveConflict(true)"
         i18n="@@persistenceKeepPending"
@@ -811,6 +863,8 @@
         appUI
         type="button"
         variant="secondary"
+        [class.w-full]="workspace.backedSample"
+        [class.sm:w-fit]="workspace.backedSample"
         [disabled]="workspace.busy()"
         (click)="workspace.resolveConflict(false)"
         i18n="@@persistenceDiscardPending"

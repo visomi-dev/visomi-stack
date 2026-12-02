@@ -41,6 +41,7 @@ import { ExampleVaultPairingNotices } from '../example-vault-pairing-notices';
 
 @Component({
   selector: 'app-example-vault-devices',
+  host: { class: 'grid min-w-0 gap-4' },
   imports: [
     Alert,
     Badge,
