@@ -20,10 +20,14 @@ import type { ClientDatabase } from '../db/database';
 
 import type { VaultSession } from './vault-session';
 
-export function browserPrfUnlock(view: Window, rpId: string): PrfUnlock {
+export function browserPrfUnlock(
+  view: Window,
+  rpId: string,
+  options?: Pick<ConstructorParameters<typeof PrfUnlock>[0], 'cancellation' | 'beforeAssertion'>,
+): PrfUnlock {
   const { location, navigator, crypto } = view;
 
-  return new PrfUnlock({ origin: location.origin, rpId, credentials: navigator.credentials, crypto });
+  return new PrfUnlock({ origin: location.origin, rpId, credentials: navigator.credentials, crypto, ...options });
 }
 
 export function devicePrfUnlock(view: Window | null, binding: WrappingContext, rpId: string, signal: AbortSignal) {
