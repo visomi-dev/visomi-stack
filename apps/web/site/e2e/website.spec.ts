@@ -1,4 +1,7 @@
-import { expect, test, type Response } from '@playwright/test';
+import { expect, type Response } from '@playwright/test';
+
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Local pilot instrumentation is test tooling.
+import { test } from '../../../../tools/e2e-impact/pilot/fixture';
 
 import { initialScriptBudget } from './support/performance';
 import { selectTheme } from './support/theme';

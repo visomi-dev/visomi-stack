@@ -10,6 +10,9 @@ import { Pool } from 'pg';
 import { testPostgres } from '@visomi-stack/dev-testing/postgres';
 import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
 
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Local pilot instrumentation is test tooling.
+import { enabled, preload } from '../../../../../tools/e2e-impact/pilot/config.mjs';
+
 const noop = () => undefined;
 
 async function serve(): Promise<void> {
@@ -36,6 +39,13 @@ async function serve(): Promise<void> {
   process.once('SIGINT', stop);
 
   try {
+    if (enabled) {
+      // eslint-disable-next-line @nx/enforce-module-boundaries -- Local pilot instrumentation is test tooling.
+      const { startServerCapture } = await import('../../../../../tools/e2e-impact/pilot/server');
+
+      await startServerCapture('harness');
+    }
+
     const result1 = await testPostgres(join(directory, 'postgres.json'), 'web-gateway');
 
     postgres = result1;
@@ -113,6 +123,7 @@ async function serve(): Promise<void> {
     const otlpPort = (otlp.address() as AddressInfo).port;
 
     const gatewayArgs = [
+      ...(enabled ? ['--import', 'tsx', '--import', preload] : []),
       '--import',
       './apps/web/app-e2e/auth/support/s3-virtual-host.ts',
       'dist/apps/web/gateway/main.js',
@@ -124,6 +135,7 @@ async function serve(): Promise<void> {
       env: {
         ...process.env,
         NODE_OPTIONS: '',
+        ...(enabled ? { VISOMI_E2E_COVERAGE_ROLE: 'auth-gateway' } : {}),
         NODE_ENV: 'test',
         HOST: '127.0.0.1',
         PORT: '4204',

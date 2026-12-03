@@ -3,16 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import {
-  expect,
-  test as base,
-  type BrowserContext,
-  type ConsoleMessage,
-  type Locator,
-  type Page,
-} from '@playwright/test';
+import { expect, type BrowserContext, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 import { Pool } from 'pg';
 import { readMailCode } from '@visomi-stack/dev-testing';
+
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Local pilot instrumentation is test tooling.
+import { test as base } from '../../../../../tools/e2e-impact/pilot/fixture';
 
 export { expect } from '@playwright/test';
 

@@ -5,12 +5,15 @@ import { workspaceRoot } from '@nx/devkit';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
+import { runner, serverCommand } from '../../../tools/e2e-impact/pilot/config.mjs';
+
 const foundations = defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
+  ...runner,
   use: { baseURL: 'http://127.0.0.1:4202', trace: 'off' },
   webServer: [
     {
-      command: 'node dist/apps/web/app/server/standalone.mjs',
+      command: serverCommand('standalone', 'dist/apps/web/app/server/standalone.mjs'),
       url: 'http://127.0.0.1:4202/app/en/',
       cwd: workspaceRoot,
       env: {
@@ -21,7 +24,7 @@ const foundations = defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'node dist/apps/web/gateway/main.js',
+      command: serverCommand('foundation-gateway', 'dist/apps/web/gateway/main.js'),
       url: 'http://127.0.0.1:4203/api/',
       cwd: workspaceRoot,
       env: {
@@ -63,6 +66,7 @@ export default defineConfig(
         testMatch: '**/*.auth.spec.ts',
         outputDir: join(workspaceRoot, 'dist/.playwright/apps/web/app-e2e/auth-output'),
         workers: 1,
+        ...runner,
         timeout: 60000,
         use: { baseURL: 'http://localhost:4204', trace: 'off' },
         globalTeardown: './auth/support/teardown.ts',

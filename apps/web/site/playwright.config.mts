@@ -2,11 +2,14 @@ import { workspaceRoot } from '@nx/devkit';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
+import { runner, serverCommand } from '../../../tools/e2e-impact/pilot/config.mjs';
+
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './e2e' }),
+  ...runner,
   use: { baseURL: 'http://127.0.0.1:3320', trace: 'off' },
   webServer: {
-    command: 'node dist/apps/web/gateway/main.js',
+    command: serverCommand('site-gateway', 'dist/apps/web/gateway/main.js'),
     url: 'http://127.0.0.1:3320/en/',
     cwd: workspaceRoot,
     env: {
