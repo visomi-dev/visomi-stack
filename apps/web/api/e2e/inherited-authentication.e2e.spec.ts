@@ -13,13 +13,13 @@ import { expect, authTest as test } from './fixtures/http';
 import { testDatabasePool } from './support/database';
 
 const area = { tag: ['@api', '@session'] };
-
-const { createApp, authConfig, createAuthentication } = require(
-  resolve(__dirname, '../../../../dist/apps/web/api/app'),
-) as typeof ApiApp;
 const origin = 'http://127.0.0.1:3307';
 
 async function parentHost(initialize: boolean, options: { origin?: string; trustProxy?: string[] } = {}) {
+  // Keep Playwright discovery independent of build outputs.
+  const { createApp, authConfig, createAuthentication } = require(
+    resolve(__dirname, '../../../../dist/apps/web/api/app'),
+  ) as typeof ApiApp;
   const pool = await testDatabasePool();
   const messages: { text: string }[] = [];
   const auth = createAuthentication({

@@ -189,7 +189,7 @@ for (const locale of ['en', 'es']) {
       for (const [path, endpoint, area] of [
         ['sign-up', 'passkeys/registration/options', { tag: '@sign-up' }],
         ['sign-up/password', 'password/sign-up', { tag: '@sign-up' }],
-        ['forgot-password', 'password/reset/request', { tag: '@password-reset' }],
+        ['forgot-password', 'password/reset/request', { tag: '@pwd-reset' }],
         ['recovery', 'recovery/request', { tag: '@recovery-codes' }],
         ['device-approval', 'device-approval/request', { tag: '@devices' }],
       ] as const) {
@@ -292,7 +292,7 @@ for (const locale of ['en', 'es']) {
       });
 
       for (const flow of ['reset', 'recovery'] as const) {
-        const area = flow === 'reset' ? { tag: '@password-reset' } : { tag: '@recovery-codes' };
+        const area = flow === 'reset' ? { tag: '@pwd-reset' } : { tag: '@recovery-codes' };
 
         test(`${flow} code form keeps progress in its submit button`, area, async ({ page }) => {
           const email = await signup(page);
@@ -351,7 +351,7 @@ for (const locale of ['en', 'es']) {
         });
       }
 
-      test('reauthentication marks only the password submit button', { tag: '@password' }, async ({ page }) => {
+      test('reauthentication marks only the password submit button', { tag: '@pwd-auth' }, async ({ page }) => {
         await signup(page);
 
         await page.goto(`/app/${locale}/auth/reauthenticate`);
@@ -361,7 +361,7 @@ for (const locale of ['en', 'es']) {
         await checkBusy(page, page.locator('button[type="submit"]'), 'reauth/password/start', 'reauth-busy.png');
       });
 
-      test('password changes keep progress in the save button', { tag: '@password' }, async ({ page }) => {
+      test('password changes keep progress in the save button', { tag: '@pwd-auth' }, async ({ page }) => {
         await signup(page);
 
         await page.goto(`/app/${locale}/security/password`);

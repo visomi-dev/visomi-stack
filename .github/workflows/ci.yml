@@ -42,6 +42,10 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check E2E impact before building
+        run: |
+          test ! -e dist
+          pnpm nx run web-app-e2e:e2e-impact-check
       - name: Select affected E2E and container checks
         id: selection
         env:
@@ -59,8 +63,6 @@ jobs:
           echo "has-e2e=$(jq '.e2e | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-auth-e2e=$(jq '.auth | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-container=$(jq 'length > 0' "$RUNNER_TEMP/container-projects.json")" >> "$GITHUB_OUTPUT"
-      - name: Check E2E impact coverage and selector
-        run: pnpm nx run web-app-e2e:e2e-impact-check
       - name: Check changed-file formatting
         run: pnpm nx format:check --base="$NX_BASE" --head="$NX_HEAD"
       - name: Lint affected projects

@@ -15,7 +15,7 @@ const site = 'apps/web/site/e2e/website.spec.ts';
 const browserNames = ['auth-chromium', 'auth-firefox', 'auth-webkit'];
 
 const inventories: Inventory[] = [
-  { suite: suites[0], browsers: ['api'], specs: [{ file: api, line: 4, tags: ['@password'], browsers: ['api'] }] },
+  { suite: suites[0], browsers: ['api'], specs: [{ file: api, line: 4, tags: ['@pwd-auth'], browsers: ['api'] }] },
   {
     suite: suites[1],
     browsers: ['angular-chromium'],
@@ -28,7 +28,8 @@ const inventories: Inventory[] = [
       { file: vault, line: 1, tags: ['@vault-setup'], browsers: browserNames },
       { file: pairing, line: 1, tags: ['@pairing'], browsers: browserNames },
       { file: cloud, line: 1, tags: ['@cloud'], browsers: browserNames },
-      { file: password, line: 1, tags: ['@password'], browsers: browserNames },
+      { file: password, line: 1, tags: ['@pwd-auth'], browsers: browserNames },
+      { file: access, line: 1, tags: ['@pwd-reset'], browsers: browserNames },
       { file: passkeys, line: 1, tags: ['@sign-in', '@passkeys'], browsers: ['auth-chromium'] },
       { file: passkeys, line: 7, tags: ['@sign-in'], browsers: ['auth-chromium'] },
     ],
@@ -88,6 +89,17 @@ describe('E2E selection', () => {
       [password],
       [password],
       [password],
+      ['none'],
+    ]);
+  });
+
+  test('selects password reset specs across the auth browser suites', () => {
+    expect(filesFor(['apps/web/app/src/app/auth/password/reset/reset.ts'])).toEqual([
+      ['none'],
+      ['none'],
+      [access],
+      [access],
+      [access],
       ['none'],
     ]);
   });
@@ -163,13 +175,13 @@ describe('E2E impact coverage', () => {
     const spec = {
       file: access,
       line: 1,
-      tags: ['@sign-in', '@sign-up', '@password', '@session'],
+      tags: ['@sign-in', '@sign-up', '@pwd-auth', '@session'],
       browsers: browserNames,
     };
 
     expect(coverageErrors([access], [{ ...suite, specs: [spec] }])).toEqual([]);
     expect(coverageErrors([access], [{ ...suite, specs: [{ ...spec, tags: [...spec.tags, '@cloud'] }] }])).toEqual([
-      `${access} has more than 3 area tags outside its allowlist (@cloud, @password, @session, @sign-in, @sign-up)`,
+      `${access} has more than 3 area tags outside its allowlist (@cloud, @pwd-auth, @session, @sign-in, @sign-up)`,
     ]);
   });
 

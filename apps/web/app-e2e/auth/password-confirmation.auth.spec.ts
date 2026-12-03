@@ -2,7 +2,7 @@ import { readMailCode } from '@visomi-stack/dev-testing';
 
 import { expect, test, signup, expireAuthentication, password as existingPassword } from './support/fixtures';
 
-const area = { tag: '@password' };
+const area = { tag: '@pwd-auth' };
 
 for (const locale of ['en', 'es']) {
   test(

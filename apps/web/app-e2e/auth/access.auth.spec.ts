@@ -4,7 +4,7 @@ import { expect, test, address, signup, logout, openAccount, passwordStart, pass
 
 test(
   'registers with a password, protects unverified access and restores SSR sessions',
-  { tag: ['@sign-up', '@password', '@session'] },
+  { tag: ['@sign-up', '@pwd-auth', '@session'] },
   async ({ page, context }) => {
     const email = address();
 
@@ -79,7 +79,7 @@ test(
 
 test(
   'requires a second factor and restarts a lost challenge after reload',
-  { tag: ['@password', '@otp'] },
+  { tag: ['@pwd-auth', '@otp'] },
   async ({ page }) => {
     const email = await signup(page);
 
@@ -159,7 +159,7 @@ test(
   },
 );
 
-test('resets a password without signing in', { tag: '@password-reset' }, async ({ page, context }) => {
+test('resets a password without signing in', { tag: '@pwd-reset' }, async ({ page, context }) => {
   const email = await signup(page);
 
   await logout(page);
@@ -173,7 +173,7 @@ test('resets a password without signing in', { tag: '@password-reset' }, async (
   await expect(page.getByRole('heading', { name: 'Choose a new password', exact: true })).toBeVisible();
 
   const code = await readMailCode(email);
-  const replacement = 'Replacement synthetic password 42!';
+  const replacement = 'Replacement synthetic password 42!'; // ggignore
 
   await page.getByLabel('Email verification code', { exact: true }).fill(code);
 

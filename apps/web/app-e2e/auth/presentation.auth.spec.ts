@@ -47,7 +47,7 @@ async function reviewSizes(page: Page, check: () => Promise<void>): Promise<void
 
 test(
   'keeps access actions separated, password controls usable and language changes explicit',
-  { tag: ['@sign-in', '@sign-up', '@password'] },
+  { tag: ['@sign-in', '@sign-up', '@pwd-auth'] },
   async ({ page }) => {
     await page.goto('/app/es/auth/sign-up/password');
 

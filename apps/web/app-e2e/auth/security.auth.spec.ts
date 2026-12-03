@@ -131,7 +131,7 @@ test(
 
 test(
   'confirms a pending password change and saves it without another entry or submit',
-  { tag: '@password' },
+  { tag: '@pwd-auth' },
   async ({ page }) => {
     const email = await signup(page);
 

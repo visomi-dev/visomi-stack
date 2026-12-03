@@ -300,10 +300,10 @@ test(
 
 test(
   'verifies a password signup and requires its second factor through the compiled host',
-  { tag: ['@password', '@otp', '@telemetry'] },
+  { tag: ['@pwd-auth', '@otp', '@telemetry'] },
   async ({ request, telemetry: telemetryFiles }) => {
     const email = `${randomUUID()}@example.test`;
-    const password = 'Synthetic e2e password 42!';
+    const password = 'Synthetic e2e password 42!'; // ggignore
     const initial = await request.get('/auth/session');
     const state = await initial.json();
     const signup = await request.post('/auth/password/sign-up', {

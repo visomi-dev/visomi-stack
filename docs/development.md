@@ -526,6 +526,7 @@ Add paths after `select` to preview a synthetic diff.
 
 Use native Playwright area tags for the features the assertions verify. Signing
 in or opening a vault as setup is covered by the specs that verify those flows.
+Use `@pwd-auth` for password sign-up, sign-in, reauthentication, and changes. Use `@pwd-reset` for password reset.
 For files that verify several features, tag individual tests or describes. The
 selector runs whole spec files, so the guard allows up to three distinct area
 tags across a file. Record genuine cross-feature exceptions and their allowed
@@ -535,3 +536,4 @@ to the features that use them.
 Shared and unclassified changes run all specs for the Nx-affected E2E projects.
 Pushes to main and manual CI runs execute the full suites.
 Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags and selector without browsers.
+CI runs this check before building, so load compiled applications from test bodies or hooks.
