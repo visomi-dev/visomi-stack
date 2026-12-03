@@ -50,6 +50,18 @@
       "options": {
         "command": "pnpm exec tsc -p apps/web/app-e2e/tsconfig.json --noEmit"
       }
+    },
+    "e2e-impact-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsx tools/e2e-impact/cli.ts guard",
+          "eslint tools/e2e-impact",
+          "tsc -p tools/e2e-impact/tsconfig.json",
+          "vitest run --root tools/e2e-impact impact.spec.ts"
+        ],
+        "parallel": false
+      }
     }
   }
 }

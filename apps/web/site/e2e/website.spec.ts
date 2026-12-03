@@ -3,9 +3,11 @@ import { expect, test, type Response } from '@playwright/test';
 import { initialScriptBudget } from './support/performance';
 import { selectTheme } from './support/theme';
 
+const area = { tag: ['@site-pages', '@i18n', '@gateway'] };
+
 for (const locale of ['en', 'es']) {
   for (const width of [360, 1024, 1440]) {
-    test(`the ${locale} website opens the mounted app at ${width}px`, async ({ page }) => {
+    test(`the ${locale} website opens the mounted app at ${width}px`, area, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
 
       await page.goto(`/${locale}/`);
@@ -31,7 +33,7 @@ for (const locale of ['en', 'es']) {
     });
   }
 
-  test(`public ${locale} pages render complete HTML through Express`, async ({ request }) => {
+  test(`public ${locale} pages render complete HTML through Express`, area, async ({ request }) => {
     for (const suffix of ['', 'architecture/', 'docs/', 'foundations/', 'ui/']) {
       const response = await request.get(`/${locale}/${suffix}`);
       const html = await response.text();
@@ -48,7 +50,7 @@ for (const locale of ['en', 'es']) {
     }
   });
 
-  test(`the ${locale} homepage keeps theme, language and error reporting scripts small`, async ({ page }) => {
+  test(`the ${locale} homepage keeps theme, language and error reporting scripts small`, area, async ({ page }) => {
     const scripts: Promise<number>[] = [];
     const errors: string[] = [];
 
@@ -107,7 +109,7 @@ for (const locale of ['en', 'es']) {
   });
 }
 
-test('mobile navigation and locale changes work without JavaScript', async ({ browser }, info) => {
+test('mobile navigation and locale changes work without JavaScript', area, async ({ browser }, info) => {
   const context = await browser.newContext({
     javaScriptEnabled: false,
     viewport: { width: 360, height: 800 },
@@ -177,7 +179,7 @@ test('mobile navigation and locale changes work without JavaScript', async ({ br
   }
 });
 
-test('public navigation points to real routes and anchor targets', async ({ page, request }) => {
+test('public navigation points to real routes and anchor targets', area, async ({ page, request }) => {
   const paths = new Set<string>();
 
   for (const route of ['/es/', '/es/docs/', '/es/architecture/', '/es/foundations/', '/es/ui/']) {
@@ -207,7 +209,7 @@ test('public navigation points to real routes and anchor targets', async ({ page
 
 for (const width of [320, 360, 768, 1440]) {
   for (const theme of ['light', 'dark']) {
-    test(`public website at ${width}px in ${theme}`, async ({ page }, info) => {
+    test(`public website at ${width}px in ${theme}`, area, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -239,7 +241,7 @@ for (const width of [320, 360, 768, 1440]) {
   }
 }
 
-test('the colored vision panel retains readable contrast in both themes', async ({ page }) => {
+test('the colored vision panel retains readable contrast in both themes', area, async ({ page }) => {
   await page.goto('/en/');
 
   for (const theme of ['light', 'dark']) {

@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 
+const area = { tag: ['@site', '@i18n'] };
+
 function route(locale = 'en') {
   return `/${locale}/`;
 }
 
-test('shows a localized 404 with the foundations theme and a working way home on mobile', async ({ page }) => {
+test('shows a localized 404 with the foundations theme and a working way home on mobile', area, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
 
   await page.emulateMedia({ colorScheme: 'light' });
@@ -39,7 +41,7 @@ test('shows a localized 404 with the foundations theme and a working way home on
 });
 
 for (const locale of ['en', 'es']) {
-  test(`renders ${locale} through Express and loads assets without errors`, async ({ page, request }, info) => {
+  test(`renders ${locale} through Express and loads assets without errors`, area, async ({ page, request }, info) => {
     const path = route(locale);
     const response = await request.get(path);
     const markup = await response.text();
@@ -93,7 +95,7 @@ for (const locale of ['en', 'es']) {
   });
 }
 
-test('remembers explicit themes and follows system changes only in system mode', async ({ page }) => {
+test('remembers explicit themes and follows system changes only in system mode', area, async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
 
   await page.addInitScript(() => {
@@ -137,7 +139,7 @@ test('remembers explicit themes and follows system changes only in system mode',
   await expect(control).toHaveValue('dark');
 });
 
-test('keeps theme controls usable when storage is blocked', async ({ page }) => {
+test('keeps theme controls usable when storage is blocked', area, async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() {
@@ -157,7 +159,7 @@ test('keeps theme controls usable when storage is blocked', async ({ page }) => 
   await expect(page.locator('html')).not.toHaveClass('dark');
 });
 
-test('supports keyboard focus, reduced motion and a narrow viewport', async ({ page }, info) => {
+test('supports keyboard focus, reduced motion and a narrow viewport', area, async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
@@ -193,7 +195,7 @@ test('supports keyboard focus, reduced motion and a narrow viewport', async ({ p
   });
 });
 
-test('serves readable content with JavaScript disabled', async ({ browser }, info) => {
+test('serves readable content with JavaScript disabled', area, async ({ browser }, info) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: info.project.use.baseURL });
 
   try {
@@ -207,7 +209,7 @@ test('serves readable content with JavaScript disabled', async ({ browser }, inf
   }
 });
 
-test('uses the system preference when the stored theme is invalid', async ({ page }) => {
+test('uses the system preference when the stored theme is invalid', area, async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('visomi.theme', 'invalid'));
 
   await page.emulateMedia({ colorScheme: 'dark' });

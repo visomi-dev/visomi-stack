@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+const area = { tag: '@i18n' };
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/telemetry/config', (route) => route.fulfill({ json: {} }));
 });
@@ -7,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 for (const locale of ['en', 'es']) {
   for (const theme of ['light', 'dark'] as const) {
     for (const width of [320, 375, 720, 1024, 1280, 1440]) {
-      test(`${locale} language link in ${theme} at ${width}px`, async ({ page }, info) => {
+      test(`${locale} language link in ${theme} at ${width}px`, area, async ({ page }, info) => {
         await page.setViewportSize({ width, height: 900 });
 
         await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
@@ -152,7 +154,7 @@ for (const locale of ['en', 'es']) {
     }
   }
 
-  test(`${locale} preserves the equivalent interior route, query and changing fragment`, async ({ page }) => {
+  test(`${locale} preserves the equivalent interior route, query and changing fragment`, area, async ({ page }) => {
     await page.goto(`/${locale}/architecture/?view=overview#direction`);
 
     const language = page.locator('[data-language-switcher]');
@@ -173,7 +175,7 @@ for (const locale of ['en', 'es']) {
     await expect(page.locator('#principles-title')).toHaveCount(1);
   });
 
-  test(`${locale} switches interior routes and query without JavaScript`, async ({ browser }, info) => {
+  test(`${locale} switches interior routes and query without JavaScript`, area, async ({ browser }, info) => {
     const context = await browser.newContext({
       javaScriptEnabled: false,
       baseURL: info.project.use.baseURL,
@@ -201,7 +203,7 @@ for (const locale of ['en', 'es']) {
   });
 }
 
-test('keeps an explicit theme preference when changing language', async ({ page }) => {
+test('keeps an explicit theme preference when changing language', area, async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 
   await page.goto('/en/');

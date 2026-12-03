@@ -507,3 +507,31 @@ and WebKit. Select the installed Compose provider through `VISOMI_TEST_COMPOSE`
 when necessary. No real Google account, customer records or developer database is
 used. See the [application guide](../apps/web/app/README.md) for route, SSR and
 challenge-restart behavior and the remaining manual device/provider checks.
+
+## Affected end-to-end specs
+
+Run an E2E project's affected specs with the same Nx and area filters as pull requests.
+This compares committed changes from the merge base of `origin/main` and `HEAD`.
+Set `NX_BASE` and `NX_HEAD` to compare other revisions.
+
+```sh
+pnpm exec tsx tools/e2e-impact/cli.ts run web-app-e2e
+pnpm exec tsx tools/e2e-impact/cli.ts select
+```
+
+`run` accepts `web-app-e2e`, `web-api`, `web-gateway` or `web-site`.
+For `web-app-e2e` it includes foundations and the applicable auth browsers.
+`select` previews the area filter across all suites without running tests.
+Add paths after `select` to preview a synthetic diff.
+
+Use native Playwright area tags for the features the assertions verify. Signing
+in or opening a vault as setup is covered by the specs that verify those flows.
+For files that verify several features, tag individual tests or describes. The
+selector runs whole spec files, so the guard allows up to three distinct area
+tags across a file. Record genuine cross-feature exceptions and their allowed
+tags in [the impact map](../tools/e2e-impact/map.ts).
+Map feature-specific files and directories to their own tags and shared modules
+to the features that use them.
+Shared and unclassified changes run all specs for the Nx-affected E2E projects.
+Pushes to main and manual CI runs execute the full suites.
+Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags and selector without browsers.

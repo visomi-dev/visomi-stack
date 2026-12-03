@@ -42,227 +42,237 @@ async function expectCenteredCard(card: Locator): Promise<void> {
   expect(offset).toBeLessThanOrEqual(1);
 }
 
-test('opens the Vault navigation item without offering a separate vault when the API is unavailable', async ({
-  page,
-}) => {
-  await page.route('**/api/example/{vault,cloud}/policy', (route) => route.fulfill({ status: 404 }));
+test(
+  'opens the Vault navigation item without offering a separate vault when the API is unavailable',
+  { tag: '@vault-setup' },
+  async ({ page }) => {
+    await page.route('**/api/example/{vault,cloud}/policy', (route) => route.fulfill({ status: 404 }));
 
-  await page.goto('/app/en/db-example/vault');
+    await page.goto('/app/en/db-example/vault');
 
-  await expect(page).toHaveURL(/\/auth\/sign-in/);
+    await expect(page).toHaveURL(/\/auth\/sign-in/);
 
-  await signup(page);
+    await signup(page);
 
-  const primary = page.locator('app-sidebar').getByRole('navigation', { name: 'Primary navigation' });
+    const primary = page.locator('app-sidebar').getByRole('navigation', { name: 'Primary navigation' });
 
-  await expect(primary.getByRole('link').last()).toHaveText('Vault example');
+    await expect(primary.getByRole('link').last()).toHaveText('Vault example');
 
-  await expect(primary.getByRole('link', { name: 'Cloud example', exact: true })).toHaveCount(0);
+    await expect(primary.getByRole('link', { name: 'Cloud example', exact: true })).toHaveCount(0);
 
-  await primary.getByRole('link', { name: 'Vault example', exact: true }).click();
+    await primary.getByRole('link', { name: 'Vault example', exact: true }).click();
 
-  await expect(page).toHaveURL(/\/db-example\/vault$/);
+    await expect(page).toHaveURL(/\/db-example\/vault$/);
 
-  await expect(page.getByRole('heading', { name: 'Vault example', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vault example', level: 1 })).toBeVisible();
 
-  await expect(
-    page.getByRole('status').filter({ hasText: 'The Vault backup service is unavailable right now.' }),
-  ).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'The Vault backup service is unavailable right now.' }),
+    ).toBeVisible();
 
-  await expect(page.getByRole('button', { name: 'Set up my vault', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Set up my vault', exact: true })).toHaveCount(0);
 
-  await expect(page.getByRole('heading', { name: 'Local-only sample', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Local-only sample', exact: true })).toHaveCount(0);
 
-  await expect(page.locator('app-pin-input')).toHaveCount(0);
-});
+    await expect(page.locator('app-pin-input')).toHaveCount(0);
+  },
+);
 
-test('shows an unavailable backup state in Spanish without enabling another storage mode', async ({ page }) => {
-  await page.route('**/api/example/vault/policy', async (route) => {
-    const response = await route.fetch();
-    const profile = await response.json();
+test(
+  'shows an unavailable backup state in Spanish without enabling another storage mode',
+  { tag: ['@vault-setup', '@backup'] },
+  async ({ page }) => {
+    await page.route('**/api/example/vault/policy', async (route) => {
+      const response = await route.fetch();
+      const profile = await response.json();
 
-    delete profile.objectBackups;
+      delete profile.objectBackups;
 
-    await route.fulfill({ response, json: profile });
-  });
+      await route.fulfill({ response, json: profile });
+    });
 
-  await signup(page);
+    await signup(page);
 
-  await page.goto('/app/es/db-example/vault');
+    await page.goto('/app/es/db-example/vault');
 
-  const heading = page.getByRole('heading', { level: 1, name: /bóveda|vault/i });
+    const heading = page.getByRole('heading', { level: 1, name: /bóveda|vault/i });
 
-  await expect(heading).toBeVisible();
+    await expect(heading).toBeVisible();
 
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Por ahora no se pueden guardar respaldos de la bóveda.' }),
-  ).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Por ahora no se pueden guardar respaldos de la bóveda.' }),
+    ).toBeVisible();
 
-  await expect(page.getByRole('button', { name: 'Configurar mi bóveda', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Configurar mi bóveda', exact: true })).toHaveCount(0);
 
-  await expect(page.locator('app-pin-input')).toHaveCount(0);
-});
+    await expect(page.locator('app-pin-input')).toHaveCount(0);
+  },
+);
 
-test('sets up one synchronized Vault with an explicitly chosen PIN and reopens its note', async ({ page }, info) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'credentials', { value: undefined }));
+test(
+  'sets up one synchronized Vault with an explicitly chosen PIN and reopens its note',
+  { tag: ['@vault-setup', '@vault-unlock', '@sync'] },
+  async ({ page }, info) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'credentials', { value: undefined }));
 
-  test.slow();
-  const email = await signup(page);
+    test.slow();
+    const email = await signup(page);
 
-  await page.goto('/app/en/db-example/vault');
+    await page.goto('/app/en/db-example/vault');
 
-  const setup = page.getByRole('button', { name: 'Set up my vault', exact: true });
-  const pinOption = page.getByRole('button', { name: 'Use a PIN on this device', exact: true });
-  const pin = page.getByLabel('Local unlock PIN', { exact: true });
-  const confirmation = page.getByLabel('Confirm your new PIN', { exact: true });
-  const unlock = page.getByRole('button', { name: 'Unlock with PIN', exact: true });
-  const note = 'SYNTHETIC_NOTE_IN_THE_SYNCED_VAULT';
+    const setup = page.getByRole('button', { name: 'Set up my vault', exact: true });
+    const pinOption = page.getByRole('button', { name: 'Use a PIN on this device', exact: true });
+    const pin = page.getByLabel('Local unlock PIN', { exact: true });
+    const confirmation = page.getByLabel('Confirm your new PIN', { exact: true });
+    const unlock = page.getByRole('button', { name: 'Unlock with PIN', exact: true });
+    const note = 'SYNTHETIC_NOTE_IN_THE_SYNCED_VAULT';
 
-  await expect(setup).toHaveCount(1);
+    await expect(setup).toHaveCount(1);
 
-  await expect(page.getByRole('heading', { name: 'Local-only sample', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Local-only sample', exact: true })).toHaveCount(0);
 
-  await expect(page.locator('app-pin-input')).toHaveCount(0);
+    await expect(page.locator('app-pin-input')).toHaveCount(0);
 
-  await setup.click();
+    await setup.click();
 
-  await expect(pinOption).toBeVisible();
+    await expect(pinOption).toBeVisible();
 
-  await expect(page.getByText('Passkey unlock is unavailable here.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Passkey unlock is unavailable here.', { exact: true })).toBeVisible();
 
-  await expect(page.locator('#vault-pin-warning')).toBeVisible();
+    await expect(page.locator('#vault-pin-warning')).toBeVisible();
 
-  await expect(page.locator('app-pin-input')).toHaveCount(0);
+    await expect(page.locator('app-pin-input')).toHaveCount(0);
 
-  await pinOption.click();
+    await pinOption.click();
 
-  await expect(pin).toBeFocused();
+    await expect(pin).toBeFocused();
 
-  await expect(page.getByRole('heading', { name: 'Set up a PIN', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Set up a PIN', exact: true })).toBeVisible();
 
-  await expect(page.getByText('Passkey unlock is unavailable here.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Passkey unlock is unavailable here.', { exact: true })).toBeVisible();
 
-  await expect(page.getByRole('button', { name: 'Use a passkey instead', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Use a passkey instead', exact: true })).toHaveCount(0);
 
-  await pin.fill('048261');
+    await pin.fill('048261');
 
-  await confirmation.fill('048261');
+    await confirmation.fill('048261');
 
-  await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
+    await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
-  await saveRecoveryKey(page);
+    await saveRecoveryKey(page);
 
-  const [publication] = await Promise.all([
-    page.waitForResponse((response) => response.url().endsWith('/sync/push')),
-    page.getByLabel('Your note', { exact: true }).fill(note),
-  ]);
+    const [publication] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/sync/push')),
+      page.getByLabel('Your note', { exact: true }).fill(note),
+    ]);
 
-  expect(publication.ok()).toBe(true);
+    expect(publication.ok()).toBe(true);
 
-  await expect(page.getByRole('button', { name: /save encrypted|upload encrypted/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /save encrypted|upload encrypted/i })).toHaveCount(0);
 
-  await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
+    await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
 
-  const workspace = page.url();
+    const workspace = page.url();
 
-  await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 390, height: 844 });
 
-  await page.reload();
+    await page.reload();
 
-  await expect(page).toHaveURL(vaultUnlockUrl(workspace));
+    await expect(page).toHaveURL(vaultUnlockUrl(workspace));
 
-  const locked = page.getByRole('region', { name: 'Unlock your vault', exact: true });
+    const locked = page.getByRole('region', { name: 'Unlock your vault', exact: true });
 
-  await expectCenteredCard(locked);
+    await expectCenteredCard(locked);
 
-  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
 
-  await expect(page.getByText('You’re signed in. Unlock this vault to open your note.')).toHaveCount(0);
+    await expect(page.getByText('You’re signed in. Unlock this vault to open your note.')).toHaveCount(0);
 
-  await expect(locked.getByRole('button', { name: 'Use a passkey', exact: true })).toHaveCount(0);
+    await expect(locked.getByRole('button', { name: 'Use a passkey', exact: true })).toHaveCount(0);
 
-  await expect(unlock).toHaveCount(0);
+    await expect(unlock).toHaveCount(0);
 
-  await expect(locked.getByText('Use your PIN to view your data.', { exact: true })).toBeVisible();
+    await expect(locked.getByText('Use your PIN to view your data.', { exact: true })).toBeVisible();
 
-  const pinWidget = locked.locator('app-pin-input');
-  const pinWidth = await pinWidget.boundingBox();
-  const fieldWidth = await locked.locator('app-field').boundingBox();
+    const pinWidget = locked.locator('app-pin-input');
+    const pinWidth = await pinWidget.boundingBox();
+    const fieldWidth = await locked.locator('app-field').boundingBox();
 
-  expect(pinWidth?.width).toBeCloseTo(fieldWidth!.width);
+    expect(pinWidth?.width).toBeCloseTo(fieldWidth!.width);
 
-  await expect(pinWidget.locator('.slot')).toHaveCount(6);
+    await expect(pinWidget.locator('.slot')).toHaveCount(6);
 
-  await pin.focus();
+    await pin.focus();
 
-  await expect(pin).toBeFocused();
+    await expect(pin).toBeFocused();
 
-  await page.screenshot({ path: info.outputPath('vault-pin-locked-mobile.png'), animations: 'disabled' });
+    await page.screenshot({ path: info.outputPath('vault-pin-locked-mobile.png'), animations: 'disabled' });
 
-  await expect(confirmation).toHaveCount(0);
+    await expect(confirmation).toHaveCount(0);
 
-  await expect(page.getByText(note, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(note, { exact: true })).toHaveCount(0);
 
-  await pin.fill('048260');
+    await pin.fill('048260');
 
-  await expect(page.getByRole('status').filter({ hasText: /PIN|encrypted data/i })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /PIN|encrypted data/i })).toBeVisible();
 
-  await expect(page.getByText(note, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(note, { exact: true })).toHaveCount(0);
 
-  await expect(pin).toHaveValue('');
+    await expect(pin).toHaveValue('');
 
-  await expect(pin).toBeFocused();
+    await expect(pin).toBeFocused();
 
-  await pin.fill('048261');
+    await pin.fill('048261');
 
-  await expect(page.getByLabel('Your note', { exact: true })).toHaveValue(note);
+    await expect(page.getByLabel('Your note', { exact: true })).toHaveValue(note);
 
-  await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 1280, height: 900 });
 
-  const primary = page.locator('app-sidebar').getByRole('navigation', { name: 'Primary navigation' });
+    const primary = page.locator('app-sidebar').getByRole('navigation', { name: 'Primary navigation' });
 
-  await primary.getByRole('link', { name: 'Home', exact: true }).click();
+    await primary.getByRole('link', { name: 'Home', exact: true }).click();
 
-  await primary.getByRole('link', { name: 'Vault example', exact: true }).click();
+    await primary.getByRole('link', { name: 'Vault example', exact: true }).click();
 
-  await page.getByRole('button', { name: /Open vault/ }).click();
+    await page.getByRole('button', { name: /Open vault/ }).click();
 
-  await expect(page).toHaveURL(workspace);
+    await expect(page).toHaveURL(workspace);
 
-  await expect(setup).toHaveCount(0);
+    await expect(setup).toHaveCount(0);
 
-  await waitForRequestWindow();
+    await waitForRequestWindow();
 
-  await logout(page);
+    await logout(page);
 
-  await page.goto(workspace);
+    await page.goto(workspace);
 
-  await page.getByRole('link', { name: 'Use a password', exact: true }).click();
+    await page.getByRole('link', { name: 'Use a password', exact: true }).click();
 
-  await page.getByLabel('Email address', { exact: true }).fill(email);
+    await page.getByLabel('Email address', { exact: true }).fill(email);
 
-  await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByLabel('Password', { exact: true }).fill(password);
 
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Confirm your sign-in', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Confirm your sign-in', exact: true })).toBeVisible();
 
-  const code = await readMailCode(email);
+    const code = await readMailCode(email);
 
-  await page.getByLabel('Verification code', { exact: true }).fill(code);
+    await page.getByLabel('Verification code', { exact: true }).fill(code);
 
-  await expect(page).toHaveURL(vaultUnlockUrl(workspace));
+    await expect(page).toHaveURL(vaultUnlockUrl(workspace));
 
-  await expect(pin).toBeVisible();
+    await expect(pin).toBeVisible();
 
-  await page.goto('/app/en/db-example/cloud');
+    await page.goto('/app/en/db-example/cloud');
 
-  await expect(page.getByRole('button', { name: 'Create a test workspace' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create a test workspace' })).toBeVisible();
 
-  await expect(page.getByLabel('Local unlock PIN', { exact: true })).toHaveCount(0);
-});
+    await expect(page.getByLabel('Local unlock PIN', { exact: true })).toHaveCount(0);
+  },
+);
 
-test.describe('Vault passkey setup in Chromium', () => {
+test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => {
   // eslint-disable-next-line playwright/no-skipped-test
   test.skip(({ browserName }) => browserName !== 'chromium', 'Requires a Chromium virtual authenticator');
 
@@ -396,120 +406,124 @@ test.describe('Vault passkey setup in Chromium', () => {
     await expect(note).toHaveValue('');
   });
 
-  test('hard reload keeps an unconfigured Vault in the verified passkey session', async ({ page, browser }) => {
-    const { cdp, credentialIds } = await virtualPasskey(page);
-    const email = await passkeySignup(page);
-    const registered = await credentialIds();
+  test(
+    'hard reload keeps an unconfigured Vault in the verified passkey session',
+    { tag: '@session' },
+    async ({ page, browser }) => {
+      const { cdp, credentialIds } = await virtualPasskey(page);
+      const email = await passkeySignup(page);
+      const registered = await credentialIds();
 
-    expect(registered).toHaveLength(1);
+      expect(registered).toHaveLength(1);
 
-    await page.locator('app-sidebar').getByRole('link', { name: 'Vault example', exact: true }).click();
+      await page.locator('app-sidebar').getByRole('link', { name: 'Vault example', exact: true }).click();
 
-    const setup = page.getByRole('button', { name: 'Set up my vault', exact: true });
+      const setup = page.getByRole('button', { name: 'Set up my vault', exact: true });
 
-    await expect(setup).toBeVisible();
+      await expect(setup).toBeVisible();
 
-    async function reloadVault() {
-      const url = page.url();
-      const document = page.waitForResponse(
-        (response) => response.request().isNavigationRequest() && response.url() === url,
-      );
+      async function reloadVault() {
+        const url = page.url();
+        const document = page.waitForResponse(
+          (response) => response.request().isNavigationRequest() && response.url() === url,
+        );
 
-      await cdp.send('Page.reload', { ignoreCache: true });
+        await cdp.send('Page.reload', { ignoreCache: true });
 
-      return document;
-    }
+        return document;
+      }
 
-    async function expectAuthenticatedReload() {
-      const url = page.url();
-      const cookies = await page.context().cookies(url);
-      const response = await reloadVault();
-      const html = await response.text();
+      async function expectAuthenticatedReload() {
+        const url = page.url();
+        const cookies = await page.context().cookies(url);
+        const response = await reloadVault();
+        const html = await response.text();
 
-      expect(cookies.some(({ name }) => name === 'visomi.sid')).toBe(true);
+        expect(cookies.some(({ name }) => name === 'visomi.sid')).toBe(true);
 
-      expect(response.status()).toBe(200);
-      expect(html).toMatch(/"auth-initial-session":\{"available":true,"session":\{[^<]+?"access":"full"/);
+        expect(response.status()).toBe(200);
+        expect(html).toMatch(/"auth-initial-session":\{"available":true,"session":\{[^<]+?"access":"full"/);
 
-      await expect(page).toHaveURL(url);
+        await expect(page).toHaveURL(url);
 
-      await expect(page.getByRole('heading', { name: 'Vault example', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Vault example', exact: true })).toBeVisible();
 
-      await expect(page.getByRole('heading', { name: 'Unlock your vault', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'Unlock your vault', exact: true })).toHaveCount(0);
 
-      const session = await page.request.get('/api/auth/session');
-      const state: unknown = await session.json();
+        const session = await page.request.get('/api/auth/session');
+        const state: unknown = await session.json();
 
-      expect(state).toMatchObject({ access: 'full', user: { emailVerified: true }, method: 'passkey' });
-    }
+        expect(state).toMatchObject({ access: 'full', user: { emailVerified: true }, method: 'passkey' });
+      }
 
-    await expectAuthenticatedReload();
+      await expectAuthenticatedReload();
 
-    await setup.click();
+      await setup.click();
 
-    await page.evaluate(() => {
-      Object.defineProperty(navigator.credentials, 'get', {
-        value: async () => {
-          throw new DOMException('Synthetic user cancellation', 'NotAllowedError');
-        },
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.credentials, 'get', {
+          value: async () => {
+            throw new DOMException('Synthetic user cancellation', 'NotAllowedError');
+          },
+        });
       });
-    });
 
-    const passkey = page.getByRole('button', { name: 'Set up with a passkey', exact: true });
+      const passkey = page.getByRole('button', { name: 'Set up with a passkey', exact: true });
 
-    await passkey.click();
+      await passkey.click();
 
-    await expect(page.getByRole('status').filter({ hasText: /Unlock canceled/ })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: /Unlock canceled/ })).toBeVisible();
 
-    const afterCancellation = await credentialIds();
+      const afterCancellation = await credentialIds();
 
-    expect(afterCancellation).toEqual(registered);
+      expect(afterCancellation).toEqual(registered);
 
-    await expect(passkey).toBeEnabled();
+      await expect(passkey).toBeEnabled();
 
-    await expectAuthenticatedReload();
+      await expectAuthenticatedReload();
 
-    await expect(passkey).toBeVisible();
+      await expect(passkey).toBeVisible();
 
-    await expect(page.getByRole('button', { name: 'Use a PIN on this device', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Use a PIN on this device', exact: true })).toHaveCount(0);
 
-    const workspace = new URL(page.url());
-    const returnTo = workspace.pathname.replace('/app/en', '') + workspace.search;
-    const anonymous = await browser.newContext();
+      const workspace = new URL(page.url());
+      const returnTo = workspace.pathname.replace('/app/en', '') + workspace.search;
+      const anonymous = await browser.newContext();
 
-    try {
-      const response = await anonymous.request.get(workspace.href, { maxRedirects: 0 });
-      const redirect = new URL(response.headers()['location'], workspace);
+      try {
+        const response = await anonymous.request.get(workspace.href, { maxRedirects: 0 });
+        const redirect = new URL(response.headers()['location'], workspace);
+
+        expect(response.status()).toBe(302);
+        expect(redirect.pathname).toBe('/app/en/auth/sign-in');
+        expect(redirect.searchParams.get('returnTo')).toBe(returnTo);
+      } finally {
+        await anonymous.close();
+      }
+
+      await expireSession(email);
+
+      const response = await reloadVault();
 
       expect(response.status()).toBe(302);
-      expect(redirect.pathname).toBe('/app/en/auth/sign-in');
-      expect(redirect.searchParams.get('returnTo')).toBe(returnTo);
-    } finally {
-      await anonymous.close();
-    }
 
-    await expireSession(email);
+      await expect(page).toHaveURL(
+        (url) => url.pathname === '/app/en/auth/sign-in' && url.searchParams.get('returnTo') === returnTo,
+      );
 
-    const response = await reloadVault();
+      await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 
-    expect(response.status()).toBe(302);
+      await expect(page).toHaveURL(workspace.href);
 
-    await expect(page).toHaveURL(
-      (url) => url.pathname === '/app/en/auth/sign-in' && url.searchParams.get('returnTo') === returnTo,
-    );
+      await expect(passkey).toBeVisible();
 
-    await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+      await page.goto(vaultUnlockUrl(workspace));
 
-    await expect(page).toHaveURL(workspace.href);
+      await expect(page).toHaveURL(workspace.href);
 
-    await expect(passkey).toBeVisible();
-
-    await page.goto(vaultUnlockUrl(workspace));
-
-    await expect(page).toHaveURL(workspace.href);
-
-    await expect(passkey).toBeVisible();
-  });
+      await expect(passkey).toBeVisible();
+    },
+  );
 
   test('rejects another account’s passkey even when it can assert for the same RP', async ({ page }) => {
     const { cdp, credentialIds } = await virtualPasskey(page);
