@@ -107,16 +107,32 @@ function serverCoverage(directory: string, processes: readonly Role[]) {
   };
 }
 
-function browserCoverage(browser: Browser) {
+export function browserCoverage(browser: Browser) {
   const scripts: Script[] = [];
   const issues = new Set<CaptureIssue>();
   const worker = () => issues.add('worker-coverage');
   const popup = () => issues.add('popup-start');
   const pages = new Map<Page, { ready: Promise<void>; stop: () => Promise<void> }>();
   const detach: (() => void)[] = [];
+  const scriptless = new WeakSet<BrowserContext>();
+  const newContext = browser.newContext.bind(browser);
+
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+
+    if (options?.javaScriptEnabled === false) {
+      scriptless.add(context);
+    }
+
+    return context;
+  };
 
   function observe(context: BrowserContext): void {
     function start(page: Page): Promise<void> {
+      if (scriptless.has(context)) {
+        return Promise.resolve();
+      }
+
       // The normal page creation path below awaits the profiler before returning the page to the test.
       const existing = pages.get(page);
 
@@ -126,10 +142,16 @@ function browserCoverage(browser: Browser) {
 
       const started = page.coverage.startJSCoverage({ resetOnNavigation: false }).catch(() => {
         issues.add('browser-coverage');
+
+        return false;
       });
       let finished: Promise<void> | undefined;
       const stop = () =>
-        (finished ??= started.then(async () => {
+        (finished ??= started.then(async (status) => {
+          if (status === false) {
+            return;
+          }
+
           try {
             const result = await page.coverage.stopJSCoverage();
 
@@ -139,7 +161,9 @@ function browserCoverage(browser: Browser) {
           }
         }));
 
-      pages.set(page, { ready: started, stop });
+      const ready = started.then(() => undefined);
+
+      pages.set(page, { ready, stop });
 
       const close = page.close.bind(page);
 
@@ -173,7 +197,7 @@ function browserCoverage(browser: Browser) {
         page.close = close;
       });
 
-      return started;
+      return ready;
     }
 
     let opening = 0;
@@ -219,6 +243,7 @@ function browserCoverage(browser: Browser) {
 
   return async () => {
     browser.off('context', observe);
+    browser.newContext = newContext;
 
     await Promise.all([...pages.values()].map(({ stop }) => stop()));
 

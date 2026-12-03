@@ -16,6 +16,22 @@ const { AnyMap, decodedMappings } = createRequire(require.resolve('vite'))('@jri
   AnyMap: new (map: string, url: string) => DecodedMap;
   decodedMappings: (map: DecodedMap) => Segment[][];
 };
+const { transform } = createRequire(require.resolve('astro/package.json'))('@astrojs/compiler-rs') as {
+  transform: (
+    source: string,
+    options: { filename: string },
+  ) => {
+    scripts: ({ type: 'inline'; code?: string } | { type: 'external'; src: string })[];
+  };
+};
+
+export function astroScriptContent(file: string, source: string, index: number): string | undefined {
+  const script = transform(source, { filename: file }).scripts[index];
+
+  if (script) {
+    return script.type === 'inline' ? (script.code ?? '') : `import "${script.src}"`;
+  }
+}
 
 export function lineStarts(text: string): number[] {
   return [0, ...Array.from(text.matchAll(/\r\n|[\n\r\u2028\u2029]/g), (match) => match.index + match[0].length)];
@@ -24,7 +40,9 @@ export function lineStarts(text: string): number[] {
 export function points(code: string, mapText: string, artifact: string) {
   const map = new AnyMap(mapText, pathToFileURL(artifact).href);
   const lines = lineStarts(code);
-  const angular = repoFile(artifact)?.startsWith('dist/apps/web/app/');
+  const buildPath = repoFile(artifact);
+  const angular = buildPath?.startsWith('dist/apps/web/app/');
+  const site = buildPath?.startsWith('dist/apps/web/site/');
   const sources = map.resolvedSources.map((source, index) => {
     if (!source?.startsWith('file:')) {
       return undefined;
@@ -34,7 +52,28 @@ export function points(code: string, mapText: string, artifact: string) {
     const origin = angular ? map.sources[index]?.replace(/^(?:\.\.?\/)+/, '') : undefined;
     const angularFile = origin && /^(?:apps|libs)\//.test(origin) ? origin : undefined;
 
-    return { file: fileURLToPath(source), angularFile, content: map.sourcesContent?.[index] ?? undefined };
+    const content = map.sourcesContent?.[index] ?? undefined;
+    const file = fileURLToPath(source);
+
+    if (!site) {
+      return { file, angularFile, content };
+    }
+
+    const query = new URL(source).search;
+
+    // For URL imports, the server module only exports a reference to a separately emitted asset.
+    if (
+      query === '?url&no-inline' &&
+      /^export default import\.meta\.ROLLDOWN_FILE_URL_[\w$]+;?\s*$/.test(content ?? '')
+    ) {
+      return undefined;
+    }
+
+    // The Astro compiler emits a transformed virtual module for an embedded script.
+    const script = /^\?astro&type=script&index=(\d+)&lang\.ts$/.exec(query);
+    const astroScript = script && file.endsWith('.astro') ? Number(script[1]) : undefined;
+
+    return { file, angularFile, content, astroScript };
   });
 
   return decodedMappings(map).flatMap((segments, line) =>

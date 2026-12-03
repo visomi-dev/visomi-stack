@@ -544,6 +544,11 @@ fixtures, keep captures and reports under the ignored `tmp/e2e-impact/` director
 and keep them off remote caches and artifact uploads. Opt in per invocation with
 `VISOMI_E2E_COVERAGE`. Capture owns one Playwright worker and one server stack.
 Leave the repository runtime sources and build inputs clean at the baseline SHA.
+Start each capture in a fresh directory under the pilot directory. Capture
+directories and the map's output directory must be real directories with no
+group or other permissions. Use mode `0700` if creating them yourself. The
+tool creates these directories on demand and writes raw records and maps with
+mode `0600`.
 
 On viserver, use rootless Podman Compose. The existing fixture launcher accepts a
 `podman-compose` executable, so route that executable through `podman compose`
@@ -565,7 +570,8 @@ timeout 10s chmod 700 "$pilot/bin/podman-compose"
 export PATH="$pilot/bin:$PATH" VISOMI_TEST_COMPOSE=podman-compose
 
 timeout --kill-after=30s 30m pnpm nx run-many -t build standalone-build \
-  -p web-app web-gateway --skip-nx-cache
+  -p web-app web-gateway --skip-nx-cache &&
+  timeout 1m pnpm exec tsx tools/e2e-impact/pilot/cli.ts prepare-build
 
 pilot_capture() {
   VISOMI_E2E_COVERAGE="$pilot/$1" timeout --kill-after=30s 45m pnpm nx run "$2" \
@@ -587,8 +593,21 @@ Expect 11 spec-project entries from eight auth specs, a standalone and gateway
 SSR/HTTP spec in two projects, and an Astro route spec. The auth journey exercises
 the mounted API, including password and Cloud handlers. Each capture has a
 `manifest.json` and `raw-*.json` files with generated artifact paths, hashes and
-V8 ranges. The map command prints counts and any incomplete spec IDs. Repeat the
-sample in fresh directories on the same build to compare attribution. Check that
+V8 ranges. The build targets already emit maps for Angular browser and SSR,
+standalone, gateway, API and bundled Astro code. The pilot-only `prepare-build`
+step adds hidden maps for byte-identical Astro JavaScript assets copied by URL
+imports. Run it after a fresh build and before capturing so the records contain
+the correct artifact and map hashes. Use this build only for the local pilot.
+Known compiler-generated manifests, wrappers and runtimes contribute no source
+functions. Astro's extracted browser scripts are verified with the Astro compiler
+and attributed to their owning component. The site test that disables JavaScript
+still captures the server and records an empty browser sample for that context.
+
+The map command prints counts and any incomplete spec IDs. A missing capture or
+manifest produces `capture_missing`. An empty directory or a completed manifest
+with no captured tests or records produces `capture_empty`. A failed Playwright
+run produces `capture_failed`. Rerun affected captures in fresh directories before building
+the map. Repeat the sample on the same build to compare attribution. Check that
 `Account.change` appears for `security.auth.spec.ts` and that unrelated specs
 avoid the hit. A partial auth inventory retains Phase 1 and exposes the
 `observed` hits for review.

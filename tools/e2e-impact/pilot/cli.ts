@@ -9,9 +9,11 @@ import { buildMap } from './build-map';
 import { compare, readMap, summary, type Comparison } from './compare';
 import { analyze } from './diff';
 import { configFingerprint, git, revision, runtimeFingerprint, type CoverageMap } from './model';
+import { prepareBuild } from './prepare-build';
 import { seed, seeds } from './seed';
 
 const usage = `VIS-152 local shadow pilot
+  prepare-build
   build-map --capture DIR [--capture DIR] --output FILE.json.gz
   compare --base REF [--head REF] [--map FILE.json.gz] [--durations FILE.json] [--seed ID]
   replay --maps DIR [--head REF --count N | --commits REF,REF] [--durations FILE.json]
@@ -285,6 +287,9 @@ function main(): void {
       break;
     case 'seed':
       runSeed();
+      break;
+    case 'prepare-build':
+      prepareBuild();
       break;
     case 'build-map':
       writeMap(options());

@@ -9,6 +9,7 @@ import {
   captureDirectory,
   captureIssues,
   configFingerprint,
+  coveragePath,
   digest,
   git,
   identity,
@@ -22,7 +23,7 @@ import {
   type Manifest,
   type Raw,
 } from './model';
-import { lineStarts, points, remap, type Point } from './remap';
+import { astroScriptContent, lineStarts, points, remap, type Point } from './remap';
 
 const readJson = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8')) as T;
 
@@ -71,6 +72,28 @@ function sourceLookup() {
     }
   }
 
+  function verifySource(file: string, text: string, { content, astroScript }: Point): void {
+    if (content === undefined) {
+      return;
+    }
+
+    const key = astroScript === undefined ? file : `${file}?${astroScript}`;
+    const checked = verified.get(key) ?? new Set<string>();
+
+    if (checked.has(content)) {
+      return;
+    }
+
+    const original = astroScript === undefined ? text : astroScriptContent(join(root, file), text, astroScript);
+
+    if (content !== original) {
+      throw new Error('source-content-mismatch');
+    }
+
+    checked.add(content);
+    verified.set(key, checked);
+  }
+
   function lookup(point: Point): FunctionRecord | undefined {
     const resolved = repoFile(point.file);
     const file = resolved && eligible.has(resolved) ? resolved : point.angularFile;
@@ -81,18 +104,7 @@ function sourceLookup() {
 
     const info = load(file);
 
-    if (point.content !== undefined) {
-      const checked = verified.get(file) ?? new Set<string>();
-
-      if (!checked.has(point.content)) {
-        if (point.content !== info.text) {
-          throw new Error('source-content-mismatch');
-        }
-
-        checked.add(point.content);
-        verified.set(file, checked);
-      }
-    }
+    verifySource(file, info.text, point);
 
     if (file.endsWith('.html')) {
       const owners = templates.get(file);
@@ -116,6 +128,65 @@ function sourceLookup() {
   return lookup;
 }
 
+export function generatedArtifact(artifact: string, code: string): boolean {
+  if (
+    /^dist\/apps\/web\/app\/server\/(?:angular-app-engine-manifest|(?:en|es)\/angular-app-manifest)\.mjs$/.test(
+      artifact,
+    )
+  ) {
+    return /^\s*export default \{/.test(code);
+  }
+
+  if (/^dist\/apps\/web\/app\/server\/(?:en|es)\/assets-chunks\/index_(?:csr|server)_html\.mjs$/.test(artifact)) {
+    return /^export default `<!doctype html>/i.test(code) && code.trimEnd().endsWith('`;');
+  }
+
+  if (artifact === 'dist/apps/web/gateway/app.js') {
+    return /^export \{ [\w ,]+ \} from "\.\/chunks\/app-[\w-]+\.js";\s*$/.test(code);
+  }
+
+  if (artifact === 'dist/apps/web/api/app.js') {
+    // Rolldown can move the whole API entry into a mapped chunk and leave a CommonJS export facade.
+    const [header, dependency, ...exports] = code.trimEnd().split('\n');
+
+    return (
+      header === 'Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });' &&
+      /^const require_app = require\("\.\/chunks\/app-[\w-]+\.js"\);$/.test(dependency) &&
+      exports.length > 0 &&
+      exports.every((line) => /^exports\.(\w+) = require_app\.\1;$/.test(line))
+    );
+  }
+
+  if (/^dist\/apps\/web\/site\/server\/chunks\/_virtual_astro_logger_[\w-]+\.mjs$/.test(artifact)) {
+    return /^export \{ [\w ,]+ \} from "\.\/_virtual_astro_logger_[\w-]+\.mjs";\s*$/.test(code);
+  }
+
+  if (/^dist\/apps\/web\/site\/server\/chunks\/rolldown-runtime_[\w-]+\.mjs$/.test(artifact)) {
+    return /^import [^\n]+\n\/\/ \\0rolldown\/runtime\.js\n/.test(code);
+  }
+
+  if (/^dist\/apps\/web\/site\/server\/chunks\/noop-entrypoint_[\w-]+\.mjs$/.test(artifact)) {
+    return code.trim() === '// \\0virtual:astro:actions/noop-entrypoint\nvar server = {};\nexport { server };';
+  }
+
+  if (/^dist\/apps\/web\/site\/server\/chunks\/_virtual_astro_server-island-manifest_[\w-]+\.mjs$/.test(artifact)) {
+    return (
+      code.trim() ===
+      [
+        '// \\0virtual:astro:server-island-manifest',
+        'var serverIslandMap = /* @__PURE__ */ new Map([]);',
+        'var serverIslandNameMap = /* @__PURE__ */ new Map([]);',
+        'export { serverIslandMap, serverIslandNameMap };',
+      ].join('\n')
+    );
+  }
+
+  return (
+    artifact === 'dist/apps/web/site/server/virtual_astro_middleware.mjs' &&
+    code.trim() === '// \\0noop-middleware\nvar onRequest = (_, next) => next();\nexport { onRequest };'
+  );
+}
+
 function artifactMappings() {
   const artifactHashes = new Set<string>();
   const decoded = new Map<string, Point[] | string>();
@@ -123,10 +194,6 @@ function artifactMappings() {
   function mappings(artifact: string, scriptHash: string, mapHash: string | null): Point[] | string {
     if (!safeArtifact(artifact)) {
       return 'unknown-artifact';
-    }
-
-    if (!mapHash) {
-      return 'missing-sourcemap';
     }
 
     if (!scriptHash) {
@@ -145,12 +212,17 @@ function artifactMappings() {
     try {
       const file = join(root, artifact);
       const code = readFileSync(file);
-      const map = readFileSync(`${file}.map`);
+      const text = code.toString('utf8');
 
-      result =
-        digest(code) === scriptHash && digest(map) === mapHash
-          ? points(code.toString('utf8'), map.toString('utf8'), file)
-          : 'stale-artifact';
+      if (digest(code) !== scriptHash) {
+        result = 'stale-artifact';
+      } else if (mapHash) {
+        const map = readFileSync(`${file}.map`);
+
+        result = digest(map) === mapHash ? points(text, map.toString('utf8'), file) : 'stale-artifact';
+      } else {
+        result = generatedArtifact(artifact, text) ? [] : 'missing-sourcemap';
+      }
 
       if (typeof result !== 'string') {
         artifactHashes.add(key);
@@ -186,8 +258,10 @@ function recordHits(
     return remap(map, script.functions, (point) => {
       try {
         return lookup(point);
-      } catch {
-        report('source-content-mismatch');
+      } catch (error) {
+        report(
+          error instanceof Error && error.message === 'source-content-mismatch' ? error.message : 'unreadable-source',
+        );
 
         return undefined;
       }
@@ -195,16 +269,64 @@ function recordHits(
   });
 }
 
-function passedOnce(manifest: Manifest, counts: Manifest['specs'][string]): boolean {
-  return (
-    manifest.passed && counts.expected > 0 && counts.passed === counts.expected && counts.attempts === counts.expected
-  );
+function passedOnce(counts: Manifest['specs'][string]): boolean {
+  return counts.expected > 0 && counts.passed === counts.expected && counts.attempts === counts.expected;
 }
 
-function* readRun(input: string, baseSha: string, config: string, issue: (id: string, reason: string) => void) {
-  const dir = captureDirectory(input);
-  const manifest = readJson<Manifest>(join(dir, 'manifest.json'));
+export function openRun(input: string) {
+  const path = coveragePath(input);
+  let files: string[];
 
+  try {
+    files = readdirSync(path);
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+      throw new Error('capture_missing', { cause: error });
+    }
+
+    throw error;
+  }
+
+  if (!files.length) {
+    throw new Error('capture_empty');
+  }
+
+  if (!files.includes('manifest.json')) {
+    throw new Error('capture_missing');
+  }
+
+  const dir = captureDirectory(path, false);
+  let manifest: Manifest;
+
+  try {
+    manifest = readJson<Manifest>(join(dir, 'manifest.json'));
+  } catch {
+    throw new Error('invalid_capture_manifest');
+  }
+
+  if (!manifest || typeof manifest.passed !== 'boolean' || !manifest.specs || !manifest.fingerprints) {
+    throw new Error('invalid_capture_manifest');
+  }
+
+  if (!manifest.passed) {
+    throw new Error('capture_failed');
+  }
+
+  const records = files.filter((name) => /^raw-[\da-f-]+\.json$/.test(name)).sort();
+
+  if (!Object.keys(manifest.specs).length || !records.length) {
+    throw new Error('capture_empty');
+  }
+
+  return { dir, manifest, records };
+}
+
+function* readRun(
+  { dir, manifest, records }: ReturnType<typeof openRun>,
+  baseSha: string,
+  config: string,
+  issue: (id: string, reason: string) => void,
+) {
   if (manifest.schema !== schema || manifest.baseSha !== baseSha || manifest.fingerprints.config !== config) {
     throw new Error('capture_baseline_or_config_mismatch');
   }
@@ -218,15 +340,13 @@ function* readRun(input: string, baseSha: string, config: string, issue: (id: st
 
     counters.set(id, { browser: 0, server: 0 });
 
-    if (!passedOnce(manifest, counts)) {
+    if (!passedOnce(counts)) {
       issue(id, 'incomplete-test-run');
     }
   }
   yield manifest;
 
-  for (const file of readdirSync(dir)
-    .filter((name) => /^raw-[\da-f-]+\.json$/.test(name))
-    .sort()) {
+  for (const file of records) {
     const raw = readJson<Raw>(join(dir, file));
 
     if (!validRaw(raw, counters)) {
@@ -256,9 +376,9 @@ function validRaw(raw: Raw, specs: ReadonlyMap<string, unknown>): boolean {
 }
 
 export function buildMap(inputs: string[], output: string): CoverageMap {
+  const runs = inputs.map(openRun);
   const baseSha = baseline();
   const config = configFingerprint(baseSha);
-  const outputDirectory = captureDirectory(dirname(output));
   const lookup = sourceLookup();
   const { mappings, artifactHashes } = artifactMappings();
   const expectedTests = new Map<string, number>();
@@ -305,8 +425,8 @@ export function buildMap(inputs: string[], output: string): CoverageMap {
     }
   }
 
-  for (const input of inputs) {
-    for (const entry of readRun(input, baseSha, config, issue)) {
+  for (const run of runs) {
+    for (const entry of readRun(run, baseSha, config, issue)) {
       if ('baseSha' in entry) {
         registerManifest(entry);
       } else {
@@ -336,6 +456,8 @@ export function buildMap(inputs: string[], output: string): CoverageMap {
       [...reasons].sort(([a], [b]) => a.localeCompare(b)).map(([id, issues]) => [id, [...issues].sort()]),
     ),
   };
+
+  const outputDirectory = captureDirectory(dirname(output));
 
   writeFileSync(join(outputDirectory, basename(output)), gzipSync(JSON.stringify(map)), {
     flag: 'wx',

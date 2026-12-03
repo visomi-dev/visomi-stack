@@ -153,7 +153,7 @@ export function baseline(): string {
   return sha;
 }
 
-export function captureDirectory(directory: string): string {
+export function coveragePath(directory: string): string {
   const path = resolve(root, directory);
   const parent = join(root, 'tmp/e2e-impact');
 
@@ -161,7 +161,15 @@ export function captureDirectory(directory: string): string {
     throw new Error('coverage_directory_must_be_under_tmp_e2e_impact');
   }
 
-  mkdirSync(path, { recursive: true, mode: 0o700 });
+  return path;
+}
+
+export function captureDirectory(directory: string, create = true): string {
+  const path = coveragePath(directory);
+
+  if (create) {
+    mkdirSync(path, { recursive: true, mode: 0o700 });
+  }
 
   if (realpathSync(path) !== path || (statSync(path).mode & 0o077) !== 0) {
     throw new Error('coverage_directory_must_be_private');

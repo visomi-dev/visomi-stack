@@ -1,15 +1,21 @@
-import { resolve } from 'node:path';
+import { EventEmitter } from 'node:events';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
-import { describe, expect, test } from 'vitest';
+import type { Browser } from '@playwright/test';
+import { describe, expect, test, vi } from 'vitest';
 
 import type { Inventory } from '../impact';
 import { suites } from '../map';
 
 import { inspect, uniqueFunctions } from './ast';
+import { buildMap, generatedArtifact, openRun } from './build-map';
 import { compare } from './compare';
 import { analyzeFile } from './diff';
+import { browserCoverage } from './fixture';
 import { authProject, identity, root, schema, specId, type CoverageMap, type Range } from './model';
-import { lineStarts, points, remap } from './remap';
+import { copiedScriptMap } from './prepare-build';
+import { astroScriptContent, lineStarts, points, remap } from './remap';
 
 const file = 'apps/web/app/src/app/auth/email/example.ts';
 const before = 'export class Example { check() { return false; } }';
@@ -42,6 +48,64 @@ describe('source remapping', () => {
     expect(points('f()', map, artifact)).toMatchObject([{ angularFile: file, line: 0, column: 0 }]);
   });
 
+  test('distinguishes Astro virtual scripts, URL stubs and ordinary source files', () => {
+    const artifact = resolve(root, 'dist/apps/web/site/client/_astro/example.js');
+    const pointsFor = (source: string, content: string) =>
+      points(
+        'export {}',
+        JSON.stringify({ version: 3, sources: [source], sourcesContent: [content], names: [], mappings: 'AAAA' }),
+        artifact,
+      );
+
+    expect(pointsFor('theme.astro?astro&type=script&index=0&lang.ts', 'transformed')).toMatchObject([
+      { file: resolve(artifact, '../theme.astro'), content: 'transformed', astroScript: 0 },
+    ]);
+    expect(pointsFor('theme.astro', 'original')).toMatchObject([{ content: 'original', astroScript: undefined }]);
+    expect(pointsFor('demo.js?url&no-inline', 'export default import.meta.ROLLDOWN_FILE_URL_123')).toEqual([]);
+    expect(pointsFor('demo.js?url&no-inline', 'export default 123')).toMatchObject([{ content: 'export default 123' }]);
+  });
+
+  test('verifies the extracted Astro script at its original index', () => {
+    const source = "<script>const theme = 'dark'; window.alert(theme);</script>";
+
+    expect(astroScriptContent('theme.astro', source, 0)).toContain('const theme = "dark";');
+    expect(astroScriptContent('theme.astro', source.replace('dark', 'light'), 0)).toContain('const theme = "light";');
+    expect(astroScriptContent('theme.astro', source, 1)).toBeUndefined();
+  });
+
+  test('maps only byte-identical copied scripts, including columns within a line', () => {
+    const source = Buffer.from('const s = "😀";\r\n  function run() {}');
+    const artifact = resolve('/synthetic/client/example.abc.js');
+    const map = copiedScriptMap('../example.js', source, Buffer.from(source));
+
+    expect(map).toBeDefined();
+    expect(points(source.toString(), map!, artifact)).toContainEqual({
+      offset: source.toString().indexOf('function'),
+      file: '/synthetic/example.js',
+      angularFile: undefined,
+      content: source.toString(),
+      line: 1,
+      column: 2,
+    });
+    expect(copiedScriptMap('../example.js', source, Buffer.from('const s = "";'))).toBeUndefined();
+  });
+
+  test('recognizes a generated API facade without ignoring application code in the entry', () => {
+    const artifact = 'dist/apps/web/api/app.js';
+    const facade = [
+      'Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });',
+      'const require_app = require("./chunks/app-abC.js");',
+      'exports.createApp = require_app.createApp;',
+    ].join('\n');
+
+    expect(generatedArtifact(artifact, facade)).toBe(true);
+    expect(generatedArtifact(artifact, `${facade}\nfunction local() {}`)).toBe(false);
+    expect(generatedArtifact('dist/apps/web/api/main.js', facade)).toBe(false);
+    expect(
+      generatedArtifact('dist/apps/web/gateway/app.js', 'export { c as createGatewayApp } from "./chunks/app-abC.js";'),
+    ).toBe(true);
+  });
+
   test('ignores uncalled nested ranges and keeps hits from different source functions', () => {
     const original = { file, name: 'Example.check', kind: 'method', span: [10, 30] as [number, number] };
     const other = { file, name: 'Example.other', kind: 'method', span: [30, 50] as [number, number] };
@@ -66,6 +130,98 @@ describe('source remapping', () => {
     });
 
     expect(hits).toEqual([original, other]);
+  });
+});
+
+describe('capture inputs', () => {
+  test('reports missing, empty and failed inputs before checking the output directory', () => {
+    const parent = resolve(root, 'tmp/e2e-impact');
+
+    mkdirSync(parent, { recursive: true });
+    const directory = mkdtempSync(join(parent, 'unit-'));
+    const input = join(directory, 'input');
+    const output = join(directory, 'public', 'map.json.gz');
+    const manifest = join(input, 'manifest.json');
+
+    try {
+      mkdirSync(join(directory, 'public'), { mode: 0o755 });
+      expect(() => buildMap([input], output)).toThrow('capture_missing');
+      expect(existsSync(input)).toBe(false);
+      mkdirSync(input, { mode: 0o700 });
+      expect(() => openRun(input)).toThrow('capture_empty');
+      writeFileSync(join(input, 'run'), '', { mode: 0o600 });
+      expect(() => openRun(input)).toThrow('capture_missing');
+      writeFileSync(manifest, '{', { mode: 0o600 });
+      expect(() => openRun(input)).toThrow('invalid_capture_manifest');
+      writeFileSync(manifest, JSON.stringify({ passed: false, specs: {}, fingerprints: {} }));
+      expect(() => buildMap([input], output)).toThrow('capture_failed');
+      writeFileSync(manifest, JSON.stringify({ passed: true, specs: {}, fingerprints: {} }));
+      expect(() => openRun(input)).toThrow('capture_empty');
+      writeFileSync(manifest, JSON.stringify({ passed: true, specs: { spec: {} }, fingerprints: {} }));
+      expect(() => openRun(input)).toThrow('capture_empty');
+      writeFileSync(join(input, 'raw-123.json'), '{}', { mode: 0o600 });
+      expect(openRun(input).records).toEqual(['raw-123.json']);
+      chmodSync(input, 0o755);
+      expect(() => openRun(input)).toThrow('coverage_directory_must_be_private');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('browser capture', () => {
+  test('skips the profiler in a context with JavaScript explicitly disabled', async () => {
+    const browser = new EventEmitter();
+    const context = new EventEmitter();
+    const startJSCoverage = vi.fn(async () => {
+      throw new Error('profiler unavailable');
+    });
+    const stopJSCoverage = vi.fn(async () => []);
+    const page = Object.assign(new EventEmitter(), {
+      coverage: { startJSCoverage, stopJSCoverage },
+      close: async () => undefined,
+    });
+    const fakeContext = Object.assign(context, {
+      newPage: async () => {
+        context.emit('page', page);
+
+        return page;
+      },
+      pages: () => [page],
+      close: async () => undefined,
+    });
+    const fakeBrowser = Object.assign(browser, {
+      newContext: async (_options: { javaScriptEnabled?: boolean }) => {
+        browser.emit('context', fakeContext);
+
+        return fakeContext;
+      },
+    });
+    const capture = browserCoverage(fakeBrowser as unknown as Browser);
+    const scriptless = await fakeBrowser.newContext({ javaScriptEnabled: false });
+
+    await scriptless.newPage();
+
+    await scriptless.close();
+
+    const scriptlessResult = await capture();
+
+    expect(scriptlessResult).toEqual({ scripts: [], issues: [] });
+    expect(startJSCoverage).not.toHaveBeenCalled();
+    expect(stopJSCoverage).not.toHaveBeenCalled();
+
+    const captureWithJs = browserCoverage(fakeBrowser as unknown as Browser);
+    const enabled = await fakeBrowser.newContext({ javaScriptEnabled: true });
+
+    await enabled.newPage();
+
+    await enabled.close();
+
+    const enabledResult = await captureWithJs();
+
+    expect(enabledResult).toEqual({ scripts: [], issues: ['browser-coverage'] });
+    expect(startJSCoverage).toHaveBeenCalledOnce();
+    expect(stopJSCoverage).not.toHaveBeenCalled();
   });
 });
 
