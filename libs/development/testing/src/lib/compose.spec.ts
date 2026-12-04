@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createTestCompose, runTestCompose } from './compose';
+import { createTestCompose, runTestCompose, testImageTag } from './compose';
 import type { TestCompose } from './compose';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
@@ -27,6 +27,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('test Compose command ownership', () => {
+  it('shares tags across runs and isolates the app and checkout', () => {
+    const api = testImageTag('/synthetic/checkout', 'web-api');
+
+    expect(testImageTag('/synthetic/checkout', 'web-api')).toBe(api);
+    expect(testImageTag('/synthetic/other-checkout', 'web-api')).not.toBe(api);
+    expect(testImageTag('/synthetic/checkout', 'web-gateway')).not.toBe(api);
+  });
+
   it.each(['docker', 'podman', 'podman-compose'] as const)('honors the explicit %s provider', async (provider) => {
     vi.stubEnv('TEST_COMPOSE_CLI', provider);
     const resource = await createTestCompose(owner.directory, owner.telemetryDirectory, 'web-gateway');
@@ -97,6 +105,7 @@ describe('test Compose command ownership', () => {
     );
     expect(options.env).toMatchObject({
       APP_NAME: app,
+      TEST_IMAGE_TAG: expect.stringMatching(new RegExp(`^${app}-[0-9a-f]{20}$`)),
       TEST_APP_ROOT: app === 'web-api' ? 'apps/web/api' : 'apps/web/gateway',
       APP_PORT: app === 'web-api' ? '31014' : '31015',
       AUTH_ORIGIN: app === 'web-api' ? 'http://127.0.0.1:31014' : 'http://127.0.0.1:31015',

@@ -38,10 +38,15 @@ export async function serveTestApplication(app: TestCompose['app']) {
 
     await runTestCompose(postgres.compose, ['build', 'database-init', 'app'], controller.signal);
 
-    // Await successful initialization explicitly; some Compose providers mishandle one-shot dependencies.
-    await runTestCompose(postgres.compose, ['run', '--rm', '--no-deps', 'database-init'], controller.signal);
+    controller.signal.throwIfAborted();
 
-    await runTestCompose(postgres.compose, ['up', '-d', '--no-deps', 'app'], controller.signal);
+    // Await successful initialization explicitly; some Compose providers mishandle one-shot dependencies.
+    await runTestCompose(postgres.compose, ['run', '--rm', '--no-deps', 'database-init']);
+
+    controller.signal.throwIfAborted();
+
+    // Wait for container creation to settle before running down, even if shutdown arrives during up.
+    await runTestCompose(postgres.compose, ['up', '-d', '--no-deps', 'app']);
 
     await stopped;
   } finally {

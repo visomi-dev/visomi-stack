@@ -366,9 +366,17 @@ Tests default to `podman compose` locally. Use `PODMAN_COMPOSE_PROVIDER` to choo
 its provider. Hosted CI sets `TEST_COMPOSE_CLI=docker`. The E2E wrapper explicitly
 builds both required images, runs the one-shot initializer, checks its exit, and
 starts only the selected app. This also works with providers that mishandle
-`service_completed_successfully`. Cleanup removes only the recorded test project
-and its volumes and retains local telemetry. See the [E2E guide](../apps/web/api/e2e/README.md)
-for browser setup on Arch and fixture boundaries.
+`service_completed_successfully`. The application and initializer images reuse one
+tag per checkout and app. Teardown removes the project's containers, network and
+volumes and prunes dangling fixture images. Local telemetry is retained. SIGINT and
+SIGTERM trigger teardown when the fixture process can handle the signal.
+
+Fixture startup also sweeps abandoned projects. A locally recorded owner that has
+exited can be cleaned immediately. For older projects without a live owner, the
+default cutoff is six hours. Export a positive `TEST_STALE_HOURS` to change it. Run
+`pnpm test:prune` to remove stopped leftovers, legacy per-run images and dangling
+fixture images. Add `--force` to include running test projects. See the
+[E2E guide](../apps/web/api/e2e/README.md) for browser setup on Arch and fixture boundaries.
 
 ## Verification
 

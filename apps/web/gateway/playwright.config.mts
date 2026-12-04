@@ -31,6 +31,7 @@ export default defineConfig({
       command: 'pnpm exec tsx --tsconfig apps/web/gateway/tsconfig.spec.json apps/web/gateway/e2e/support/serve.ts',
       url: `${origin}/api/`,
       reuseExistingServer: false,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
       cwd: workspaceRoot,
       env: {
         HOST: '127.0.0.1',

@@ -1,7 +1,13 @@
 # Used together with compose.yaml, always with a unique test project and synthetic env file.
+x-test-owner: &test-owner
+  dev.testing.owner: '${TEST_FIXTURE_OWNER}'
+
 services:
+  postgres:
+    labels: *test-owner
   vault-s3:
     image: docker.io/chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    labels: *test-owner
     command: ['mini', '-dir=/data', '-s3.domainName=t3.storageapi.dev']
     environment:
       AWS_ACCESS_KEY_ID: visomi_s3_test
@@ -11,9 +17,19 @@ services:
       - '127.0.0.1:${TEST_S3_HOST_PORT-}:8333'
     volumes:
       - vault-s3-data:/data
+  database-init:
+    image: 'localhost/test-database-init:${TEST_IMAGE_TAG}'
+    labels: *test-owner
+    build:
+      labels:
+        dev.testing.image: 'true'
   app:
+    image: 'localhost/test-app:${TEST_IMAGE_TAG}'
+    labels: *test-owner
     build:
       target: test-runtime
+      labels:
+        dev.testing.image: 'true'
     environment:
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: '2525'
@@ -29,4 +45,15 @@ services:
     stop_grace_period: 6s
 
 volumes:
+  postgres-data:
+    labels: *test-owner
+  redis-data:
+    labels: *test-owner
+  minio-data:
+    labels: *test-owner
   vault-s3-data:
+    labels: *test-owner
+
+networks:
+  default:
+    labels: *test-owner

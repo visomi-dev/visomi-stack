@@ -70,8 +70,8 @@ describe('Compose E2E server lifecycle', () => {
     );
     expect(vi.mocked(runTestCompose).mock.calls).toEqual([
       [compose, ['build', 'database-init', 'app'], expect.any(AbortSignal)],
-      [compose, ['run', '--rm', '--no-deps', 'database-init'], expect.any(AbortSignal)],
-      [compose, ['up', '-d', '--no-deps', 'app'], expect.any(AbortSignal)],
+      [compose, ['run', '--rm', '--no-deps', 'database-init']],
+      [compose, ['up', '-d', '--no-deps', 'app']],
     ]);
     handlers.get(signal)!();
     handlers.get(signal)!();
@@ -97,6 +97,22 @@ describe('Compose E2E server lifecycle', () => {
     vi.mocked(runTestCompose).mockResolvedValueOnce({ stdout: '', stderr: '' }).mockRejectedValueOnce(failure);
 
     await expect(serveTestApplication('web-api')).rejects.toBe(failure);
+
+    expect(runTestCompose).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the initializer to finish after SIGINT before removing the project', async () => {
+    vi.mocked(runTestCompose)
+      .mockResolvedValueOnce({ stdout: '', stderr: '' })
+      .mockImplementationOnce(async () => {
+        handlers.get('SIGINT')!();
+        expect(stop).not.toHaveBeenCalled();
+
+        return { stdout: '', stderr: '' };
+      });
+
+    await expect(serveTestApplication('web-api')).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(runTestCompose).toHaveBeenCalledTimes(2);
     expect(stop).toHaveBeenCalledOnce();

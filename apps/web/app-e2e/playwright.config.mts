@@ -82,6 +82,7 @@ export default defineConfig(
             cwd: workspaceRoot,
             timeout: 120000,
             reuseExistingServer: false,
+            gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
             env: {
               E2E_TELEMETRY_DIR: process.env['E2E_TELEMETRY_DIR']!,
               ...(process.env['TEST_COMPOSE_CLI'] ? { TEST_COMPOSE_CLI: process.env['TEST_COMPOSE_CLI'] } : {}),

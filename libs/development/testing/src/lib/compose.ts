@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { hostname } from 'node:os';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -8,6 +10,8 @@ import { resolvePorts } from './ports.cjs';
 
 const execute = promisify(execFile);
 
+export const testProjectPrefix = 'visomi-auth-test-';
+
 export type TestCompose = {
   provider: 'docker' | 'podman' | 'podman-compose';
   project: string;
@@ -16,11 +20,7 @@ export type TestCompose = {
   app: 'web-api' | 'web-gateway';
 };
 
-export async function createTestCompose(
-  directory: string,
-  telemetryDirectory: string,
-  app: TestCompose['app'],
-): Promise<TestCompose> {
+export function testComposeProvider(): TestCompose['provider'] {
   const configured = process.env['TEST_COMPOSE_CLI'] ?? '';
   const provider = configured.length ? configured : 'podman';
 
@@ -28,7 +28,42 @@ export async function createTestCompose(
     throw new Error('test_compose_provider_invalid');
   }
 
-  return { provider, project: basename(directory).toLowerCase(), directory, telemetryDirectory, app };
+  return provider;
+}
+
+export async function createTestCompose(
+  directory: string,
+  telemetryDirectory: string,
+  app: TestCompose['app'],
+): Promise<TestCompose> {
+  return {
+    provider: testComposeProvider(),
+    project: basename(directory).toLowerCase(),
+    directory,
+    telemetryDirectory,
+    app,
+  };
+}
+
+export function testEngine(provider: TestCompose['provider']) {
+  return provider === 'docker' ? 'docker' : 'podman';
+}
+
+export function testImageTag(root: string, app: TestCompose['app']) {
+  const checkout = createHash('sha256').update(root).digest('hex').slice(0, 20);
+
+  return `${app}-${checkout}`;
+}
+
+export function validateTestCompose(owner: TestCompose) {
+  if (
+    !basename(owner.directory).startsWith(testProjectPrefix) ||
+    owner.project !== basename(owner.directory).toLowerCase() ||
+    !['docker', 'podman', 'podman-compose'].includes(owner.provider) ||
+    !['web-api', 'web-gateway'].includes(owner.app)
+  ) {
+    throw new Error('isolated_compose_owner_invalid');
+  }
 }
 
 export function runTestCompose(
@@ -36,20 +71,12 @@ export function runTestCompose(
   args: string[],
   signal?: AbortSignal,
 ): Promise<{ stdout: string; stderr: string }> {
-  if (
-    !basename(owner.directory).startsWith('visomi-auth-test-') ||
-    owner.project !== basename(owner.directory).toLowerCase() ||
-    !['docker', 'podman', 'podman-compose'].includes(owner.provider) ||
-    !['web-api', 'web-gateway'].includes(owner.app)
-  ) {
-    throw new Error('isolated_compose_owner_invalid');
-  }
-
+  validateTestCompose(owner);
   const { ports } = resolvePorts();
   const port = owner.app === 'web-api' ? ports.e2eApi : ports.e2eGateway;
 
   return execute(
-    owner.provider === 'docker' ? 'docker' : 'podman',
+    testEngine(owner.provider),
     [
       'compose',
       '--env-file',
@@ -74,6 +101,8 @@ export function runTestCompose(
         // Override ambient development settings; Compose must only reach this owned test database.
         COMPOSE_PROJECT_NAME: owner.project,
         APP_NAME: owner.app,
+        TEST_IMAGE_TAG: testImageTag(workspaceRoot, owner.app),
+        TEST_FIXTURE_OWNER: JSON.stringify([hostname(), process.pid, owner.directory]),
         TEST_APP_ROOT: owner.app === 'web-api' ? 'apps/web/api' : 'apps/web/gateway',
         APP_PORT: String(port),
         APP_DATABASE_URL: 'postgresql://visomi_test:synthetic-test-password@postgres:5432/visomi_auth_test',

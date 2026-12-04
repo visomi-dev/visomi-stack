@@ -1,0 +1,273 @@
+import { execFile } from 'node:child_process';
+import { statSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { basename, dirname, isAbsolute } from 'node:path';
+import { promisify } from 'node:util';
+
+import { testComposeProvider, testEngine, testProjectPrefix, validateTestCompose } from './compose';
+import type { TestCompose } from './compose';
+
+const execute = promisify(execFile);
+const projectLabels = ['com.docker.compose.project', 'io.podman.compose.project'];
+const ownerLabel = 'dev.testing.owner';
+const imageLabel = 'dev.testing.image=true';
+const legacyImage = /^(?:localhost\/)?(visomi-auth-test-[a-z0-9_-]+)[-_](?:app|database-init):latest$/;
+const resourceKinds = ['container', 'network', 'volume'] as const;
+
+type ResourceKind = (typeof resourceKinds)[number];
+type Engine = ReturnType<typeof testEngine>;
+type Report = (message: string) => void;
+
+type Inspection = {
+  Id?: string;
+  Name?: string;
+  name?: string;
+  Created?: string;
+  CreatedAt?: string;
+  created?: string;
+  Config?: { Labels?: Record<string, string> };
+  Labels?: Record<string, string>;
+  labels?: Record<string, string>;
+  State?: { Running?: boolean; Paused?: boolean; Restarting?: boolean };
+};
+
+type Resource = {
+  kind: ResourceKind;
+  id: string;
+  project: string;
+  created: number;
+  running: boolean;
+  owner?: string;
+  environmentFile?: string;
+};
+
+async function command(engine: Engine, args: string[]): Promise<string> {
+  const { stdout } = await execute(engine, args, { timeout: 30_000, maxBuffer: 20 * 1024 * 1024 });
+
+  return stdout.trim();
+}
+
+async function listResources(engine: Engine, kind: ResourceKind, project?: string): Promise<Resource[]> {
+  const lists = await Promise.all(
+    projectLabels.map((label) =>
+      command(engine, [
+        kind,
+        'ls',
+        ...(kind === 'container' ? ['--all', '--no-trunc'] : []),
+        '--filter',
+        `label=${project ? `${label}=${project}` : label}`,
+        '--format',
+        kind === 'container' ? '{{.ID}}' : '{{.Name}}',
+      ]),
+    ),
+  );
+  const ids = [...new Set(lists.flatMap((list) => list.split('\n')).filter(Boolean))];
+
+  if (!ids.length) {
+    return [];
+  }
+
+  const output = await command(engine, [kind, 'inspect', ...ids]);
+  const inspected: Inspection[] = JSON.parse(output);
+
+  return inspected.map((item) => inspectResource(kind, item, project)).filter((resource) => resource !== undefined);
+}
+
+function inspectResource(kind: ResourceKind, item: Inspection, project?: string): Resource | undefined {
+  const labels = item.Config?.Labels ?? item.Labels ?? item.labels ?? {};
+  const projects = [...new Set(projectLabels.map((key) => labels[key]).filter(Boolean))];
+  const [name] = projects;
+  const id = [item.Id, item.Name, item.name].find(Boolean);
+
+  if (projects.length !== 1 || !name.startsWith(testProjectPrefix) || name !== (project ?? name) || !id) {
+    return;
+  }
+
+  const { Running, Paused, Restarting } = item.State ?? {};
+  const created = item.Created ?? item.CreatedAt ?? item.created;
+
+  return {
+    kind,
+    id,
+    project: name,
+    created: Date.parse(created ?? ''),
+    running: [Running, Paused, Restarting].includes(true),
+    owner: labels[ownerLabel],
+    environmentFile: labels['com.docker.compose.project.environment_file'],
+  };
+}
+
+async function resourcesByProject(engine: Engine, project?: string) {
+  const resources = await Promise.all(resourceKinds.map((kind) => listResources(engine, kind, project)));
+  const projects = new Map<string, Resource[]>();
+
+  for (const resource of resources.flat()) {
+    const entries = projects.get(resource.project) ?? [];
+
+    entries.push(resource);
+    projects.set(resource.project, entries);
+  }
+
+  return projects;
+}
+
+function missingLegacyDirectory(project: string, file?: string) {
+  return Boolean(
+    file &&
+    isAbsolute(file) &&
+    basename(file) === 'compose.env' &&
+    basename(dirname(file)).toLowerCase() === project &&
+    !statSync(dirname(file), { throwIfNoEntry: false }),
+  );
+}
+
+function ownerStatus({ project, owner, environmentFile }: Resource) {
+  if (!owner) {
+    return missingLegacyDirectory(project, environmentFile) ? 'missing-legacy' : 'unknown';
+  }
+
+  const [host, pid, directory] = JSON.parse(owner) as [string, number, string];
+
+  if (host !== hostname() || !Number.isSafeInteger(pid) || pid < 1 || basename(directory).toLowerCase() !== project) {
+    return 'unknown';
+  }
+
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH' ? 'dead' : 'unknown';
+  }
+
+  return statSync(directory, { throwIfNoEntry: false }) ? 'active' : 'missing';
+}
+
+function staleHours() {
+  const hours = Number(process.env['TEST_STALE_HOURS']);
+
+  return Number.isFinite(hours) && hours > 0 ? hours : 6;
+}
+
+async function removeResources(engine: Engine, resources: Resource[], force: boolean, report?: Report) {
+  let complete = true;
+
+  for (const kind of resourceKinds) {
+    const ids = resources.filter((resource) => resource.kind === kind).map((resource) => resource.id);
+
+    if (!ids.length) {
+      continue;
+    }
+
+    const flags = kind === 'container' ? ['--volumes', ...(force ? ['--force'] : [])] : [];
+
+    try {
+      await command(engine, [kind, 'rm', ...flags, ...ids]);
+
+      ids.forEach((id) => report?.(`Removed ${kind} ${id}`));
+    } catch {
+      complete = false;
+    }
+  }
+
+  if (!complete) {
+    throw new Error('isolated_fixture_resource_cleanup_failed');
+  }
+}
+
+async function removeLegacyImages(engine: Engine, shouldRemove: (project: string) => boolean, report?: Report) {
+  const refs = await command(engine, ['image', 'ls', '--format', '{{.Repository}}:{{.Tag}}']);
+  const owned = refs.split('\n').filter((ref) => {
+    const project = legacyImage.exec(ref)?.[1];
+
+    return project && shouldRemove(project);
+  });
+
+  if (!owned.length) {
+    return;
+  }
+
+  await command(engine, ['image', 'rm', ...owned]);
+
+  owned.forEach((ref) => report?.(`Removed legacy image ${ref}`));
+}
+
+async function pruneDanglingImages(engine: Engine, report?: Report) {
+  const output = await command(engine, ['image', 'prune', '--force', '--filter', `label=${imageLabel}`]);
+
+  for (const id of output.match(/(?:sha256:)?[a-f0-9]{64}\b/g) ?? []) {
+    report?.(`Removed dangling test image ${id}`);
+  }
+}
+
+export async function cleanupTestProject(owner: TestCompose) {
+  validateTestCompose(owner);
+  const engine = testEngine(owner.provider);
+  const projects = await resourcesByProject(engine, owner.project);
+
+  await removeResources(engine, projects.get(owner.project) ?? [], true);
+
+  await removeLegacyImages(engine, (project) => project === owner.project);
+
+  await pruneDanglingImages(engine);
+}
+
+type SweepOptions = {
+  provider?: TestCompose['provider'];
+  manual?: boolean;
+  force?: boolean;
+  report?: Report;
+};
+
+export async function sweepTestFixtures({
+  provider = testComposeProvider(),
+  manual = false,
+  force = false,
+  report,
+}: SweepOptions = {}): Promise<boolean> {
+  const engine = testEngine(provider);
+  const cutoff = Date.now() - staleHours() * 60 * 60 * 1000;
+  let complete = true;
+  const attempt = async (action: () => Promise<void> | void) => {
+    try {
+      await action();
+    } catch {
+      complete = false;
+    }
+  };
+
+  await attempt(async () => {
+    const projects = await resourcesByProject(engine);
+    const stale = new Map<string, Resource[]>();
+
+    for (const [project, resources] of projects) {
+      await attempt(() => {
+        const running = resources.some((resource) => resource.running);
+        const owners = new Set(resources.map(ownerStatus));
+        const live = owners.has('active') || (running && owners.has('missing'));
+        const abandoned = owners.has('dead') || owners.has('missing') || (!running && owners.has('missing-legacy'));
+        const old = resources.every((resource) => resource.created < cutoff);
+
+        if (manual ? !force && (running || live) : live || (!abandoned && !old)) {
+          return;
+        }
+
+        stale.set(project, resources);
+      });
+    }
+
+    await attempt(() => removeResources(engine, [...stale.values()].flat(), !manual || force, report));
+
+    if (manual || stale.size) {
+      await attempt(() =>
+        removeLegacyImages(engine, (project) => stale.has(project) || (manual && !projects.has(project)), report),
+      );
+    }
+  });
+
+  await attempt(() => pruneDanglingImages(engine, report));
+
+  if (!complete) {
+    process.stderr.write('isolated_fixture_sweep_incomplete\n');
+  }
+
+  return complete;
+}

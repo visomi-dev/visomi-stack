@@ -20,6 +20,7 @@ async function serve(): Promise<void> {
   }
 
   const { ports } = resolvePorts();
+  const controller = new AbortController();
   let postgres: Awaited<ReturnType<typeof testPostgres>> | undefined;
   let child: ChildProcess | undefined;
   let smtp: SMTPServer | undefined;
@@ -29,6 +30,7 @@ async function serve(): Promise<void> {
     resolveStopped = resolve;
   });
   const stop = () => {
+    controller.abort();
     child?.kill('SIGTERM');
     resolveStopped();
   };
@@ -37,10 +39,13 @@ async function serve(): Promise<void> {
   process.once('SIGINT', stop);
 
   try {
-    const result1 = await testPostgres(join(directory, 'postgres.json'), 'web-gateway');
+    const result1 = await testPostgres(join(directory, 'postgres.json'), 'web-gateway', controller.signal);
 
     postgres = result1;
+    controller.signal.throwIfAborted();
     const s3 = await testBackupS3(postgres.compose);
+
+    controller.signal.throwIfAborted();
 
     await writeFile(join(directory, 's3.json'), JSON.stringify({ endpoint: s3.endpoint }));
 
@@ -109,6 +114,7 @@ async function serve(): Promise<void> {
       'dist/apps/web/gateway/main.js',
     ];
 
+    controller.signal.throwIfAborted();
     child = spawn(process.execPath, gatewayArgs, {
       cwd: workspaceRoot,
       stdio: 'inherit',
