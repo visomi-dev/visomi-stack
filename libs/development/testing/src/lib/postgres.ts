@@ -27,7 +27,12 @@ async function waitForPostgres(pool: Pool, signal?: AbortSignal): Promise<void> 
 }
 
 // Every resource has its own Compose project/volume; developer DATABASE_URL is never consulted.
-export async function testPostgres(manifest?: string, app: TestCompose['app'] = 'web-api', signal?: AbortSignal) {
+export async function testPostgres(
+  manifest?: string,
+  app: TestCompose['app'] = 'web-api',
+  signal?: AbortSignal,
+  beforeMigrate?: (pool: Pool) => Promise<void>,
+) {
   const temporaryRoot = manifest ? dirname(manifest) : tmpdir();
   const directory = await mkdtemp(join(temporaryRoot, 'visomi-auth-test-'));
   let compose: TestCompose | undefined;
@@ -61,6 +66,8 @@ export async function testPostgres(manifest?: string, app: TestCompose['app'] = 
 
     try {
       await waitForPostgres(pool, signal);
+
+      await beforeMigrate?.(pool);
 
       await migrate(db, {
         migrationsFolder: resolve(__dirname, '../../../../../libs/backend/db/src/lib/migrations'),
