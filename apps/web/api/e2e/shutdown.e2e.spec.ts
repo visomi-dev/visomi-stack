@@ -65,88 +65,89 @@ async function closeStandalone(child: ReturnType<typeof spawn>, exited: Promise<
   await exited;
 }
 
-test('the compiled executable delivers pending telemetry within its shutdown limits', async ({
-  request,
-  telemetry: telemetryFiles,
-}, testInfo) => {
-  const directory = testInfo.outputPath('telemetry');
-  const { child, origin, databaseUrl } = await startStandalone(directory, telemetryFiles.directory);
-  const probeUrl = new URL(databaseUrl);
+test(
+  'the compiled executable delivers pending telemetry within its shutdown limits',
+  { tag: ['@api', '@telemetry'] },
+  async ({ request, telemetry: telemetryFiles }, testInfo) => {
+    const directory = testInfo.outputPath('telemetry');
+    const { child, origin, databaseUrl } = await startStandalone(directory, telemetryFiles.directory);
+    const probeUrl = new URL(databaseUrl);
 
-  probeUrl.searchParams.set('application_name', 'visomi_e2e_probe');
-  const pool = new Pool({ connectionString: probeUrl.toString() });
-  const exited = once(child, 'exit');
-  let errors = '';
+    probeUrl.searchParams.set('application_name', 'visomi_e2e_probe');
+    const pool = new Pool({ connectionString: probeUrl.toString() });
+    const exited = once(child, 'exit');
+    let errors = '';
 
-  child.stderr.on('data', (chunk) => {
-    errors += chunk;
-  });
+    child.stderr.on('data', (chunk) => {
+      errors += chunk;
+    });
 
-  try {
-    await expect
-      .poll(async () => {
-        const telemetry = await telemetryFiles.read(directory);
+    try {
+      await expect
+        .poll(async () => {
+          const telemetry = await telemetryFiles.read(directory);
 
-        return telemetry.logs.some((log) => log.event === 'runtime.started');
-      })
-      .toBe(true);
+          return telemetry.logs.some((log) => log.event === 'runtime.started');
+        })
+        .toBe(true);
 
-    const active = await pool.query(
-      "SELECT count(*)::int AS count FROM pg_stat_activity WHERE application_name = 'visomi_e2e_shutdown'",
-    );
+      const active = await pool.query(
+        "SELECT count(*)::int AS count FROM pg_stat_activity WHERE application_name = 'visomi_e2e_shutdown'",
+      );
 
-    expect(active.rows[0].count).toBe(1);
-    const response = await request.get(`${origin}/`);
-    const id = response.headers()['x-request-id'];
+      expect(active.rows[0].count).toBe(1);
+      const response = await request.get(`${origin}/`);
+      const id = response.headers()['x-request-id'];
 
-    expect(response.status()).toBe(200);
+      expect(response.status()).toBe(200);
 
-    await expect
-      .poll(async () => {
-        const telemetry = await telemetryFiles.read(directory);
+      await expect
+        .poll(async () => {
+          const telemetry = await telemetryFiles.read(directory);
 
-        return telemetry.pending.some((entry) => entry.file === 'spans.jsonl');
-      })
-      .toBe(true);
+          return telemetry.pending.some((entry) => entry.file === 'spans.jsonl');
+        })
+        .toBe(true);
 
-    const beforeShutdown = await telemetryFiles.read(directory);
+      const beforeShutdown = await telemetryFiles.read(directory);
 
-    expect(beforeShutdown.spans).toHaveLength(0);
-    const started = performance.now();
+      expect(beforeShutdown.spans).toHaveLength(0);
+      const started = performance.now();
 
-    child.kill('SIGTERM');
-    const exitResult = await Promise.race([
-      exited,
-      new Promise<never>((_resolve, reject) => {
-        const deadline = setTimeout(() => reject(new Error('Shutdown exceeded five seconds')), 5000);
+      child.kill('SIGTERM');
+      const exitResult = await Promise.race([
+        exited,
+        new Promise<never>((_resolve, reject) => {
+          const deadline = setTimeout(() => reject(new Error('Shutdown exceeded five seconds')), 5000);
 
-        void exited.then(() => clearTimeout(deadline));
-      }),
-    ]);
-    const telemetry = await telemetryFiles.read(directory);
-    const completion = telemetry.logs.filter((log) => log.requestId === id);
+          void exited.then(() => clearTimeout(deadline));
+        }),
+      ]);
+      const telemetry = await telemetryFiles.read(directory);
+      const completion = telemetry.logs.filter((log) => log.requestId === id);
 
-    await expect
-      .poll(async () => {
-        const closed = await pool.query(
-          "SELECT count(*)::int AS count FROM pg_stat_activity WHERE application_name = 'visomi_e2e_shutdown'",
-        );
+      await expect
+        .poll(async () => {
+          const closed = await pool.query(
+            "SELECT count(*)::int AS count FROM pg_stat_activity WHERE application_name = 'visomi_e2e_shutdown'",
+          );
 
-        return closed.rows[0].count;
-      })
-      .toBe(0);
+          return closed.rows[0].count;
+        })
+        .toBe(0);
 
-    expect(exitResult[0]).toBe(0);
-    expect(performance.now() - started).toBeLessThan(5000);
-    expect(errors).toBe('');
-    expect(completion).toHaveLength(1);
-    expect(telemetry.logs.map((log) => log.event)).toEqual(['runtime.started', 'http.request', 'runtime.stopped']);
-    expect(telemetry.spans).toHaveLength(1);
-    expect(telemetry.metrics.length).toBeGreaterThan(0);
-    expect((telemetry.spans[0].context as { spanId: string }).spanId).toBe(completion[0].spanId);
-  } finally {
-    await closeStandalone(child, exited);
+      expect(exitResult[0]).toBe(0);
+      expect(performance.now() - started).toBeLessThan(5000);
+      expect(errors).toBe('');
+      expect(completion).toHaveLength(1);
+      expect(telemetry.logs.map((log) => log.event)).toEqual(['runtime.started', 'http.request', 'runtime.stopped']);
+      expect(telemetry.spans).toHaveLength(1);
+      expect(telemetry.metrics.length).toBeGreaterThan(0);
+      expect((telemetry.spans[0].context as { spanId: string }).spanId).toBe(completion[0].spanId);
+    } finally {
+      await closeStandalone(child, exited);
 
-    await pool.end();
-  }
-});
+      await pool.end();
+    }
+  },
+);

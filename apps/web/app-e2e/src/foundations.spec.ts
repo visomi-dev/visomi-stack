@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+const area = { tag: ['@shell', '@i18n', '@gateway'] };
+
 function route(locale = 'en') {
   return `/app/${locale}/foundations`;
 }
@@ -7,7 +9,7 @@ function route(locale = 'en') {
 for (const locale of ['en', 'es']) {
   const destination = locale === 'en' ? 'es' : 'en';
 
-  test(`keeps the current ${locale} language and the Foundations fragment when switching`, async ({ page }) => {
+  test(`keeps the current ${locale} language and the Foundations fragment when switching`, area, async ({ page }) => {
     await page.goto(`${route(locale)}?view=buttons#button-heading`);
 
     const current = page.locator('app-language-switcher [data-current-language]');
@@ -26,53 +28,57 @@ for (const locale of ['en', 'es']) {
     await expect(page.locator('#button-heading')).toBeVisible();
   });
 
-  test(`renders ${locale} on the server, loads assets and hydrates without errors`, async ({ page, request }, info) => {
-    const path = route(locale);
-    const response = await request.get(path);
-    const markup = await response.text();
+  test(
+    `renders ${locale} on the server, loads assets and hydrates without errors`,
+    area,
+    async ({ page, request }, info) => {
+      const path = route(locale);
+      const response = await request.get(path);
+      const markup = await response.text();
 
-    expect(response.status()).toBe(200);
-    expect(markup).toContain(`<html lang="${locale === 'en' ? 'en-US' : locale}"`);
-    expect(markup).toContain(locale === 'en' ? 'Type, color, and layout' : 'Tipografía, color y diseño');
-    expect(markup).toContain('ngh="');
-    const errors: string[] = [];
+      expect(response.status()).toBe(200);
+      expect(markup).toContain(`<html lang="${locale === 'en' ? 'en-US' : locale}"`);
+      expect(markup).toContain(locale === 'en' ? 'Type, color, and layout' : 'Tipografía, color y diseño');
+      expect(markup).toContain('ngh="');
+      const errors: string[] = [];
 
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => {
-      if (message.type() === 'error') {
-        errors.push(message.text());
-      }
-    });
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') {
+          errors.push(message.text());
+        }
+      });
 
-    await page.goto(path);
+      await page.goto(path);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      locale === 'en' ? 'Type, color, and layout' : 'Tipografía, color y diseño',
-    );
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        locale === 'en' ? 'Type, color, and layout' : 'Tipografía, color y diseño',
+      );
 
-    await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => document.fonts.ready);
 
-    await expect(page.locator('body')).toHaveCSS('font-family', /Inter/);
+      await expect(page.locator('body')).toHaveCSS('font-family', /Inter/);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Manrope/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Manrope/);
 
-    await expect(page.locator('app-root')).not.toHaveAttribute('ngh');
+      await expect(page.locator('app-root')).not.toHaveAttribute('ngh');
 
-    await page.reload();
+      await page.reload();
 
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    expect(errors).toEqual([]);
+      expect(errors).toEqual([]);
 
-    await page.screenshot({
-      path: info.outputPath(`foundations-${locale}-desktop.png`),
-      fullPage: true,
-      animations: 'disabled',
-    });
-  });
+      await page.screenshot({
+        path: info.outputPath(`foundations-${locale}-desktop.png`),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    },
+  );
 }
 
-test('remembers explicit themes and follows system changes only in system mode', async ({ page }) => {
+test('remembers explicit themes and follows system changes only in system mode', area, async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
 
   await page.addInitScript(() => {
@@ -122,7 +128,7 @@ test('remembers explicit themes and follows system changes only in system mode',
   await expect(control).toHaveValue('dark');
 });
 
-test('keeps theme controls usable when storage is blocked', async ({ page }) => {
+test('keeps theme controls usable when storage is blocked', area, async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() {
@@ -142,7 +148,7 @@ test('keeps theme controls usable when storage is blocked', async ({ page }) => 
   await expect(page.locator('app-root')).not.toHaveClass(/dark/);
 });
 
-test('supports keyboard focus, reduced motion and a narrow viewport', async ({ page }, info) => {
+test('supports keyboard focus, reduced motion and a narrow viewport', area, async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
@@ -172,7 +178,7 @@ test('supports keyboard focus, reduced motion and a narrow viewport', async ({ p
   });
 });
 
-test('serves readable content with JavaScript disabled', async ({ browser }, info) => {
+test('serves readable content with JavaScript disabled', area, async ({ browser }, info) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: info.project.use.baseURL });
 
   try {
@@ -186,7 +192,7 @@ test('serves readable content with JavaScript disabled', async ({ browser }, inf
   }
 });
 
-test('uses the system preference when the stored theme is invalid', async ({ page }) => {
+test('uses the system preference when the stored theme is invalid', area, async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('visomi.theme', 'invalid'));
 
   await page.emulateMedia({ colorScheme: 'dark' });
