@@ -116,7 +116,7 @@ test(
   { tag: '@session' },
   async ({ page, context, browser }) => {
     const firstEmail = await signup(page);
-    const otherContext = await browser.newContext({ baseURL: 'http://localhost:4204' });
+    const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
     const otherPage = await otherContext.newPage();
 
     try {

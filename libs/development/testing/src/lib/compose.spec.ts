@@ -18,6 +18,7 @@ const owner: TestCompose = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('VISOMI_TEST_COMPOSE', undefined);
+  vi.stubEnv('DEV_PORT_BASE', '31000');
   vi.mocked(execFile).mockImplementation(((...args: unknown[]) => {
     (args.at(-1) as (error: null, output: object) => void)(null, { stdout: '', stderr: '' });
   }) as never);
@@ -26,7 +27,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('test Compose command ownership', () => {
-  it.each(['docker', 'podman-compose'] as const)('honors the explicit %s provider', async (provider) => {
+  it.each(['docker', 'podman', 'podman-compose'] as const)('honors the explicit %s provider', async (provider) => {
     vi.stubEnv('VISOMI_TEST_COMPOSE', provider);
     const resource = await createTestCompose(owner.directory, owner.telemetryDirectory, 'web-gateway');
 
@@ -38,21 +39,11 @@ describe('test Compose command ownership', () => {
     expect(execFile).not.toHaveBeenCalled();
   });
 
-  it('detects Docker Compose without consulting a daemon or starting services', async () => {
+  it('defaults to Podman Compose without consulting a daemon or starting services', async () => {
     const resource = await createTestCompose(owner.directory, owner.telemetryDirectory, 'web-api');
 
-    expect(resource.provider).toBe('docker');
-    expect(execFile).toHaveBeenCalledExactlyOnceWith('docker', ['compose', 'version'], expect.any(Function));
-  });
-
-  it('uses podman-compose when Docker Compose is unavailable', async () => {
-    vi.mocked(execFile).mockImplementationOnce(((...args: unknown[]) => {
-      (args.at(-1) as (error: Error) => void)(new Error('synthetic_docker_unavailable'));
-    }) as never);
-    const resource = await createTestCompose(owner.directory, owner.telemetryDirectory, 'web-api');
-
-    expect(resource.provider).toBe('podman-compose');
-    expect(execFile).toHaveBeenLastCalledWith('podman-compose', ['version'], expect.any(Function));
+    expect(resource.provider).toBe('podman');
+    expect(execFile).not.toHaveBeenCalled();
   });
 
   it('rejects an unsupported provider instead of interpreting a shell command', async () => {
@@ -79,7 +70,7 @@ describe('test Compose command ownership', () => {
   it.each(['web-api', 'web-gateway'] as const)('isolates %s from ambient development settings', async (app) => {
     vi.stubEnv('APP_DATABASE_URL', 'postgresql://synthetic-development/never-use');
     vi.stubEnv('POSTGRES_DB', 'synthetic-development');
-    vi.stubEnv('HOST_BINDING', '0.0.0.0:');
+    vi.stubEnv('VISOMI_TEST_S3_PORT', '9555');
 
     await runTestCompose({ ...owner, app }, ['up', '-d', '--build', 'app']);
 
@@ -107,23 +98,25 @@ describe('test Compose command ownership', () => {
     expect(options.env).toMatchObject({
       APP_NAME: app,
       VISOMI_TEST_APP_ROOT: app === 'web-api' ? 'apps/web/api' : 'apps/web/gateway',
-      APP_PORT: app === 'web-api' ? '3307' : '3317',
+      APP_PORT: app === 'web-api' ? '31014' : '31015',
+      AUTH_ORIGIN: app === 'web-api' ? 'http://127.0.0.1:31014' : 'http://127.0.0.1:31015',
       POSTGRES_DB: 'visomi_auth_test',
       POSTGRES_PORT: '',
-      HOST_BINDING: '127.0.0.1:',
+      VISOMI_TEST_S3_PORT: '',
       APP_DATABASE_URL: 'postgresql://visomi_test:synthetic-test-password@postgres:5432/visomi_auth_test',
       VISOMI_TEST_TELEMETRY_DIR: owner.telemetryDirectory,
     });
   });
 
-  it('invokes the Podman provider directly with the same owned project', async () => {
+  it('selects the requested provider through Podman Compose with the owned project', async () => {
     await runTestCompose({ ...owner, provider: 'podman-compose' }, ['down', '--volumes']);
 
-    const [command, args] = vi.mocked(execFile).mock.calls[0];
-
-    expect(command).toBe('podman-compose');
-    expect(args).not.toContain('compose');
-    expect(args).toEqual(expect.arrayContaining(['-p', owner.project, 'down', '--volumes']));
+    expect(execFile).toHaveBeenCalledWith(
+      'podman',
+      expect.arrayContaining(['compose', '-p', owner.project, 'down', '--volumes']),
+      expect.objectContaining({ env: expect.objectContaining({ PODMAN_COMPOSE_PROVIDER: 'podman-compose' }) }),
+      expect.any(Function),
+    );
   });
 
   it.each([

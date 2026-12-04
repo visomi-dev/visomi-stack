@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { workspaceRoot } from '@nx/devkit';
 import { SMTPServer } from 'smtp-server';
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import { testPostgres } from '@visomi-stack/dev-testing/postgres';
 import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
 
@@ -18,6 +19,7 @@ async function serve(): Promise<void> {
     throw new Error('isolated_auth_directory_required');
   }
 
+  const { ports } = resolvePorts();
   let postgres: Awaited<ReturnType<typeof testPostgres>> | undefined;
   let child: ChildProcess | undefined;
   let smtp: SMTPServer | undefined;
@@ -115,10 +117,10 @@ async function serve(): Promise<void> {
         NODE_OPTIONS: '',
         NODE_ENV: 'test',
         HOST: '127.0.0.1',
-        PORT: '4204',
+        PORT: String(ports.e2eAuth),
         DATABASE_URL: postgres.url,
         REALTIME_REDIS_URL: '',
-        AUTH_ORIGIN: 'http://localhost:4204',
+        AUTH_ORIGIN: `http://localhost:${ports.e2eAuth}`,
         AUTH_RP_ID: 'localhost',
         SESSION_SECRET: 'synthetic-auth-ui-session-secret-32-bytes',
         AUTH_TRUST_PROXY: '127.0.0.1',

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import { authenticator, readMailCode } from '@visomi-stack/dev-testing';
 
 import { expect, authTest as test } from './fixtures/http';
 
-const origin = 'http://127.0.0.1:3317';
+const origin = `http://127.0.0.1:${resolvePorts().ports.e2eGateway}`;
 
 test(
   'uses inherited sessions for valid passkey signup, logout and sign-in through /api',

@@ -8,7 +8,7 @@ services:
       AWS_SECRET_ACCESS_KEY: synthetic-s3-test-password
       S3_BUCKET: visomi-test-vault-backups
     ports:
-      - '127.0.0.1::8333'
+      - '127.0.0.1:${VISOMI_TEST_S3_PORT-}:8333'
     volumes:
       - vault-s3-data:/data
   app:

@@ -1,3 +1,5 @@
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
+
 import { expect, test } from './fixtures/http';
 
 test(
@@ -38,7 +40,7 @@ test(
     const unauthorized = await request.get('/auth/passkeys');
     const unauthorizedBody = await unauthorized.json();
     const forbidden = await request.post('/auth/passkeys/registration/options', {
-      headers: { origin: 'http://127.0.0.1:3307', 'x-csrf-token': marker },
+      headers: { origin: `http://127.0.0.1:${resolvePorts().ports.e2eApi}`, 'x-csrf-token': marker },
       data: {},
     });
     const forbiddenBody = await forbidden.json();
