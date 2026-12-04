@@ -19,6 +19,7 @@ export let resource: ReturnType<typeof createDatabase>;
 export let authRuntime: ReturnType<typeof createAuthentication>;
 let server: Server;
 let decorateBackup: ((objects: BackupObjects) => BackupObjects) | undefined;
+let prepareDatabase: Parameters<typeof testPostgres>[3];
 
 export let backupObjects: BackupObjects | undefined;
 export const vaultNotice = vi.fn<(scopeId: string, cursor: number) => Promise<void>>();
@@ -30,6 +31,10 @@ export let s3Endpoint: string;
 
 export function enableBackupObjects(decorate: (objects: BackupObjects) => BackupObjects): void {
   decorateBackup = decorate;
+}
+
+export function beforePersistenceMigrations(prepare: NonNullable<typeof prepareDatabase>): void {
+  prepareDatabase = prepare;
 }
 
 export let origin: string;
@@ -62,7 +67,7 @@ type Client = {
 type Reply = Target & { id: string; title: string; revision: number; items: Reply[]; next: string | null };
 
 beforeAll(async () => {
-  const response1 = await testPostgres();
+  const response1 = await testPostgres(undefined, 'web-api', undefined, prepareDatabase);
 
   postgres = response1;
   resource = createDatabase(postgres.url);

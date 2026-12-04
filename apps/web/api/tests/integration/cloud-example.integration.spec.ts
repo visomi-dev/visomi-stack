@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises';
-
 import { createOperationId } from '@visomi-stack/shared-db';
 import { sql } from 'drizzle-orm';
-import { beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { z } from 'zod';
 
 import type { Transaction } from '../../src/auth/shared/identity';
@@ -13,15 +11,6 @@ const prefix = '/example/cloud/tenants';
 
 type Target = { tenantId: string; scopeId: string };
 const base = ({ tenantId, scopeId }: Target) => `${prefix}/${tenantId}/scopes/${scopeId}`;
-
-beforeAll(async () => {
-  const script = await readFile(
-    new URL('../../../../../libs/backend/db/tools/cloud-example-rls.sql', import.meta.url),
-    'utf8',
-  );
-
-  await resource.pool.query(script);
-});
 
 function underRls<T>(actor: string, target: Target, check: (tx: Transaction) => Promise<T>) {
   return resource.db.transaction(async (tx) => {
@@ -159,7 +148,8 @@ it('enforces Cloud owner/shared CRUD, explicit read access, and revocation at th
   await underRls(ownerId, target, async (tx) => {
     const info = await tx.execute<Record<string, unknown>>(sql`
       select current_user as role, rolsuper, rolbypassrls, rolcanlogin,
-        row_security_active('public.persistence_records'::regclass) as active,
+        row_security_active('public.persistence_records'::regclass) as records_active,
+        row_security_active('public.persistence_commands'::regclass) as commands_active,
         (select relowner <> oid from pg_class where oid = 'public.persistence_records'::regclass) as nonowner
       from pg_roles where rolname = current_user
     `);
@@ -170,7 +160,8 @@ it('enforces Cloud owner/shared CRUD, explicit read access, and revocation at th
         rolsuper: false,
         rolbypassrls: false,
         rolcanlogin: false,
-        active: true,
+        records_active: true,
+        commands_active: true,
         nonowner: true,
       },
     ]);
@@ -296,7 +287,10 @@ it('enforces Cloud owner/shared CRUD, explicit read access, and revocation at th
   await resource.pool.query('alter table public.persistence_records disable row level security');
 
   try {
-    await expect(owner.call(records)).resolves.toMatchObject({ status: 503 });
+    await expect(owner.call(records)).resolves.toMatchObject({
+      status: 503,
+      body: { error: 'persistence_unavailable' },
+    });
   } finally {
     await resource.pool.query('alter table public.persistence_records enable row level security');
   }

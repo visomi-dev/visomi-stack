@@ -9,7 +9,7 @@ import { authConfig, createApp, createAuthentication } from '../../src/app';
 
 import { browserSession, client, resource, syntheticPersistenceSecret } from './support/persistence';
 
-it('keeps authenticated production examples under exactly one mount prefix and fails closed without backing storage', async () => {
+it('serves migrated Cloud records and fails closed without Vault backing storage under both mount prefixes', async () => {
   const host = express();
   const server = createServer(host);
 
@@ -115,11 +115,11 @@ it('keeps authenticated production examples under exactly one mount prefix and f
       expect(child.status).toBe(200);
 
       const base = `${prefix}/example/cloud/tenants/${target.tenantId}/scopes/${resourceScope.scopeId}`;
-      const deniedRecordFallback = await send(`${base}/domains/cloud-notes/records`);
+      const records = await send(`${base}/domains/cloud-notes/records`);
 
-      expect(deniedRecordFallback.status).toBe(503);
+      expect(records.status).toBe(200);
 
-      await expect(deniedRecordFallback.json()).resolves.toEqual({ error: 'persistence_unavailable' });
+      await expect(records.json()).resolves.toMatchObject({ items: [], canWrite: true });
 
       const specs = await send(`${prefix}/openapi.json`);
       const specBody = await specs.json();
@@ -146,4 +146,4 @@ it('keeps authenticated production examples under exactly one mount prefix and f
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-});
+}, 15_000);

@@ -27,13 +27,7 @@ The [Railway IaC definition](../.railway/railway.ts) declares the `private-files
 
 Private user files must be encrypted before upload with keys bound to the user's authorized private scope. The bucket stores ciphertext, and each use of the bucket must authorize access to its own scope. Vault already follows this rule for its backups. The current Example API supports Vault envelopes.
 
-Initialize Cloud RLS once after the standard persistence migrations. The authenticated Playwright fixture provisions an isolated PostgreSQL 16 cluster and applies the [Cloud RLS setup](../libs/backend/db/tools/cloud-example-rls.sql) automatically. For a manual run in an equivalently isolated profile, use the fixture database login that owns the tables and that the synthetic API connects as.
-
-```sh
-psql "$SYNTHETIC_EXAMPLE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f libs/backend/db/tools/cloud-example-rls.sql
-```
-
-On a deployed Stack database, an operator provisions the same policies after checking that the intended database has the standard persistence tables and that the restricted role and policies are absent. The setup grants the invoking login permission to switch roles. Verify that this is the login used by the deployed gateway, that it can switch to `visomi_cloud_example_records`, and that `row_security_active` returns true for both persistence tables in that role.
+The standard database migrations install Cloud RLS and restore it when the schema is rebuilt. Local development, API integration, authenticated Playwright, and deployment all use the same migration history. See the [deployment guide](deployment.md#enabling-authentication-later) for migration login privileges.
 
 ## Reopen an existing workspace
 
