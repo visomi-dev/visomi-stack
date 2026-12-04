@@ -21,7 +21,12 @@ async function run() {
 }
 
 // Deployment output must never include database connection details or raw SQL errors.
-void run().catch(() => {
-  process.stderr.write('database_migration_failed\n');
+void run().catch((error) => {
+  const message =
+    error.cause?.code === 'VR001'
+      ? 'Cloud RLS migration requires CREATEROLE or a pre-provisioned role with SET TRUE and INHERIT FALSE membership for the migration login.'
+      : 'database_migration_failed';
+
+  process.stderr.write(`${message}\n`);
   process.exitCode = 1;
 });

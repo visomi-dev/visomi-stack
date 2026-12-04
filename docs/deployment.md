@@ -149,13 +149,20 @@ limits. Cookies, method/body, cancellation and request-scoped authentication
 context are preserved. SSR engines are scoped to each composed application and
 rendered responses are not cached, including when a parent owns Helmet.
 
-Run the checked-in migrations as an explicit release step before enabling the
-database-backed service. The current `database-init` image owns migration tooling;
-the production image does not contain Drizzle Kit or migration sources. Do not
-copy Nive's migration command or assume migration layouts match. See the
+Run the checked-in migrations as a release step before enabling the database-backed
+service. Railway's gateway pre-deploy command runs `migrate.mjs` with the history
+bundled in the production image. Local Compose uses the `database-init` service. See the
 [API guide](../apps/web/api/README.md) and
 [database initialization](development.md#container-database-initialization).
 Email verification additionally needs the repository's SMTP configuration.
+
+The Cloud RLS migration uses PostgreSQL 16 or later. Run it with the gateway's
+database login, which must own the persistence tables and be able to grant
+`USAGE` on the `public` schema. A superuser or a login with `CREATEROLE` can
+create `visomi_cloud_example_records` when it is absent. If the migration login
+cannot create the role or administer an existing one, have a database administrator
+provision the restricted role and grant that login membership with
+`SET TRUE, INHERIT FALSE`. The migration owns the table grants and policies.
 
 ## Observability and future workers
 

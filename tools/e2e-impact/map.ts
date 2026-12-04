@@ -193,7 +193,6 @@ export const sourceTags = {
   'libs/backend/db/src/lib/backup-objects.ts': ['@backup'],
   'libs/backend/db/src/lib/schema-persistence*.ts': [...vaultTags, '@cloud'],
   'libs/backend/db/src/lib/schema-visits*.ts': ['@telemetry'],
-  'libs/backend/db/tools/cloud-example-rls.sql': ['@cloud'],
 } as const;
 
 export const runAll = [
