@@ -44,7 +44,10 @@ async function beginVault(page: Page, label: string) {
 
   await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
-  await expect(page.getByRole('button', { name: 'I saved my recovery key' })).toBeDisabled();
+  // PIN derivation and enrollment challenges finish before the recovery key can be saved.
+  await page.getByRole('heading', { name: 'Save your recovery key', exact: true }).waitFor();
+
+  await expect(page.getByRole('button', { name: 'I saved my recovery key', exact: true })).toBeDisabled();
 }
 
 async function makeVault(page: Page, label: string, note: string) {
@@ -323,8 +326,6 @@ test(
   'recovers with the original profile gone and deletes only the selected vault',
   { tag: '@recovery' },
   async ({ page, browser }, info) => {
-    await page.context().setExtraHTTPHeaders({ 'x-forwarded-for': '198.19.126.6' });
-
     const email = await signup(page);
     const first = await makeVault(page, 'Set up my vault', 'Synthetic first vault note');
     const other = await makeVault(page, 'Create another vault', 'Synthetic independent note');
@@ -366,7 +367,12 @@ test(
 
       const code = await readMailCode(email);
 
-      await peer.getByLabel('Verification code', { exact: true }).fill(code);
+      const [verified] = await Promise.all([
+        peer.waitForResponse('**/api/auth/password/verify'),
+        peer.getByLabel('Verification code', { exact: true }).fill(code),
+      ]);
+
+      expect(verified.status()).toBe(200);
 
       await expect(peer.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
@@ -408,14 +414,27 @@ test(
       await file.setInputFiles(first.file);
 
       // The server commits the approval, but the recipient never gets its reply.
+      let approvalInterrupted!: () => void;
+      let interruptionFailed!: (error: unknown) => void;
+      const interrupted = new Promise<void>((resolve, reject) => {
+        approvalInterrupted = resolve;
+        interruptionFailed = reject;
+      });
+
       await peer.route(
-        '**/devices/approve',
+        `**/scopes/${firstId}/domains/private-resources/devices/approve`,
         async (route) => {
-          const committed = await route.fetch();
+          try {
+            const committed = await route.fetch();
 
-          expect(committed.ok()).toBe(true);
+            expect(committed.ok()).toBe(true);
 
-          await route.abort('failed');
+            await route.abort('failed');
+
+            approvalInterrupted();
+          } catch (error) {
+            interruptionFailed(error);
+          }
         },
         { times: 1 },
       );
@@ -424,7 +443,7 @@ test(
 
       await confirmPin(peer).fill(pin);
 
-      await recover.click();
+      await Promise.all([interrupted, recover.click()]);
 
       await expect(peer.getByRole('status').filter({ hasText: 'Private storage is unavailable' })).toBeVisible({
         timeout: 30_000,
@@ -480,7 +499,14 @@ test(
 
       await otherRow.getByRole('button', { name: 'Delete vault', exact: true }).click();
 
-      await otherRow.getByRole('button', { name: 'Permanently delete this vault', exact: true }).click();
+      const [deleted] = await Promise.all([
+        peer.waitForResponse(
+          (response) => response.request().method() === 'DELETE' && response.url().endsWith(`/${otherId}`),
+        ),
+        otherRow.getByRole('button', { name: 'Permanently delete this vault', exact: true }).click(),
+      ]);
+
+      expect(deleted.ok()).toBe(true);
 
       await expect(otherRow).toHaveCount(0);
 

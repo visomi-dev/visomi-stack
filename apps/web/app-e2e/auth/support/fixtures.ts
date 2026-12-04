@@ -196,7 +196,12 @@ export async function signup(page: Page, email = address()): Promise<string> {
 
   await page.getByLabel('Password', { exact: true }).fill(password);
 
-  await page.getByRole('button', { name: 'Create an account', exact: true }).click();
+  const [created] = await Promise.all([
+    page.waitForResponse('**/api/auth/password/sign-up'),
+    page.getByRole('button', { name: 'Create an account', exact: true }).click(),
+  ]);
+
+  expect(created.status()).toBe(201);
 
   await expect(page.getByRole('heading', { name: 'Verify your email', exact: true })).toBeVisible();
 
