@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import type { APIRequestContext } from '@playwright/test';
 import { authenticator, readMailCode } from '@visomi-stack/dev-testing';
 
 import { expect, authTest as test } from './fixtures/http';
 
-const origin = 'http://127.0.0.1:3307';
+const origin = `http://127.0.0.1:${resolvePorts().ports.e2eApi}`;
 const rpId = '127.0.0.1';
 const marker = 'SYNTHETIC_PRIVATE_AUTH_MARKER_42e8';
 

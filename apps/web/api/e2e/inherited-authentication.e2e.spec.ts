@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import { httpErrorHandler, securityHeaders } from '@visomi-stack/web-backend-shared';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import express from 'express';
@@ -13,7 +14,7 @@ import { expect, authTest as test } from './fixtures/http';
 import { testDatabasePool } from './support/database';
 
 const area = { tag: ['@api', '@session'] };
-const origin = 'http://127.0.0.1:3307';
+const origin = `http://127.0.0.1:${resolvePorts().ports.e2eApi}`;
 
 async function parentHost(initialize: boolean, options: { origin?: string; trustProxy?: string[] } = {}) {
   // Keep Playwright discovery independent of build outputs.

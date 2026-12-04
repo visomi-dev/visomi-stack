@@ -209,7 +209,7 @@ test(
 
     await expect(page.getByText('Email updated.', { exact: true })).toBeVisible();
 
-    const otherContext = await browser.newContext({ baseURL: 'http://localhost:4204' });
+    const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
     const other = await otherContext.newPage();
     let subscribed = false;
     let disconnected = false;

@@ -223,6 +223,7 @@ export const runAll = [
   '**/{Dockerfile,Dockerfile.*,.dockerignore,compose*.yml,compose*.yaml}',
   'apps/web/app-e2e/{auth,src}/{fixtures,support}/**',
   'apps/web/{api,gateway,site}/e2e/{fixtures,support}/**',
+  'tools/development/**',
   'tools/e2e-impact/**',
 ] as const;
 

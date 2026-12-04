@@ -1,3 +1,5 @@
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
+
 import { expect, test } from './fixtures/http';
 
 const area = { tag: ['@gateway', '@telemetry', '@api'] };
@@ -68,7 +70,7 @@ test(
     const state = await initial.json();
     const rejected = await request.post(`/api/auth/passkeys/registration/options?secret=${marker}`, {
       headers: {
-        origin: 'http://127.0.0.1:3317',
+        origin: `http://127.0.0.1:${resolvePorts().ports.e2eGateway}`,
         'x-csrf-token': state.csrfToken,
         authorization: `Bearer ${marker}`,
         'x-request-id': marker,

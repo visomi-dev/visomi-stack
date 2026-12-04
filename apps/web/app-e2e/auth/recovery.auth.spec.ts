@@ -167,7 +167,7 @@ test(
 
     await expect.poll(() => authenticatedSocket).toBe(true);
 
-    const requesterContext = await browser.newContext({ baseURL: 'http://localhost:4204' });
+    const requesterContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
     const requester = await requesterContext.newPage();
     let subscribed = false;
     let notified = false;
@@ -230,7 +230,7 @@ test(
 
 test('cancels and denies device requests without granting access', { tag: '@devices' }, async ({ page, browser }) => {
   const email = await signup(page);
-  const context = await browser.newContext({ baseURL: 'http://localhost:4204' });
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const requester = await context.newPage();
 
   try {
