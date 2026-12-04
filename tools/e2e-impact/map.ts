@@ -105,7 +105,7 @@ export const sourceTags = {
   'apps/web/app/src/app/db/example/cloud/**': ['@cloud'],
   'apps/web/app/src/app/db/example-availability.ts': ['@cloud', '@pairing'],
   'apps/web/app/src/app/db/example-contracts.ts': [...vaultTags, '@cloud'],
-  'apps/web/app/src/app/db/{example-membership*,example-private-resource*,example-vault-profile,example-vault-workspaces,example-workspace*,example-pin-reload*,example-route*}.ts':
+  'apps/web/app/src/app/db/{example-membership*,example-private-resource*,example-vault-profile,example-vault-workspaces*,example-workspace*,example-pin-reload*,example-route*}.ts':
     vaultTags,
   'apps/web/app/src/app/db/example/{example.ts,example.html,example-{access,setup}.spec.ts,vault/**}': vaultTags,
   'apps/web/app/src/app/shared/db/database*.ts': vaultTags,
