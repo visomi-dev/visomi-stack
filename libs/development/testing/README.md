@@ -33,7 +33,7 @@ PostgreSQL helpers create a dedicated Compose project and volume using the base
 Compose PostgreSQL image, never use developer `DATABASE_URL`, and apply the shared
 database migrations. No native PostgreSQL binaries are used. Docker Compose v2
 or rootless Podman with a Compose provider must be available. Tests default to
-`podman compose`; hosted CI selects `VISOMI_TEST_COMPOSE=docker`. An empty explicit env file and controlled
+`podman compose`; hosted CI selects `TEST_COMPOSE_CLI=docker`. An empty explicit env file and controlled
 settings isolate tests from development configuration. The ownership manifest
 records the provider and project so cleanup removes only that run's containers
 and volumes, including after wrapper failure. E2E startup also builds the chosen

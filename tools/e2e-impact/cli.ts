@@ -74,8 +74,8 @@ function inventory(suite: Suite): Inventory {
       cwd,
       env: {
         ...process.env,
-        VISOMI_AUTH_E2E: String(suite.auth),
-        VISOMI_E2E_TELEMETRY_DIR: join(cwd, 'tmp/e2e-impact-list'),
+        E2E_AUTH: String(suite.auth),
+        E2E_TELEMETRY_DIR: join(cwd, 'tmp/e2e-impact-list'),
       },
       encoding: 'utf8',
       timeout: 45000,

@@ -13,9 +13,9 @@ const origin = `http://127.0.0.1:${ports.e2eGateway}`;
 const temporaryRoot = join(workspaceRoot, 'tmp/api-e2e');
 
 mkdirSync(temporaryRoot, { recursive: true });
-const directory = process.env.VISOMI_E2E_TELEMETRY_DIR ?? mkdtempSync(join(temporaryRoot, 'gateway-run-'));
+const directory = process.env.E2E_TELEMETRY_DIR ?? mkdtempSync(join(temporaryRoot, 'gateway-run-'));
 
-process.env.VISOMI_E2E_TELEMETRY_DIR = directory;
+process.env.E2E_TELEMETRY_DIR = directory;
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './e2e' }),
@@ -37,7 +37,7 @@ export default defineConfig({
         PORT: String(ports.e2eGateway),
         NODE_ENV: 'test',
         AUTH_TRUST_PROXY: '',
-        VISOMI_E2E_TELEMETRY_DIR: directory,
+        E2E_TELEMETRY_DIR: directory,
         NODE_OPTIONS: `--require ${join(workspaceRoot, 'apps/web/gateway/e2e/support/telemetry-preload.cjs')}`,
       },
     },

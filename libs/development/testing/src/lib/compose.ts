@@ -21,7 +21,7 @@ export async function createTestCompose(
   telemetryDirectory: string,
   app: TestCompose['app'],
 ): Promise<TestCompose> {
-  const configured = process.env['VISOMI_TEST_COMPOSE'] ?? '';
+  const configured = process.env['TEST_COMPOSE_CLI'] ?? '';
   const provider = configured.length ? configured : 'podman';
 
   if (provider !== 'docker' && provider !== 'podman' && provider !== 'podman-compose') {
@@ -74,7 +74,7 @@ export function runTestCompose(
         // Override ambient development settings; Compose must only reach this owned test database.
         COMPOSE_PROJECT_NAME: owner.project,
         APP_NAME: owner.app,
-        VISOMI_TEST_APP_ROOT: owner.app === 'web-api' ? 'apps/web/api' : 'apps/web/gateway',
+        TEST_APP_ROOT: owner.app === 'web-api' ? 'apps/web/api' : 'apps/web/gateway',
         APP_PORT: String(port),
         APP_DATABASE_URL: 'postgresql://visomi_test:synthetic-test-password@postgres:5432/visomi_auth_test',
         POSTGRES_DB: 'visomi_auth_test',
@@ -84,11 +84,11 @@ export function runTestCompose(
         REDIS_PORT: '',
         MINIO_PORT: '',
         MINIO_CONSOLE_PORT: '',
-        VISOMI_TEST_S3_PORT: '',
+        TEST_S3_HOST_PORT: '',
         AUTH_ORIGIN: `http://127.0.0.1:${port}`,
         AUTH_RP_ID: '127.0.0.1',
         SESSION_SECRET: 'synthetic-e2e-only-session-secret-32-bytes',
-        VISOMI_TEST_TELEMETRY_DIR: owner.telemetryDirectory,
+        TEST_TELEMETRY_DIR: owner.telemetryDirectory,
         HEALTHCHECK_INTERVAL: '1s',
         HEALTHCHECK_START_PERIOD: '1s',
       },

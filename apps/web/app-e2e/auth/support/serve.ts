@@ -13,7 +13,7 @@ import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
 const noop = () => undefined;
 
 async function serve(): Promise<void> {
-  const directory = process.env['VISOMI_E2E_TELEMETRY_DIR'];
+  const directory = process.env['E2E_TELEMETRY_DIR'];
 
   if (!directory) {
     throw new Error('isolated_auth_directory_required');
@@ -133,8 +133,8 @@ async function serve(): Promise<void> {
         SMTP_SECURE: 'false',
         SMTP_USER: '',
         SMTP_PASSWORD: '',
-        VISOMI_PERSISTENCE_EXAMPLE: 'true',
-        VISOMI_PERSISTENCE_DEMOS: 'true',
+        PERSISTENCE_EXAMPLE: 'true',
+        PERSISTENCE_DEMOS: 'true',
         ...s3.environment,
         PRIVATE_S3_ENDPOINT: 'https://t3.storageapi.dev',
         API_APP_PATH: '',

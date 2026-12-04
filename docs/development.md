@@ -363,7 +363,7 @@ loopback database port for each run. Native PostgreSQL and Redis are unnecessary
 The default suites skip Redis and the inherited MinIO service. The Vault object backup API and authenticated browser fixtures start a dedicated SeaweedFS service in their disposable Compose project.
 
 Tests default to `podman compose` locally. Use `PODMAN_COMPOSE_PROVIDER` to choose
-its provider. Hosted CI sets `VISOMI_TEST_COMPOSE=docker`. The E2E wrapper explicitly
+its provider. Hosted CI sets `TEST_COMPOSE_CLI=docker`. The E2E wrapper explicitly
 builds both required images, runs the one-shot initializer, checks its exit, and
 starts only the selected app. This also works with providers that mishandle
 `service_completed_successfully`. Cleanup removes only the recorded test project
@@ -541,7 +541,7 @@ pnpm nx e2e web-app-e2e --configuration=auth
 ```
 
 It includes Chromium virtual passkeys and password/recovery workflows in Firefox
-and WebKit. Select the installed Compose provider through `VISOMI_TEST_COMPOSE`
+and WebKit. Select the installed Compose provider through `TEST_COMPOSE_CLI`
 when necessary. No real Google account, customer records or developer database is
 used. See the [application guide](../apps/web/app/README.md) for route, SSR and
 challenge-restart behavior and the remaining manual device/provider checks.

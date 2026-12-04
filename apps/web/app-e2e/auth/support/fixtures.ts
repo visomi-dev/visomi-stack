@@ -24,7 +24,7 @@ export function address(): string {
 }
 
 async function isolatedPool(): Promise<Pool> {
-  const directory = process.env['VISOMI_E2E_TELEMETRY_DIR']!;
+  const directory = process.env['E2E_TELEMETRY_DIR']!;
   const result1 = await readFile(join(directory, 'database.json'), 'utf8');
   const value = JSON.parse(result1) as { url: string };
   const url = new URL(value.url);

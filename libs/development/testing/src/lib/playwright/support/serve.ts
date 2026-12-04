@@ -6,7 +6,7 @@ import type { TestCompose } from '../../compose';
 import { testPostgres } from '../../postgres';
 
 export async function serveTestApplication(app: TestCompose['app']) {
-  const directory = process.env.VISOMI_E2E_TELEMETRY_DIR;
+  const directory = process.env.E2E_TELEMETRY_DIR;
 
   if (!directory) {
     throw new Error('isolated_telemetry_directory_required');

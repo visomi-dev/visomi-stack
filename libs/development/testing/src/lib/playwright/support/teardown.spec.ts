@@ -18,7 +18,7 @@ let signal: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubEnv('VISOMI_E2E_TELEMETRY_DIR', '/synthetic/telemetry');
+  vi.stubEnv('E2E_TELEMETRY_DIR', '/synthetic/telemetry');
   vi.mocked(delay).mockResolvedValue(undefined);
   vi.mocked(readFile).mockImplementation(async (file) =>
     JSON.stringify(String(file).endsWith('owner.json') ? owner : cluster),
@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe('owned E2E process teardown', () => {
   it('does nothing without an isolated run directory', async () => {
-    vi.stubEnv('VISOMI_E2E_TELEMETRY_DIR', undefined);
+    vi.stubEnv('E2E_TELEMETRY_DIR', undefined);
 
     await teardown();
 

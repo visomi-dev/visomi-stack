@@ -23,7 +23,7 @@ let handlers: Map<string | symbol, () => void>;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubEnv('VISOMI_E2E_TELEMETRY_DIR', '/synthetic/telemetry');
+  vi.stubEnv('E2E_TELEMETRY_DIR', '/synthetic/telemetry');
   handlers = new Map();
   vi.spyOn(process, 'once').mockImplementation((event, listener) => {
     handlers.set(event, listener);
@@ -47,7 +47,7 @@ afterEach(() => {
 
 describe('Compose E2E server lifecycle', () => {
   it('requires an isolated telemetry directory before starting resources', async () => {
-    vi.stubEnv('VISOMI_E2E_TELEMETRY_DIR', undefined);
+    vi.stubEnv('E2E_TELEMETRY_DIR', undefined);
 
     await expect(serveTestApplication('web-api')).rejects.toThrow('isolated_telemetry_directory_required');
 

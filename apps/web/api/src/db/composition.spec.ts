@@ -47,14 +47,14 @@ describe('explicit product adapter composition', () => {
   );
   it('enables the example only explicitly in development/test and rejects ambiguous or production opt-in', () => {
     expect(persistenceExample({})).toBeUndefined();
-    expect(persistenceExample({ VISOMI_PERSISTENCE_EXAMPLE: 'false' })).toBeUndefined();
+    expect(persistenceExample({ PERSISTENCE_EXAMPLE: 'false' })).toBeUndefined();
     for (const NODE_ENV of ['development', 'test']) {
-      expect(persistenceExample({ NODE_ENV, VISOMI_PERSISTENCE_EXAMPLE: 'true' })).toEqual(syntheticHybridPolicy);
+      expect(persistenceExample({ NODE_ENV, PERSISTENCE_EXAMPLE: 'true' })).toEqual(syntheticHybridPolicy);
     }
     for (const environment of [
-      { VISOMI_PERSISTENCE_EXAMPLE: 'true' },
-      { NODE_ENV: 'production', VISOMI_PERSISTENCE_EXAMPLE: 'true' },
-      { NODE_ENV: 'development', VISOMI_PERSISTENCE_EXAMPLE: 'yes' },
+      { PERSISTENCE_EXAMPLE: 'true' },
+      { NODE_ENV: 'production', PERSISTENCE_EXAMPLE: 'true' },
+      { NODE_ENV: 'development', PERSISTENCE_EXAMPLE: 'yes' },
     ]) {
       expect(() => persistenceExample(environment)).toThrow('persistence_example_unavailable');
     }

@@ -63,7 +63,7 @@ async function replicaNote(page: Page, objectId: string): Promise<{ pending?: Da
 }
 
 async function objectFor(scopeId: string, objectId: string, envelope: DataEnvelope) {
-  const directory = process.env['VISOMI_E2E_TELEMETRY_DIR']!;
+  const directory = process.env['E2E_TELEMETRY_DIR']!;
   const [database, storage] = await Promise.all([
     readFile(join(directory, 'database.json'), 'utf8'),
     readFile(join(directory, 's3.json'), 'utf8'),
