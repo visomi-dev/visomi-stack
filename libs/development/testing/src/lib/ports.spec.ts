@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('checkout ports', () => {
   it('derives a repeatable block from the real checkout path', () => {
-    vi.stubEnv('VISOMI_PORT_BASE', undefined);
+    vi.stubEnv('DEV_PORT_BASE', undefined);
 
     const resolved = resolvePorts();
 
@@ -26,7 +26,7 @@ describe('checkout ports', () => {
   });
 
   it('takes the numeric environment override without changing the Compose project', () => {
-    vi.stubEnv('VISOMI_PORT_BASE', '31000');
+    vi.stubEnv('DEV_PORT_BASE', '31000');
 
     const resolved = resolvePorts();
 
@@ -40,7 +40,7 @@ describe('checkout ports', () => {
 
   it('keeps the legacy ports when explicitly selected by CI', () => {
     vi.stubEnv('CI', 'true');
-    vi.stubEnv('VISOMI_PORT_BASE', 'legacy');
+    vi.stubEnv('DEV_PORT_BASE', 'legacy');
 
     expect(resolvePorts().ports).toMatchObject({
       dev: 8080,
@@ -66,6 +66,6 @@ describe('checkout ports', () => {
   });
 
   it.each(['1023', '65505', '12000.5', '0x3000', ' 12000', 'invalid', ''])('rejects invalid base %j', (base) => {
-    expect(() => resolvePorts(checkoutRoot, base)).toThrow('VISOMI_PORT_BASE');
+    expect(() => resolvePorts(checkoutRoot, base)).toThrow('DEV_PORT_BASE');
   });
 });

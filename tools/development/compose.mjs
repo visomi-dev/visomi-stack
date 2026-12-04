@@ -36,7 +36,7 @@ try {
   }
 
   if (result.status !== 0 && args.includes('up')) {
-    console.error('If a published port is occupied, set VISOMI_PORT_BASE to a free port block and retry.');
+    console.error('If a published port is occupied, set DEV_PORT_BASE to a free port block and retry.');
   }
 
   process.exitCode = result.status ?? 1;

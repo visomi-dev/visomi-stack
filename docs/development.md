@@ -147,17 +147,17 @@ Automatic bases run from 12000 through 29888. The offsets are:
 | 11–17   | `e2eApp`, `e2eAppGateway`, `e2eAuth`, `e2eApi`, `e2eGateway`, `e2eSite`, `browser` |
 
 If a port is occupied or two working directories hash to the same block, export
-`VISOMI_PORT_BASE` with the start of a free block in one checkout. Numeric bases
+`DEV_PORT_BASE` with the start of a free block in one checkout. Numeric bases
 from 1024 through 65504 are accepted. Keep the override in the same shell for
 the port command, server, Compose and test launches:
 
 ```sh
-export VISOMI_PORT_BASE=31000
+export DEV_PORT_BASE=31000
 pnpm ports
 pnpm nx e2e web-app-e2e --configuration=auth --skip-nx-cache
 ```
 
-Hosted CI sets `VISOMI_PORT_BASE=legacy` explicitly. That preserves the
+Hosted CI sets `DEV_PORT_BASE=legacy` explicitly. That preserves the
 existing application E2E ports (4202–4204, 3307, 3317 and 3320) and browser port 9300. Per-run fixtures such as test PostgreSQL, SeaweedFS, SMTP and OTLP use
 dynamically assigned loopback ports. In auth E2E, keep the browser origin and
 RP ID on `localhost` for passkeys.

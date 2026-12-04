@@ -18,7 +18,7 @@ env:
   NX_DAEMON: 'false'
   ASTRO_TELEMETRY_DISABLED: '1'
   VISOMI_TEST_COMPOSE: docker
-  VISOMI_PORT_BASE: legacy
+  DEV_PORT_BASE: legacy
   NX_TASK_COMMAND: ${{ github.event_name == 'workflow_dispatch' && 'run-many' || 'affected' }}
 
 jobs:

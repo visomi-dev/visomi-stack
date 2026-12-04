@@ -27,7 +27,7 @@
           "env": "CI"
         },
         {
-          "env": "VISOMI_PORT_BASE"
+          "env": "DEV_PORT_BASE"
         },
         "{workspaceRoot}/tools/development/ports.mjs",
         {

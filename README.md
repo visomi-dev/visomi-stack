@@ -45,6 +45,8 @@ For a new template checkout used with coding agents, follow the
 
 Use `pnpm ports` to find the checkout's `api` and `gateway` ports. Open `/` on the
 API server or `/api/` on the gateway. Stop either server with Ctrl+C.
+If ports are occupied, export `DEV_PORT_BASE` with the start of a free block.
+See [checkout ports](docs/development.md#checkout-ports) for the accepted values.
 `NODE_ENV` selects a controlled telemetry environment
 label; logs are local JSON and no trace or metric exporter is configured by default.
 Authentication requires PostgreSQL and explicit configuration; without it, auth routes

@@ -115,7 +115,7 @@ export function injectClient(html) {
 }
 
 export function runtimeEnvironment(env) {
-  const { ports } = resolvePorts(root, env.VISOMI_PORT_BASE);
+  const { ports } = resolvePorts(root, env.DEV_PORT_BASE);
   const port = Number(env.PORT ?? env.APP_PORT ?? ports.dev);
 
   if (!Number.isInteger(port) || port < 1 || port > 65535 || env.NODE_ENV === 'production') {
@@ -523,7 +523,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.once(signal, () => void development.close());
     }
   } catch (error) {
-    if (error.message.includes('VISOMI_PORT_BASE')) {
+    if (error.message.includes('DEV_PORT_BASE')) {
       console.error(error.message);
     } else {
       console.error('Development startup failed. Check the port, environment and build configuration.');

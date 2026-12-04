@@ -17,7 +17,7 @@ try {
   const host = values.host ?? (process.env.HOST || '127.0.0.1');
 
   if (!Object.hasOwn(ports, service) || !command || !Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('Invalid development server or port. Check PORT and VISOMI_PORT_BASE.');
+    throw new Error('Invalid development server or port. Check PORT and DEV_PORT_BASE.');
   }
 
   await assertPortAvailable(port, host);

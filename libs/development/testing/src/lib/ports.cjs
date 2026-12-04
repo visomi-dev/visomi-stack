@@ -33,7 +33,7 @@ const firstBase = 12000;
 const blockCount = 560;
 const maxBase = 65536 - blockSize;
 
-function resolvePorts(root = checkoutRoot, override = process.env.VISOMI_PORT_BASE) {
+function resolvePorts(root = checkoutRoot, override = process.env.DEV_PORT_BASE) {
   const hash = createHash('sha256').update(realpathSync(root)).digest('hex');
   const composeProject = `visomi-local-${hash.slice(0, 16)}`;
 
@@ -45,7 +45,7 @@ function resolvePorts(root = checkoutRoot, override = process.env.VISOMI_PORT_BA
   const base = Number(override ?? defaultBase);
 
   if (!/^\d+$/.test(override ?? String(base)) || base < 1024 || base > maxBase) {
-    throw new Error(`VISOMI_PORT_BASE must be an integer from 1024 to ${maxBase}, or "legacy".`);
+    throw new Error(`DEV_PORT_BASE must be an integer from 1024 to ${maxBase}, or "legacy".`);
   }
 
   const ports = Object.fromEntries(services.map((name, offset) => [name, base + offset]));
@@ -54,7 +54,7 @@ function resolvePorts(root = checkoutRoot, override = process.env.VISOMI_PORT_BA
 }
 
 function portInUseMessage(port, host = '127.0.0.1') {
-  return `Port ${host}:${port} is already in use. Set VISOMI_PORT_BASE to a free port block and retry.`;
+  return `Port ${host}:${port} is already in use. Set DEV_PORT_BASE to a free port block and retry.`;
 }
 
 function assertPortAvailable(port, host = '127.0.0.1') {

@@ -18,7 +18,7 @@ const owner: TestCompose = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('VISOMI_TEST_COMPOSE', undefined);
-  vi.stubEnv('VISOMI_PORT_BASE', '31000');
+  vi.stubEnv('DEV_PORT_BASE', '31000');
   vi.mocked(execFile).mockImplementation(((...args: unknown[]) => {
     (args.at(-1) as (error: null, output: object) => void)(null, { stdout: '', stderr: '' });
   }) as never);
