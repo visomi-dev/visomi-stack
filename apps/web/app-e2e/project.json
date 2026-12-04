@@ -28,6 +28,10 @@
           "env": "CI"
         },
         {
+          "env": "VISOMI_PORT_BASE"
+        },
+        "{workspaceRoot}/tools/development/ports.mjs",
+        {
           "dependentTasksOutputFiles": "**/*",
           "transitive": true
         }

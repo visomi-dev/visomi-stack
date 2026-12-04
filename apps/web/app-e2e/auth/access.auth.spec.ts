@@ -109,7 +109,7 @@ test('isolates concurrent SSR identities and hydrates each browser with its own 
   browser,
 }) => {
   const firstEmail = await signup(page);
-  const otherContext = await browser.newContext({ baseURL: 'http://localhost:4204' });
+  const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const otherPage = await otherContext.newPage();
 
   try {

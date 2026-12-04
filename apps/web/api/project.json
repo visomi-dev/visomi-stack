@@ -74,6 +74,9 @@
       "dependsOn": ["^build"],
       "readyWhen": {
         "signal": true
+      },
+      "options": {
+        "command": "node ../../../tools/development/serve.mjs api pnpm exec tsx watch src/main.ts"
       }
     },
     "typecheck-tests": {
@@ -95,6 +98,10 @@
         {
           "env": "CI"
         },
+        {
+          "env": "VISOMI_PORT_BASE"
+        },
+        "{workspaceRoot}/tools/development/ports.mjs",
         "{workspaceRoot}/Dockerfile",
         "{workspaceRoot}/.dockerignore",
         "{workspaceRoot}/compose.yaml",

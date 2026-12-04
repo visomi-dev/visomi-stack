@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import { httpErrorHandler, securityHeaders } from '@visomi-stack/web-backend-shared';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import express from 'express';
@@ -15,7 +16,7 @@ import { testDatabasePool } from './support/database';
 const { createApp, authConfig, createAuthentication } = require(
   resolve(__dirname, '../../../../dist/apps/web/api/app'),
 ) as typeof ApiApp;
-const origin = 'http://127.0.0.1:3307';
+const origin = `http://127.0.0.1:${resolvePorts().ports.e2eApi}`;
 
 async function parentHost(initialize: boolean, options: { origin?: string; trustProxy?: string[] } = {}) {
   const pool = await testDatabasePool();

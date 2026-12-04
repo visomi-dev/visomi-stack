@@ -1,3 +1,5 @@
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
+
 import { expect, test } from './fixtures/http';
 
 test('exports one completion per concurrent request across both middleware layers', async ({
@@ -65,7 +67,7 @@ test('keeps request and error material out of local exported telemetry', async (
   const state = await initial.json();
   const rejected = await request.post(`/api/auth/passkeys/registration/options?secret=${marker}`, {
     headers: {
-      origin: 'http://127.0.0.1:3317',
+      origin: `http://127.0.0.1:${resolvePorts().ports.e2eGateway}`,
       'x-csrf-token': state.csrfToken,
       authorization: `Bearer ${marker}`,
       'x-request-id': marker,

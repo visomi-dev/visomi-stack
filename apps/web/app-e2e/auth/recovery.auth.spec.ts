@@ -156,7 +156,7 @@ test('approves another browser and grants enrollment rather than full access', a
 
   await expect.poll(() => authenticatedSocket).toBe(true);
 
-  const requesterContext = await browser.newContext({ baseURL: 'http://localhost:4204' });
+  const requesterContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const requester = await requesterContext.newPage();
   let subscribed = false;
   let notified = false;
@@ -218,7 +218,7 @@ test('approves another browser and grants enrollment rather than full access', a
 
 test('cancels and denies device requests without granting access', async ({ page, browser }) => {
   const email = await signup(page);
-  const context = await browser.newContext({ baseURL: 'http://localhost:4204' });
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const requester = await context.newPage();
 
   try {

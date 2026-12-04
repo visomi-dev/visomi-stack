@@ -4,6 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import { Pool } from 'pg';
 
 import { expect, test } from './fixtures/http';
@@ -42,7 +43,7 @@ async function startStandalone(directory: string, runDirectory: string) {
         PORT: String(address.port),
         NODE_ENV: 'test',
         DATABASE_URL: databaseUrl.toString(),
-        AUTH_ORIGIN: 'http://127.0.0.1:3307',
+        AUTH_ORIGIN: `http://127.0.0.1:${resolvePorts().ports.e2eApi}`,
         AUTH_RP_ID: '127.0.0.1',
         SESSION_SECRET: 'synthetic-e2e-only-session-secret-32-bytes',
         VISOMI_E2E_TELEMETRY_DIR: directory,
