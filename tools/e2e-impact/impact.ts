@@ -41,7 +41,11 @@ function matches(file: string, globs: readonly string[]): boolean {
 
 function noE2eRule(file: string): string | undefined {
   // Markdown under the Astro source tree can be published as site content.
-  return file.startsWith('apps/web/site/src/') ? undefined : noE2e.find((glob) => matchesGlob(file, glob));
+  if (file.startsWith('apps/web/site/src/') && file.endsWith('.md')) {
+    return undefined;
+  }
+
+  return noE2e.find((glob) => matchesGlob(file, glob));
 }
 
 function mappedTags(file: string): string[] {
@@ -70,14 +74,20 @@ function graphPaths(file: string, graph: ImportGraph): Map<string, string> {
   const paths = new Map([[file, file]]);
 
   for (const [dependency, path] of paths) {
-    const globalRule = globalEntrypoints.find((glob) => matchesGlob(dependency, glob));
+    const globalRule = globalEntrypoints.find(
+      (glob) => matchesGlob(dependency, glob) && !isTestOnlyCandidate(dependency),
+    );
     const uncertainty = graph.uncertainties.get(dependency);
 
     if (globalRule || uncertainty) {
       throw new Error(`${globalRule ?? uncertainty} via ${path}`);
     }
 
-    for (const { importer, route } of graph.importers.get(dependency) ?? []) {
+    const importers = graph.importers.get(dependency) ?? [];
+    // Start public binding traversal at the edited barrel so sibling exports keep their own paths.
+    const barrelImporters = dependency === file ? (graph.barrelImporters.get(file) ?? []) : [];
+
+    for (const { importer, route } of [...importers, ...barrelImporters]) {
       // A literal route mount loads a mapped feature. Other uses of the dependency
       // can still reach the router or the application entry point through eager edges.
       if (route && importer === 'apps/web/app/src/app/app.routes.ts' && mappedTags(dependency).length) {
@@ -91,6 +101,10 @@ function graphPaths(file: string, graph: ImportGraph): Map<string, string> {
   }
 
   return paths;
+}
+
+function hasGraphImporters(file: string, graph: ImportGraph): boolean {
+  return graph.importers.has(file) || graph.barrelImporters.has(file);
 }
 
 export function planSelection(changedFiles: readonly string[], full = false, evidence?: Evidence): Plan {
@@ -125,7 +139,7 @@ export function planSelection(changedFiles: readonly string[], full = false, evi
     let testOnly = testCandidate;
 
     for (const graph of graphs) {
-      if (testCandidate && !graph.unreadable && !graph.importers.has(file)) {
+      if (testCandidate && !graph.unreadable && !hasGraphImporters(file, graph)) {
         continue;
       }
 
