@@ -586,3 +586,151 @@ Shared and unclassified changes run all specs for the Nx-affected E2E projects.
 Pushes to main and manual CI runs execute the full suites.
 Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags and selector without browsers.
 CI runs this check before building, so load compiled applications from test bodies or hooks.
+
+### VIS-152 function coverage pilot
+
+The local comparator reports Phase 1 and a hypothetical function-level selection in
+shadow mode. The CI workflow continues to use Phase 1. Use the checked-in synthetic
+fixtures, keep captures and reports under the ignored `tmp/e2e-impact/` directory,
+and keep them off remote caches and artifact uploads. Opt in per invocation with
+`E2E_COVERAGE_DIR`. Capture uses one Playwright worker and one server stack.
+The launcher sets `E2E_COVERAGE_ROLE` for each instrumented Node process.
+Leave the repository runtime sources and build inputs clean at the baseline SHA.
+Start each capture in a fresh directory under the pilot directory. Capture
+directories and the map's output directory must be real directories with no
+group or other permissions. Use mode `0700` if creating them yourself. The
+tool creates these directories on demand and writes raw records and maps with
+mode `0600`.
+
+Run these commands from the repository root with the workspace's Node, pnpm and
+Playwright Chromium installed. The servers use the checkout's E2E ports. Run
+`pnpm ports` to see them. If the block is busy, set `DEV_PORT_BASE` to a free
+block and keep it set for all capture commands. The SSR and site sample needs
+only the built applications.
+
+```sh
+timeout 10s mkdir -p tmp/e2e-impact
+pilot=$(timeout 10s mktemp -d "$PWD/tmp/e2e-impact/pilot.XXXXXX")
+pilot_base=$(timeout 10s git rev-parse HEAD)
+export NX_NO_CLOUD=true NX_DAEMON=false
+
+timeout --kill-after=30s 30m pnpm nx run-many -t build standalone-build \
+  -p web-app web-gateway --skip-nx-cache &&
+  timeout 1m pnpm exec tsx tools/e2e-impact/pilot/cli.ts prepare-build
+
+pilot_capture() {
+  E2E_COVERAGE_DIR="$pilot/$1" timeout --kill-after=30s 45m pnpm nx run "$2" \
+    --skip-nx-cache --excludeTaskDependencies --args="$3"
+}
+pilot_capture angular-sample web-app-e2e:e2e \
+  "--workers=1 --retries=0 'src/server-boundaries[.]spec[.]ts$'"
+pilot_capture site-sample web-site:e2e \
+  "--project=astro-express-chromium --no-deps --workers=1 --retries=0 'e2e/website[.]spec[.]ts$'"
+
+timeout 5m pnpm exec tsx tools/e2e-impact/pilot/cli.ts build-map \
+  --capture "$pilot/angular-sample" --capture "$pilot/site-sample" \
+  --output "$pilot/sample.json.gz"
+```
+
+Expect three spec-project entries with no incomplete IDs. The SSR/HTTP spec
+runs against the Angular standalone server and the gateway, and the Astro
+route spec runs against the site mounted on the gateway. Each capture has a
+`manifest.json` and `raw-*.json` files with generated artifact paths, hashes and
+V8 ranges. The build targets emit maps for Angular browser and SSR,
+standalone, gateway, API and bundled Astro code. The pilot-only `prepare-build`
+step adds hidden maps for byte-identical Astro JavaScript assets copied by URL
+imports. Run it after a fresh build and before capturing so the records contain
+the correct artifact and map hashes. Use this build only for the local pilot.
+Known compiler-generated manifests, wrappers and runtimes contribute no source
+functions. Astro's extracted browser scripts are verified with the Astro compiler
+and attributed to their owning component. The site test that disables JavaScript
+still captures the server and records an empty browser sample for that context.
+
+The map command prints counts and any incomplete spec IDs. A missing capture or
+manifest produces `capture_missing`. An empty directory or a completed manifest
+with no captured tests or records produces `capture_empty`. A failed Playwright
+run produces `capture_failed`. Rerun affected captures in fresh directories
+before building the map. Repeat the sample on the same build to compare
+attribution.
+
+The optional auth sample exercises the mounted API, including password and
+Cloud handlers. On viserver, use rootless `podman compose` through the existing
+fixture launcher. Set `TEST_COMPOSE_CLI=podman` and use
+`PODMAN_COMPOSE_PROVIDER` if you need to select an installed Compose provider.
+
+```sh
+export TEST_COMPOSE_CLI=podman
+pilot_auth_sample="--project=auth-chromium --workers=1 --retries=0 'auth/(access|busy-forms|cloud-example|otp|pin|security|vault-demo|vault-pairing)[.]auth[.]spec[.]ts$'"
+pilot_capture auth-sample web-app-e2e:e2e:auth "$pilot_auth_sample"
+timeout 5m pnpm exec tsx tools/e2e-impact/pilot/cli.ts build-map \
+  --capture "$pilot/auth-sample" --capture "$pilot/angular-sample" --capture "$pilot/site-sample" \
+  --output "$pilot/sample-with-auth.json.gz"
+```
+
+The combined sample has 11 spec-project entries when complete. Check that
+`Account.change` appears for `security.auth.spec.ts`. A partial auth inventory
+retains Phase 1 and exposes the `observed` hits for review.
+
+After the sample, capture full auth Chromium and build the map before rebuilding
+or editing sources. The optional durations file uses spec-project IDs and sums
+serial test durations in milliseconds. Omitted entries leave the estimate blank
+for rows that use those specs.
+
+```sh
+pilot_capture auth-full web-app-e2e:e2e:auth '--project=auth-chromium --workers=1 --retries=0'
+timeout 5m pnpm exec tsx tools/e2e-impact/pilot/cli.ts build-map \
+  --capture "$pilot/auth-full" --capture "$pilot/angular-sample" --capture "$pilot/site-sample" \
+  --output "$pilot/maps/$pilot_base.json.gz"
+timeout 10s jq '.specs | map_values(.durationMs)' "$pilot/auth-full/manifest.json" > "$pilot/durations.json"
+
+# Set pilot_head to the ref containing the change you want to compare.
+timeout 3m pnpm exec tsx tools/e2e-impact/pilot/cli.ts compare \
+  --base "$pilot_base" --head "$pilot_head" --map "$pilot/maps/$pilot_base.json.gz" \
+  --durations "$pilot/durations.json" > "$pilot/comparison.json"
+timeout 15m pnpm exec tsx tools/e2e-impact/pilot/cli.ts replay \
+  --count 30 --maps "$pilot/maps" > "$pilot/replay.json"
+```
+
+Compare uses the merge base of the requested refs, matching Phase 1. It writes
+JSON to stdout and a short per-project summary to stderr. The JSON includes function identities, old and new spans, observed intersections,
+proposed spec lists, and fallback reasons. Replay prints a table and accepts
+`--commits REF,REF` for an explicit list. Supply maps built from each commit's
+first parent. The closest available first-parent ancestor map is reported when
+the exact parent map is absent, with Phase 1 retained for the stale map. Replay
+uses the current checkout's Nx graph and Playwright inventory. Use historical
+full-suite results separately to score missed failures and runtime savings.
+
+To verify a seeded regression, start with a passing baseline, use one seed at a
+time, and compare with the baseline map. `seed list` gives candidates across auth,
+Vault, pairing, Cloud, the site and API, together with their expected specs.
+
+```sh
+timeout 15s pnpm exec tsx tools/e2e-impact/pilot/cli.ts seed list
+timeout 15s pnpm exec tsx tools/e2e-impact/pilot/cli.ts seed apply auth
+timeout 3m pnpm exec tsx tools/e2e-impact/pilot/cli.ts compare \
+  --base "$pilot_base" --seed auth --map "$pilot/maps/$pilot_base.json.gz" > "$pilot/seed-auth.json"
+pilot_seed_status=0
+timeout --kill-after=30s 30m pnpm nx run web-app-e2e:e2e:auth --skip-nx-cache \
+  --args="--project=auth-chromium --retries=0 'auth/security[.]auth[.]spec[.]ts$'" || pilot_seed_status=$?
+timeout 15s pnpm exec tsx tools/e2e-impact/pilot/cli.ts seed revert auth
+```
+
+Expect the seed comparison's auth row to show the expected spec in `observed`
+and, with complete eligible capture, in `functionLevel`. The seeded spec
+should fail after rebuilding and pass when rerun after reverting. Check the
+actual failure in the test output before counting a seed as detected.
+The helper edits one body and requires an exact preimage on apply and revert.
+Use `web-site:e2e` with the Astro project for the site seed, whose observed hits
+are diagnostic during this auth pilot.
+
+Browser coverage comes from Chromium. Firefox and WebKit comparisons can reuse
+auth Chromium evidence for backend-only changes when every applicable spec has
+a complete equivalent. The standalone and Astro samples are diagnostic. The
+Node snapshots reset V8 counters at spec boundaries, with startup and sampled
+idle hits recorded as shared. Async work can cross those boundaries. Popups,
+workers and renderer changes can leave coverage gaps and trigger fallback, as
+can incomplete runs, stale or missing maps, empty intersections, and
+signature or module-level edits. Angular template coverage resolves to its
+component and template, CSS, configuration, migration and translation edits
+retain Phase 1. Treat timing estimates as test-duration sums and measure wall time
+and capture cost separately.

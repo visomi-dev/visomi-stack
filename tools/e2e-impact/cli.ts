@@ -1,29 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 
-import { coverageErrors, type Inventory, select, type Selection, type Spec, type Suite } from './impact';
+import { coverageErrors, select, type Selection } from './impact';
+import { inventory, nxProjects } from './inventory';
 import { suites } from './map';
 
 const cwd = resolve(import.meta.dirname, '../..');
 const base = process.env['NX_BASE'] ?? 'origin/main';
 const head = process.env['NX_HEAD'] ?? 'HEAD';
 const maxBuffer = 10 * 1024 * 1024;
-
-type ReportSuite = {
-  suites?: ReportSuite[];
-  specs?: {
-    file: string;
-    line: number;
-    tags: string[];
-    tests: { projectName: string }[];
-  }[];
-};
-
-type PlaywrightReport = {
-  config: { rootDir: string; projects: { name: string }[] };
-  suites: ReportSuite[];
-};
 
 function git(...args: string[]): string {
   return execFileSync('git', args, {
@@ -56,62 +42,8 @@ function changedFiles(): string[] {
     .filter(Boolean);
 }
 
-function discoveredSpecs(tree: ReportSuite[], root: string): Spec[] {
-  return tree.flatMap((suite) => [
-    ...(suite.specs ?? []).map(({ file, line, tags, tests }) => ({
-      file: relative(cwd, resolve(root, file)).split(sep).join('/'),
-      line,
-      tags: tags.map((tag) => `@${tag}`),
-      browsers: tests.map(({ projectName }) => projectName),
-    })),
-    ...discoveredSpecs(suite.suites ?? [], root),
-  ]);
-}
-
-function inventory(suite: Suite): Inventory {
-  const report: PlaywrightReport = JSON.parse(
-    execFileSync('pnpm', ['exec', 'playwright', 'test', '--config', suite.root, '--list', '--reporter=json'], {
-      cwd,
-      env: {
-        ...process.env,
-        E2E_AUTH: String(suite.auth),
-        E2E_TELEMETRY_DIR: join(cwd, 'tmp/e2e-impact-list'),
-      },
-      encoding: 'utf8',
-      timeout: 45000,
-      maxBuffer,
-    }),
-  );
-
-  return {
-    suite,
-    specs: discoveredSpecs(report.suites, report.config.rootDir),
-    browsers: report.config.projects.map(({ name }) => name).sort(),
-  };
-}
-
-function nxProjects(full: boolean): string[] {
-  const affected = full ? [] : ['--affected', `--base=${base}`, `--head=${head}`];
-  const projects: string[] = JSON.parse(
-    execFileSync('pnpm', ['nx', 'show', 'projects', '-t', 'e2e', '--json', ...affected], {
-      cwd,
-      encoding: 'utf8',
-      timeout: 120000,
-      maxBuffer,
-    }),
-  );
-
-  for (const project of projects) {
-    if (suites.every((suite) => !(suite.project === project))) {
-      throw new Error(`Missing E2E suite for ${project}`);
-    }
-  }
-
-  return projects;
-}
-
 function gatedSelection(full: boolean, project?: string): Selection[] {
-  const projects = nxProjects(full);
+  const projects = nxProjects(full ? [] : ['--affected', `--base=${base}`, `--head=${head}`]);
   const eligible = suites.filter(
     (suite) => projects.includes(suite.project) && (!project || suite.project === project),
   );

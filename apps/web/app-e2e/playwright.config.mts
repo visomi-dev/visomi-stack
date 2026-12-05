@@ -6,6 +6,7 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
 import { playwrightPortCheck, resolvePorts } from '../../../libs/development/testing/src/lib/ports.cjs';
+import { runner, serverCommand } from '../../../tools/e2e-impact/pilot/config.mjs';
 
 const { ports } = resolvePorts();
 const appOrigin = `http://127.0.0.1:${ports.e2eApp}`;
@@ -14,11 +15,12 @@ const authOrigin = `http://localhost:${ports.e2eAuth}`;
 
 const foundations = defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
+  ...runner,
   use: { baseURL: appOrigin, trace: 'off' },
   webServer: [
     playwrightPortCheck('e2eApp', 'e2eAppGateway'),
     {
-      command: 'node dist/apps/web/app/server/standalone.mjs',
+      command: serverCommand('standalone', 'dist/apps/web/app/server/standalone.mjs'),
       url: `${appOrigin}/app/en/`,
       cwd: workspaceRoot,
       env: {
@@ -29,7 +31,7 @@ const foundations = defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'node dist/apps/web/gateway/main.js',
+      command: serverCommand('foundation-gateway', 'dist/apps/web/gateway/main.js'),
       url: `${gatewayOrigin}/api/`,
       cwd: workspaceRoot,
       env: {
@@ -71,6 +73,7 @@ export default defineConfig(
         testMatch: '**/*.auth.spec.ts',
         outputDir: join(workspaceRoot, 'dist/.playwright/apps/web/app-e2e/auth-output'),
         workers: 1,
+        ...runner,
         timeout: 60000,
         use: { baseURL: authOrigin, trace: 'off' },
         globalTeardown: './auth/support/teardown.ts',

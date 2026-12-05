@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Local pilot instrumentation is test tooling.
+import { test } from '../../../../tools/e2e-impact/pilot/test';
 
 const area = { tag: ['@gateway', '@shell'] };
 

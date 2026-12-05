@@ -3,17 +3,19 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
 import { playwrightPortCheck, resolvePorts } from '../../../libs/development/testing/src/lib/ports.cjs';
+import { runner, serverCommand } from '../../../tools/e2e-impact/pilot/config.mjs';
 
 const { ports } = resolvePorts();
 const origin = `http://127.0.0.1:${ports.e2eSite}`;
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './e2e' }),
+  ...runner,
   use: { baseURL: origin, trace: 'off' },
   webServer: [
     playwrightPortCheck('e2eSite'),
     {
-      command: 'node dist/apps/web/gateway/main.js',
+      command: serverCommand('site-gateway', 'dist/apps/web/gateway/main.js'),
       url: `${origin}/en/`,
       cwd: workspaceRoot,
       env: {
