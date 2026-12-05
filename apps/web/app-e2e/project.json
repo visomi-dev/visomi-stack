@@ -38,7 +38,7 @@
       "configurations": {
         "auth": {
           "env": {
-            "VISOMI_AUTH_E2E": "true"
+            "E2E_AUTH": "true"
           }
         }
       },

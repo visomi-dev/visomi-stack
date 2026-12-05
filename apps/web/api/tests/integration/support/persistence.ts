@@ -79,8 +79,8 @@ beforeAll(async () => {
     backupObjects = decorateBackup(
       createBackupObjects({
         NODE_ENV: 'test',
-        VISOMI_PERSISTENCE_EXAMPLE: 'true',
-        VISOMI_PERSISTENCE_DEMOS: 'true',
+        PERSISTENCE_EXAMPLE: 'true',
+        PERSISTENCE_DEMOS: 'true',
         ...s3.environment,
       })!,
     );

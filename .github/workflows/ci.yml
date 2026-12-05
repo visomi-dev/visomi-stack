@@ -17,7 +17,7 @@ concurrency:
 env:
   NX_DAEMON: 'false'
   ASTRO_TELEMETRY_DISABLED: '1'
-  VISOMI_TEST_COMPOSE: docker
+  TEST_COMPOSE_CLI: docker
   DEV_PORT_BASE: legacy
   NX_TASK_COMMAND: ${{ github.event_name == 'workflow_dispatch' && 'run-many' || 'affected' }}
 

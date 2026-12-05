@@ -359,16 +359,27 @@ delete volumes to rerun initialization or point test runs at developer data.
 compiled application through `compose.yaml` plus `compose.test.yaml`. Playwright
 and its optional `--ui` stay on the host. Test PostgreSQL uses the same image as
 local Compose, with an independent project, volume, credentials and random
-loopback database port for each run. Native PostgreSQL and Redis are unnecessary.
+loopback database port for each run. These disposable databases use asynchronous
+commit to avoid waiting on host disk flushes in every test transaction. Native
+PostgreSQL and Redis are unnecessary.
 The default suites skip Redis and the inherited MinIO service. The Vault object backup API and authenticated browser fixtures start a dedicated SeaweedFS service in their disposable Compose project.
 
 Tests default to `podman compose` locally. Use `PODMAN_COMPOSE_PROVIDER` to choose
-its provider. Hosted CI sets `VISOMI_TEST_COMPOSE=docker`. The E2E wrapper explicitly
+its provider. Hosted CI sets `TEST_COMPOSE_CLI=docker`. The E2E wrapper explicitly
 builds both required images, runs the one-shot initializer, checks its exit, and
 starts only the selected app. This also works with providers that mishandle
-`service_completed_successfully`. Cleanup removes only the recorded test project
-and its volumes and retains local telemetry. See the [E2E guide](../apps/web/api/e2e/README.md)
-for browser setup on Arch and fixture boundaries.
+`service_completed_successfully`. The application and initializer images reuse one
+tag per checkout and app. Teardown removes the project's containers, network and
+volumes. The E2E wrapper prunes dangling fixture images after tearing down a run
+that attempted a build. Local telemetry is retained. SIGINT and
+SIGTERM trigger teardown when the fixture process can handle the signal.
+
+Fixture startup also sweeps abandoned projects. A locally recorded owner that has
+exited can be cleaned immediately. For older projects without a live owner, the
+default cutoff is six hours. Export a positive `TEST_STALE_HOURS` to change it. Run
+`pnpm test:prune` to remove stopped leftovers, legacy per-run images and dangling
+fixture images. Add `--force` to include running test projects with no live owner. See the
+[E2E guide](../apps/web/api/e2e/README.md) for browser setup on Arch and fixture boundaries.
 
 ## Verification
 
@@ -541,7 +552,7 @@ pnpm nx e2e web-app-e2e --configuration=auth
 ```
 
 It includes Chromium virtual passkeys and password/recovery workflows in Firefox
-and WebKit. Select the installed Compose provider through `VISOMI_TEST_COMPOSE`
+and WebKit. Select the installed Compose provider through `TEST_COMPOSE_CLI`
 when necessary. No real Google account, customer records or developer database is
 used. See the [application guide](../apps/web/app/README.md) for route, SSR and
 challenge-restart behavior and the remaining manual device/provider checks.

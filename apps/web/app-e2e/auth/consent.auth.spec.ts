@@ -106,9 +106,7 @@ test(
     await expect(controls(page).notice).toBeVisible();
 
     await expect
-      .poll(() =>
-        readFile(join(process.env['VISOMI_E2E_TELEMETRY_DIR']!, 'otlp-http-span.txt'), 'utf8').catch(() => ''),
-      )
+      .poll(() => readFile(join(process.env['E2E_TELEMETRY_DIR']!, 'otlp-http-span.txt'), 'utf8').catch(() => ''))
       .toBe('http.request');
 
     expect(observed).toEqual([]);

@@ -13,13 +13,14 @@ import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
 const noop = () => undefined;
 
 async function serve(): Promise<void> {
-  const directory = process.env['VISOMI_E2E_TELEMETRY_DIR'];
+  const directory = process.env['E2E_TELEMETRY_DIR'];
 
   if (!directory) {
     throw new Error('isolated_auth_directory_required');
   }
 
   const { ports } = resolvePorts();
+  const controller = new AbortController();
   let postgres: Awaited<ReturnType<typeof testPostgres>> | undefined;
   let child: ChildProcess | undefined;
   let smtp: SMTPServer | undefined;
@@ -29,6 +30,7 @@ async function serve(): Promise<void> {
     resolveStopped = resolve;
   });
   const stop = () => {
+    controller.abort();
     child?.kill('SIGTERM');
     resolveStopped();
   };
@@ -37,10 +39,13 @@ async function serve(): Promise<void> {
   process.once('SIGINT', stop);
 
   try {
-    const result1 = await testPostgres(join(directory, 'postgres.json'), 'web-gateway');
+    const result1 = await testPostgres(join(directory, 'postgres.json'), 'web-gateway', controller.signal);
 
     postgres = result1;
+    controller.signal.throwIfAborted();
     const s3 = await testBackupS3(postgres.compose);
+
+    controller.signal.throwIfAborted();
 
     await writeFile(join(directory, 's3.json'), JSON.stringify({ endpoint: s3.endpoint }));
 
@@ -109,6 +114,7 @@ async function serve(): Promise<void> {
       'dist/apps/web/gateway/main.js',
     ];
 
+    controller.signal.throwIfAborted();
     child = spawn(process.execPath, gatewayArgs, {
       cwd: workspaceRoot,
       stdio: 'inherit',
@@ -133,8 +139,8 @@ async function serve(): Promise<void> {
         SMTP_SECURE: 'false',
         SMTP_USER: '',
         SMTP_PASSWORD: '',
-        VISOMI_PERSISTENCE_EXAMPLE: 'true',
-        VISOMI_PERSISTENCE_DEMOS: 'true',
+        PERSISTENCE_EXAMPLE: 'true',
+        PERSISTENCE_DEMOS: 'true',
         ...s3.environment,
         PRIVATE_S3_ENDPOINT: 'https://t3.storageapi.dev',
         API_APP_PATH: '',

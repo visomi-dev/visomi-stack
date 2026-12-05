@@ -55,13 +55,13 @@ const foundations = defineConfig({
   ],
 });
 
-const authMode = process.env['VISOMI_AUTH_E2E'] === 'true';
+const authMode = process.env['E2E_AUTH'] === 'true';
 
 if (authMode) {
   const temporaryRoot = join(workspaceRoot, 'tmp/auth-ui-e2e');
 
   mkdirSync(temporaryRoot, { recursive: true });
-  process.env['VISOMI_E2E_TELEMETRY_DIR'] ??= mkdtempSync(join(temporaryRoot, 'run-'));
+  process.env['E2E_TELEMETRY_DIR'] ??= mkdtempSync(join(temporaryRoot, 'run-'));
 }
 
 export default defineConfig(
@@ -82,11 +82,10 @@ export default defineConfig(
             cwd: workspaceRoot,
             timeout: 120000,
             reuseExistingServer: false,
+            gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
             env: {
-              VISOMI_E2E_TELEMETRY_DIR: process.env['VISOMI_E2E_TELEMETRY_DIR']!,
-              ...(process.env['VISOMI_TEST_COMPOSE']
-                ? { VISOMI_TEST_COMPOSE: process.env['VISOMI_TEST_COMPOSE'] }
-                : {}),
+              E2E_TELEMETRY_DIR: process.env['E2E_TELEMETRY_DIR']!,
+              ...(process.env['TEST_COMPOSE_CLI'] ? { TEST_COMPOSE_CLI: process.env['TEST_COMPOSE_CLI'] } : {}),
             },
           },
         ],

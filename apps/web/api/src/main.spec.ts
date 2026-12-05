@@ -62,8 +62,8 @@ beforeEach(() => {
   vi.stubEnv('DATABASE_URL', '');
   vi.stubEnv('REALTIME_REDIS_URL', '');
   vi.stubEnv('AUTH_TRUST_PROXY', '');
-  vi.stubEnv('VISOMI_PERSISTENCE_EXAMPLE', undefined);
-  vi.stubEnv('VISOMI_PERSISTENCE_DEMOS', undefined);
+  vi.stubEnv('PERSISTENCE_EXAMPLE', undefined);
+  vi.stubEnv('PERSISTENCE_DEMOS', undefined);
   boundary.createBackupObjects.mockReturnValue(undefined);
   boundary.createDatabase.mockReturnValue(boundary.database);
   boundary.smtpConfig.mockReturnValue(undefined);
@@ -101,8 +101,8 @@ afterEach(() => {
 
 describe('API executable lifecycle', () => {
   it('passes both explicit demo opt-ins to the application in a test profile', async () => {
-    vi.stubEnv('VISOMI_PERSISTENCE_EXAMPLE', 'true');
-    vi.stubEnv('VISOMI_PERSISTENCE_DEMOS', 'true');
+    vi.stubEnv('PERSISTENCE_EXAMPLE', 'true');
+    vi.stubEnv('PERSISTENCE_DEMOS', 'true');
     const backupObjects = { close: vi.fn() };
 
     boundary.createBackupObjects.mockReturnValueOnce(backupObjects);

@@ -24,8 +24,8 @@ it('serves migrated Cloud records and fails closed without Vault backing storage
     });
     const exampleHarness = developmentPersistenceDemos({
       NODE_ENV: 'production',
-      VISOMI_PERSISTENCE_EXAMPLE: 'true',
-      VISOMI_PERSISTENCE_DEMOS: 'true',
+      PERSISTENCE_EXAMPLE: 'true',
+      PERSISTENCE_DEMOS: 'true',
     });
 
     host.use('/api', auth.middleware, createApp({ auth, exampleHarness, authMode: 'inherited', basePath: '/api' }));

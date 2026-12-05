@@ -97,7 +97,7 @@ export function developmentPersistenceDemos(environment: Record<string, string |
     return false;
   }
 
-  const profile = environment['VISOMI_PERSISTENCE_DEMOS'];
+  const profile = environment['PERSISTENCE_DEMOS'];
 
   if (profile === undefined || profile === 'false') {
     return false;
@@ -114,7 +114,7 @@ export function developmentPersistenceDemos(environment: Record<string, string |
 export function developmentPersistencePolicy(
   environment: Record<string, string | undefined>,
 ): typeof syntheticHybridPolicy | undefined {
-  const profile = environment['VISOMI_PERSISTENCE_EXAMPLE'];
+  const profile = environment['PERSISTENCE_EXAMPLE'];
 
   if (profile === undefined || profile === 'false') {
     return undefined;

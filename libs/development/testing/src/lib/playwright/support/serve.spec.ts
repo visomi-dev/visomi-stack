@@ -2,12 +2,14 @@ import { writeFile } from 'node:fs/promises';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { pruneTestBuildImages } from '../../cleanup';
 import { runTestCompose } from '../../compose';
 import { testPostgres } from '../../postgres';
 
 import { serveTestApplication } from './serve';
 
 vi.mock('node:fs/promises', () => ({ writeFile: vi.fn() }));
+vi.mock('../../cleanup', () => ({ pruneTestBuildImages: vi.fn() }));
 vi.mock('../../compose', () => ({ runTestCompose: vi.fn() }));
 vi.mock('../../postgres', () => ({ testPostgres: vi.fn() }));
 
@@ -23,7 +25,7 @@ let handlers: Map<string | symbol, () => void>;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubEnv('VISOMI_E2E_TELEMETRY_DIR', '/synthetic/telemetry');
+  vi.stubEnv('E2E_TELEMETRY_DIR', '/synthetic/telemetry');
   handlers = new Map();
   vi.spyOn(process, 'once').mockImplementation((event, listener) => {
     handlers.set(event, listener);
@@ -47,7 +49,7 @@ afterEach(() => {
 
 describe('Compose E2E server lifecycle', () => {
   it('requires an isolated telemetry directory before starting resources', async () => {
-    vi.stubEnv('VISOMI_E2E_TELEMETRY_DIR', undefined);
+    vi.stubEnv('E2E_TELEMETRY_DIR', undefined);
 
     await expect(serveTestApplication('web-api')).rejects.toThrow('isolated_telemetry_directory_required');
 
@@ -70,8 +72,8 @@ describe('Compose E2E server lifecycle', () => {
     );
     expect(vi.mocked(runTestCompose).mock.calls).toEqual([
       [compose, ['build', 'database-init', 'app'], expect.any(AbortSignal)],
-      [compose, ['run', '--rm', '--no-deps', 'database-init'], expect.any(AbortSignal)],
-      [compose, ['up', '-d', '--no-deps', 'app'], expect.any(AbortSignal)],
+      [compose, ['run', '--rm', '--no-deps', 'database-init']],
+      [compose, ['up', '-d', '--no-deps', 'app']],
     ]);
     handlers.get(signal)!();
     handlers.get(signal)!();
@@ -79,6 +81,8 @@ describe('Compose E2E server lifecycle', () => {
     await serving;
 
     expect(stop).toHaveBeenCalledOnce();
+    expect(pruneTestBuildImages).toHaveBeenCalledExactlyOnceWith(compose);
+    expect(stop).toHaveBeenCalledBefore(vi.mocked(pruneTestBuildImages));
   });
 
   it('cleans PostgreSQL if the app image fails to build or start', async () => {
@@ -89,6 +93,7 @@ describe('Compose E2E server lifecycle', () => {
     await expect(serveTestApplication('web-api')).rejects.toBe(failure);
 
     expect(stop).toHaveBeenCalledOnce();
+    expect(pruneTestBuildImages).toHaveBeenCalledExactlyOnceWith(compose);
   });
 
   it('does not start the application when the database initializer fails', async () => {
@@ -97,6 +102,22 @@ describe('Compose E2E server lifecycle', () => {
     vi.mocked(runTestCompose).mockResolvedValueOnce({ stdout: '', stderr: '' }).mockRejectedValueOnce(failure);
 
     await expect(serveTestApplication('web-api')).rejects.toBe(failure);
+
+    expect(runTestCompose).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the initializer to finish after SIGINT before removing the project', async () => {
+    vi.mocked(runTestCompose)
+      .mockResolvedValueOnce({ stdout: '', stderr: '' })
+      .mockImplementationOnce(async () => {
+        handlers.get('SIGINT')!();
+        expect(stop).not.toHaveBeenCalled();
+
+        return { stdout: '', stderr: '' };
+      });
+
+    await expect(serveTestApplication('web-api')).rejects.toMatchObject({ name: 'AbortError' });
 
     expect(runTestCompose).toHaveBeenCalledTimes(2);
     expect(stop).toHaveBeenCalledOnce();
@@ -129,6 +150,7 @@ describe('Compose E2E server lifecycle', () => {
 
     expect(runTestCompose).not.toHaveBeenCalled();
     expect(stop).toHaveBeenCalledOnce();
+    expect(pruneTestBuildImages).not.toHaveBeenCalled();
   });
 
   it('aborts a pending build on cancellation and still cleans its database', async () => {

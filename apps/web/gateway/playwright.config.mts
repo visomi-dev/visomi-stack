@@ -13,9 +13,9 @@ const origin = `http://127.0.0.1:${ports.e2eGateway}`;
 const temporaryRoot = join(workspaceRoot, 'tmp/api-e2e');
 
 mkdirSync(temporaryRoot, { recursive: true });
-const directory = process.env.VISOMI_E2E_TELEMETRY_DIR ?? mkdtempSync(join(temporaryRoot, 'gateway-run-'));
+const directory = process.env.E2E_TELEMETRY_DIR ?? mkdtempSync(join(temporaryRoot, 'gateway-run-'));
 
-process.env.VISOMI_E2E_TELEMETRY_DIR = directory;
+process.env.E2E_TELEMETRY_DIR = directory;
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './e2e' }),
@@ -31,13 +31,14 @@ export default defineConfig({
       command: 'pnpm exec tsx --tsconfig apps/web/gateway/tsconfig.spec.json apps/web/gateway/e2e/support/serve.ts',
       url: `${origin}/api/`,
       reuseExistingServer: false,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
       cwd: workspaceRoot,
       env: {
         HOST: '127.0.0.1',
         PORT: String(ports.e2eGateway),
         NODE_ENV: 'test',
         AUTH_TRUST_PROXY: '',
-        VISOMI_E2E_TELEMETRY_DIR: directory,
+        E2E_TELEMETRY_DIR: directory,
         NODE_OPTIONS: `--require ${join(workspaceRoot, 'apps/web/gateway/e2e/support/telemetry-preload.cjs')}`,
       },
     },
