@@ -1,8 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { coverageErrors, type Inventory, select, type Selection, type Spec, type Suite } from './impact';
+import { gitSnapshot } from './git-snapshot';
+import { buildImportGraph, type ImportGraph, type Snapshot } from './import-graph';
+import {
+  coverageErrors,
+  type Inventory,
+  planSelection,
+  type Selection,
+  selectionJobs,
+  type Spec,
+  type Suite,
+} from './impact';
 import { suites } from './map';
 
 const cwd = resolve(import.meta.dirname, '../..');
@@ -35,7 +45,7 @@ function git(...args: string[]): string {
   });
 }
 
-function changedFiles(): string[] {
+function revisions(): { ancestor: string; headCommit: string } {
   const baseCommit = git('rev-parse', '--verify', '--end-of-options', `${base}^{commit}`).trim();
   const headCommit = git('rev-parse', '--verify', '--end-of-options', `${head}^{commit}`).trim();
   let ancestor = baseCommit;
@@ -51,9 +61,59 @@ function changedFiles(): string[] {
     }
   }
 
-  return git('diff', '--name-only', '--no-renames', '--relative', '-z', ancestor, headCommit, '.')
+  return { ancestor, headCommit };
+}
+
+function workspaceFiles(): string[] {
+  return git('ls-files', '-z', '--cached', '--others', '--exclude-standard')
     .split('\0')
-    .filter(Boolean);
+    .filter((file) => file && existsSync(join(cwd, file)));
+}
+
+async function plannedSelection(full: boolean, explicitFiles: string[] = []) {
+  if (full) {
+    return planSelection([], true);
+  }
+
+  const { ancestor, headCommit } = revisions();
+  const files = explicitFiles.length
+    ? explicitFiles
+    : git('diff', '--name-only', '--no-renames', '--relative', '-z', ancestor, headCommit, '.')
+        .split('\0')
+        .filter(Boolean);
+  const before = gitSnapshot(cwd, ancestor);
+  let after: Snapshot;
+
+  if (explicitFiles.length) {
+    const worktree = workspaceFiles();
+    const tracked = new Set(worktree);
+
+    after = {
+      files: worktree,
+      read: (file) => (tracked.has(file) ? readFileSync(join(cwd, file), 'utf8') : undefined),
+    };
+  } else {
+    after = gitSnapshot(cwd, headCommit);
+  }
+
+  const { parseTemplate } = await import('astro-eslint-parser');
+  let graphs: ImportGraph[] | undefined;
+
+  return planSelection(files, false, {
+    before,
+    after,
+    graphs: () =>
+      (graphs ??= [buildImportGraph(cwd, before, parseTemplate), buildImportGraph(cwd, after, parseTemplate)]),
+  });
+}
+
+function explain(plan: ReturnType<typeof planSelection>): void {
+  const reasons = plan.full ? plan.reasons.filter((reason) => reason.startsWith('runAll:')) : plan.reasons;
+
+  for (const reason of reasons) {
+    // Quote values so a path or XLIFF id cannot inject a CI workflow command.
+    console.error(`E2E impact: ${JSON.stringify(reason)}`);
+  }
 }
 
 function discoveredSpecs(tree: ReportSuite[], root: string): Spec[] {
@@ -110,17 +170,17 @@ function nxProjects(full: boolean): string[] {
   return projects;
 }
 
-function gatedSelection(full: boolean, project?: string): Selection[] {
+async function gatedSelection(full: boolean, project?: string): Promise<Selection[]> {
   const projects = nxProjects(full);
   const eligible = suites.filter(
     (suite) => projects.includes(suite.project) && (!project || suite.project === project),
   );
 
-  if (!eligible.length) {
-    return [];
-  }
+  const plan = await plannedSelection(full);
 
-  return select(full ? [] : changedFiles(), eligible.map(inventory), full).filter(({ specs }) => specs !== 'none');
+  explain(plan);
+
+  return selectionJobs(plan, eligible.map(inventory)).filter(({ specs }) => specs !== 'none');
 }
 
 function run({ project, browser, specs }: Selection): void {
@@ -154,56 +214,61 @@ function run({ project, browser, specs }: Selection): void {
   execFileSync('pnpm', nxArgs, { cwd, stdio: 'inherit', timeout: 30 * 60 * 1000 });
 }
 
-const [command, ...args] = process.argv.slice(2);
+async function main(): Promise<void> {
+  const [command, ...args] = process.argv.slice(2);
 
-switch (command) {
-  case 'guard': {
-    const files = git('ls-files', '-z', '--cached', '--others', '--exclude-standard')
-      .split('\0')
-      .filter((file) => file && existsSync(join(cwd, file)));
-    const errors = coverageErrors(files, suites.map(inventory));
+  switch (command) {
+    case 'guard': {
+      const errors = coverageErrors(workspaceFiles(), suites.map(inventory));
 
-    if (errors.length) {
-      console.error(errors.join('\n'));
-      process.exitCode = 1;
-    } else {
-      console.log('E2E tags and source mappings cover the current workspace.');
+      if (errors.length) {
+        console.error(errors.join('\n'));
+        process.exitCode = 1;
+      } else {
+        console.log('E2E tags and source mappings cover the current workspace.');
+      }
+
+      break;
     }
+    case 'select': {
+      const plan = await plannedSelection(false, args);
 
-    break;
+      explain(plan);
+      console.log(JSON.stringify(selectionJobs(plan, suites.map(inventory)), null, 2));
+      break;
+    }
+    case 'ci': {
+      const jobs = await gatedSelection(args[0] === 'full');
+
+      console.log(
+        JSON.stringify({ e2e: jobs.filter(({ browser }) => !browser), auth: jobs.filter(({ browser }) => browser) }),
+      );
+      break;
+    }
+    case 'execute':
+      run(JSON.parse(args[0] ?? ''));
+      break;
+    case 'run': {
+      const [project] = args;
+
+      if (suites.every((suite) => !(suite.project === project))) {
+        throw new Error(`Unknown E2E project: ${project ?? ''}`);
+      }
+
+      const jobs = await gatedSelection(false, project);
+
+      if (!jobs.length) {
+        console.log(`No affected E2E specs for ${project}.`);
+      }
+
+      for (const job of jobs) {
+        run(job);
+      }
+      break;
+    }
+    default:
+      throw new Error('Expected guard, select [files...], ci [full], execute <selection>, or run <project>.');
   }
-  case 'select':
-    console.log(JSON.stringify(select(args.length ? args : changedFiles(), suites.map(inventory)), null, 2));
-    break;
-  case 'ci': {
-    const jobs = gatedSelection(args[0] === 'full');
-
-    console.log(
-      JSON.stringify({ e2e: jobs.filter(({ browser }) => !browser), auth: jobs.filter(({ browser }) => browser) }),
-    );
-    break;
-  }
-  case 'execute':
-    run(JSON.parse(args[0] ?? ''));
-    break;
-  case 'run': {
-    const [project] = args;
-
-    if (suites.every((suite) => !(suite.project === project))) {
-      throw new Error(`Unknown E2E project: ${project ?? ''}`);
-    }
-
-    const jobs = gatedSelection(false, project);
-
-    if (!jobs.length) {
-      console.log(`No affected E2E specs for ${project}.`);
-    }
-
-    for (const job of jobs) {
-      run(job);
-    }
-    break;
-  }
-  default:
-    throw new Error('Expected guard, select [files...], ci [full], execute <selection>, or run <project>.');
 }
+
+void main();

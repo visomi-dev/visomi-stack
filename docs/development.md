@@ -571,7 +571,8 @@ pnpm exec tsx tools/e2e-impact/cli.ts select
 `run` accepts `web-app-e2e`, `web-api`, `web-gateway` or `web-site`.
 For `web-app-e2e` it includes foundations and the applicable auth browsers.
 `select` previews the area filter across all suites without running tests.
-Add paths after `select` to preview a synthetic diff.
+Add paths after `select` to preview a synthetic diff against the working tree.
+Selection reasons appear on stderr. Stdout remains the JSON job list.
 
 Use native Playwright area tags for the features the assertions verify. Signing
 in or opening a vault as setup is covered by the specs that verify those flows.
@@ -582,7 +583,15 @@ tags across a file. Record genuine cross-feature exceptions and their allowed
 tags in [the impact map](../tools/e2e-impact/map.ts).
 Map feature-specific files and directories to their own tags and shared modules
 to the features that use them.
-Shared and unclassified changes run all specs for the Nx-affected E2E projects.
+Changed XLIFF units use their source locations from the compared revisions.
+Localized catalogs can inherit locations by unit ID from the canonical catalog.
+For listed shared code and Playwright helpers, the selector walks the reverse
+import graph in both revisions to find importing specs or tagged sources.
+Vitest specs and helpers select no E2E specs when the graph finds no production
+or Playwright importers in either revision. Repository documentation and the
+root `.env.example` template also select no E2E specs.
+Global inputs, unresolved dependencies on an impact path, missing translation
+locations, and unclassified changes run all specs for the Nx-affected E2E projects.
 Pushes to main and manual CI runs execute the full suites.
 Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags and selector without browsers.
 CI runs this check before building, so load compiled applications from test bodies or hooks.
