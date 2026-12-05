@@ -233,11 +233,13 @@ const css = 'apps/web/app/src/app/ui/field.css';
 const feature = 'apps/web/app/src/app/db/example-pairing-code.ts';
 const appRoutes = 'apps/web/app/src/app/app.routes.ts';
 const helper = 'apps/web/app-e2e/auth/support/pairing.ts';
+const libraryBarrel = 'libs/backend/shared/src/index.ts';
+const uiBarrel = 'apps/web/app/src/app/ui/index.ts';
 const config = JSON.stringify({
   compilerOptions: {
     module: 'esnext',
     moduleResolution: 'bundler',
-    paths: { '@fixture/ui': [`./${ui}`] },
+    paths: { '@fixture/ui': [`./${ui}`], '@fixture/shared': [`./${libraryBarrel}`] },
   },
 });
 
@@ -253,6 +255,57 @@ function graphSelection(file: string, contents: Record<string, string>, head?: R
 }
 
 describe('static import impact', () => {
+  test('resolves aliased named bindings across barrel chains and library paths', () => {
+    const contents = {
+      [ui]: 'export class Field {}',
+      [uiBarrel]: 'export { Leaf as Control } from "@fixture/shared"; export { Shell } from "./shell";',
+      'apps/web/app/src/app/ui/shell.ts': 'export const Shell = 1;',
+      [libraryBarrel]: `import { Control } from "../../../../apps/web/app/src/app/ui"; export { Control as Input };
+        export { Field as Leaf } from "../../../../apps/web/app/src/app/ui/field";`,
+      [feature]: 'import { Input as PairingInput } from "@fixture/shared";',
+      'apps/web/app/src/app/layout-barrel.ts': 'export { Shell } from "./ui";',
+      [appRoutes]: 'import * as layout from "./layout-barrel";',
+    };
+    const plan = graphSelection(ui, contents);
+
+    expect(plan.reasons).toEqual([`tag @pairing via import graph ${ui} -> ${feature}`]);
+    expect(graphSelection(libraryBarrel, contents).reasons).toEqual([
+      `tag @pairing via import graph ${libraryBarrel} -> ${feature}`,
+    ]);
+  });
+
+  test.each([
+    ['export * from "./field";', 'import { Field } from "./ui";'],
+    ['export { Field } from "./field";', 'import * as ui from "./ui";'],
+    ['export { Field } from "./field";', 'import "./ui";'],
+    ['export { Field } from "./field";', 'void import("./ui");'],
+    ['export { Field } from "./field";', 'import { Unknown } from "./ui";'],
+    ['export { Field, default } from "./field";', 'import Unknown from "./ui";'],
+  ])('keeps file-level edges for %s and %s', (barrelContents, usage) => {
+    const plan = graphSelection(ui, {
+      [ui]: 'export class Field {}',
+      [uiBarrel]: barrelContents,
+      [appRoutes]: usage,
+    });
+
+    expect(plan.full).toBe(true);
+    expect(plan.reasons.join(' ')).toContain(`${ui} -> ${uiBarrel} -> ${appRoutes}`);
+  });
+
+  test('ignores explicit type-only imports and re-exports', () => {
+    const plan = graphSelection(ui, {
+      [ui]: 'export class Field {}',
+      [uiBarrel]: 'export type { Field } from "./field"; export const Shell = 1;',
+      [libraryBarrel]: 'export { type Field } from "../../../../apps/web/app/src/app/ui/field";',
+      [feature]: 'import { Field } from "@fixture/ui";',
+      [appRoutes]: `import type * as UI from './ui/field'; import { type Field } from './ui/field';
+        import { Shell, type Field as FieldType } from './ui'; import '@fixture/shared'; import './ui';`,
+    });
+
+    expect(plan.full).toBe(false);
+    expect(plan.reasons).toEqual([`tag @pairing via import graph ${ui} -> ${feature}`]);
+  });
+
   test('selects only importing specs via a fixture barrel, including removed edges from the base', () => {
     const barrel = 'apps/web/app-e2e/auth/support/index.ts';
     const plan = graphSelection(

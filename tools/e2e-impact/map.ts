@@ -221,13 +221,13 @@ export const viaImportGraph = [
 export const projectConfig = 'apps/web/app-e2e/tsconfig.json';
 
 // The host and fixture commands load .env or their own compose.env, respectively.
-export const noE2e = ['docs/**', '**/*.md', '.env.example'] as const;
+export const noE2e = ['docs/**', '**/*.md', '.env.example', '**/eslint.config.{js,cjs,mjs,ts,cts,mts}'] as const;
 
 export const runAll = [
   ...globalEntrypoints,
   'apps/web/app/src/locales/**',
   'apps/web/site/src/{layouts,styles}/**',
-  'libs/{shared/db,backend/db,web/frontend/db}/{project.json,eslint.config.*,tsconfig*.json,vitest.config.*}',
+  'libs/{shared/db,backend/db,web/frontend/db}/{project.json,tsconfig*.json,vitest.config.*}',
   'libs/backend/db/{drizzle.config.ts,src/index.ts,src/lib/{database*,schema.ts,migrations/**},tools/migrate.mjs}',
   'apps/web/{edge,realtime}/**',
   'assets/brand/**',
@@ -252,6 +252,7 @@ export const sourceRoots = [
   'apps/web/app/src/',
   'apps/web/api/src/',
   'apps/web/gateway/src/',
+  'apps/web/realtime/src/',
   'apps/web/site/src/',
   'apps/web/site/public/',
   'libs/',
