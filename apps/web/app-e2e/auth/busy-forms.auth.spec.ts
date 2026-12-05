@@ -301,6 +301,9 @@ for (const locale of ['en', 'es']) {
 
           await page.goto(`/app/${locale}/auth/${flow === 'reset' ? 'forgot-password' : 'recovery'}`);
 
+          // The theme control becomes enabled after Angular's first client render.
+          await expect(page.locator('[data-theme-switcher]')).toBeEnabled({ timeout: 15_000 });
+
           await page.locator('input[type="email"]').fill(email);
 
           await page.locator('button[type="submit"]').click();

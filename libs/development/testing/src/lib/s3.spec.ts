@@ -33,7 +33,7 @@ it('waits for a private test bucket under the existing fixture owner', async () 
   });
 
   expect(runTestCompose).toHaveBeenNthCalledWith(1, owner, ['up', '-d', 'vault-s3']);
-  expect(runTestCompose).toHaveBeenNthCalledWith(2, owner, ['port', 'vault-s3', '8333']);
+  expect(runTestCompose).toHaveBeenNthCalledWith(2, owner, ['port', 'vault-s3', '8333'], undefined);
   expect(fetchFixture).toHaveBeenCalledTimes(2);
   const [signed, init] = fetchFixture.mock.calls[0];
   const url = new URL(String(signed));
@@ -81,4 +81,20 @@ it('bounds retries if the private bucket is never ready', async () => {
   await expect(testBackupS3(owner)).rejects.toThrow('isolated_s3_startup_timeout');
 
   expect(fetchFixture).toHaveBeenCalledTimes(80);
+});
+
+it('aborts an in-flight readiness check when fixture startup is cancelled', async () => {
+  const controller = new AbortController();
+  const cancelled = new Error('fixture cancelled');
+
+  fetchFixture.mockImplementation(async (_signed, init) => {
+    controller.abort(cancelled);
+    init?.signal?.throwIfAborted();
+
+    return new Response('');
+  });
+
+  await expect(testBackupS3(owner, controller.signal)).rejects.toThrow(cancelled);
+
+  expect(fetchFixture).toHaveBeenCalledTimes(1);
 });

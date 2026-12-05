@@ -1,7 +1,7 @@
 import type { Request } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { expect, test, signup, logout, passwordStart } from './support/fixtures';
+import { authClientHeaders, expect, test, signup, logout, passwordStart } from './support/fixtures';
 
 test(
   'hybrid persistence keeps private content out of transport and reopens locked',
@@ -377,7 +377,11 @@ test(
 
     const approverFingerprint = await signer.innerText();
     const pairingPage = page.url();
-    const recipientContext = await browser.newContext({ baseURL: pairingPage, viewport: { width: 390, height: 844 } });
+    const recipientContext = await browser.newContext({
+      baseURL: pairingPage,
+      viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: authClientHeaders(),
+    });
 
     try {
       const recipient = await recipientContext.newPage();

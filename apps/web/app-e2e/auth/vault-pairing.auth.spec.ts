@@ -2,6 +2,7 @@ import type { Page, Request } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
+  authClientHeaders,
   expect,
   test,
   signup,
@@ -52,7 +53,7 @@ test(
   async ({ page, context, browser }, info) => {
     test.slow();
 
-    await context.setExtraHTTPHeaders({ 'x-forwarded-for': '198.19.127.1' });
+    await context.setExtraHTTPHeaders(authClientHeaders());
 
     const approverPin = '048261';
     const recipientPin = '208146';
@@ -98,7 +99,7 @@ test(
 
     const desktop = await browser.newContext({
       baseURL: info.project.use.baseURL,
-      extraHTTPHeaders: { 'x-forwarded-for': '198.19.127.2' },
+      extraHTTPHeaders: authClientHeaders(),
     });
 
     try {
@@ -204,7 +205,7 @@ test(
     test.skip(browserName !== 'chromium', 'Requires Chromium virtual WebAuthn PRF for the approving device');
     test.slow();
 
-    await context.setExtraHTTPHeaders({ 'x-forwarded-for': '198.19.127.3' });
+    await context.setExtraHTTPHeaders(authClientHeaders());
 
     await virtualPasskey(page);
 
@@ -240,7 +241,7 @@ test(
 
     const desktop = await browser.newContext({
       baseURL: info.project.use.baseURL,
-      extraHTTPHeaders: { 'x-forwarded-for': '198.19.127.4' },
+      extraHTTPHeaders: authClientHeaders(),
     });
 
     try {
@@ -310,7 +311,7 @@ test(
 
       const resumed = await page.context().newPage();
 
-      await resumed.setExtraHTTPHeaders({ 'x-forwarded-for': '198.19.127.5' });
+      await resumed.setExtraHTTPHeaders(authClientHeaders());
 
       await resumed.goto(relative.href);
 
@@ -454,7 +455,7 @@ for (const firstOutputOnly of [false, true]) {
       test.skip(browserName !== 'chromium', 'Requires Chromium virtual WebAuthn PRF on both devices');
       test.slow();
 
-      await context.setExtraHTTPHeaders({ 'x-forwarded-for': firstOutputOnly ? '198.19.127.15' : '198.19.127.13' });
+      await context.setExtraHTTPHeaders(authClientHeaders());
 
       await countPasskeyAssertions(page);
 
@@ -494,7 +495,7 @@ for (const firstOutputOnly of [false, true]) {
 
       const peerContext = await browser.newContext({
         baseURL: info.project.use.baseURL,
-        extraHTTPHeaders: { 'x-forwarded-for': firstOutputOnly ? '198.19.127.16' : '198.19.127.14' },
+        extraHTTPHeaders: authClientHeaders(),
       });
 
       try {

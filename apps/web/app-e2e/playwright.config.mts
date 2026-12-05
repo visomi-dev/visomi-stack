@@ -56,6 +56,7 @@ const foundations = defineConfig({
 });
 
 const authMode = process.env['E2E_AUTH'] === 'true';
+const windows = process.platform === 'win32';
 
 if (authMode) {
   const temporaryRoot = join(workspaceRoot, 'tmp/auth-ui-e2e');
@@ -70,14 +71,16 @@ export default defineConfig(
         ...nxE2EPreset(import.meta.dirname, { testDir: './auth' }),
         testMatch: '**/*.auth.spec.ts',
         outputDir: join(workspaceRoot, 'dist/.playwright/apps/web/app-e2e/auth-output'),
-        workers: 1,
+        workers: 3,
         timeout: 60000,
         use: { baseURL: authOrigin, trace: 'off' },
-        globalTeardown: './auth/support/teardown.ts',
+        // Playwright only supports graceful webServer signals on Unix.
+        ...(windows ? { globalTeardown: './auth/support/teardown.ts' } : {}),
         webServer: [
           playwrightPortCheck('e2eAuth'),
           {
-            command: 'pnpm exec tsx --tsconfig apps/web/app-e2e/tsconfig.json apps/web/app-e2e/auth/support/serve.ts',
+            // Keep the fixture owner as the process Playwright waits for on shutdown.
+            command: `${windows ? '' : 'exec '}node --import tsx apps/web/app-e2e/auth/support/serve.ts`,
             url: `${authOrigin}/api/`,
             cwd: workspaceRoot,
             timeout: 120000,
@@ -85,6 +88,7 @@ export default defineConfig(
             gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
             env: {
               E2E_TELEMETRY_DIR: process.env['E2E_TELEMETRY_DIR']!,
+              TSX_TSCONFIG_PATH: 'apps/web/app-e2e/tsconfig.json',
               ...(process.env['TEST_COMPOSE_CLI'] ? { TEST_COMPOSE_CLI: process.env['TEST_COMPOSE_CLI'] } : {}),
             },
           },

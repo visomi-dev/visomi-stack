@@ -23,6 +23,7 @@ async function serve(): Promise<void> {
   const controller = new AbortController();
   let postgres: Awaited<ReturnType<typeof testPostgres>> | undefined;
   let child: ChildProcess | undefined;
+  let childExited: Promise<void> | undefined;
   let smtp: SMTPServer | undefined;
   let otlp: Server | undefined;
   let resolveStopped: () => void = noop;
@@ -31,19 +32,18 @@ async function serve(): Promise<void> {
   });
   const stop = () => {
     controller.abort();
-    child?.kill('SIGTERM');
     resolveStopped();
   };
 
-  process.once('SIGTERM', stop);
-  process.once('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
 
   try {
     const result1 = await testPostgres(join(directory, 'postgres.json'), 'web-gateway', controller.signal);
 
     postgres = result1;
     controller.signal.throwIfAborted();
-    const s3 = await testBackupS3(postgres.compose);
+    const s3 = await testBackupS3(postgres.compose, controller.signal);
 
     controller.signal.throwIfAborted();
 
@@ -154,31 +154,35 @@ async function serve(): Promise<void> {
         OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: '',
       },
     });
-    child.once('exit', () => resolveStopped());
-    child.once('error', () => resolveStopped());
+    childExited = new Promise<void>((resolve) => {
+      child!.once('exit', () => resolve());
+      child!.once('error', () => resolve());
+    });
 
-    await stopped;
+    await Promise.race([stopped, childExited]);
   } finally {
-    process.off('SIGTERM', stop);
-    process.off('SIGINT', stop);
+    try {
+      if (child?.pid && child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGTERM');
+      }
 
-    if (child?.exitCode === null) {
-      const exited = new Promise<void>((resolve) => child!.once('exit', () => resolve()));
+      await childExited;
 
-      child.kill('SIGTERM');
+      if (smtp) {
+        await new Promise<void>((resolve) => smtp!.close(resolve));
+      }
 
-      await exited;
+      if (otlp) {
+        await new Promise<void>((resolve) => otlp!.close(() => resolve()));
+      }
+    } finally {
+      try {
+        await postgres?.stop();
+      } finally {
+        process.off('SIGTERM', stop);
+        process.off('SIGINT', stop);
+      }
     }
-
-    if (smtp) {
-      await new Promise<void>((resolve) => smtp!.close(resolve));
-    }
-
-    if (otlp) {
-      await new Promise<void>((resolve) => otlp!.close(() => resolve()));
-    }
-
-    await postgres?.stop();
   }
 }
 void serve().catch(() => {

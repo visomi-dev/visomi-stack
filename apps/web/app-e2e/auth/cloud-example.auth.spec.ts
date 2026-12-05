@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { expect, password, signup, test } from './support/fixtures';
+import { authClientHeaders, expect, password, signup, test } from './support/fixtures';
 
 const area = { tag: '@cloud' };
 
@@ -107,10 +107,10 @@ test(
   area,
   async ({ page, browser }) => {
     const baseURL = test.info().project.use.baseURL;
-    const readerContext = await browser.newContext({ baseURL, extraHTTPHeaders: { 'x-forwarded-for': '198.19.0.1' } });
+    const readerContext = await browser.newContext({ baseURL, extraHTTPHeaders: authClientHeaders() });
     const outsiderContext = await browser.newContext({
       baseURL,
-      extraHTTPHeaders: { 'x-forwarded-for': '198.19.0.2' },
+      extraHTTPHeaders: authClientHeaders(),
     });
 
     try {
@@ -308,7 +308,7 @@ test(
 
     const context = await browser.newContext({
       baseURL: test.info().project.use.baseURL,
-      extraHTTPHeaders: { 'x-forwarded-for': '198.19.0.4' },
+      extraHTTPHeaders: authClientHeaders(),
     });
     const recipient = await context.newPage();
 
@@ -316,7 +316,7 @@ test(
       const email = await signup(recipient);
       const anonymous = await browser.newContext({
         baseURL: test.info().project.use.baseURL,
-        extraHTTPHeaders: { 'x-forwarded-for': '198.19.0.5' },
+        extraHTTPHeaders: authClientHeaders(),
       });
 
       try {

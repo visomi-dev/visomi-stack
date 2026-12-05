@@ -1,6 +1,16 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { expect, test, address, signup, logout, openAccount, passwordStart, password } from './support/fixtures';
+import {
+  authClientHeaders,
+  expect,
+  test,
+  address,
+  signup,
+  logout,
+  openAccount,
+  passwordStart,
+  password,
+} from './support/fixtures';
 
 test(
   'registers with a password, protects unverified access and restores SSR sessions',
@@ -116,7 +126,10 @@ test(
   { tag: '@session' },
   async ({ page, context, browser }) => {
     const firstEmail = await signup(page);
-    const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const otherContext = await browser.newContext({
+      extraHTTPHeaders: authClientHeaders(),
+      baseURL: test.info().project.use.baseURL,
+    });
     const otherPage = await otherContext.newPage();
 
     try {

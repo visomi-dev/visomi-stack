@@ -29,7 +29,15 @@
         {
           "env": "DEV_PORT_BASE"
         },
+        {
+          "env": "E2E_AUTH"
+        },
         "{workspaceRoot}/tools/development/ports.mjs",
+        {
+          "env": "TEST_COMPOSE_CLI"
+        },
+        "{workspaceRoot}/compose.yaml",
+        "{workspaceRoot}/compose.test.yaml",
         {
           "dependentTasksOutputFiles": "**/*",
           "transitive": true

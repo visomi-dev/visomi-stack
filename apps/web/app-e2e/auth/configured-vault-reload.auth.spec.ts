@@ -1,6 +1,7 @@
 import type { Page, Request, Response, TestInfo } from '@playwright/test';
 
 import {
+  authClientHeaders,
   saveRecoveryKey,
   expect,
   expireSession,
@@ -228,7 +229,7 @@ test(
 
     expect(afterUnlock).toEqual(registered);
 
-    const anonymous = await browser.newContext();
+    const anonymous = await browser.newContext({ extraHTTPHeaders: authClientHeaders() });
 
     try {
       const response = await anonymous.request.get(unlockUrl, { maxRedirects: 0 });
@@ -564,7 +565,7 @@ test(
 
     await expireSession(email);
 
-    const anonymous = await browser.newContext();
+    const anonymous = await browser.newContext({ extraHTTPHeaders: authClientHeaders() });
 
     try {
       await observeHydration(anonymous);
