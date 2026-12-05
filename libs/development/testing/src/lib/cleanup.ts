@@ -47,7 +47,7 @@ async function command(engine: Engine, args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-async function listResources(engine: Engine, kind: ResourceKind, project?: string): Promise<Resource[]> {
+async function listResourceIds(engine: Engine, kind: ResourceKind, project?: string): Promise<string[]> {
   const lists = await Promise.all(
     projectLabels.map((label) =>
       command(engine, [
@@ -61,8 +61,11 @@ async function listResources(engine: Engine, kind: ResourceKind, project?: strin
       ]),
     ),
   );
-  const ids = [...new Set(lists.flatMap((list) => list.split('\n')).filter(Boolean))];
 
+  return [...new Set(lists.flatMap((list) => list.split('\n')).filter(Boolean))];
+}
+
+async function inspectResources(engine: Engine, kind: ResourceKind, ids: string[], project?: string) {
   if (!ids.length) {
     return [];
   }
@@ -71,6 +74,26 @@ async function listResources(engine: Engine, kind: ResourceKind, project?: strin
   const inspected: Inspection[] = JSON.parse(output);
 
   return inspected.map((item) => inspectResource(kind, item, project)).filter((resource) => resource !== undefined);
+}
+
+async function listResources(engine: Engine, kind: ResourceKind, project?: string): Promise<Resource[]> {
+  const ids = await listResourceIds(engine, kind, project);
+
+  try {
+    const resources = await inspectResources(engine, kind, ids, project);
+
+    return resources;
+  } catch (error) {
+    // Another fixture can finish its teardown between list and inspect.
+    const current = await listResourceIds(engine, kind, project);
+    const remaining = ids.filter((id) => current.includes(id));
+
+    if (remaining.length === ids.length) {
+      throw error;
+    }
+
+    return inspectResources(engine, kind, remaining, project);
+  }
 }
 
 function inspectResource(kind: ResourceKind, item: Inspection, project?: string): Resource | undefined {
@@ -135,10 +158,11 @@ function ownerStatus({ project, owner, environmentFile }: Resource) {
   try {
     process.kill(pid, 0);
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ESRCH' ? 'dead' : 'unknown';
+    // A PID we cannot signal may still belong to a live owner.
+    return (error as NodeJS.ErrnoException).code === 'ESRCH' ? 'dead' : 'active';
   }
 
-  return statSync(directory, { throwIfNoEntry: false }) ? 'active' : 'missing';
+  return 'active';
 }
 
 function staleHours() {
@@ -173,8 +197,20 @@ async function removeResources(engine: Engine, resources: Resource[], force: boo
   }
 }
 
-async function removeLegacyImages(engine: Engine, shouldRemove: (project: string) => boolean, report?: Report) {
-  const refs = await command(engine, ['image', 'ls', '--format', '{{.Repository}}:{{.Tag}}']);
+async function removeLegacyImages(
+  engine: Engine,
+  shouldRemove: (project: string) => boolean,
+  report?: Report,
+  prefix = testProjectPrefix,
+) {
+  const refs = await command(engine, [
+    'image',
+    'ls',
+    '--filter',
+    `reference=*${prefix}*`,
+    '--format',
+    '{{.Repository}}:{{.Tag}}',
+  ]);
   const owned = refs.split('\n').filter((ref) => {
     const project = legacyImage.exec(ref)?.[1];
 
@@ -205,9 +241,13 @@ export async function cleanupTestProject(owner: TestCompose) {
 
   await removeResources(engine, projects.get(owner.project) ?? [], true);
 
-  await removeLegacyImages(engine, (project) => project === owner.project);
+  await removeLegacyImages(engine, (project) => project === owner.project, undefined, owner.project);
+}
 
-  await pruneDanglingImages(engine);
+export async function pruneTestBuildImages(owner: TestCompose) {
+  validateTestCompose(owner);
+
+  await pruneDanglingImages(testEngine(owner.provider));
 }
 
 type SweepOptions = {
@@ -242,11 +282,10 @@ export async function sweepTestFixtures({
       await attempt(() => {
         const running = resources.some((resource) => resource.running);
         const owners = new Set(resources.map(ownerStatus));
-        const live = owners.has('active') || (running && owners.has('missing'));
-        const abandoned = owners.has('dead') || owners.has('missing') || (!running && owners.has('missing-legacy'));
+        const abandoned = owners.has('dead') || (!running && owners.has('missing-legacy'));
         const old = resources.every((resource) => resource.created < cutoff);
 
-        if (manual ? !force && (running || live) : live || (!abandoned && !old)) {
+        if (owners.has('active') || (manual ? !force && running : !abandoned && !old)) {
           return;
         }
 
@@ -263,7 +302,9 @@ export async function sweepTestFixtures({
     }
   });
 
-  await attempt(() => pruneDanglingImages(engine, report));
+  if (manual) {
+    await attempt(() => pruneDanglingImages(engine, report));
+  }
 
   if (!complete) {
     process.stderr.write('isolated_fixture_sweep_incomplete\n');

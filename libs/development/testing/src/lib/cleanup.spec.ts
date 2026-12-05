@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cleanupTestProject, sweepTestFixtures } from './cleanup';
+import { cleanupTestProject, pruneTestBuildImages, sweepTestFixtures } from './cleanup';
 import type { TestCompose } from './compose';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
@@ -139,7 +139,7 @@ describe('automatic fixture sweep', () => {
       ['volume', 'rm', 'abandoned-data', 'volume-only'],
       ['image', 'rm', `localhost/${project}-app:latest`],
     ]);
-    expect(calls()).toContainEqual(['image', 'prune', '--force', '--filter', 'label=dev.testing.image=true']);
+    expect(calls()).not.toContainEqual(['image', 'prune', '--force', '--filter', 'label=dev.testing.image=true']);
   });
 
   it('preserves an old live project and cleans a recent running orphan as soon as its owner exits', async () => {
@@ -179,7 +179,7 @@ describe('automatic fixture sweep', () => {
     }
   });
 
-  it('cleans a stopped project with a missing fixture directory and keeps a running one', async () => {
+  it('protects live owners when their directories are gone, even during a forced manual sweep', async () => {
     for (const [id, name, running] of [
       ['stopped', project, false],
       ['running', other, true],
@@ -194,7 +194,9 @@ describe('automatic fixture sweep', () => {
 
     await sweepTestFixtures();
 
-    expect(removals()).toEqual([['container', 'rm', '--volumes', '--force', 'stopped']]);
+    await sweepTestFixtures({ manual: true, force: true });
+
+    expect(removals()).toEqual([]);
   });
 
   it('uses Docker Compose environment-file labels to recover stopped legacy projects', async () => {
@@ -253,7 +255,7 @@ describe('automatic fixture sweep', () => {
     expect(vi.mocked(execFile).mock.calls.every(([engine]) => engine === 'docker')).toBe(true);
   });
 
-  it('falls back to the age cutoff when liveness is unavailable', async () => {
+  it('protects an old fixture when the owner process exists but cannot be signaled', async () => {
     vi.spyOn(process, 'kill').mockImplementation(() => {
       throw Object.assign(new Error('synthetic_unknown_liveness'), { code: 'EPERM' });
     });
@@ -262,10 +264,10 @@ describe('automatic fixture sweep', () => {
 
     await sweepTestFixtures();
 
-    expect(removals()).toEqual([['container', 'rm', '--volumes', '--force', 'old']]);
+    expect(removals()).toEqual([]);
   });
 
-  it('logs a controlled warning and continues to other projects and image pruning after a failure', async () => {
+  it('logs a controlled warning and attempts the other resource kinds after a failed removal', async () => {
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
 
     container('failed', { [podmanLabel]: project }, old);
@@ -277,7 +279,40 @@ describe('automatic fixture sweep', () => {
     expect(complete).toBe(false);
     expect(stderr).toHaveBeenCalledExactlyOnceWith('isolated_fixture_sweep_incomplete\n');
     expect(removals()).toContainEqual(['volume', 'rm', 'removable']);
-    expect(calls()).toContainEqual(['image', 'prune', '--force', '--filter', 'label=dev.testing.image=true']);
+    expect(calls()).not.toContainEqual(['image', 'prune', '--force', '--filter', 'label=dev.testing.image=true']);
+  });
+
+  it('continues sweeping when a project exits between list and inspect', async () => {
+    container('disappearing', { [dockerLabel]: other }, old);
+    container('stale', { [dockerLabel]: project }, old);
+
+    fail = (args) => {
+      if (args[1] === 'inspect' && args.includes('disappearing')) {
+        entries.container.shift();
+
+        return true;
+      }
+
+      return false;
+    };
+
+    const complete = await sweepTestFixtures();
+
+    expect(complete).toBe(true);
+    expect(removals()).toEqual([['container', 'rm', '--volumes', '--force', 'stale']]);
+  });
+
+  it('reports a controlled failure when the listed resource still exists but inspect fails', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+    container('failing-inspect', { [dockerLabel]: project }, old);
+    fail = (args) => args[1] === 'inspect';
+
+    const complete = await sweepTestFixtures();
+
+    expect(complete).toBe(false);
+    expect(stderr).toHaveBeenCalledExactlyOnceWith('isolated_fixture_sweep_incomplete\n');
+    expect(removals()).toEqual([]);
   });
 });
 
@@ -343,7 +378,6 @@ describe('manual fixture sweep and owned teardown', () => {
       inspection: { Name: 'raced', Labels: { [dockerLabel]: other } },
     });
     images = [`${project}-app:latest`, `${other}-app:latest`];
-    pruneOutput = digest;
 
     await cleanupTestProject(owner);
 
@@ -351,5 +385,28 @@ describe('manual fixture sweep and owned teardown', () => {
       ['volume', 'rm', 'remaining'],
       ['image', 'rm', `${project}-app:latest`],
     ]);
+    expect(calls()).toContainEqual([
+      'image',
+      'ls',
+      '--filter',
+      `reference=*${project}*`,
+      '--format',
+      '{{.Repository}}:{{.Tag}}',
+    ]);
+    expect(calls()).not.toContainEqual(['image', 'prune', '--force', '--filter', 'label=dev.testing.image=true']);
+  });
+
+  it('leaves the engine unchanged when Compose already removed every owned resource', async () => {
+    await cleanupTestProject(owner);
+
+    expect(calls().every((args) => args?.[1] === 'ls')).toBe(true);
+  });
+
+  it('prunes only labeled dangling images after a fixture build', async () => {
+    pruneOutput = digest;
+
+    await pruneTestBuildImages(owner);
+
+    expect(calls()).toEqual([['image', 'prune', '--force', '--filter', 'label=dev.testing.image=true']]);
   });
 });

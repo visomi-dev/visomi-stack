@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { pruneTestBuildImages } from '../../cleanup';
 import { runTestCompose } from '../../compose';
 import type { TestCompose } from '../../compose';
 import { testPostgres } from '../../postgres';
@@ -14,6 +15,7 @@ export async function serveTestApplication(app: TestCompose['app']) {
 
   const controller = new AbortController();
   let postgres: Awaited<ReturnType<typeof testPostgres>> | undefined;
+  let buildOwner: TestCompose | undefined;
   let resolveStopped: () => void;
   const stopped = new Promise<void>((resolve) => {
     resolveStopped = resolve;
@@ -36,7 +38,9 @@ export async function serveTestApplication(app: TestCompose['app']) {
 
     await writeFile(join(directory, 'database.json'), JSON.stringify({ url: postgres.url }));
 
-    await runTestCompose(postgres.compose, ['build', 'database-init', 'app'], controller.signal);
+    buildOwner = postgres.compose;
+
+    await runTestCompose(buildOwner, ['build', 'database-init', 'app'], controller.signal);
 
     controller.signal.throwIfAborted();
 
@@ -54,6 +58,12 @@ export async function serveTestApplication(app: TestCompose['app']) {
     process.off('SIGINT', stop);
     clearInterval(keepAlive);
 
-    await postgres?.stop();
+    try {
+      await postgres?.stop();
+    } finally {
+      if (buildOwner) {
+        await pruneTestBuildImages(buildOwner);
+      }
+    }
   }
 }

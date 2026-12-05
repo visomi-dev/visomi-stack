@@ -2,12 +2,14 @@ import { writeFile } from 'node:fs/promises';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { pruneTestBuildImages } from '../../cleanup';
 import { runTestCompose } from '../../compose';
 import { testPostgres } from '../../postgres';
 
 import { serveTestApplication } from './serve';
 
 vi.mock('node:fs/promises', () => ({ writeFile: vi.fn() }));
+vi.mock('../../cleanup', () => ({ pruneTestBuildImages: vi.fn() }));
 vi.mock('../../compose', () => ({ runTestCompose: vi.fn() }));
 vi.mock('../../postgres', () => ({ testPostgres: vi.fn() }));
 
@@ -79,6 +81,8 @@ describe('Compose E2E server lifecycle', () => {
     await serving;
 
     expect(stop).toHaveBeenCalledOnce();
+    expect(pruneTestBuildImages).toHaveBeenCalledExactlyOnceWith(compose);
+    expect(stop).toHaveBeenCalledBefore(vi.mocked(pruneTestBuildImages));
   });
 
   it('cleans PostgreSQL if the app image fails to build or start', async () => {
@@ -89,6 +93,7 @@ describe('Compose E2E server lifecycle', () => {
     await expect(serveTestApplication('web-api')).rejects.toBe(failure);
 
     expect(stop).toHaveBeenCalledOnce();
+    expect(pruneTestBuildImages).toHaveBeenCalledExactlyOnceWith(compose);
   });
 
   it('does not start the application when the database initializer fails', async () => {
@@ -145,6 +150,7 @@ describe('Compose E2E server lifecycle', () => {
 
     expect(runTestCompose).not.toHaveBeenCalled();
     expect(stop).toHaveBeenCalledOnce();
+    expect(pruneTestBuildImages).not.toHaveBeenCalled();
   });
 
   it('aborts a pending build on cancellation and still cleans its database', async () => {
