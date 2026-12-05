@@ -231,6 +231,33 @@ export async function logout(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Sign-in options', exact: true })).toBeVisible();
 }
 
+export async function requestRecoveryCode(
+  page: Page,
+  email: string,
+  flow: 'reset' | 'recovery',
+  locale = 'en',
+): Promise<void> {
+  const reset = flow === 'reset';
+  const endpoint = `/api/auth/${reset ? 'password/reset/request' : 'recovery/request'}`;
+
+  await page.goto(`/app/${locale}/auth/${reset ? 'forgot-password' : 'recovery'}`);
+
+  const form = page.locator('app-email-entry');
+  const submit = form.getByRole('button');
+
+  await expect(submit).toBeEnabled({ timeout: 15_000 });
+
+  await form.locator('input[type="email"]').fill(email);
+
+  // Firefox can deliver pointerup without a click during this setup.
+  const [response] = await Promise.all([
+    page.waitForResponse((result) => result.url().endsWith(endpoint) && result.request().method() === 'POST'),
+    submit.press('Enter'),
+  ]);
+
+  expect(response.status()).toBe(202);
+}
+
 export async function passwordStart(page: Page, email: string, value = password): Promise<void> {
   await page.goto('/app/en/auth/sign-in/password');
 

@@ -4,7 +4,16 @@
 import type { Locator, Page } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { expect, test, address, password, signup, logout, passwordStart } from './support/fixtures';
+import {
+  expect,
+  test,
+  address,
+  password,
+  signup,
+  logout,
+  passwordStart,
+  requestRecoveryCode,
+} from './support/fixtures';
 
 async function pendingAccount(page: Page, locale: string): Promise<string> {
   const email = address();
@@ -299,14 +308,7 @@ for (const locale of ['en', 'es']) {
 
           await logout(page);
 
-          await page.goto(`/app/${locale}/auth/${flow === 'reset' ? 'forgot-password' : 'recovery'}`);
-
-          // The theme control becomes enabled after Angular's first client render.
-          await expect(page.locator('[data-theme-switcher]')).toBeEnabled({ timeout: 15_000 });
-
-          await page.locator('input[type="email"]').fill(email);
-
-          await page.locator('button[type="submit"]').click();
+          await requestRecoveryCode(page, email, flow, locale);
 
           const input = page.locator(flow === 'reset' ? '#reset-code' : '#recovery-email-code');
 

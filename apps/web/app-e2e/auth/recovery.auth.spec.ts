@@ -1,6 +1,6 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { authClientHeaders, expect, test, signup, logout } from './support/fixtures';
+import { authClientHeaders, expect, test, signup, logout, requestRecoveryCode } from './support/fixtures';
 
 test(
   'restarts replacement-password preparation without losing recovery access',
@@ -10,11 +10,7 @@ test(
 
     await logout(page);
 
-    await page.goto('/app/en/auth/recovery');
-
-    await page.getByLabel('Email address', { exact: true }).fill(email);
-
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await requestRecoveryCode(page, email, 'recovery');
 
     await expect(page.getByRole('heading', { name: 'Verify recovery', exact: true })).toBeVisible();
 
