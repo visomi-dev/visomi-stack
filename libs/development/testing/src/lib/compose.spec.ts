@@ -1,11 +1,14 @@
 import { execFile } from 'node:child_process';
+import { access, cp } from 'node:fs/promises';
 
+import { workspaceRoot } from '@nx/devkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createTestCompose, runTestCompose, testImageTag } from './compose';
+import { createTestCompose, prepareTestAppBuild, runTestCompose, testImageTag } from './compose';
 import type { TestCompose } from './compose';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
+vi.mock('node:fs/promises', () => ({ access: vi.fn(), cp: vi.fn() }));
 
 const owner: TestCompose = {
   provider: 'docker',
@@ -24,7 +27,51 @@ beforeEach(() => {
   }) as never);
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+describe('test app build context', () => {
+  it.each([
+    { app: 'web-api', directory: 'api', artifacts: ['api'] },
+    { app: 'web-gateway', directory: 'gateway', artifacts: ['gateway', 'api', 'app', 'site', 'realtime'] },
+  ] as const)('stages the host artifacts and preload for $app', async ({ app, directory, artifacts }) => {
+    const context = await prepareTestAppBuild({ ...owner, app });
+    const copyOptions = { recursive: true, preserveTimestamps: true };
+    const copiedArtifacts = vi
+      .mocked(cp)
+      .mock.calls.filter(([, target]) => String(target).startsWith(`${context}/prebuilt/`));
+
+    expect(context).toBe(`${owner.directory}/app-build`);
+    expect(copiedArtifacts).toEqual(
+      artifacts.map((artifact) => [
+        `${workspaceRoot}/dist/apps/web/${artifact}`,
+        `${context}/prebuilt/${artifact}`,
+        copyOptions,
+      ]),
+    );
+    expect(cp).toHaveBeenCalledWith(`${workspaceRoot}/.dockerignore`, `${context}/.dockerignore`, copyOptions);
+    expect(cp).toHaveBeenCalledWith(
+      `${workspaceRoot}/apps/web/${directory}/e2e/support/telemetry-preload.cjs`,
+      `${context}/apps/web/${directory}/e2e/support/telemetry-preload.cjs`,
+      copyOptions,
+    );
+  });
+
+  it('reports how to build the app when its host entrypoint is missing', async () => {
+    const failure = new Error('missing entrypoint');
+    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    vi.mocked(access).mockRejectedValueOnce(failure);
+
+    await expect(prepareTestAppBuild(owner)).rejects.toBe(failure);
+
+    expect(access).toHaveBeenCalledExactlyOnceWith(`${workspaceRoot}/dist/apps/web/api/main.js`);
+    expect(write).toHaveBeenCalledExactlyOnceWith('Cannot read E2E build artifacts. Run pnpm nx build web-api.\n');
+    expect(cp).not.toHaveBeenCalled();
+  });
+});
 
 describe('test Compose command ownership', () => {
   it('shares tags across runs and isolates the app and checkout', () => {
@@ -105,6 +152,7 @@ describe('test Compose command ownership', () => {
     );
     expect(options.env).toMatchObject({
       APP_NAME: app,
+      TEST_APP_BUILD_CONTEXT: `${owner.directory}/app-build`,
       TEST_IMAGE_TAG: expect.stringMatching(new RegExp(`^${app}-[0-9a-f]{20}$`)),
       TEST_APP_ROOT: app === 'web-api' ? 'apps/web/api' : 'apps/web/gateway',
       APP_PORT: app === 'web-api' ? '31014' : '31015',
