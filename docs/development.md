@@ -274,7 +274,7 @@ Check the development controller with `pnpm nx run web-gateway:development-check
 ## Container database initialization
 
 The Dockerfile has separate `database-init` and `runtime` targets. The former
-includes the workspace tooling and shared database migrations; the latter runs
+includes the migration entrypoint and shared database migrations; the latter runs
 the selected compiled API or gateway with production dependencies. Neither image runs
 migrations at build time. The API entrypoint does not run migrations or seeds.
 
@@ -287,7 +287,7 @@ pnpm dev:compose up --build app
 ```
 
 Compose starts PostgreSQL, waits for its health check, then runs the one-shot
-`database-init` service. It executes `pnpm nx run backend-db:db-migrate` and
+`database-init` service. It executes `node libs/backend/db/tools/migrate.mjs` and
 exits. `app` requires `service_completed_successfully`; a failed migration blocks
 its startup. Redis and MinIO remain available as separate services but are not
 dependencies of the current API. Use `up app` for this slice; starting every
@@ -366,8 +366,9 @@ The default suites skip Redis and the inherited MinIO service. The Vault object 
 
 Tests default to `podman compose` locally. Use `PODMAN_COMPOSE_PROVIDER` to choose
 its provider. Hosted CI sets `TEST_COMPOSE_CLI=docker`. The E2E wrapper explicitly
-builds both required images, runs the one-shot initializer, checks its exit, and
-starts only the selected app. This also works with providers that mishandle
+builds both required images. The app image packages the artifacts Nx built on the
+host. The wrapper waits for the one-shot initializer to exit successfully before
+starting the app, including with providers that mishandle
 `service_completed_successfully`. The application and initializer images reuse one
 tag per checkout and app. Teardown removes the project's containers, network and
 volumes. The E2E wrapper prunes dangling fixture images after tearing down a run

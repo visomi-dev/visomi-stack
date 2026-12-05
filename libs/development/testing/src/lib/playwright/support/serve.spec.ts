@@ -1,16 +1,16 @@
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pruneTestBuildImages } from '../../cleanup';
-import { runTestCompose } from '../../compose';
+import { prepareTestAppBuild, runTestCompose } from '../../compose';
 import { testPostgres } from '../../postgres';
 
 import { serveTestApplication } from './serve';
 
-vi.mock('node:fs/promises', () => ({ writeFile: vi.fn() }));
+vi.mock('node:fs/promises', () => ({ rm: vi.fn(), writeFile: vi.fn() }));
 vi.mock('../../cleanup', () => ({ pruneTestBuildImages: vi.fn() }));
-vi.mock('../../compose', () => ({ runTestCompose: vi.fn() }));
+vi.mock('../../compose', () => ({ prepareTestAppBuild: vi.fn(), runTestCompose: vi.fn() }));
 vi.mock('../../postgres', () => ({ testPostgres: vi.fn() }));
 
 const stop = vi.fn();
@@ -33,6 +33,7 @@ beforeEach(() => {
     return process;
   });
   stop.mockResolvedValue(undefined);
+  vi.mocked(prepareTestAppBuild).mockResolvedValue(`${compose.directory}/app-build`);
   vi.mocked(testPostgres).mockResolvedValue({
     directory: compose.directory,
     compose,
@@ -70,10 +71,13 @@ describe('Compose E2E server lifecycle', () => {
       '/synthetic/telemetry/database.json',
       JSON.stringify({ url: 'postgresql://synthetic-test' }),
     );
+    expect(prepareTestAppBuild).toHaveBeenCalledExactlyOnceWith(compose);
+    expect(prepareTestAppBuild).toHaveBeenCalledBefore(vi.mocked(runTestCompose));
+    expect(rm).toHaveBeenCalledExactlyOnceWith(`${compose.directory}/app-build`, { recursive: true, force: true });
     expect(vi.mocked(runTestCompose).mock.calls).toEqual([
       [compose, ['build', 'database-init', 'app'], expect.any(AbortSignal)],
       [compose, ['run', '--rm', '--no-deps', 'database-init']],
-      [compose, ['up', '-d', '--no-deps', 'app']],
+      [compose, ['up', '-d', '--no-deps', '--no-build', 'app']],
     ]);
     handlers.get(signal)!();
     handlers.get(signal)!();
