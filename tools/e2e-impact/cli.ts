@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
+import { type CiSelection, e2eNxArgs, specFilters } from './execution';
 import { gitSnapshot } from './git-snapshot';
 import { buildImportGraph, type ImportGraph, type Snapshot } from './import-graph';
 import {
@@ -34,8 +35,6 @@ type PlaywrightReport = {
   config: { rootDir: string; projects: { name: string }[] };
   suites: ReportSuite[];
 };
-
-type CiSelection = Selection & { shard?: string };
 
 function git(...args: string[]): string {
   return execFileSync('git', args, {
@@ -195,10 +194,6 @@ async function gatedSelection(full: boolean, project?: string): Promise<Selectio
   return selectionJobs(plan, eligible.map(inventory)).filter(({ specs }) => specs !== 'none');
 }
 
-function specFilters(specs: Selection['specs']): string[] {
-  return Array.isArray(specs) ? specs.map((file) => `/${RegExp.escape(file)}$`) : [];
-}
-
 function authCiShards(jobs: Selection[]): CiSelection[] {
   const suite = suites.find(({ auth }) => auth)!;
 
@@ -211,43 +206,12 @@ function authCiShards(jobs: Selection[]): CiSelection[] {
   );
 }
 
-function run({ project, browser, specs, shard }: CiSelection): void {
-  if (specs === 'none') {
+function run(selection: CiSelection): void {
+  if (selection.specs === 'none') {
     return;
   }
 
-  const nxArgs = ['nx', 'run', `${project}:e2e`];
-  const playwrightArgs: string[] = [];
-
-  if (browser) {
-    nxArgs.push('--configuration=auth');
-    playwrightArgs.push('--fail-on-flaky-tests', `--project=${browser}`);
-
-    if (shard) {
-      if (!/^\d+\/\d+$/.test(shard)) {
-        throw new Error('Expected the auth shard as index/total.');
-      }
-
-      playwrightArgs.push(`--shard=${shard}`);
-    }
-  }
-
-  if (specs !== 'all') {
-    // The site's telemetry project normally runs as a dependency to get a fresh intake budget.
-    // Keep that ordering whenever telemetry is selected and suppress the dependency otherwise.
-    if (project === 'web-site' && !specs.includes('apps/web/site/e2e/telemetry.spec.ts')) {
-      playwrightArgs.push('--no-deps');
-    }
-
-    // Nx run-commands passes --args to a shell. Escape both the regex and its shell argument.
-    playwrightArgs.push(...specFilters(specs).map((filter) => `'${filter}'`));
-  }
-
-  if (playwrightArgs.length) {
-    nxArgs.push(`--args=${playwrightArgs.join(' ')}`);
-  }
-
-  execFileSync('pnpm', nxArgs, { cwd, stdio: 'inherit', timeout: 30 * 60 * 1000 });
+  execFileSync('pnpm', e2eNxArgs(selection), { cwd, stdio: 'inherit', timeout: 30 * 60 * 1000 });
 }
 
 async function main(): Promise<void> {
