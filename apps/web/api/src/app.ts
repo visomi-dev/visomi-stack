@@ -3,16 +3,20 @@ import {
   HttpError,
   httpErrorHandler,
   httpObservability,
+  httpOperationFor,
+  setHttpOperation,
+  type RouteContract,
   routes,
   securityHeaders,
   type Observability,
 } from '@visomi-stack/web-backend-shared';
-import express from 'express';
+import express, { Router } from 'express';
 import type { BackupObjects } from '@visomi-stack/backend-db';
 
 import { authErrorHandler, createAuthRouter } from './auth/router';
 import type { AuthRuntime } from './auth/runtime';
-import { createOpenApiDocument, documentationContract, homeContract } from './openapi';
+import { exampleVaultDeleteContract } from './db/contracts';
+import { authContracts, createOpenApiDocument, documentationContract, homeContract } from './openapi';
 import { createExampleRouter, examplePath } from './example/router';
 
 export { createAuthentication } from './auth/runtime';
@@ -48,9 +52,7 @@ export function createApp(options: AppOptions = {}) {
     app.set('trust proxy', options.trustProxy);
   }
 
-  if (observability) {
-    app.use(httpObservability(observability));
-  }
+  observeApi(app, observability, examples?.contracts);
 
   if ((options.helmetMode ?? 'managed') === 'managed') {
     app.use(securityHeaders());
@@ -83,4 +85,49 @@ export function createApp(options: AppOptions = {}) {
   }
 
   return app;
+}
+
+function observeApi(
+  app: ReturnType<typeof express>,
+  observability?: Observability,
+  contracts?: readonly RouteContract[],
+) {
+  if (observability) {
+    app.use(httpObservability(observability), operationRoutes(contracts));
+  }
+}
+
+// Match the same static templates before auth, CSRF, and body validation can reject the request.
+function operationRoutes(examples: readonly RouteContract[] = []) {
+  const router = Router();
+  const vaultPrefix = `${examplePath}/vault`;
+  const vault = examples.filter(({ path }) => path.startsWith(`${vaultPrefix}/`));
+
+  if (vault.length) {
+    vault.push({ ...exampleVaultDeleteContract, path: vaultPrefix + exampleVaultDeleteContract.path });
+  }
+
+  const contracts = [...authContracts, ...vault];
+
+  for (const { method, path, operationId } of contracts) {
+    const operation = httpOperationFor(operationId);
+
+    if (operation) {
+      router.all(path, (request, response, next) => {
+        const expected = method.toUpperCase();
+        const actual = method === 'get' && request.method === 'HEAD' ? 'GET' : request.method;
+
+        if (actual !== expected) {
+          next('route');
+
+          return;
+        }
+
+        setHttpOperation(response, operation);
+        next('router');
+      });
+    }
+  }
+
+  return router;
 }

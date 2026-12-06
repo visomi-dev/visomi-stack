@@ -13,6 +13,8 @@ import {
 import { Pool } from 'pg';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
+import { browserConsentKey, type BrowserActivity } from '@visomi-stack/web-shared-observability';
+
 export { expect } from '@playwright/test';
 
 export const password = 'Synthetic private password 42!';
@@ -340,3 +342,17 @@ export const test = base.extend<{ consoleErrors: void; rateLimitIsolation: void 
     { auto: true },
   ],
 });
+
+export async function observeBrowserActivities(page: Page): Promise<BrowserActivity[]> {
+  const activities: BrowserActivity[] = [];
+
+  await page.addInitScript((key) => localStorage.setItem(key, 'accept:0-0-0-1'), browserConsentKey);
+
+  page.on('response', (response) => {
+    if (response.url().endsWith('/telemetry/activity') && response.status() === 202) {
+      activities.push(response.request().postDataJSON());
+    }
+  });
+
+  return activities;
+}

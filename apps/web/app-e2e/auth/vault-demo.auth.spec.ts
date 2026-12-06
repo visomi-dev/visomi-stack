@@ -4,6 +4,7 @@ import { readMailCode } from '@visomi-stack/dev-testing';
 import {
   authClientHeaders,
   saveRecoveryKey,
+  observeBrowserActivities,
   expect,
   expireSession,
   logout,
@@ -668,6 +669,8 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
       prfSent ||= /"prf"\s*:/.test(request.postData() ?? '');
     });
 
+    const activities = await observeBrowserActivities(page);
+
     await passkeySignup(page);
 
     const registered = await credentialIds();
@@ -760,6 +763,30 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
     const afterUnlock = await credentialIds();
 
     expect(afterUnlock).toEqual(registered);
+
+    await expect
+      .poll(() => activities)
+      .toEqual(
+        expect.arrayContaining([
+          { kind: 'flow', flow: 'vault_unlock', outcome: 'success', durationMs: expect.any(Number) },
+          {
+            kind: 'vault_phase',
+            phase: 'click_to_webauthn',
+            outcome: 'success',
+            temperature: 'cold',
+            durationMs: expect.any(Number),
+          },
+          {
+            kind: 'vault_phase',
+            phase: 'webauthn_result',
+            outcome: 'success',
+            temperature: 'cold',
+            prfOutputs: 'both',
+            durationMs: expect.any(Number),
+          },
+        ]),
+      );
+
     expect(prfSent).toBe(false);
   });
 });
