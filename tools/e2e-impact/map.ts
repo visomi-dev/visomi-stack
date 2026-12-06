@@ -223,6 +223,8 @@ export const projectConfig = 'apps/web/app-e2e/tsconfig.json';
 // The host and fixture commands load .env or their own compose.env, respectively.
 export const noE2e = ['docs/**', '**/*.md', '.env.example', '**/eslint.config.{js,cjs,mjs,ts,cts,mts}'] as const;
 
+export const ciWorkflow = '.github/workflows/ci.yml';
+
 export const runAll = [
   ...globalEntrypoints,
   'apps/web/app/src/locales/**',
@@ -242,7 +244,7 @@ export const runAll = [
   '.node-version',
   '.postcssrc.json',
   'patches/**',
-  '.github/workflows/ci.yml',
+  ciWorkflow,
   '**/{Dockerfile,Dockerfile.*,.dockerignore,compose*.yml,compose*.yaml}',
   'tools/development/**',
   'tools/e2e-impact/**',

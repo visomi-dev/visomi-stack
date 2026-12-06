@@ -13,7 +13,7 @@ import {
   type Spec,
   type Suite,
 } from './impact';
-import { suites } from './map';
+import { ciWorkflow, suites } from './map';
 
 const cwd = resolve(import.meta.dirname, '../..');
 const base = process.env['NX_BASE'] ?? 'origin/main';
@@ -34,6 +34,8 @@ type PlaywrightReport = {
   config: { rootDir: string; projects: { name: string }[] };
   suites: ReportSuite[];
 };
+
+type CiSelection = Selection & { shard?: string };
 
 function git(...args: string[]): string {
   return execFileSync('git', args, {
@@ -72,7 +74,7 @@ function workspaceFiles(): string[] {
 
 async function plannedSelection(full: boolean, explicitFiles: string[] = []) {
   if (full) {
-    return planSelection([], true);
+    return { plan: planSelection([], true), workflowChanged: false };
   }
 
   const { ancestor, headCommit } = revisions();
@@ -99,12 +101,14 @@ async function plannedSelection(full: boolean, explicitFiles: string[] = []) {
   const { parseTemplate } = await import('astro-eslint-parser');
   let graphs: ImportGraph[] | undefined;
 
-  return planSelection(files, false, {
+  const plan = planSelection(files, false, {
     before,
     after,
     graphs: () =>
       (graphs ??= [buildImportGraph(cwd, before, parseTemplate), buildImportGraph(cwd, after, parseTemplate)]),
   });
+
+  return { plan, workflowChanged: files.includes(ciWorkflow) };
 }
 
 function explain(plan: ReturnType<typeof planSelection>): void {
@@ -128,20 +132,28 @@ function discoveredSpecs(tree: ReportSuite[], root: string): Spec[] {
   ]);
 }
 
-function inventory(suite: Suite): Inventory {
-  const report: PlaywrightReport = JSON.parse(
-    execFileSync('pnpm', ['exec', 'playwright', 'test', '--config', suite.root, '--list', '--reporter=json'], {
-      cwd,
-      env: {
-        ...process.env,
-        E2E_AUTH: String(suite.auth),
-        E2E_TELEMETRY_DIR: join(cwd, 'tmp/e2e-impact-list'),
+function listTests(suite: Suite, filters: string[] = []): PlaywrightReport {
+  return JSON.parse(
+    execFileSync(
+      'pnpm',
+      ['exec', 'playwright', 'test', '--config', suite.root, '--list', '--reporter=json', ...filters],
+      {
+        cwd,
+        env: {
+          ...process.env,
+          E2E_AUTH: String(suite.auth),
+          E2E_TELEMETRY_DIR: join(cwd, 'tmp/e2e-impact-list'),
+        },
+        encoding: 'utf8',
+        timeout: 45000,
+        maxBuffer,
       },
-      encoding: 'utf8',
-      timeout: 45000,
-      maxBuffer,
-    }),
+    ),
   );
+}
+
+function inventory(suite: Suite): Inventory {
+  const report = listTests(suite);
 
   return {
     suite,
@@ -171,19 +183,35 @@ function nxProjects(full: boolean): string[] {
 }
 
 async function gatedSelection(full: boolean, project?: string): Promise<Selection[]> {
-  const projects = nxProjects(full);
+  const { plan, workflowChanged } = await plannedSelection(full);
+  // Exercise the workflow's full E2E wiring when it changes without invalidating Nx tasks.
+  const projects = nxProjects(full || workflowChanged);
   const eligible = suites.filter(
     (suite) => projects.includes(suite.project) && (!project || suite.project === project),
   );
-
-  const plan = await plannedSelection(full);
 
   explain(plan);
 
   return selectionJobs(plan, eligible.map(inventory)).filter(({ specs }) => specs !== 'none');
 }
 
-function run({ project, browser, specs }: Selection): void {
+function specFilters(specs: Selection['specs']): string[] {
+  return Array.isArray(specs) ? specs.map((file) => `/${RegExp.escape(file)}$`) : [];
+}
+
+function authCiShards(jobs: Selection[]): CiSelection[] {
+  const suite = suites.find(({ auth }) => auth)!;
+
+  return jobs.flatMap((job) =>
+    ['1/2', '2/2'].flatMap((shard) => {
+      const report = listTests(suite, [`--project=${job.browser}`, `--shard=${shard}`, ...specFilters(job.specs)]);
+
+      return report.suites.length ? [{ ...job, shard }] : [];
+    }),
+  );
+}
+
+function run({ project, browser, specs, shard }: CiSelection): void {
   if (specs === 'none') {
     return;
   }
@@ -194,6 +222,14 @@ function run({ project, browser, specs }: Selection): void {
   if (browser) {
     nxArgs.push('--configuration=auth');
     playwrightArgs.push('--fail-on-flaky-tests', `--project=${browser}`);
+
+    if (shard) {
+      if (!/^\d+\/\d+$/.test(shard)) {
+        throw new Error('Expected the auth shard as index/total.');
+      }
+
+      playwrightArgs.push(`--shard=${shard}`);
+    }
   }
 
   if (specs !== 'all') {
@@ -204,7 +240,7 @@ function run({ project, browser, specs }: Selection): void {
     }
 
     // Nx run-commands passes --args to a shell. Escape both the regex and its shell argument.
-    playwrightArgs.push(...specs.map((file) => `'/${RegExp.escape(file)}$'`));
+    playwrightArgs.push(...specFilters(specs).map((filter) => `'${filter}'`));
   }
 
   if (playwrightArgs.length) {
@@ -231,7 +267,7 @@ async function main(): Promise<void> {
       break;
     }
     case 'select': {
-      const plan = await plannedSelection(false, args);
+      const { plan } = await plannedSelection(false, args);
 
       explain(plan);
       console.log(JSON.stringify(selectionJobs(plan, suites.map(inventory)), null, 2));
@@ -241,7 +277,10 @@ async function main(): Promise<void> {
       const jobs = await gatedSelection(args[0] === 'full');
 
       console.log(
-        JSON.stringify({ e2e: jobs.filter(({ browser }) => !browser), auth: jobs.filter(({ browser }) => browser) }),
+        JSON.stringify({
+          e2e: jobs.filter(({ browser }) => !browser),
+          auth: authCiShards(jobs.filter(({ browser }) => browser)),
+        }),
       );
       break;
     }

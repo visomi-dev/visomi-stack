@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test';
 
-import { expect, openAccount, passkeySignup, saveRecoveryKey, signup, test, virtualPasskey } from './support/fixtures';
+import {
+  authClientHeaders,
+  expect,
+  openAccount,
+  passkeySignup,
+  saveRecoveryKey,
+  signup,
+  test,
+  virtualPasskey,
+} from './support/fixtures';
 
 const pin = '048261';
 const sectionTitle = 'Unlock methods on this device';
@@ -187,7 +196,7 @@ for (const primary of ['PIN', 'passkey']) {
       await publish(page, primaryEdit);
 
       const storageState = await page.context().storageState();
-      const peer = await browser.newContext({ storageState });
+      const peer = await browser.newContext({ extraHTTPHeaders: authClientHeaders(), storageState });
 
       try {
         const other = await peer.newPage();

@@ -593,6 +593,9 @@ or Playwright importers in either revision. Repository documentation and the
 root `.env.example` template also select no E2E specs.
 Global inputs, unresolved dependencies on an impact path, missing translation
 locations, and unclassified changes run all specs for the Nx-affected E2E projects.
+Changes to the CI workflow run the full E2E suites through the selector without
+invalidating Nx task caches.
 Pushes to main and manual CI runs execute the full suites.
+CI shards each auth browser's selected tests with Playwright and omits empty shards.
 Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags and selector without browsers.
 CI runs this check before building, so load compiled applications from test bodies or hooks.
