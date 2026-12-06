@@ -95,7 +95,8 @@ export async function saveRecoveryKey(page: Page) {
     .getByRole('link', { name: 'Download recovery key (.txt)', exact: true })
     .and(page.locator('a[href^="blob:"][download]'));
 
-  await expect(link).toBeVisible();
+  // Recovery key creation follows intentionally slow vault key derivation.
+  await expect(link).toBeVisible({ timeout: 45_000 });
 
   const [file] = await Promise.all([page.waitForEvent('download'), link.press('Enter')]);
 
