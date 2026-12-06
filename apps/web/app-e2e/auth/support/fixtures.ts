@@ -91,11 +91,13 @@ export async function expireAuthentication(email: string): Promise<void> {
 }
 
 export async function saveRecoveryKey(page: Page) {
-  const download = page.waitForEvent('download');
+  const link = page
+    .getByRole('link', { name: 'Download recovery key (.txt)', exact: true })
+    .and(page.locator('a[href^="blob:"][download]'));
 
-  await page.getByRole('link', { name: 'Download recovery key (.txt)', exact: true }).click();
+  await expect(link).toBeVisible();
 
-  const file = await download;
+  const [file] = await Promise.all([page.waitForEvent('download'), link.press('Enter')]);
 
   expect(file.suggestedFilename()).toMatch(/^vault-recovery-[a-f0-9-]+\.txt$/);
 
