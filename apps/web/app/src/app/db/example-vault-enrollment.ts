@@ -15,6 +15,7 @@ import {
   type WrappingContext,
 } from '@visomi-stack/shared-db';
 
+import type { VaultCeremony } from '../observability/vault-activity';
 import type { ClientDatabase } from '../shared/db/database';
 import { listVaultPasskeyIds } from '../auth/passkeys/passkeys';
 import type { AuthHttp } from '../auth/shared/http';
@@ -43,14 +44,16 @@ export async function openExampleDevice(options: {
   auth: AuthHttp;
   vault: VaultSession;
   current: () => void;
+  ceremony?: VaultCeremony;
 }) {
   const { rpId, signal, existing, pin, enrolled, backedSample, vault, current } = options;
   let binding = existing;
   let evaluated: VaultUnlock | undefined;
+  const { credentials, prf } = exampleCredentials(options);
 
   try {
     if (!binding) {
-      const selected = await createExampleBinding(options);
+      const selected = await createExampleBinding(options, credentials);
 
       binding = selected.binding;
       evaluated = selected.evaluated;
@@ -79,6 +82,8 @@ export async function openExampleDevice(options: {
       pin,
       combinePrf: backedSample,
       evaluated,
+      credentials,
+      prf,
       signal,
       current,
     });
@@ -95,16 +100,17 @@ export async function openExampleDevice(options: {
   }
 }
 
-async function createExampleBinding({
-  view,
-  key,
-  ownerId,
-  rpId,
-  signal,
-  pin,
-  backedSample,
-  auth,
-}: Parameters<typeof openExampleDevice>[0]): Promise<{ binding: WrappingContext; evaluated?: VaultUnlock }> {
+function exampleCredentials({ ceremony, view, existing, vault, pin, rpId }: Parameters<typeof openExampleDevice>[0]) {
+  const credentials = ceremony?.credentials(view, existing && vault.canResume(existing) ? 'warm' : 'cold');
+  const prf = credentials && !pin ? browserPrfUnlock(view, rpId, { credentials }) : undefined;
+
+  return { credentials, prf };
+}
+
+async function createExampleBinding(
+  { view, key, ownerId, rpId, signal, pin, backedSample, auth }: Parameters<typeof openExampleDevice>[0],
+  credentials?: CredentialsContainer,
+): Promise<{ binding: WrappingContext; evaluated?: VaultUnlock }> {
   const context = {
     key,
     ownerId,
@@ -114,7 +120,12 @@ async function createExampleBinding({
   } satisfies Omit<WrappingContext, 'methodId'>;
 
   if (backedSample && !pin) {
-    const selected = await registeredVaultMethod(browserPrfUnlock(view, rpId), context, auth, signal);
+    const selected = await registeredVaultMethod(
+      browserPrfUnlock(view, rpId, credentials && { credentials }),
+      context,
+      auth,
+      signal,
+    );
 
     return { binding: selected.binding, evaluated: selected.unlock };
   }
@@ -124,7 +135,7 @@ async function createExampleBinding({
   }
 
   const methodId = await createPrfCredential(
-    { origin: view.location.origin, rpId, credentials: view.navigator.credentials, crypto: view.crypto },
+    { origin: view.location.origin, rpId, credentials: credentials ?? view.navigator.credentials, crypto: view.crypto },
     signal,
   );
 
@@ -237,6 +248,7 @@ export async function initializeExampleVault(options: {
   recovery: ExampleRecoverySetup;
   signal: AbortSignal;
   current: () => void;
+  ceremony?: VaultCeremony;
 }) {
   const { path, target, view, ownerId, pin, api, vault, backedSample, recovery, signal, current } = options;
   const registry = await initialRegistry(api, path, signal, current);
