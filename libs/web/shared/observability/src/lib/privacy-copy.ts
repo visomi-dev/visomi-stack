@@ -18,7 +18,7 @@ export const browserPrivacyCopy = {
     purpose: 'How we use analytics, performance data, and error reports',
     analytics: 'We count visits by page category and language to see which parts of the site and app people use.',
     telemetry:
-      'We use timings and predefined error categories to find slow pages and unexpected errors. We don’t send URLs, IDs for people or resources, account or vault data, or original error messages or stack traces.',
+      'We use timings and predefined outcomes to find slow pages, diagnose errors, and check that sign-in and vault operations work. We don’t send URLs, IDs for people or resources, account or vault data, or original error messages or stack traces.',
     revoke:
       'Choose No thanks here to stop automatic sharing in this browser. You can return using the Privacy link. Your choice doesn’t affect account access or server diagnostics.',
     pending: 'Error report available',
@@ -61,7 +61,7 @@ export const browserPrivacyCopy = {
     purpose: 'Cómo usamos los datos de visitas, rendimiento y errores',
     analytics: 'Contamos las visitas por tipo de página e idioma para saber qué partes del sitio y de la app se usan.',
     telemetry:
-      'Usamos mediciones de tiempo y categorías de error predefinidas para detectar páginas lentas y errores inesperados. No enviamos direcciones web, identificadores de personas o recursos, datos de tu cuenta o del vault, ni mensajes originales o trazas de error.',
+      'Usamos mediciones de tiempo y resultados predefinidos para detectar páginas lentas, diagnosticar errores y comprobar que el inicio de sesión y las operaciones del vault funcionan. No enviamos direcciones web, identificadores de personas o recursos, datos de tu cuenta o del vault, ni mensajes originales o trazas de error.',
     revoke:
       'Elige No compartir aquí para detener el envío automático en este navegador. Puedes volver desde el enlace Privacidad. Tu decisión no afecta el acceso a tu cuenta ni los diagnósticos del servidor.',
     pending: 'Reporte de error disponible',

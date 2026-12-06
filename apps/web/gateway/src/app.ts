@@ -101,7 +101,7 @@ export function createGatewayApp(options: GatewayOptions) {
     const authentication = Router();
 
     const matchAuthenticationPath: RequestHandler = (request, _response, next) => {
-      if (/^\/(?:api|app)(?:\/|$)/i.test(request.path)) {
+      if (/^\/app(?:\/|$)/i.test(request.path)) {
         next();
       } else {
         next('router');
@@ -116,7 +116,7 @@ export function createGatewayApp(options: GatewayOptions) {
     '/api',
     options.api.createApp({
       basePath: '/api',
-      authMode: 'inherited',
+      authMode: 'managed',
       errorMode: 'inherited',
       helmetMode: 'inherited',
       auth: options.auth,
