@@ -5,16 +5,22 @@ import { expect, test, signup, openAccount } from './support/fixtures';
 const area = { tag: ['@shell', '@i18n'] };
 
 function observeMenuTransition(element: Element) {
-  const samples: ReturnType<typeof sample>[] = [];
+  // Resolve the starting style before changing the theme class.
+  void getComputedStyle(element).backgroundColor;
+  let result:
+    { duration: EffectTiming['duration']; easing: EffectTiming['easing']; interpolatesColor: boolean } | undefined;
 
-  function sample() {
+  // WebKit can deliver transitionrun after the theme transition marker is cleared.
+  const observer = new MutationObserver(() => {
     const animation = element
       .getAnimations()
       .find((value) => value instanceof CSSTransition && value.transitionProperty === 'background-color');
 
     if (!animation?.effect) {
-      return null;
+      return;
     }
+
+    observer.disconnect();
 
     const timing = animation.effect.getTiming();
 
@@ -28,25 +34,16 @@ function observeMenuTransition(element: Element) {
 
     animation.finish();
 
-    return {
+    result = {
       duration: timing.duration,
       easing: timing.easing,
       interpolatesColor: middle !== start && middle !== end,
     };
-  }
+  });
 
-  const record = (event: Event) => {
-    if (!(event instanceof TransitionEvent) || event.target !== element || event.propertyName !== 'background-color') {
-      return;
-    }
+  observer.observe(element.closest('app-root')!, { attributeFilter: ['class'] });
 
-    element.removeEventListener('transitionrun', record);
-    samples.push(sample());
-  };
-
-  element.addEventListener('transitionrun', record);
-
-  return samples;
+  return { sample: () => result, disconnect: () => observer.disconnect() };
 }
 
 test('animates an open mobile menu when the system theme changes', area, async ({ page }) => {
@@ -60,22 +57,23 @@ test('animates an open mobile menu when the system theme changes', area, async (
 
   await page.locator('nav[appUI="navbar"]').getByRole('button', { name: 'Menu', exact: true }).click();
 
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog').and(page.locator('#mobile-navigation'));
 
   await expect(dialog).toBeVisible();
 
   for (const colorScheme of ['dark', 'light'] as const) {
-    // Observe the transition in the browser before changing the media preference.
-    const samples = await dialog.evaluateHandle(observeMenuTransition);
+    const transition = await dialog.evaluateHandle(observeMenuTransition);
 
     try {
       await page.emulateMedia({ colorScheme });
 
       await expect
-        .poll(() => samples.evaluate(([sample]) => sample))
+        .poll(() => transition.evaluate((probe) => probe.sample()))
         .toEqual({ duration: 400, easing: 'ease-in-out', interpolatesColor: true });
     } finally {
-      await samples.dispose();
+      await transition.evaluate((probe) => probe.disconnect());
+
+      await transition.dispose();
     }
 
     await expect(page.locator('[data-theme-transition]')).toHaveCount(0);

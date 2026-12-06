@@ -1,6 +1,14 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { authClientHeaders, expect, test, signup, logout, requestRecoveryCode } from './support/fixtures';
+import {
+  authClientHeaders,
+  expect,
+  test,
+  signup,
+  logout,
+  requestRecoveryCode,
+  submitEmailEntry,
+} from './support/fixtures';
 
 test(
   'restarts replacement-password preparation without losing recovery access',
@@ -118,9 +126,7 @@ test(
     try {
       await page.goto('/app/en/auth/device-approval');
 
-      await page.getByLabel('Email address', { exact: true }).fill('demo@example.test');
-
-      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await submitEmailEntry(page, 'demo@example.test');
 
       await expect.poll(() => polled.length).toBe(1);
 
@@ -130,9 +136,7 @@ test(
 
       await page.getByRole('button', { name: 'Start again', exact: true }).click();
 
-      await page.getByLabel('Email address', { exact: true }).fill('demo@example.test');
-
-      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await submitEmailEntry(page, 'demo@example.test');
 
       await expect(page.getByRole('button', { name: 'Continue recovery', exact: true })).toBeVisible();
 
@@ -187,9 +191,7 @@ test(
     try {
       await requester.goto('/app/en/auth/device-approval');
 
-      await requester.getByLabel('Email address', { exact: true }).fill(email);
-
-      await requester.getByRole('button', { name: 'Continue', exact: true }).click();
+      await submitEmailEntry(requester, email);
 
       await expect(
         requester.getByText('Waiting for you to approve on your other device.', { exact: true }),
@@ -238,9 +240,7 @@ test('cancels and denies device requests without granting access', { tag: '@devi
   try {
     await requester.goto('/app/en/auth/device-approval');
 
-    await requester.getByLabel('Email address', { exact: true }).fill(email);
-
-    await requester.getByRole('button', { name: 'Continue', exact: true }).click();
+    await submitEmailEntry(requester, email);
 
     await expect(
       requester.getByText('Waiting for you to approve on your other device.', { exact: true }),
@@ -252,9 +252,7 @@ test('cancels and denies device requests without granting access', { tag: '@devi
 
     await requester.getByRole('button', { name: 'Start again', exact: true }).click();
 
-    await requester.getByLabel('Email address', { exact: true }).fill(email);
-
-    await requester.getByRole('button', { name: 'Continue', exact: true }).click();
+    await submitEmailEntry(requester, email);
 
     await expect(
       requester.getByText('Waiting for you to approve on your other device.', { exact: true }),

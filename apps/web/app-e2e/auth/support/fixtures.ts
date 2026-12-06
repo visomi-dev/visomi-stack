@@ -242,20 +242,24 @@ export async function requestRecoveryCode(
 
   await page.goto(`/app/${locale}/auth/${reset ? 'forgot-password' : 'recovery'}`);
 
+  const [response] = await Promise.all([
+    page.waitForResponse((result) => result.url().endsWith(endpoint) && result.request().method() === 'POST'),
+    submitEmailEntry(page, email),
+  ]);
+
+  expect(response.status()).toBe(202);
+}
+
+export async function submitEmailEntry(page: Page, email: string): Promise<void> {
   const form = page.locator('app-email-entry');
   const submit = form.getByRole('button');
 
   await expect(submit).toBeEnabled({ timeout: 15_000 });
 
-  await form.locator('input[type="email"]').fill(email);
+  await form.getByRole('textbox').fill(email);
 
-  // Firefox can deliver pointerup without a click during this setup.
-  const [response] = await Promise.all([
-    page.waitForResponse((result) => result.url().endsWith(endpoint) && result.request().method() === 'POST'),
-    submit.press('Enter'),
-  ]);
-
-  expect(response.status()).toBe(202);
+  // Firefox can deliver pointerup without a click on this form, including after it is already hydrated.
+  await submit.press('Enter');
 }
 
 export async function passwordStart(page: Page, email: string, value = password): Promise<void> {
