@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   createOperationId,
+  syncNonceBudgetExhausted,
   syncProtocol,
   syncProtocolSelectionSchema,
   syncReadBody,
@@ -109,6 +110,7 @@ export async function prepareSyncWrite(
     custody,
     view,
     id,
+    replica,
   }: {
     storage: ReplicaStorage;
     binding: WrappingContext;
@@ -116,13 +118,14 @@ export async function prepareSyncWrite(
     custody: DeviceCustody;
     view: Window;
     id: string;
+    replica: SyncReplica;
   },
   vault: VaultSession,
   objectId: string,
   value: string,
-  current: () => void,
+  { current, expectedRevision }: { current: () => void; expectedRevision?: number },
 ) {
-  const pin = await storage.pin(id);
+  const pin = await replica.requireWriter();
 
   current();
 
@@ -130,13 +133,22 @@ export async function prepareSyncWrite(
 
   current();
 
+  await replica.requireWriter(pin);
+
+  current();
+  const revision = previous?.context.revision ?? 0;
+
+  if (expectedRevision !== undefined && revision !== expectedRevision) {
+    throw new VaultError('revision-conflict');
+  }
+
   const envelope = await vault.prepare(
     {
       key: binding.key,
       target,
       objectId,
       schemaVersion: 1,
-      revision: (previous?.context.revision ?? 0) + 1,
+      revision: revision + 1,
       kind: 'record',
       previousCheckpoint: pin.checkpoint,
     },
@@ -150,7 +162,7 @@ export async function prepareSyncWrite(
 
 export function exampleReplica(
   options: TransportOptions & {
-    vault: Pick<VaultSession, 'readEnvelope'>;
+    vault: Pick<VaultSession, 'readEnvelope'> & { writer: () => Pick<ReturnType<VaultSession['writer']>, 'reconcile'> };
     storage: ReplicaStorage;
     minimumEpoch: number;
     current: () => void;
@@ -170,6 +182,7 @@ export function exampleReplica(
       return vault.readEnvelope(envelope, false);
     },
     minimumEpoch,
+    reconcileWriter: (accepted) => vault.writer().reconcile(accepted, current),
   });
 }
 
@@ -197,7 +210,7 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
         throw new VaultError('unavailable');
       }
 
-      const body = { protocols: supported, head, limit: registry.objectBackup ? 100 : 25 };
+      const body = { protocols: supported, head, limit: registry.objectBackup ? 100 : 25, writerState: true as const };
       const authorization = await signedSyncAction(options, registry, (csrf) => syncReadBody(body, csrf), signal);
       const request = { ...body, authorization };
 
@@ -212,7 +225,17 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
 
       // The outbox already binds its version in the signature. Offer that version for this retry.
       const protocols = [value.protocol];
-      const response = await api.vault(`${path}/sync/push`, { ...value, protocols }, signal);
+      const response = await api.vault(`${path}/sync/push`, { ...value, protocols }, signal).catch((error: unknown) => {
+        if (
+          error instanceof HttpErrorResponse &&
+          error.status === 409 &&
+          error.error?.error === syncNonceBudgetExhausted
+        ) {
+          throw new VaultError('nonce-budget-exhausted');
+        }
+
+        throw error;
+      });
 
       requireSyncProtocol(response, protocols);
 
@@ -307,6 +330,7 @@ export async function synchronizeExampleReplica({
   access,
   objectId,
   flush,
+  reconcile = false,
   backed,
   current,
   onPending,
@@ -315,6 +339,7 @@ export async function synchronizeExampleReplica({
   access: { storage: ReplicaStorage; replica: SyncReplica; id: string };
   objectId: string;
   flush: boolean;
+  reconcile?: boolean;
   backed: boolean;
   current: () => void;
   onPending: (envelope?: DataEnvelope) => void;
@@ -325,6 +350,10 @@ export async function synchronizeExampleReplica({
 
   current();
   onPending(pending?.envelope);
+
+  if (pending && reconcile) {
+    await pullExamplePages(replica, backed, current);
+  }
 
   if (pending && !flush) {
     const envelope = pending.envelope.context.objectId === objectId ? pending.envelope : undefined;

@@ -157,6 +157,7 @@ export async function appendMembership(
       epoch: next.pin.epoch,
       generation: next.key.generation,
       phase,
+      ...(change.kind === 'rotate' && { acceptedWrites: 0, nonceRotationRequired: false }),
     })
     .where(
       and(
@@ -253,6 +254,10 @@ async function applyMembershipChange(
       removalRequested = rows.filter((row) => row.removalRequested && next.members.has(row.id)).map(({ id }) => id);
       break;
     case 'rotate':
+      if (registry.phase !== 'rotating' && !registry.nonceRotationRequired) {
+        throw new HttpError(409, 'rotation_not_required');
+      }
+
       if (rows.some((row) => row.removalRequested) || rows.length !== next.members.size) {
         throw new HttpError(409, 'rotation_incomplete');
       }

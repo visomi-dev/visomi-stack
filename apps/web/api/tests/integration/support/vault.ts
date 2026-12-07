@@ -120,7 +120,7 @@ export function signedPull(
   csrf: string,
   device: Identity,
   key: KeyDomain,
-  query: ({ protocol: number } | { protocols: number[] }) & { head: SyncHead; limit?: number } = {
+  query: ({ protocol: number } | { protocols: number[] }) & { head: SyncHead; limit?: number; writerState?: true } = {
     protocol: 1,
     head: { cursor: 0, checkpoint: null },
   },

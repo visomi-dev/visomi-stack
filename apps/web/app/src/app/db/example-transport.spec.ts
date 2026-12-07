@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   createOperationId,
   dataEnvelopeSchema,
@@ -92,7 +93,7 @@ async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' |
     binding,
     target: envelope.context.target,
     registry: () => registry,
-    vault: { readEnvelope },
+    vault: { readEnvelope, writer: () => ({ reconcile: vi.fn() }) },
     storage,
     minimumEpoch: 1,
     current: vi.fn(),
@@ -110,6 +111,7 @@ async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' |
     head: committed,
     events: [{ ...committed, previousCheckpoint: null, envelope }],
     more: false,
+    writerAccepted: 1,
   };
 
   return { replica, storage, vault, sign, readEnvelope, pending, page, head, target: envelope.context.target };
@@ -123,7 +125,9 @@ it.each([undefined, true] as const)('signs the pull offer and target (object bac
 
   await f.replica.pull();
 
-  const bytes = new TextEncoder().encode(JSON.stringify(['pull', [1], 0, null, limit, 'synthetic-csrf']));
+  const bytes = new TextEncoder().encode(
+    JSON.stringify(['pull', [1], 0, null, limit, 'synthetic-csrf', 'writer-state']),
+  );
   const digest = await crypto.subtle.digest('SHA-256', bytes);
 
   expect(f.vault).toHaveBeenCalledExactlyOnceWith(
@@ -132,6 +136,7 @@ it.each([undefined, true] as const)('signs the pull offer and target (object bac
       protocols: [1],
       head: f.head,
       limit,
+      writerState: true,
       authorization: expect.objectContaining({ target: f.target, bodyHash: encodeBytes(new Uint8Array(digest)) }),
     },
     expect.any(AbortSignal),
@@ -172,7 +177,13 @@ it('retries the stored v1 outbox as signed and checks the receipt before pulling
     ['/fixture/sync/push', { ...f.pending, protocols: [1] }],
     [
       '/fixture/sync/pull',
-      { protocols: [1], head: f.head, limit: 25, authorization: expect.objectContaining({ target: f.target }) },
+      {
+        protocols: [1],
+        head: f.head,
+        limit: 25,
+        writerState: true,
+        authorization: expect.objectContaining({ target: f.target }),
+      },
     ],
   ]);
 
@@ -186,4 +197,15 @@ it('reports an enrollment requirement before attempting an unsigned pull', async
   await expect(f.replica.pull()).rejects.toMatchObject({ code: 'device-approval-required' });
 
   expect(f.vault).not.toHaveBeenCalled();
+});
+
+it('preserves the outbox and surfaces the typed nonce-budget rejection', async () => {
+  const f = await fixture();
+
+  f.vault.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { error: 'nonce_budget_exhausted' } }));
+
+  await expect(f.replica.flush()).rejects.toMatchObject({ code: 'nonce-budget-exhausted' });
+
+  expect(f.storage.commit).not.toHaveBeenCalled();
+  expect(f.storage.acknowledged).not.toHaveBeenCalled();
 });

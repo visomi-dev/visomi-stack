@@ -16,6 +16,14 @@ export const keyPredicate = (key: KeyDomain) =>
     eq(keyScopes.domain, key.domain),
   );
 
+export const keyDevicePredicate = (key: KeyDomain, deviceId: string) =>
+  and(
+    eq(keyDevices.tenantId, key.scope.tenantId),
+    eq(keyDevices.scopeId, scopeId(key.scope)),
+    eq(keyDevices.domain, key.domain),
+    eq(keyDevices.id, deviceId),
+  );
+
 export function vaultHasBootstrap(tx: ScopeAccess['tx']) {
   return exists(
     tx
@@ -127,14 +135,15 @@ export class VaultAccess {
 
   async currentDevice({ tx, actor }: ScopeAccess, key: KeyDomain, deviceId: string) {
     const [device] = await tx
-      .select({ signing: keyDevices.signing })
+      .select({
+        signing: keyDevices.signing,
+        writeGeneration: keyDevices.writeGeneration,
+        acceptedWrites: keyDevices.acceptedWrites,
+      })
       .from(keyDevices)
       .where(
         and(
-          eq(keyDevices.tenantId, key.scope.tenantId),
-          eq(keyDevices.scopeId, scopeId(key.scope)),
-          eq(keyDevices.domain, key.domain),
-          eq(keyDevices.id, deviceId),
+          keyDevicePredicate(key, deviceId),
           eq(keyDevices.ownerId, actor.principal.id),
           isNull(keyDevices.revokedAt),
           eq(keyDevices.removalRequested, false),

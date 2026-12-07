@@ -413,7 +413,11 @@
         </app-field>
 
         <div role="status" class="empty:absolute">
-          @if (workspace.editor.saveFailed()) {
+          @if (workspace.privateResource.writerReadOnly()) {
+            <p appUI tone="muted" i18n="@@vaultWriterSyncRequired">
+              Sync to make changes. You can still read this note.
+            </p>
+          } @else if (workspace.editor.saveFailed()) {
             <div appUI="alert" tone="warning" i18n="@@vaultLocalSaveFailed">
               Your changes haven’t been saved on this device yet. Keep this page open and try again.
             </div>
@@ -426,7 +430,19 @@
           }
         </div>
 
-        @if (workspace.editor.saveFailed()) {
+        @if (workspace.privateResource.writerReadOnly()) {
+          <button
+            appUI
+            variant="secondary"
+            type="button"
+            class="w-full sm:w-fit"
+            [disabled]="workspace.busy()"
+            (click)="workspace.synchronize(false)"
+            i18n="@@vaultWriterSync"
+          >
+            Sync to edit
+          </button>
+        } @else if (workspace.editor.saveFailed()) {
           <button
             appUI
             variant="secondary"
@@ -728,6 +744,7 @@
               #privateText
               [attr.aria-describedby]="privateField.describedBy()"
               [value]="workspace.privateDraft()"
+              [readOnly]="workspace.privateResource.writerReadOnly()"
               [disabled]="workspace.busy() || workspace.privateResource.pending()"
               (input)="workspace.editPrivateText(privateText.value)"
             ></textarea>
@@ -737,7 +754,9 @@
             <button
               appUI
               type="submit"
-              [disabled]="workspace.busy() || workspace.privateResource.pending()"
+              [disabled]="
+                workspace.busy() || workspace.privateResource.pending() || workspace.privateResource.writerReadOnly()
+              "
               i18n="@@vaultSave"
             >
               Save encrypted change
@@ -754,6 +773,12 @@
             </button>
           </div>
         </form>
+
+        @if (workspace.privateResource.writerReadOnly()) {
+          <p role="status" appUI tone="muted" i18n="@@vaultWriterSyncRequired">
+            Sync to make changes. You can still read this note.
+          </p>
+        }
 
         @if (workspace.privateResource.pending()) {
           <p role="status" i18n="@@persistencePending">

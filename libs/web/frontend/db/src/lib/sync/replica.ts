@@ -5,6 +5,7 @@ import {
   serializeDataEnvelope,
   syncWriteSchema,
   verifySyncPage,
+  VaultError,
   type CryptoScope,
   type DataEnvelope,
   type KeyDomain,
@@ -21,7 +22,7 @@ export type ReplicaStorage = {
   pin: (id: string) => Promise<ReplicaPin>;
   commit: (id: string, expected: ReplicaPin, next: ReplicaPin, events: readonly SyncEvent[]) => Promise<void>;
   unit: (id: string, objectId: string) => Promise<DataEnvelope | undefined>;
-  enqueue: (id: string, value: PendingWrite) => Promise<void>;
+  enqueue: (id: string, value: PendingWrite, expected?: ReplicaPin) => Promise<void>;
   pending: (id: string) => Promise<PendingWrite | undefined>;
   /** Delete only after commit observed the exact pending envelope in authenticated history. */
   acknowledged: (id: string, operationId: string) => Promise<void>;
@@ -40,9 +41,12 @@ export class SyncReplica {
   private readonly digest: SyncCheckpointDigest;
   private readonly authenticate: (envelope: DataEnvelope) => Promise<void>;
   private readonly minimumEpoch: number;
+  private readonly reconcileWriter?: (accepted: number) => Promise<void>;
 
   private epoch = 0;
   private controller = new AbortController();
+  private writerPin?: ReplicaPin;
+  private writerReconciled = false;
 
   constructor(
     private readonly id: string,
@@ -54,6 +58,7 @@ export class SyncReplica {
       digest: SyncCheckpointDigest;
       authenticate: (envelope: DataEnvelope) => Promise<void>;
       minimumEpoch?: number;
+      reconcileWriter?: (accepted: number) => Promise<void>;
     },
   ) {
     this.store = options.store;
@@ -61,6 +66,7 @@ export class SyncReplica {
     this.digest = options.digest;
     this.authenticate = options.authenticate;
     this.minimumEpoch = options.minimumEpoch ?? 1;
+    this.reconcileWriter = options.reconcileWriter;
   }
 
   async pull(complete = false): Promise<SyncPage> {
@@ -78,6 +84,8 @@ export class SyncReplica {
 
       page = verified.page;
       next = verified.next;
+
+      this.requireWriterAnchor(page);
 
       if (
         first &&
@@ -114,7 +122,29 @@ export class SyncReplica {
 
     this.current(epoch);
 
+    await this.reconcileAtHead(page, next, epoch);
+
+    this.current(epoch);
+
     return page;
+  }
+
+  async requireWriter(expected?: ReplicaPin): Promise<ReplicaPin> {
+    const epoch = this.epoch;
+    const pin = await this.store.pin(this.id);
+
+    this.current(epoch);
+
+    const headChanged = expected !== undefined && !samePin(expected, pin);
+    const reconciled = this.writerReconciled && samePin(this.writerPin, pin);
+
+    if (this.reconcileWriter && (!reconciled || headChanged)) {
+      this.writerReconciled = false;
+
+      throw new VaultError('writer-sync-required');
+    }
+
+    return pin;
   }
 
   async enqueue(input: PendingWrite): Promise<void> {
@@ -132,6 +162,14 @@ export class SyncReplica {
 
     if (dataAad(expected) !== dataAad(value.data.envelope.context)) {
       throw new CryptoContractError('context-mismatch');
+    }
+
+    if (this.reconcileWriter) {
+      const pin = await this.requireWriter();
+
+      await this.store.enqueue(this.id, value.data, pin);
+
+      return;
     }
 
     await this.store.enqueue(this.id, value.data);
@@ -168,6 +206,10 @@ export class SyncReplica {
 
   async resolve(operationId: string, replacement: PendingWrite | null): Promise<void> {
     if (replacement) {
+      if (this.reconcileWriter) {
+        await this.requireWriter();
+      }
+
       const value = syncWriteSchema.safeParse(replacement);
 
       if (!value.success) {
@@ -191,9 +233,52 @@ export class SyncReplica {
   }
 
   stop(): void {
+    this.writerPin = undefined;
+    this.writerReconciled = false;
     this.epoch++;
     this.controller.abort();
     this.controller = new AbortController();
+  }
+
+  private requireWriterAnchor(page: SyncPage): void {
+    const writer = this.writerPin;
+
+    if (!writer) {
+      return;
+    }
+
+    const differentCheckpoint = page.head.cursor === writer.cursor && page.head.checkpoint !== writer.checkpoint;
+
+    if (
+      page.head.cursor < writer.cursor ||
+      differentCheckpoint ||
+      page.generation < writer.generation ||
+      page.epoch < writer.epoch
+    ) {
+      throw new CryptoContractError('context-mismatch');
+    }
+  }
+
+  private async reconcileAtHead(page: SyncPage, next: ReplicaPin, epoch: number): Promise<void> {
+    if (!this.reconcileWriter || page.more) {
+      return;
+    }
+
+    this.writerReconciled = false;
+
+    if (page.phase !== 'ready' || page.generation !== this.key.generation) {
+      return;
+    }
+
+    if (page.writerAccepted === undefined) {
+      throw new VaultError('writer-sync-required');
+    }
+
+    await this.reconcileWriter(page.writerAccepted);
+
+    this.current(epoch);
+    this.writerPin = next;
+    this.writerReconciled = true;
   }
 
   private async verifyPage(pin: ReplicaPin, epoch: number, signal: AbortSignal) {
@@ -221,6 +306,15 @@ export class SyncReplica {
       throw new CryptoContractError('context-mismatch');
     }
   }
+}
+
+function samePin(left: ReplicaPin | undefined, right: ReplicaPin): boolean {
+  return (
+    left?.cursor === right.cursor &&
+    left.checkpoint === right.checkpoint &&
+    left.generation === right.generation &&
+    left.epoch === right.epoch
+  );
 }
 
 export const replicaId = (ownerId: string, key: Omit<KeyDomain, 'generation'>, target: CryptoScope) =>

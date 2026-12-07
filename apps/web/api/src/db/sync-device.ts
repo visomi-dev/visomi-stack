@@ -39,5 +39,13 @@ export async function authorizeSyncDevice(
   verifyDeviceAction(device.signing, authorization, body);
   requireCurrentOperation(id, policy);
 
-  return { key, registry, target };
+  return {
+    key,
+    registry,
+    target,
+    writer: {
+      id: authorization.deviceId,
+      accepted: device.writeGeneration === key.generation ? device.acceptedWrites : 0,
+    },
+  };
 }

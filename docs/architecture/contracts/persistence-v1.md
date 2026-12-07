@@ -320,19 +320,61 @@ Historical re-encryption is client-owned; revocation cannot erase old copied key
 or plaintext. Recovery configuration is explicit; total key loss without a recovery
 method can be irreversible. Password reset recovers identity only.
 
-The local store reserves at most 2^20 encryptions per scope/generation. Reservation
-commits before encryption. The server bounds active devices at 64 and requires
-rotation after revocation. These constraints are not a claim of an unlimited or
-cryptographically enforceable global random-nonce budget. The independent review
-must settle cross-device/copy/restore accounting and collision bounds before release.
-A duplicate check after encryption cannot undo reuse already observed by a server.
+The local store commits a reservation before each encryption and caps its
+counter at 2^20 per owner, key scope and generation. Failed seals and abandoned
+local writes spend their reservations. Retries use the original envelope.
+
+A synchronized writer starts read-only until a device-authenticated pull
+verifies the current generation, epoch and complete checkpoint chain and commits
+the replica pin. A cold reopen or restore cannot prove writer continuity from
+local state alone. While open, a changed replica pin or a reservation row behind
+the live session's last reservation blocks sealing or queueing until reconciliation.
+Local ciphertext that can be authenticated remains readable. After the pull,
+reconciliation raises the local reservation counter to the greatest available
+floor from the retained counter, live session reservations and the server's
+accepted count for this device in this key generation. It leaves the DEK in place.
+A missing key or device identity still requires the appropriate custody recovery.
 
 Encrypted backup batches contain a wrapper and at most 100 encrypted units/16 MiB.
 Restore is empty-destination-only and atomic, stays locked, validates owner/origin/
-context and a supplied trusted generation floor, and exhausts the restored local
-write counter. User-held recovery also installs a read-only wrapper until rotation;
-it does not reset the old generation's budget. Deleting a local wrapper drops local
-access but cannot recall another client's copies.
+context and a supplied trusted generation floor. A restored wrapper is read-only
+until an authenticated synchronized writer reconciles it. A standalone Vault
+without a sync authority keeps it read-only. User-held key recovery grants read
+access separately from writer reconciliation. Legacy exhausted wrappers lack a
+restore marker and retain their exhausted counter. Deleting a local wrapper drops
+local access but cannot recall another client's copies.
+
+The server admits at most 2^30 new sealed units per key scope and generation by
+default, across devices and targets. Every accepted record, snapshot and
+tombstone counts once, including object-backed publications. The count, event
+and idempotency receipt commit in the same tenant transaction. Exact retries
+under the current authorized generation return the original receipt at the
+limit. Staging, rejected writes and rolled-back transactions spend no server
+budget. A successful rebase counts once for the newly accepted envelope.
+After the limit, the server returns HTTP 409 `nonce_budget_exhausted` on new
+pushes in that generation. An authorized device uses the signed rotation flow
+to deliver a fresh key to the current roster. Rotation atomically resets the
+generation's admission count. The web client rebases rejected ciphertext under
+the new key when its expected unit revision still matches the verified replica.
+Concurrent edits use the existing conflict flow.
+
+An opt-in v1 pull adds `writerState: true` to the request and appends the literal
+`"writer-state"` after the CSRF field in the signed pull tuple. Its response
+includes `writerAccepted`, the authenticated device's count of committed units
+under the active key scope and generation. Pulls without the opt-in retain the
+existing request and response bytes. The v1 data envelope and push signature
+inputs stay unchanged. Migration counts retained events in the active generation
+and conservatively charges compacted prefixes. Per-device counts start at
+migration because historical events do not persist the signing device. Deleted
+pre-migration targets leave no events or compaction floors to recover.
+Clients must support rotation from a ready roster before the first budget-driven
+rotation. The signed record uses the existing rotation encoding and keeps the
+entire current roster.
+
+The server count bounds accepted ciphertext. It cannot observe offline or
+discarded encryptions, and state fully rolled back between sessions may lose
+local reservations for them. Independent review of cross-device and copied-state
+collision bounds remains required before release.
 
 ## Opaque sync, conflicts and retention
 

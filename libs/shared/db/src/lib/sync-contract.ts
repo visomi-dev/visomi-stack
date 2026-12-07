@@ -14,6 +14,7 @@ import { deviceActionSchema } from './device-contract';
 import { operationIdSchema } from './operations';
 
 export const syncProtocol = { supported: [1], minimum: 1 } as const;
+export const syncNonceBudgetExhausted = 'nonce_budget_exhausted';
 
 const protocolVersionSchema = z.number().int().positive();
 
@@ -45,6 +46,7 @@ const syncReadFields = z.strictObject({
   head: syncHeadSchema,
   limit: z.number().int().min(1).max(100).default(25),
   authorization: deviceActionSchema.optional(),
+  writerState: z.literal(true).optional(),
 });
 
 export const syncReadSchema = z.union([
@@ -54,12 +56,18 @@ export const syncReadSchema = z.union([
 
 /** Distinguishes a pull from a write and binds the existing signed sync action to the verified session. */
 export function syncReadBody(
-  input: ({ protocol: number } | { protocols: readonly number[] }) & { head: SyncHead; limit: number },
+  input: ({ protocol: number } | { protocols: readonly number[] }) & {
+    head: SyncHead;
+    limit: number;
+    writerState?: true;
+  },
   csrf: string,
 ) {
   const offer = 'protocols' in input ? input.protocols : input.protocol;
 
-  return ['pull', offer, input.head.cursor, input.head.checkpoint, input.limit, csrf];
+  const body = ['pull', offer, input.head.cursor, input.head.checkpoint, input.limit, csrf];
+
+  return input.writerState ? [...body, 'writer-state'] : body;
 }
 
 /** Bind a notification subscription to its session using the existing signed sync action. */
@@ -107,6 +115,7 @@ export const syncPageSchema = z.strictObject({
   head: syncHeadSchema,
   events: z.array(syncEventSchema).max(100),
   more: z.boolean(),
+  writerAccepted: z.number().int().nonnegative().max(2_147_483_647).optional(),
 });
 export type SyncPage = z.infer<typeof syncPageSchema>;
 

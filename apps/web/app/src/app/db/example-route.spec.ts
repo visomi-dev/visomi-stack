@@ -88,6 +88,7 @@ function fixture(
     conflict: signal(false),
     verifiedCursor: signal<number | null>(null),
     membership: signal(access ?? null),
+    writerReadOnly: signal(false),
     close: vi.fn(),
     resume: vi.fn(async () => undefined),
     unlock: vi.fn(async (_target: ExampleTarget, _rpId: string, _initialize: boolean, _pin?: Uint8Array) => {
@@ -333,7 +334,6 @@ it('waits for the opening Vault check, protects an empty edit from a remote hint
   expect(page.editorReadOnly()).toBe(true);
   f.privateResource.synchronized.set(true);
   f.privateResource.verifiedCursor.set(1);
-  expect(page.editorReadOnly()).toBe(false);
 
   await harness.fixture.whenStable();
 

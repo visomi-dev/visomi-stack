@@ -32,7 +32,18 @@ import {
   s3Endpoint,
   vaultNotice,
 } from './support/persistence';
-import { authorize, boot, bootstrapBody, digest, identity, prove, push, request, vaultBase } from './support/vault';
+import {
+  authorize,
+  boot,
+  bootstrapBody,
+  digest,
+  identity,
+  prove,
+  push,
+  request,
+  signedPull,
+  vaultBase,
+} from './support/vault';
 
 let fault: 'put' | 'readback' | 'delete' | undefined;
 
@@ -650,9 +661,24 @@ it('stores ciphertext privately and publishes only verified references for the c
       new PersistenceMaintenance(access).run(f.owner.actor, f.target, 'private-resources', { limit: 1 }, true),
     ).rejects.toMatchObject({ status: 409, code: 'capability_unavailable' });
 
+    const limited = new OpaqueSync(access, backupObjects, undefined, 3);
+    const csrf = f.owner.browserAuth.csrf;
+    const finalReceipt = await limited.write(f.owner.actor, scoped.target, 'private-resources', interrupted);
+    const readWriter = signedPull(csrf, device, proof.key, { protocols: [1], head: finalReceipt, writerState: true });
+
+    await expect(f.owner.call(`${path}/push`, 'POST', interrupted)).resolves.toMatchObject({
+      status: 200,
+      body: finalReceipt,
+    });
+
+    await expect(f.owner.call(`${path}/pull`, 'POST', readWriter)).resolves.toMatchObject({
+      status: 200,
+      body: { writerAccepted: 3 },
+    });
+
     await expect(
-      new OpaqueSync(access, backupObjects).write(f.owner.actor, scoped.target, 'private-resources', interrupted),
-    ).resolves.toMatchObject({ cursor: 3 });
+      f.owner.call(`${path}/push`, 'POST', push(device, proof, { head: finalReceipt, revision: 4, id: unit.id })),
+    ).resolves.toMatchObject({ status: 409, body: { error: 'nonce_budget_exhausted' } });
 
     expect(vaultNotice).toHaveBeenCalledTimes(2);
   } finally {

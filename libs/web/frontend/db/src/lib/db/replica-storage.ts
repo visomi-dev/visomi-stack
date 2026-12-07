@@ -153,7 +153,14 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
     return result.data.value;
   }
 
-  async enqueue(id: string, value: PendingWrite): Promise<void> {
+  async pendingSeen(id: string, operationId: string): Promise<boolean> {
+    const value = await this.read('outbox', id);
+    const result = outboxSchema.safeParse(value);
+
+    return result.success && result.data.value.operationId === operationId && result.data.seen;
+  }
+
+  async enqueue(id: string, value: PendingWrite, expected?: ReplicaPin): Promise<void> {
     const parsed = syncWriteSchema.safeParse(value);
 
     if (!parsed.success) {
@@ -161,6 +168,16 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
     }
 
     await this.transaction(async () => {
+      if (expected) {
+        const pin = await this.pin(id);
+
+        if (!same(pin, expected)) {
+          throw new VaultError('writer-sync-required');
+        }
+
+        requireReplacementHead(parsed.data, expected);
+      }
+
       const raw = await this.database.outbox.get(id);
       const current = outboxSchema.safeParse(raw);
 

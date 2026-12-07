@@ -41,6 +41,8 @@ export const keyScopes = pgTable(
     epoch: integer('epoch').notNull().default(1),
     phase: text('phase').$type<'ready' | 'rotating'>().notNull().default('ready'),
     membershipHead: text('membership_head'),
+    acceptedWrites: integer('accepted_writes').notNull().default(0),
+    nonceRotationRequired: boolean('nonce_rotation_required').notNull().default(false),
   },
   (t) => [
     primaryKey({ columns: [t.tenantId, t.scopeId, t.domain] }),
@@ -106,6 +108,8 @@ export const keyDevices = pgTable(
     encryption: text('encryption').notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     removalRequested: boolean('removal_requested').notNull().default(false),
+    writeGeneration: integer('write_generation').notNull().default(1),
+    acceptedWrites: integer('accepted_writes').notNull().default(0),
   },
   (t) => [
     primaryKey({ columns: [t.tenantId, t.scopeId, t.domain, t.id] }),

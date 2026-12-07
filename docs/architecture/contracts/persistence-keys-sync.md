@@ -425,10 +425,10 @@ until the abandoned object has been deleted.
 [`createVaultWatch`](../../../apps/web/api/src/db/vault-watch.ts),
 [`attachVaultWatch`](../../../apps/web/realtime/src/vault/watch.ts).
 
-Encrypted backup imports remain locked and exhaust the restored local encryption
-counter. User-held recovery does the same. Reads can recover historical content;
-new writes require a fresh generation. No provider backup expiry, physical purge
-or automatic history compaction is implied by these local restore operations.
+Encrypted backup imports remain locked and mark the restored wrapper read-only.
+An enrolled writer can resume after an authenticated sync verifies history and
+reconciles its reservation counter. User-held recovery grants access to the data
+key separately from signing authority. See the [v1 nonce policy](persistence-v1.md#key-lifecycle-and-nonce-accounting).
 
 Recovery of a data key does not itself grant cloud device-administration authority.
 If every authorized signing identity is lost, a surviving independently encrypted

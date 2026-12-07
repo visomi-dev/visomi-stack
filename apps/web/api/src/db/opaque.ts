@@ -4,6 +4,7 @@ import {
   dataAad,
   selectSyncProtocol,
   serializeDataEnvelope,
+  syncNonceBudgetExhausted,
   syncProtocol,
   syncPushRequestSchema,
   syncReadSchema,
@@ -21,11 +22,12 @@ import type { z } from 'zod';
 import { input, type Access, type ScopeAccess, type SessionActor } from '../access/service';
 
 import { publicHash } from './device-proof';
-import { VaultAccess } from './vault-access';
+import { keyDevicePredicate, keyPredicate, VaultAccess } from './vault-access';
 import { BackupPayloads, type BackupReference } from './backup-payload';
 import { authorizeSyncDevice } from './sync-device';
 
 const { opaqueUnits: units, opaqueEvents: events, opaqueStreams: streams, opaqueCommands: commands } = vaultSchema;
+const generationInvocationLimit = 2 ** 30;
 
 function negotiateSyncProtocol(offered: readonly number[]) {
   const protocol = selectSyncProtocol(offered, syncProtocol);
@@ -46,6 +48,7 @@ export class OpaqueSync {
     private readonly access: Access,
     objects?: BackupObjects,
     private readonly notifyVault?: RealtimePublisher['notifyVault'],
+    private readonly invocationLimit = generationInvocationLimit,
   ) {
     this.vault = new VaultAccess(access);
     this.payloads = new BackupPayloads(objects);
@@ -63,7 +66,7 @@ export class OpaqueSync {
       });
 
     const selection = await this.access.withScope(actor, target, 'read', async (context) => {
-      const { registry } = await authorize(context);
+      const { registry, writer } = await authorize(context);
 
       if (context.scope.objectBackup) {
         this.payloads.requireObjects();
@@ -92,9 +95,9 @@ export class OpaqueSync {
         return bytes <= 2_097_152;
       });
 
-      return { scope: context.scope, registry, head, selected };
+      return { scope: context.scope, registry, head, selected, writer };
     });
-    const { scope, registry, head, selected } = selection;
+    const { scope, registry, head, selected, writer } = selection;
 
     const page = await Promise.all(
       selected.map(async ({ bytes: eventBytes, envelope, ...event }) => {
@@ -119,6 +122,7 @@ export class OpaqueSync {
       head,
       events: page,
       more: cursor < head.cursor,
+      ...(value.writerState && { writerAccepted: writer.accepted }),
     };
   }
 
@@ -146,6 +150,7 @@ export class OpaqueSync {
         const {
           key,
           registry,
+          writer,
           target: authorizedTarget,
         } = await authorizeSyncDevice(this.vault, context, policy, {
           authorization: value.authorization,
@@ -180,6 +185,10 @@ export class OpaqueSync {
           }
 
           return { cursor: previous.cursor, checkpoint: previous.checkpoint };
+        }
+
+        if (registry.nonceRotationRequired || registry.acceptedWrites >= this.invocationLimit) {
+          throw new HttpError(409, syncNonceBudgetExhausted);
         }
 
         const { head, current } = await this.writePosition(context, domain, value);
@@ -255,6 +264,19 @@ export class OpaqueSync {
           cursor,
           checkpoint,
         });
+
+        // The tenant lock covers every target using this key, including final object publication.
+        const acceptedWrites = registry.acceptedWrites + 1;
+
+        await context.tx
+          .update(vaultSchema.keyScopes)
+          .set({ acceptedWrites, nonceRotationRequired: acceptedWrites >= this.invocationLimit })
+          .where(keyPredicate(key));
+
+        await context.tx
+          .update(vaultSchema.keyDevices)
+          .set({ writeGeneration: key.generation, acceptedWrites: writer.accepted + 1 })
+          .where(keyDevicePredicate(key, writer.id));
 
         if (uploaded) {
           await this.payloads.clear(context, uploaded.id);

@@ -1834,6 +1834,14 @@
         <source>Loading the vault…</source>
         <target>Cargando la bóveda…</target>
       </trans-unit>
+      <trans-unit id="vaultWriterSyncRequired" datatype="html">
+        <source>Sync to make changes. You can still read this note.</source>
+        <target>Sincroniza para editar. Puedes seguir leyendo esta nota.</target>
+      </trans-unit>
+      <trans-unit id="vaultWriterSync" datatype="html">
+        <source>Sync to edit</source>
+        <target>Sincronizar para editar</target>
+      </trans-unit>
       <trans-unit id="vaultPrfSetup" datatype="html">
         <source>Set up with a passkey</source>
         <target>Configurar con una clave de acceso</target>
