@@ -19,7 +19,7 @@ export let resource: ReturnType<typeof createDatabase>;
 export let authRuntime: ReturnType<typeof createAuthentication>;
 let server: Server;
 let decorateBackup: ((objects: BackupObjects) => BackupObjects) | undefined;
-let prepareDatabase: Parameters<typeof testPostgres>[3];
+let prepareDatabase: NonNullable<Parameters<typeof testPostgres>[3]>['beforeMigrate'];
 
 export let backupObjects: BackupObjects | undefined;
 export const vaultNotice = vi.fn<(scopeId: string, domain: string, cursor: number) => Promise<void>>();
@@ -67,7 +67,7 @@ type Client = {
 type Reply = Target & { id: string; title: string; revision: number; items: Reply[]; next: string | null };
 
 beforeAll(async () => {
-  const response1 = await testPostgres(undefined, 'web-api', undefined, prepareDatabase);
+  const response1 = await testPostgres(undefined, 'web-api', undefined, { beforeMigrate: prepareDatabase });
 
   postgres = response1;
   resource = createDatabase(postgres.url);

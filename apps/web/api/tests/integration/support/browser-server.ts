@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import express from 'express';
@@ -37,6 +38,23 @@ export type FixtureHost = typeof globalThis & {
 };
 
 let bundle: Promise<string> | undefined;
+
+async function navigateToFixture(page: Page, origin: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await page.goto(origin);
+
+      return;
+    } catch (error) {
+      // Chromium can interrupt this GET while a parallel fixture creates a container network.
+      if (attempt === 2 || !(error instanceof Error) || !error.message.includes('net::ERR_NETWORK_CHANGED')) {
+        throw error;
+      }
+
+      await delay(100);
+    }
+  }
+}
 
 async function compileBrowserClient(): Promise<string> {
   const result = await build({
@@ -154,7 +172,7 @@ export async function browserServer(observability?: Observability) {
       });
 
       try {
-        await page.goto(origin);
+        await navigateToFixture(page, origin);
 
         await page.waitForFunction(() => Boolean((globalThis as FixtureHost).modules), undefined, { polling: 100 });
       } catch (error) {
