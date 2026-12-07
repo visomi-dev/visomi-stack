@@ -43,8 +43,10 @@ activation requirements.
    current head. The verification job uses full Git history.
 2. `nx affected` selects lint, type checks, generated-email checks, builds, unit
    tests, and isolated PostgreSQL integration tests from that shared range.
-3. The same range selects an E2E project matrix and the production-container
-   check. Each selected E2E project builds its own required artifacts.
+3. The same range selects regular E2E coverage and the production-container
+   check. Pull requests also stress directly changed auth specs using the
+   [PR diff](development.md#affected-end-to-end-specs). Each selected E2E
+   project builds its own required artifacts.
 4. The container task builds the complete gateway image, checks public routes
    and CSS, runs it with a read-only filesystem and temporary `/tmp`, verifies
    its unprivileged user and absence of build tools, and checks SIGTERM exit.
