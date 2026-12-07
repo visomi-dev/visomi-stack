@@ -267,9 +267,7 @@ async function publishCheckpoint(options: TransportOptions, head: SyncHead, stat
 
   if (
     !membership ||
-    !registry ||
-    registry.objectBackup ||
-    registry.phase !== 'ready' ||
+    registry?.phase !== 'ready' ||
     registry.key.generation !== binding.key.generation ||
     registry.epoch !== membership.head.pin.epoch
   ) {

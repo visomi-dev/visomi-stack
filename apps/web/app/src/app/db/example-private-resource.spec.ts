@@ -99,6 +99,10 @@ async function fixtureMembership(binding: WrappingContext) {
     },
     genesis.head,
   );
+  const recovery = await signRecord(
+    { kind: 'approve', memberKind: 'recovery', proof: peer.proof, delivery: shared },
+    genesis.head,
+  );
   const removed = await signRecord({ kind: 'revoke', deviceIds: [peer.challenge.deviceId] }, joined.head);
   const rotatedDelivery = await delivery(primary.challenge, 2);
   const rotated = await signRecord({ kind: 'rotate', deliveries: [rotatedDelivery] }, removed.head);
@@ -106,6 +110,7 @@ async function fixtureMembership(binding: WrappingContext) {
   return {
     pin: genesis.head.pin,
     keys: primary.challenge.keys,
+    recovery,
     log: { ownerId: binding.ownerId, records: [genesis.record, joined.record, removed.record, rotated.record] },
   };
 }
@@ -169,8 +174,18 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
       pin = next;
     }),
     advanceControl: vi.fn(async (_id: string, minimum: { epoch: number; generation: number }) => {
-      initial.epoch = Math.max(initial.epoch, minimum.epoch);
-      initial.generation = Math.max(initial.generation, minimum.generation);
+      const current = replicaPin ?? initial;
+      const next = {
+        ...current,
+        epoch: Math.max(current.epoch, minimum.epoch),
+        generation: Math.max(current.generation, minimum.generation),
+      };
+
+      if (replicaPin) {
+        replicaPin = next;
+      } else {
+        Object.assign(initial, next);
+      }
     }),
     unit: vi.fn(async (_id: string, objectId: string) =>
       !lostBootstrapReply && objectId === envelope.context.objectId ? envelope : undefined,
@@ -266,6 +281,7 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
     commit,
     initial,
     checkpoint,
+    recovery: membership.recovery,
   };
 }
 
@@ -344,6 +360,54 @@ it('restores the retained PIN vault locally and verifies membership on the first
   expect(f.resource.synchronized()).toBe(true);
   expect(f.resource.writerReadOnly()).toBe(false);
   expect(f.vault.writer().reconcile).toHaveBeenCalledExactlyOnceWith(1, expect.any(Function));
+});
+
+it('reconciles the writer at the committed recovery membership without a realtime hint', async () => {
+  const f = await fixture(1, 1, true, true);
+
+  await f.resource.unlock(f.target, 'synthetic.example.test', false, undefined, { mode: 'verify' });
+
+  await f.resource.synchronize(f.target, false);
+
+  expect(f.resource.writerReadOnly()).toBe(false);
+
+  const { registry, verified } = f.resource.membership()!;
+  const { head, record } = f.recovery;
+  const records = [...verified.records, record];
+
+  vi.spyOn(f.resource.recovery, 'enroll').mockResolvedValue({
+    registry: { ...registry, epoch: head.pin.epoch, membership: { ...registry.membership, records } },
+    verified: { head, records },
+  });
+
+  f.api.vault.mockClear().mockImplementationOnce(async () => {
+    expect(f.resource.writerReadOnly()).toBe(true);
+
+    return {
+      protocol: 1,
+      generation: 1,
+      epoch: head.pin.epoch,
+      phase: 'ready',
+      head: { cursor: 0, checkpoint: null },
+      events: [],
+      more: false,
+      writerAccepted: 0,
+    };
+  });
+
+  f.vault.writer().reconcile.mockClear();
+
+  await f.resource.enrollWithMethod(f.target);
+
+  expect(f.api.vault).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/\/sync\/pull$/),
+    expect.objectContaining({ signedState: true, writerState: true }),
+    expect.any(AbortSignal),
+  );
+
+  expect(f.storage.advanceControl).toHaveBeenLastCalledWith(expect.any(String), { epoch: 2, generation: 1 });
+  expect(f.vault.writer().reconcile).toHaveBeenCalledExactlyOnceWith(0, expect.any(Function));
+  expect(f.resource.writerReadOnly()).toBe(false);
 });
 
 it('retries a throttled restore page and commits the complete pull without restarting', async () => {

@@ -3,6 +3,7 @@ import {
   createOperationId,
   dataEnvelopeSchema,
   syncCheckpointMessage,
+  syncStateUnit,
   syncWriteSchema,
   type WrappingContext,
 } from '@visomi-stack/shared-db';
@@ -12,10 +13,15 @@ import type { DatabaseHttp } from '../shared/db/http';
 import type { VaultSession } from '../shared/vault/vault-session';
 
 import { exampleLocalKey } from './example-contracts';
-import type { ExampleRoster } from './example-membership';
+import type { ExampleRoster, VerifiedMembership } from './example-membership';
 import { exampleReplica } from './example-transport';
 
-async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' | 'tenant' = 'resource') {
+async function fixture(
+  objectBackup?: true,
+  ready = true,
+  keyScope: 'resource' | 'tenant' = 'resource',
+  signedState = false,
+) {
   const tenantId = crypto.randomUUID();
   const scopeId = crypto.randomUUID();
   const key = exampleLocalKey({ tenantId, scopeId });
@@ -65,10 +71,11 @@ async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' |
     },
   });
   const readEnvelope = vi.fn<VaultSession['readEnvelope']>();
+  const reconcile = vi.fn();
   const vault = vi.fn<DatabaseHttp['vault']>();
   const sign = vi.fn<DeviceCustody['sign']>(async (action) => ({ ...action, signature }));
   const storage = {
-    pin: vi.fn(async () => ({ ...head, generation: 1, epoch: 1 })),
+    pin: vi.fn<ReplicaStorage['pin']>(async () => ({ ...head, generation: 1, epoch: 1 })),
     commit: vi.fn<ReplicaStorage['commit']>(),
     unit: vi.fn<ReplicaStorage['unit']>(),
     revision: vi.fn<ReplicaStorage['revision']>(),
@@ -87,6 +94,17 @@ async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' |
     devices: [],
     objectBackup,
   };
+  const membership: VerifiedMembership = {
+    head: {
+      key: binding.key,
+      ownerId: binding.ownerId,
+      pin: { epoch: registry.epoch, checkpoint: encodeBytes(new Uint8Array(32).fill(1)) },
+      members: new Map(),
+      previouslyEnrolled: new Set(),
+      rotating: false,
+    },
+    records: [],
+  };
   const replica = exampleReplica({
     api: { vault },
     session: { token: async () => 'synthetic-csrf' },
@@ -96,7 +114,8 @@ async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' |
     binding,
     target: envelope.context.target,
     registry: () => registry,
-    vault: { readEnvelope, writer: () => ({ reconcile: vi.fn() }) },
+    membership: signedState ? () => membership : undefined,
+    vault: { readEnvelope, writer: () => ({ reconcile }) },
     storage,
     minimumEpoch: 1,
     current: vi.fn(),
@@ -117,7 +136,19 @@ async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' |
     writerAccepted: 1,
   };
 
-  return { replica, storage, vault, sign, readEnvelope, pending, page, head, target: envelope.context.target };
+  return {
+    replica,
+    storage,
+    vault,
+    sign,
+    readEnvelope,
+    reconcile,
+    pending,
+    page,
+    head,
+    membership,
+    target: envelope.context.target,
+  };
 }
 
 it.each([undefined, true] as const)('signs the pull offer and target (object backup: %s)', async (backed) => {
@@ -157,6 +188,40 @@ it.each([undefined, 0, 2])('rejects a pull with selected protocol %s before usin
 
   expect(f.readEnvelope).not.toHaveBeenCalled();
   expect(f.storage.commit).not.toHaveBeenCalled();
+});
+
+it('publishes a requested signed checkpoint and reconciles the object-backed writer', async () => {
+  const f = await fixture(true, true, 'resource', true);
+
+  f.vault.mockResolvedValueOnce({ ...f.page, checkpointRequested: true }).mockResolvedValueOnce(f.page.head);
+  f.storage.snapshot.mockResolvedValue([syncStateUnit(f.pending.envelope)]);
+  f.storage.commit.mockImplementation(async (_id, _current, next) => {
+    f.storage.pin.mockResolvedValue(next);
+  });
+
+  await f.replica.pull();
+
+  expect(f.vault).toHaveBeenNthCalledWith(
+    1,
+    '/fixture/sync/pull',
+    expect.objectContaining({ signedState: true, writerState: true }),
+    expect.any(AbortSignal),
+  );
+
+  expect(f.vault).toHaveBeenNthCalledWith(
+    2,
+    '/fixture/sync/checkpoint',
+    expect.objectContaining({
+      head: f.page.head,
+      membershipCheckpoint: f.membership.head.pin.checkpoint,
+      authorization: expect.objectContaining({ epoch: f.page.epoch, action: 'sync' }),
+    }),
+    expect.any(AbortSignal),
+  );
+
+  expect(f.reconcile).toHaveBeenCalledExactlyOnceWith(f.page.writerAccepted, expect.any(Function));
+
+  await expect(f.replica.requireWriter()).resolves.toMatchObject(f.page.head);
 });
 
 it('retries the stored v1 outbox as signed and checks the receipt before pulling or acknowledging it', async () => {
