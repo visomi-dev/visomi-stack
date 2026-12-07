@@ -74,6 +74,7 @@ async function setup() {
           membership: () => null,
           ready: () => false,
           verifiedCursor: () => null,
+          writerReadOnly: () => true,
           close: vi.fn(),
         },
       },

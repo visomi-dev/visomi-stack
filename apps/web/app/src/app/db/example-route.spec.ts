@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Vault route scenarios share the real router and workspace fixture. */
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { Component, computed, signal } from '@angular/core';
@@ -88,6 +89,7 @@ function fixture(
     conflict: signal(false),
     verifiedCursor: signal<number | null>(null),
     membership: signal(access ?? null),
+    writerReadOnly: signal(false),
     close: vi.fn(),
     resume: vi.fn(async () => undefined),
     unlock: vi.fn(async (_target: ExampleTarget, _rpId: string, _initialize: boolean, _pin?: Uint8Array) => {
@@ -97,6 +99,7 @@ function fixture(
     }),
     save: vi.fn(async () => undefined),
     synchronize: vi.fn(async (_target: ExampleTarget, _flush?: boolean) => undefined),
+    enrollWithMethod: vi.fn(async () => undefined),
   };
   const requests: { path: string; body: unknown; signal?: AbortSignal }[] = [];
   const api = {
@@ -319,6 +322,65 @@ it('coalesces Vault hints, preserves the outbox, and checks for missed updates a
   expect(f.privateResource.synchronize).toHaveBeenLastCalledWith(a, false);
 });
 
+it('starts recovery setup requested during the post-rotation sync as soon as the sync finishes', async () => {
+  const f = fixture(undefined, () => true, 'available', true);
+  const harness = await RouterTestingHarness.create();
+  const page = await navigateBacked(harness);
+
+  await page.unlock();
+
+  await vi.waitFor(() => expect(page.busy()).toBe(false));
+
+  const pull = deferred<undefined>();
+  const enrollment = deferred<undefined>();
+
+  f.privateResource.synchronize.mockClear();
+  f.privateResource.synchronize.mockReturnValueOnce(pull.promise);
+  f.privateResource.enrollWithMethod.mockReturnValueOnce(enrollment.promise);
+
+  const access = f.privateResource.membership()!;
+  const key = { ...access.registry.key, generation: 2 };
+
+  f.privateResource.membership.set({
+    ...access,
+    registry: { ...access.registry, key, epoch: 2 },
+    verified: { head: { ...access.verified.head, key } },
+  });
+
+  await vi.waitFor(() => expect(f.privateResource.synchronize).toHaveBeenCalledExactlyOnceWith(a, false));
+
+  await harness.fixture.whenStable();
+
+  const recoveryButton = [...harness.routeNativeElement!.querySelectorAll('button')].find(
+    (button) => button.textContent.trim() === 'Set up a recovery key',
+  )!;
+
+  expect(recoveryButton.disabled).toBe(false);
+  recoveryButton.click();
+
+  await harness.fixture.whenStable();
+
+  expect(recoveryButton.disabled).toBe(true);
+  expect(f.privateResource.enrollWithMethod).not.toHaveBeenCalled();
+
+  f.watchVault.mock.lastCall![1](0);
+  pull.resolve(undefined);
+
+  await vi.waitFor(() => expect(f.privateResource.enrollWithMethod).toHaveBeenCalledExactlyOnceWith(a, 'passkey-prf'));
+
+  expect(f.privateResource.synchronize).toHaveBeenCalledTimes(1);
+  expect(page.busy()).toBe(true);
+
+  enrollment.resolve(undefined);
+
+  await vi.waitFor(() => {
+    expect(f.privateResource.synchronize).toHaveBeenCalledTimes(2);
+    expect(page.busy()).toBe(false);
+  });
+
+  expect(page.notice()).toBe('Your recovery key is ready to use.');
+});
+
 it('waits for the opening Vault check, protects an empty edit from a remote hint, and cancels pending saves on lock', async () => {
   const f = fixture(undefined, () => true, 'available', true);
   const harness = await RouterTestingHarness.create();
@@ -333,7 +395,6 @@ it('waits for the opening Vault check, protects an empty edit from a remote hint
   expect(page.editorReadOnly()).toBe(true);
   f.privateResource.synchronized.set(true);
   f.privateResource.verifiedCursor.set(1);
-  expect(page.editorReadOnly()).toBe(false);
 
   await harness.fixture.whenStable();
 

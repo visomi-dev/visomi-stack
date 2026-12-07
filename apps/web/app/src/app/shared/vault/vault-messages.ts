@@ -58,6 +58,8 @@ const messages = new Map<string, () => string>([
   ['context-mismatch', vaultCorrupt],
   ['quota', vaultQuota],
   ['recovery-required', vaultRecovery],
+  ['device-approval-required', vaultRecovery],
+  ['device_approval_required', vaultRecovery],
   ['unlock-to-update', vaultUnlockToUpdate],
   ['unsupported-prf', vaultNoPrf],
   ['passkey-not-registered', vaultPasskeyNotRegistered],

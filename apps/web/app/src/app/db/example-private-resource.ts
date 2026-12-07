@@ -21,7 +21,7 @@ import {
   exampleReplica,
   prepareSyncWrite,
   pullExamplePages,
-  watchBackup,
+  watchSync,
   synchronizeExampleReplica,
   acceptSynchronizedReplica,
   displayExampleEnvelope,
@@ -30,12 +30,14 @@ import {
   type OpenMode,
 } from './example-transport';
 import { ExampleRecoverySetup } from './example-recovery-setup';
+import { isSyncConflict } from './example-sync-conflict';
 import { initializeExampleVault, pinInitializedVault } from './example-vault-enrollment';
 import {
   installScopeHistory,
   readVaultMembership,
   refreshWhileOnline,
   updateVaultMembership,
+  wasBudgetRotated,
   type AccessDecision,
   type CheckedMembership,
   type ExampleRoster,
@@ -72,6 +74,7 @@ export class ExamplePrivateResource {
   private readonly membershipState = signal<VaultAccessView | null>(null);
   private readonly verifyingUnlock = signal(false);
   private readonly generationUpdateState = signal(false);
+  private readonly writerReadOnlyState = signal(true);
 
   readonly vault = inject(VaultSession);
 
@@ -99,6 +102,7 @@ export class ExamplePrivateResource {
   readonly conflict = this.conflictState.asReadonly();
   readonly verifiedCursor = this.verifiedCursorState.asReadonly();
   readonly membership = this.membershipState.asReadonly();
+  readonly writerReadOnly = this.writerReadOnlyState.asReadonly();
 
   async enrollWithMethod(target: ExampleTarget, method?: WrappingContext['method']) {
     const access = this.active(target);
@@ -114,7 +118,7 @@ export class ExamplePrivateResource {
   async watchProof(target: ExampleTarget) {
     const registry = this.membershipState()?.registry;
 
-    return registry && watchBackup(this.session, this.active(target), registry);
+    return registry && watchSync(this.session, this.active(target), registry);
   }
 
   unlock(
@@ -128,6 +132,10 @@ export class ExamplePrivateResource {
   }
 
   async save(target: ExampleTarget, value: string): Promise<void> {
+    if (this.writerReadOnly()) {
+      throw new VaultError('writer-sync-required');
+    }
+
     if (this.membershipState()?.registry.phase === 'rotating') {
       throw new VaultError('unavailable');
     }
@@ -141,11 +149,15 @@ export class ExamplePrivateResource {
       throw new VaultError('revision-conflict');
     }
 
-    const prepared = await this.prepare(target, value);
+    const prepared = await this.withWriter(async () => {
+      const write = await this.prepare(target, value);
 
-    this.current(abortSignal);
+      this.current(abortSignal);
 
-    await replica.enqueue(prepared);
+      await replica.enqueue(write);
+
+      return write;
+    });
 
     this.current(abortSignal);
 
@@ -160,34 +172,7 @@ export class ExamplePrivateResource {
   async keepPending(target: ExampleTarget): Promise<void> {
     const { registry } = await this.refreshMembership(target);
 
-    const { storage, replica, id, signal: abortSignal } = this.active(target);
-    const pending = await storage.pending(id);
-
-    this.current(abortSignal);
-
-    if (pending?.envelope.context.objectId !== target.objectId) {
-      throw new VaultError('revision-conflict');
-    }
-
-    await this.show(pending.envelope, target);
-
-    this.current(abortSignal);
-
-    const value = this.vault.plaintext();
-
-    await pullExamplePages(replica, this.backupPage, () => this.current(abortSignal));
-
-    this.current(abortSignal);
-
-    const replacement = await this.prepare(target, value);
-
-    this.current(abortSignal);
-
-    await replica.resolve(pending.operationId, replacement);
-
-    this.current(abortSignal);
-
-    this.conflictState.set(false);
+    await this.replacePending(target, true);
 
     this.openingRegistry = registry;
 
@@ -210,6 +195,7 @@ export class ExamplePrivateResource {
       this.vault.clearDisplay();
     }
 
+    this.current(access.signal);
     this.conflictState.set(false);
     this.pendingState.set(false);
     this.synchronizedState.set(true);
@@ -228,37 +214,31 @@ export class ExamplePrivateResource {
       return;
     }
 
-    const access = this.active(target);
-    const result = await synchronizeExampleReplica({
-      access,
-      objectId: target.objectId,
-      flush,
-      backed: this.backupPage,
-      current: () => this.current(access.signal),
-      onPending: (envelope) => this.observePending(access.binding, envelope),
-      onConflict: () => this.conflictState.set(true),
-    });
-
-    if (!result.synced) {
-      if (result.envelope) {
-        await this.show(result.envelope, target);
+    try {
+      await this.syncReplica(target, flush);
+    } catch (error) {
+      if (!(error instanceof VaultError) || error.code !== 'nonce-budget-exhausted') {
+        throw error;
       }
 
-      return;
+      this.writerReadOnlyState.set(true);
+      const context = this.active(target);
+
+      this.vault.requirePrimary(context.binding);
+
+      await updateVaultMembership(
+        this.api,
+        examplePrivatePath(target),
+        context,
+        { budgetGeneration: registry.key.generation },
+        (committed) => this.refreshMembership(target, committed),
+      );
+
+      // Passkey custody can need the existing explicit unlock ceremony to install the signed delivery.
+      if (this.ready()) {
+        await this.syncReplica(target, true);
+      }
     }
-
-    this.verifiedCursorState.set(result.cursor);
-
-    if (result.envelope) {
-      await this.show(result.envelope, target);
-    } else {
-      this.vault.clearDisplay();
-    }
-
-    this.pendingState.set(false);
-    this.synchronizedState.set(true);
-    this.conflictState.set(false);
-    this.finishFirstSync('success');
   }
 
   close(): void {
@@ -281,6 +261,7 @@ export class ExamplePrivateResource {
     this.generationUpdateState.set(false);
     this.verifyingUnlock.set(false);
     this.openingRegistry = undefined;
+    this.writerReadOnlyState.set(true);
   }
 
   async resume(target: ExampleTarget, rpId: string, deferServer = false): Promise<void> {
@@ -323,6 +304,124 @@ export class ExamplePrivateResource {
     const registry = await updateVaultMembership(this.api, path, context, decision, refresh);
 
     this.openingRegistry = this.ready() ? registry : undefined;
+  }
+
+  private async replacePending(target: ExampleTarget, allowChangedRevision: boolean): Promise<void> {
+    const { storage, replica, id, signal: abortSignal } = this.active(target);
+    const pending = await storage.pending(id);
+
+    this.current(abortSignal);
+
+    if (pending?.envelope.context.objectId !== target.objectId) {
+      throw new VaultError('revision-conflict');
+    }
+
+    await pullExamplePages(replica, this.backupPage, () => this.current(abortSignal));
+
+    this.current(abortSignal);
+
+    await replica.requireWriter();
+
+    this.current(abortSignal);
+    this.writerReadOnlyState.set(false);
+
+    if (!allowChangedRevision) {
+      const needsRebase = await storage.requiresRebase(id, pending.operationId);
+
+      this.current(abortSignal);
+
+      if (needsRebase) {
+        this.conflictState.set(true);
+
+        throw new VaultError('revision-conflict');
+      }
+
+      const seen = await storage.pendingSeen(id, pending.operationId);
+
+      if (seen) {
+        this.current(abortSignal);
+
+        await storage.acknowledged(id, pending.operationId);
+
+        return;
+      }
+    }
+
+    await this.show(pending.envelope, target);
+
+    await this.withWriter(async () => {
+      const replacement = await this.prepare(
+        target,
+        this.vault.plaintext(),
+        allowChangedRevision ? undefined : pending.expectedRevision,
+      );
+
+      this.current(abortSignal);
+
+      await replica.resolve(pending.operationId, replacement, !allowChangedRevision);
+    });
+
+    this.current(abortSignal);
+
+    this.conflictState.set(false);
+  }
+
+  private async syncReplica(target: ExampleTarget, flush: boolean): Promise<void> {
+    const access = this.active(target);
+    const membership = this.membershipState()?.verified;
+    const pending = await (flush && access.storage.pending(access.id));
+
+    this.current(access.signal);
+
+    if (
+      pending &&
+      membership &&
+      pending.envelope.context.key.generation < access.binding.key.generation &&
+      wasBudgetRotated(membership, pending.envelope.context.key.generation)
+    ) {
+      await this.replacePending(target, false);
+    }
+
+    const result = await this.withWriter(async () => {
+      const outcome = await synchronizeExampleReplica({
+        access,
+        objectId: target.objectId,
+        flush,
+        reconcile: this.writerReadOnly() || !this.backupPage,
+        backed: this.backupPage,
+        current: () => this.current(access.signal),
+        onPending: (envelope) => this.observePending(access.binding, envelope),
+        onConflict: () => this.conflictState.set(true),
+      });
+
+      await access.replica.requireWriter();
+
+      this.current(access.signal);
+      this.writerReadOnlyState.set(false);
+
+      return outcome;
+    });
+
+    if (!result.synced) {
+      if (result.envelope) {
+        await this.show(result.envelope, target);
+      }
+
+      return;
+    }
+
+    this.verifiedCursorState.set(result.cursor);
+
+    if (result.envelope) {
+      await this.show(result.envelope, target);
+    } else {
+      this.vault.clearDisplay();
+    }
+
+    this.pendingState.set(false);
+    this.synchronizedState.set(true);
+    this.conflictState.set(false);
+    this.finishFirstSync('success');
   }
 
   private async open(
@@ -437,7 +536,7 @@ export class ExamplePrivateResource {
     });
 
     this.temperature = 'cold';
-    this.selectReplica(examplePrivatePath(target), binding, custody, storage, registry.epoch);
+    this.selectReplica(target, binding, custody, storage, registry.epoch);
     this.membershipState.set({ registry, verified, deviceId: binding.deviceId });
     this.openingRegistry = registry;
 
@@ -527,7 +626,9 @@ export class ExamplePrivateResource {
       this.vault.lockContext(binding);
       this.close();
 
-      throw new VaultError('recovery-required');
+      const enrolled = registry.devices.some((device) => device.id === binding.deviceId);
+
+      throw new VaultError(enrolled ? 'recovery-required' : 'device-approval-required');
     }
 
     this.binding = access.binding;
@@ -541,7 +642,7 @@ export class ExamplePrivateResource {
     this.current(abortSignal);
 
     if (access.binding !== binding) {
-      this.selectReplica(path, access.binding, custody, storage, registry.epoch);
+      this.selectReplica(target, access.binding, custody, storage, registry.epoch);
     }
 
     this.membershipState.set({ registry, verified, deviceId: access.binding.deviceId });
@@ -574,16 +675,19 @@ export class ExamplePrivateResource {
     });
 
     this.temperature = temperature;
-    const id = replicaId(local.ownerId, local.key, local.key.scope);
+    const id = replicaId(local.ownerId, local.key, exampleLocalKey(target).scope);
 
-    this.selectReplica(examplePrivatePath(target), local, custody, storage, pinned.epoch);
+    this.selectReplica(target, local, custody, storage, pinned.epoch);
 
     const { envelope, pending } = await readLocalNote(storage, id, target.objectId);
 
     this.current(abortSignal);
     this.pendingState.set(pending);
 
-    if (envelope) {
+    if (
+      envelope &&
+      (pinned.generation <= local.key.generation || envelope.context.key.generation <= local.key.generation)
+    ) {
       await this.show(envelope, target);
     }
 
@@ -592,7 +696,7 @@ export class ExamplePrivateResource {
   }
 
   private selectReplica(
-    path: string,
+    target: ExampleTarget,
     binding: WrappingContext,
     custody: DeviceCustody,
     storage: IndexedDbReplicaStorage,
@@ -604,25 +708,36 @@ export class ExamplePrivateResource {
     this.custody = custody;
     this.storage = storage;
     this.replica?.stop();
+    this.vault.writer().begin(binding);
+    this.writerReadOnlyState.set(true);
     this.replica = exampleReplica({
       api: this.api,
       session: this.session,
-      path,
+      path: examplePrivatePath(target),
+      target: exampleLocalKey(target).scope,
       crypto: this.document.defaultView!.crypto,
       custody,
       binding,
       storage,
       vault: this.vault,
       registry: () => this.membershipState()?.registry,
+      membership: () => this.membershipState()?.verified,
       minimumEpoch,
       current: () => this.current(abortSignal),
     });
   }
 
-  private async prepare(target: ExampleTarget, value: string) {
+  private async prepare(target: ExampleTarget, value: string, expectedRevision?: number) {
     const context = this.active(target);
     const current = () => this.current(context.signal);
-    const write = await prepareSyncWrite(context, this.vault, target.objectId, value, current);
+    const preparation = prepareSyncWrite(context, this.vault, target.objectId, value, { current, expectedRevision });
+    const write = await preparation.catch((error: unknown) => {
+      if (isSyncConflict(error)) {
+        this.conflictState.set(true);
+      }
+
+      throw error;
+    });
 
     current();
 
@@ -633,11 +748,27 @@ export class ExamplePrivateResource {
     return write;
   }
 
-  private async show(envelope: DataEnvelope, target: ExampleTarget): Promise<void> {
-    const { binding, signal: abortSignal } = this.active(target);
+  private async withWriter<T>(work: () => Promise<T>): Promise<T> {
+    const replica = this.replica;
 
     try {
-      await displayExampleEnvelope(this.vault, binding, target.objectId, envelope);
+      const value = await work();
+
+      return value;
+    } catch (error) {
+      if (replica === this.replica && error instanceof VaultError && error.code === 'writer-sync-required') {
+        this.writerReadOnlyState.set(true);
+      }
+
+      throw error;
+    }
+  }
+
+  private async show(envelope: DataEnvelope, target: ExampleTarget): Promise<void> {
+    const { binding, target: scope, signal: abortSignal } = this.active(target);
+
+    try {
+      await displayExampleEnvelope(this.vault, binding, scope, target.objectId, envelope);
     } catch (error) {
       this.rejectAlternate(error, abortSignal);
 
@@ -677,6 +808,8 @@ export class ExamplePrivateResource {
       throw new VaultError('stale-operation');
     }
 
+    const scope = exampleLocalKey(target).scope;
+
     return {
       storage,
       replica,
@@ -684,7 +817,8 @@ export class ExamplePrivateResource {
       custody,
       view,
       signal: this.controller.signal,
-      id: replicaId(binding.ownerId, binding.key, binding.key.scope),
+      target: scope,
+      id: replicaId(binding.ownerId, binding.key, scope),
     };
   }
 

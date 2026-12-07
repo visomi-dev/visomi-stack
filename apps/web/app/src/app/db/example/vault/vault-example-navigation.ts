@@ -1,5 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { Router, type UrlTree } from '@angular/router';
+import { VaultError } from '@visomi-stack/shared-db';
 
 import type { ExampleTarget } from '../../example-contracts';
 
@@ -9,6 +11,17 @@ export class VaultExampleNavigation {
 
   private destination: { tree: UrlTree; target: ExampleTarget } | undefined;
   private viewNavigationId: number | undefined;
+
+  async linkDeviceIfRequired(error: unknown, queryParams: (ExampleTarget & { sample?: string }) | null): Promise<void> {
+    const needsDevice =
+      error instanceof HttpErrorResponse
+        ? error.status === 403 && error.error?.error === 'device_approval_required'
+        : error instanceof VaultError && error.code === 'device-approval-required';
+
+    if (queryParams && needsDevice) {
+      await this.router.navigate(['/security'], { queryParams });
+    }
+  }
 
   async switchView(locked: boolean, target: ExampleTarget): Promise<void> {
     const path = locked ? '/vault/unlock' : '/db-example/vault';

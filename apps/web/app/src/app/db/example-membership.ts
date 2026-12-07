@@ -31,6 +31,25 @@ export type VerifiedMembership = { head: MembershipHead; records: readonly Membe
 export type CheckedMembership = { registry: ExampleRoster; verified: VerifiedMembership };
 export type VaultAccessView = CheckedMembership & { deviceId: string };
 
+/** A signed rotation with no intervening revocation is admitted only for an exhausted budget. */
+export function wasBudgetRotated({ records }: VerifiedMembership, generation: number): boolean {
+  let rotating = false;
+
+  for (const { payload } of records) {
+    if (payload.change.kind === 'revoke') {
+      rotating = true;
+    } else if (payload.change.kind === 'rotate') {
+      if (payload.key.generation === generation + 1) {
+        return !rotating;
+      }
+
+      rotating = false;
+    }
+  }
+
+  return false;
+}
+
 export async function checkMembership(
   registry: ExampleRoster,
   ownerId: string,
@@ -209,7 +228,7 @@ export async function installScopeHistory(
   });
 }
 
-export type AccessDecision = { ids: readonly string[]; checkpoint: string };
+export type AccessDecision = { ids: readonly string[]; checkpoint: string } | { budgetGeneration: number };
 
 type LocalAccess = {
   binding: WrappingContext;
@@ -417,13 +436,11 @@ export async function updateVaultMembership(
   refresh: (committed?: CheckedMembership) => Promise<CheckedMembership>,
 ): Promise<ExampleRoster> {
   const { binding, custody, signal } = context;
+  const budgetGeneration = 'budgetGeneration' in decision ? decision.budgetGeneration : undefined;
+  const ids = 'ids' in decision ? decision.ids : [];
   const commit = (current: CheckedMembership, record: MembershipRecord) =>
     commitMembership(api, path, context, current, record).then(refresh, async (error: unknown) => {
-      if (
-        signal.aborted ||
-        error instanceof VaultError ||
-        (error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 408)
-      ) {
+      if (!shouldRefreshMembership(error, signal, budgetGeneration !== undefined)) {
         throw error;
       }
 
@@ -448,31 +465,38 @@ export async function updateVaultMembership(
   const initial = await refresh();
   const { registry, verified } = initial;
 
-  if (decision.ids.length && decision.checkpoint !== verified.head.pin.checkpoint) {
+  if (budgetGeneration !== undefined && registry.key.generation > budgetGeneration) {
+    return registry;
+  }
+
+  if ('checkpoint' in decision && ids.length && decision.checkpoint !== verified.head.pin.checkpoint) {
     throw new VaultError('revision-conflict');
   }
 
   let current = initial;
 
-  if (decision.ids.length) {
+  if (ids.length) {
     const recovery = [...verified.head.members]
       .filter(([, member]) => member.memberKind === 'recovery')
       .map(([id]) => id);
-    const deviceIds = [...new Set([...decision.ids, ...recovery])].sort();
+    const deviceIds = [...new Set([...ids, ...recovery])].sort();
     const payload = membershipChange(binding, verified.head, { kind: 'revoke', deviceIds });
     const record = await custody.signMembership(payload, verified.head);
 
     const updated = await commit(initial, record);
 
     current = updated;
-  } else if (registry.phase !== 'rotating') {
+  } else if (registry.phase !== 'rotating' && budgetGeneration !== registry.key.generation) {
     throw new VaultError('revision-conflict');
   }
 
   // A standalone rotation reads the roster. After revocation, its transactional receipt confirms the new head.
   const head = current.verified.head;
 
-  if (!head.rotating || current.registry.devices.some((device) => !device.revokedAt && device.removalRequested)) {
+  if (
+    (!head.rotating && budgetGeneration !== head.key.generation) ||
+    current.registry.devices.some((device) => !device.revokedAt && device.removalRequested)
+  ) {
     throw new VaultError('revision-conflict');
   }
 
@@ -496,6 +520,22 @@ export async function updateVaultMembership(
   } finally {
     raw.fill(0);
   }
+}
+
+function shouldRefreshMembership(error: unknown, signal: AbortSignal, budgetRotation: boolean): boolean {
+  if (signal.aborted || error instanceof VaultError) {
+    return false;
+  }
+
+  if (!(error instanceof HttpErrorResponse)) {
+    return true;
+  }
+
+  if (budgetRotation && error.status === 409) {
+    return ['device_state_conflict', 'rotation_not_required'].includes(error.error?.error);
+  }
+
+  return error.status < 400 || error.status >= 500 || error.status === 408;
 }
 
 export async function refreshWhileOnline(refresh: () => Promise<unknown>, localPin = false): Promise<void> {

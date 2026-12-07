@@ -15,20 +15,20 @@ import type { Access, ScopeAccess } from '../access/service';
 
 import { membershipCrypto } from './device-proof';
 import { requireHistory } from './device-history';
-import { keyPredicate } from './vault-access';
+import { keyPredicate, VaultAccess } from './vault-access';
 
 const { keyDevices, keyMembership, keyScopes } = vaultSchema;
 
 type Registry = typeof keyScopes.$inferSelect;
 
-export function membershipRows({ tx, target }: ScopeAccess, domain: string) {
+export function membershipRows({ tx, target }: ScopeAccess, domain: string, scopeId = target.scopeId) {
   return tx
     .select()
     .from(keyMembership)
     .where(
       and(
         eq(keyMembership.tenantId, target.tenantId),
-        eq(keyMembership.scopeId, target.scopeId),
+        eq(keyMembership.scopeId, scopeId),
         eq(keyMembership.domain, domain),
       ),
     )
@@ -157,6 +157,7 @@ export async function appendMembership(
       epoch: next.pin.epoch,
       generation: next.key.generation,
       phase,
+      ...(change.kind === 'rotate' && { acceptedWrites: 0, nonceRotationRequired: false }),
     })
     .where(
       and(
@@ -234,7 +235,7 @@ async function applyMembershipChange(
 
       break;
     case 'approve':
-      requireRecoveryApproval(context, change);
+      requireRecoveryApproval(context, change, new VaultAccess(access).policy(key.domain).recovery);
 
       await access.requireRecipient(context, change.proof.ownerId);
 
@@ -253,6 +254,10 @@ async function applyMembershipChange(
       removalRequested = rows.filter((row) => row.removalRequested && next.members.has(row.id)).map(({ id }) => id);
       break;
     case 'rotate':
+      if (registry.phase !== 'rotating' && !registry.nonceRotationRequired) {
+        throw new HttpError(409, 'rotation_not_required');
+      }
+
       if (rows.some((row) => row.removalRequested) || rows.length !== next.members.size) {
         throw new HttpError(409, 'rotation_incomplete');
       }
@@ -281,11 +286,11 @@ async function insertMember({ tx, target }: ScopeAccess, domain: string, proof: 
 function requireRecoveryApproval(
   context: ScopeAccess,
   change: Extract<MembershipRecord['payload']['change'], { kind: 'approve' }>,
+  recovery: 'none' | 'user-held-recovery-key',
 ): void {
-  if (
-    change.memberKind === 'recovery' &&
-    (!context.scope.objectBackup || change.proof.ownerId !== context.actor.principal.id)
-  ) {
+  const allowed = context.scope.objectBackup || recovery === 'user-held-recovery-key';
+
+  if (change.memberKind === 'recovery' && (!allowed || change.proof.ownerId !== context.actor.principal.id)) {
     throw new HttpError(403, 'scope_access_denied');
   }
 }

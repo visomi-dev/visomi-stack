@@ -1,20 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   createOperationId,
+  syncNonceBudgetExhausted,
   syncProtocol,
   syncProtocolSelectionSchema,
   syncReadBody,
+  syncStateBody,
   syncWatchBody,
   syncWriteBody,
   syncWriteSchema,
+  type CryptoScope,
   type DataEnvelope,
-  type DeviceAction,
   type SyncHead,
   VaultError,
   type WrappingContext,
 } from '@visomi-stack/shared-db';
 import {
   encodeBytes,
+  membershipCrypto,
   replicaId,
   SyncReplica,
   webCryptoDigest,
@@ -29,7 +32,7 @@ import type { DatabaseHttp } from '../shared/db/http';
 import type { VaultSession } from '../shared/vault/vault-session';
 
 import { validateExampleEnvelope } from './example-contracts';
-import type { ExampleRoster } from './example-membership';
+import type { ExampleRoster, VerifiedMembership } from './example-membership';
 import { isSyncConflict } from './example-sync-conflict';
 
 type TransportOptions = {
@@ -39,16 +42,32 @@ type TransportOptions = {
   crypto: Crypto;
   custody: Pick<DeviceCustody, 'ready' | 'sign'>;
   binding: WrappingContext;
+  target: CryptoScope;
   registry: () => ExampleRoster | undefined;
+  membership?: () => VerifiedMembership | undefined;
 };
 
-export async function watchBackup(
+export async function watchSync(
   session: Session,
-  { binding, custody, view, signal }: Pick<SyncSigner, 'binding' | 'custody'> & { view: Window; signal: AbortSignal },
+  {
+    binding,
+    target,
+    custody,
+    view,
+    signal,
+  }: Pick<SyncSigner, 'binding' | 'target' | 'custody'> & {
+    view: Window;
+    signal: AbortSignal;
+  },
   registry: ExampleRoster,
 ) {
-  if (registry.objectBackup && registry.phase === 'ready') {
-    return signedSyncAction({ session, binding, custody, crypto: view.crypto }, registry, syncWatchBody, signal);
+  if (registry.phase === 'ready') {
+    return signedSyncAction(
+      { session, binding, target, custody, crypto: view.crypto },
+      registry,
+      syncWatchBody,
+      signal,
+    );
   }
 
   return undefined;
@@ -75,6 +94,7 @@ async function signSyncWrite(
 
   const authorization = await custody.sign({
     key: binding.key,
+    target: envelope.context.target,
     deviceId: binding.deviceId,
     operationId,
     epoch,
@@ -89,36 +109,48 @@ export async function prepareSyncWrite(
   {
     storage,
     binding,
+    target,
     custody,
     view,
     id,
+    replica,
   }: {
     storage: ReplicaStorage;
     binding: WrappingContext;
+    target: CryptoScope;
     custody: DeviceCustody;
     view: Window;
     id: string;
+    replica: SyncReplica;
   },
   vault: VaultSession,
   objectId: string,
   value: string,
-  current: () => void,
+  { current, expectedRevision }: { current: () => void; expectedRevision?: number },
 ) {
-  const pin = await storage.pin(id);
+  const pin = await replica.requireWriter();
 
   current();
 
-  const previous = await storage.unit(id, objectId);
+  const revision = await storage.revision(id, objectId);
 
   current();
+
+  await replica.requireWriter(pin);
+
+  current();
+
+  if (expectedRevision !== undefined && revision !== expectedRevision) {
+    throw new VaultError('revision-conflict');
+  }
 
   const envelope = await vault.prepare(
     {
       key: binding.key,
-      target: binding.key.scope,
+      target,
       objectId,
       schemaVersion: 1,
-      revision: (previous?.context.revision ?? 0) + 1,
+      revision: revision + 1,
       kind: 'record',
       previousCheckpoint: pin.checkpoint,
     },
@@ -132,26 +164,35 @@ export async function prepareSyncWrite(
 
 export function exampleReplica(
   options: TransportOptions & {
-    vault: Pick<VaultSession, 'readEnvelope'>;
+    vault: Pick<VaultSession, 'readEnvelope'> & { writer: () => Pick<ReturnType<VaultSession['writer']>, 'reconcile'> };
     storage: ReplicaStorage;
     minimumEpoch: number;
     current: () => void;
   },
 ): SyncReplica {
-  const { binding, vault, storage, minimumEpoch, crypto, current } = options;
+  const { binding, target, vault, storage, minimumEpoch, crypto, current } = options;
   const { key, ownerId } = binding;
 
-  return new SyncReplica(replicaId(ownerId, key, key.scope), key, key.scope, {
+  return new SyncReplica(replicaId(ownerId, key, target), key, target, {
     store: storage,
     transport: exampleTransport(options),
     digest: webCryptoDigest(crypto),
     authenticate: (envelope) => {
       current();
-      validateExampleEnvelope(binding, envelope);
+      validateExampleEnvelope(binding, target, envelope);
 
       return vault.readEnvelope(envelope, false);
     },
     minimumEpoch,
+    reconcileWriter: (accepted) => vault.writer().reconcile(accepted, current),
+    ...(options.membership && {
+      checkpoints: {
+        crypto: membershipCrypto(crypto),
+        membership: options.membership,
+        deviceId: binding.deviceId,
+        publish: (head, stateDigest, signal) => publishCheckpoint(options, head, stateDigest, signal),
+      },
+    }),
   });
 }
 
@@ -179,17 +220,15 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
         throw new VaultError('unavailable');
       }
 
-      let request: { protocols: readonly number[]; head: SyncHead; limit?: number; authorization?: DeviceAction } = {
+      const body = {
         protocols: supported,
         head,
+        limit: registry.objectBackup ? 100 : 25,
+        writerState: true as const,
+        ...(options.membership && !registry.objectBackup && { signedState: true as const }),
       };
-
-      if (registry.objectBackup) {
-        const body = { protocols: supported, head, limit: 100 };
-        const authorization = await signedSyncAction(options, registry, (csrf) => syncReadBody(body, csrf), signal);
-
-        request = { ...body, authorization };
-      }
+      const authorization = await signedSyncAction(options, registry, (csrf) => syncReadBody(body, csrf), signal);
+      const request = { ...body, authorization };
 
       const response = await retryRestore(() => api.vault(`${path}/sync/pull`, request, signal), signal);
 
@@ -202,13 +241,64 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
 
       // The outbox already binds its version in the signature. Offer that version for this retry.
       const protocols = [value.protocol];
-      const response = await api.vault(`${path}/sync/push`, { ...value, protocols }, signal);
+      const response = await api.vault(`${path}/sync/push`, { ...value, protocols }, signal).catch((error: unknown) => {
+        if (
+          error instanceof HttpErrorResponse &&
+          error.status === 409 &&
+          error.error?.error === syncNonceBudgetExhausted
+        ) {
+          throw new VaultError('nonce-budget-exhausted');
+        }
+
+        throw error;
+      });
 
       requireSyncProtocol(response, protocols);
 
       return response;
     },
   };
+}
+
+async function publishCheckpoint(options: TransportOptions, head: SyncHead, stateDigest: string, signal: AbortSignal) {
+  const { binding, crypto, path, api, custody } = options;
+  const membership = options.membership?.();
+  const registry = options.registry();
+
+  if (
+    !membership ||
+    !registry ||
+    registry.objectBackup ||
+    registry.phase !== 'ready' ||
+    registry.key.generation !== binding.key.generation ||
+    registry.epoch !== membership.head.pin.epoch
+  ) {
+    return;
+  }
+
+  const proof = { head, stateDigest, membershipCheckpoint: membership.head.pin.checkpoint };
+  const bodyHash = await webCryptoDigest(crypto)(JSON.stringify(syncStateBody(proof)));
+  const authorization = await custody.sign({
+    key: binding.key,
+    target: options.target,
+    deviceId: binding.deviceId,
+    epoch: registry.epoch,
+    operationId: createOperationId(crypto),
+    action: 'sync',
+    bodyHash,
+  });
+
+  signal.throwIfAborted();
+
+  await api.vault(`${path}/sync/checkpoint`, { ...proof, authorization }, signal).catch((error: unknown) => {
+    if (
+      signal.aborted ||
+      !(error instanceof HttpErrorResponse) ||
+      (error.status !== 0 && error.status !== 409 && error.status !== 429 && error.status < 500)
+    ) {
+      throw error;
+    }
+  });
 }
 
 function requireSyncProtocol(response: unknown, offered: readonly number[]): void {
@@ -219,15 +309,19 @@ function requireSyncProtocol(response: unknown, offered: readonly number[]): voi
   }
 }
 
-type SyncSigner = Pick<TransportOptions, 'session' | 'crypto' | 'custody' | 'binding'>;
+type SyncSigner = Pick<TransportOptions, 'session' | 'crypto' | 'custody' | 'binding' | 'target'>;
 
 async function signedSyncAction(
-  { session, crypto, custody, binding }: SyncSigner,
+  { session, crypto, custody, binding, target }: SyncSigner,
   registry: { key: WrappingContext['key']; epoch: number },
   body: (csrf: string) => unknown,
   signal: AbortSignal,
 ) {
-  if (!custody.ready || registry.key.generation !== binding.key.generation) {
+  if (!custody.ready) {
+    throw new VaultError('device-approval-required');
+  }
+
+  if (registry.key.generation !== binding.key.generation) {
     throw new VaultError('recovery-required');
   }
 
@@ -238,6 +332,7 @@ async function signedSyncAction(
 
   const proof = await custody.sign({
     key: binding.key,
+    target,
     deviceId: binding.deviceId,
     epoch: registry.epoch,
     operationId: createOperationId(crypto),
@@ -292,6 +387,7 @@ export async function synchronizeExampleReplica({
   access,
   objectId,
   flush,
+  reconcile = false,
   backed,
   current,
   onPending,
@@ -300,6 +396,7 @@ export async function synchronizeExampleReplica({
   access: { storage: ReplicaStorage; replica: SyncReplica; id: string };
   objectId: string;
   flush: boolean;
+  reconcile?: boolean;
   backed: boolean;
   current: () => void;
   onPending: (envelope?: DataEnvelope) => void;
@@ -310,6 +407,10 @@ export async function synchronizeExampleReplica({
 
   current();
   onPending(pending?.envelope);
+
+  if (pending && reconcile) {
+    await pullExamplePages(replica, backed, current);
+  }
 
   if (pending && !flush) {
     const envelope = pending.envelope.context.objectId === objectId ? pending.envelope : undefined;
@@ -391,11 +492,12 @@ export function finishLocalOpen(
 
 export function displayExampleEnvelope(
   vault: VaultSession,
-  binding: WrappingContext | undefined,
+  binding: WrappingContext,
+  target: CryptoScope,
   objectId: string,
   envelope: DataEnvelope,
 ): Promise<void> {
-  validateExampleEnvelope(binding, envelope);
+  validateExampleEnvelope(binding, target, envelope);
 
   if (envelope.context.objectId !== objectId) {
     throw new VaultError('corrupt');

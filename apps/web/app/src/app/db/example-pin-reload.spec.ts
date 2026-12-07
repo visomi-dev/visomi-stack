@@ -106,6 +106,7 @@ it.each([
             conflict: () => null,
             synchronized: () => false,
             verifiedCursor: () => null,
+            writerReadOnly: () => true,
             close: vi.fn(),
             resume: vi.fn(),
             unlock,

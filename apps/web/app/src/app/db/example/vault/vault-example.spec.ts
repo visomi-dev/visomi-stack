@@ -1,11 +1,35 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { VaultError } from '@visomi-stack/shared-db';
 
 import { ExampleWorkspace } from '../../example-workspace';
 
 import { VaultExample } from './vault-example';
 import { VaultExampleNavigation } from './vault-example-navigation';
+
+it.each([
+  new HttpErrorResponse({ status: 403, error: { error: 'device_approval_required' } }),
+  new VaultError('device-approval-required'),
+])('routes an unenrolled device to the existing pairing screen', async (error) => {
+  const navigate = vi.fn().mockResolvedValue(true);
+  const target = { tenantId: 'tenant', scopeId: 'scope', objectId: 'note' };
+
+  TestBed.configureTestingModule({
+    providers: [VaultExampleNavigation, { provide: Router, useValue: { navigate } }],
+  });
+
+  const navigation = TestBed.inject(VaultExampleNavigation);
+
+  await navigation.linkDeviceIfRequired(new VaultError('revision-conflict'), target);
+
+  expect(navigate).not.toHaveBeenCalled();
+
+  await navigation.linkDeviceIfRequired(error, target);
+
+  expect(navigate).toHaveBeenCalledExactlyOnceWith(['/security'], { queryParams: target });
+});
 
 it('routes a verified local vault to unlock when the backup service is unavailable', async () => {
   const target = { tenantId: 'tenant', scopeId: 'scope', objectId: 'note' };

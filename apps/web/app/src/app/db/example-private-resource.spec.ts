@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- The Vault lifecycle scenarios share the same signed membership and replica fixture. */
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { signal } from '@angular/core';
@@ -13,6 +14,7 @@ import {
   membershipRecipient,
   nextMembership,
   syncCheckpointMessage,
+  type SyncPin,
   type DeviceChallenge,
   type DeviceDelivery,
   type MembershipHead,
@@ -152,10 +154,13 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
   const { keys } = membership;
   const epoch = lostBootstrapReply ? 1 : 4;
   let pin = lostBootstrapReply ? undefined : membership.pin;
-  const initial = { cursor: 0, checkpoint: null, generation: 1, epoch: 1 };
-  const commit = vi.fn(async () => undefined);
+  const initial: SyncPin = { cursor: 0, checkpoint: null, generation: 1, epoch: 1 };
+  let replicaPin: SyncPin | undefined;
+  const commit = vi.fn(async (_id: string, _expected: SyncPin, next: SyncPin) => {
+    replicaPin = next;
+  });
   const storage = {
-    pin: vi.fn(async () => initial),
+    pin: vi.fn(async () => replicaPin ?? initial),
     hasVerifiedControl: vi.fn(async () => !lostBootstrapReply),
     commit,
     membershipPin: vi.fn(async () => pin),
@@ -175,6 +180,7 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
   };
 
   vi.spyOn(IndexedDbReplicaStorage, 'open').mockResolvedValue(storage as unknown as IndexedDbReplicaStorage);
+  const writer = { begin: vi.fn(), reconcile: vi.fn(async () => undefined) };
   const vault = {
     localBinding: vi.fn(async () => binding),
     localLatestBinding: vi.fn(async () => binding),
@@ -182,6 +188,8 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
     withSelected: vi.fn(async () => undefined),
     openedWithPrimary: vi.fn(() => true),
     requirePrimary: vi.fn(),
+    writer: () => writer,
+    prepare: vi.fn(),
     resume: vi.fn(() => true),
     connect: vi.fn(async () => undefined),
     device: vi.fn(async () => ({
@@ -198,7 +206,7 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
     release: vi.fn(),
   };
   const api = {
-    vault: vi.fn(async (path: string, _body?: { head: { cursor: number } }) =>
+    vault: vi.fn(async (path: string, body?: { head: { cursor: number } }) =>
       path.endsWith('/devices')
         ? {
             key: binding.key,
@@ -216,10 +224,12 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
             epoch,
             phase: 'ready',
             head: lostBootstrapReply ? { cursor: 0, checkpoint: null } : { cursor: 1, checkpoint },
-            events: lostBootstrapReply
-              ? []
-              : [{ cursor: 1, checkpoint, previousCheckpoint: envelope.context.previousCheckpoint, envelope }],
+            events:
+              lostBootstrapReply || body?.head.cursor
+                ? []
+                : [{ cursor: 1, checkpoint, previousCheckpoint: envelope.context.previousCheckpoint, envelope }],
             more: false,
+            writerAccepted: lostBootstrapReply ? 0 : 1,
           },
     ),
   };
@@ -319,11 +329,21 @@ it('restores the retained PIN vault locally and verifies membership on the first
   expect(f.api.vault).not.toHaveBeenCalled();
   expect(f.vault.lockContext).not.toHaveBeenCalled();
   expect(f.resource.membership()).toBeNull();
+  expect(f.resource.writerReadOnly()).toBe(true);
+  expect(f.vault.readEnvelope).toHaveBeenCalledWith(f.envelope);
+
+  await expect(f.resource.save(f.target, 'Synthetic edit before sync')).rejects.toMatchObject({
+    code: 'writer-sync-required',
+  });
+
+  expect(f.vault.prepare).not.toHaveBeenCalled();
 
   await f.resource.synchronize(f.target, false);
 
   expect(f.api.vault.mock.calls.map(([path]) => path.split('/').at(-1))).toEqual(['devices', 'pull']);
   expect(f.resource.synchronized()).toBe(true);
+  expect(f.resource.writerReadOnly()).toBe(false);
+  expect(f.vault.writer().reconcile).toHaveBeenCalledExactlyOnceWith(1, expect.any(Function));
 });
 
 it('retries a throttled restore page and commits the complete pull without restarting', async () => {

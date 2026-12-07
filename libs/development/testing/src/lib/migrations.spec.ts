@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -9,12 +10,15 @@ import { testPostgres } from './postgres';
 
 const execute = promisify(execFile);
 const script = fileURLToPath(new URL('../../../../../libs/backend/db/tools/migrate.mjs', import.meta.url));
+const migrationDirectory = new URL('../../../../../libs/backend/db/src/lib/migrations/', import.meta.url);
 
 it('rebuilds the schema with the Cloud role present and can apply Cloud RLS over existing policies', async ({
   signal,
 }) => {
   const database = await testPostgres(undefined, 'web-api', signal);
   const pool = new Pool({ connectionString: database.url });
+  const migrations = await readdir(migrationDirectory, { withFileTypes: true });
+  const names = migrations.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 
   try {
     // This fixture owns an isolated disposable database, never the developer's DATABASE_URL.
@@ -53,9 +57,9 @@ it('rebuilds the schema with the Cloud role present and can apply Cloud RLS over
           'site_visit_days',
         ]),
       );
-      const history = await pool.query('SELECT * FROM drizzle.__drizzle_migrations');
+      const history = await pool.query<{ name: string }>('SELECT name FROM drizzle.__drizzle_migrations ORDER BY id');
 
-      expect(history.rows).toHaveLength(18);
+      expect(history.rows.map(({ name }) => name).sort()).toEqual(names.sort());
       const enforced = await pool.query(`
         SELECT relname, relrowsecurity, relforcerowsecurity,
           has_table_privilege('visomi_cloud_example_records', oid, 'SELECT') AS can_read

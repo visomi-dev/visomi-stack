@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Route operations and their cancellation share the workspace lifecycle. */
 import { DOCUMENT } from '@angular/common';
 import { Service, afterNextRender, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -95,6 +96,7 @@ export class ExampleWorkspace {
 
   private navigationSignal: AbortSignal | undefined;
   private controller = new AbortController();
+  private backgroundSync: Promise<void> | undefined;
 
   readonly cloudDraft = signal('');
   readonly privateDraft = signal('');
@@ -103,14 +105,13 @@ export class ExampleWorkspace {
 
   readonly objectBackups = computed(() => this.policy.current()?.objectBackups === true);
   readonly busy = computed(() => this.busyState() !== null);
+  readonly interactiveBusy = computed(() => this.busyState() === 'interactive');
   readonly available = computed(
     () => !this.navigation.active() && this.sameSession() && this.policy.supports(this.backedSample),
   );
 
   readonly editor = new VaultNoteDraft(this.document, this.privateResource, this.syncStatus);
-  readonly editorReadOnly = computed(
-    () => !this.available() || this.editor.readOnlyForAccess(this.busyState() === 'interactive'),
-  );
+  readonly editorReadOnly = computed(() => !this.available() || this.editor.readOnlyForAccess(this.interactiveBusy()));
 
   readonly vault = this.privateResource.vault;
   readonly status = computed(() => vaultMessage(this.vault.state()));
@@ -190,7 +191,7 @@ export class ExampleWorkspace {
 
       this.current(abortSignal);
       this.noticeState.set($localize`:@@vaultRecoveryEnabled:Your recovery key is ready to use.`);
-    });
+    }, 'after-background');
   }
 
   async changeMembership(decision: AccessDecision, success: string): Promise<boolean> {
@@ -333,13 +334,16 @@ export class ExampleWorkspace {
 
   private readonly checkBackup = () => this.watchCursor.set(this.backedSample && this.vaultReady() ? 0 : null);
 
-  private runSync(operation: (target: ExampleTarget) => Promise<void>, background = false): Promise<void> {
+  private runSync(
+    operation: (target: ExampleTarget) => Promise<void>,
+    mode: 'interactive' | 'background' = 'interactive',
+  ): Promise<void> {
     return this.run((abortSignal) => {
       const target = this.requiredTarget();
       const work = () => operation(target);
 
       return this.backedSample ? this.editor.track(work, () => this.current(abortSignal), this.checkBackup) : work();
-    }, background);
+    }, mode);
   }
 
   private requiredTarget(allowLocal = false) {
@@ -385,10 +389,13 @@ export class ExampleWorkspace {
     return session.full() && session.operationVersion() === version && session.user()?.id === ownerId;
   }
 
+  private ownsOperation(abortSignal: AbortSignal): boolean {
+    return abortSignal === this.controller.signal && !abortSignal.aborted;
+  }
+
   private current(abortSignal: AbortSignal): void {
     if (
-      abortSignal.aborted ||
-      abortSignal !== this.controller.signal ||
+      !this.ownsOperation(abortSignal) ||
       this.navigationSignal?.aborted ||
       this.navigationSignal !== this.navigation.context().cancellation ||
       this.navigation.active() ||
@@ -425,6 +432,7 @@ export class ExampleWorkspace {
     this.pinSetupSelected.set(false);
     this.recoveryPin.set('');
     this.deleting.set(null);
+    this.backgroundSync = undefined;
     this.busyState.set(null);
 
     if (!this.backedSample) {
@@ -435,29 +443,45 @@ export class ExampleWorkspace {
     this.syncStatus.reset();
   }
 
-  private async run(work: (signal: AbortSignal) => Promise<void>, background = false): Promise<void> {
-    if (this.busy() || this.navigation.active()) {
+  private async run(
+    work: (signal: AbortSignal) => Promise<void>,
+    mode: 'interactive' | 'background' | 'after-background' = 'interactive',
+  ): Promise<void> {
+    const running = this.busyState();
+    const previousSync = mode === 'after-background' && running === 'background' ? this.backgroundSync : undefined;
+
+    if ((running && !previousSync) || this.navigation.active()) {
       return;
     }
 
     const abortSignal = this.controller.signal;
+    const kind = mode === 'background' ? 'background' : 'interactive';
 
-    this.busyState.set(background ? 'background' : 'interactive');
-
-    this.noticeState.set(background ? this.notice() : '');
+    // Reserve the interactive slot before waiting so a new watch hint cannot overtake recovery.
+    this.busyState.set(kind);
 
     try {
+      if (previousSync) {
+        await previousSync;
+      }
+
       this.current(abortSignal);
+
+      if (kind === 'interactive') {
+        this.noticeState.set('');
+      }
 
       await work(abortSignal);
     } catch (error) {
-      if (!abortSignal.aborted && abortSignal === this.controller.signal) {
+      if (this.ownsOperation(abortSignal)) {
         this.noticeState.set(
           vaultWorkspaceNotice(error, this.backedSample, this.privateResource.pending(), this.binding()?.method),
         );
+
+        await this.vaultView.linkDeviceIfRequired(error, this.pairingParams());
       }
     } finally {
-      if (abortSignal === this.controller.signal && !abortSignal.aborted) {
+      if (this.ownsOperation(abortSignal) && this.busyState() === kind) {
         this.busyState.set(null);
       }
     }
@@ -542,7 +566,10 @@ export class ExampleWorkspace {
         this.watchCursor.set(null);
 
         if (hint === 0 || (cursor !== null && hint > cursor)) {
-          void this.runSync((target) => this.privateResource.synchronize(target, this.privateResource.pending()), true);
+          this.backgroundSync = this.runSync(
+            (target) => this.privateResource.synchronize(target, this.privateResource.pending()),
+            'background',
+          );
         }
       });
     }

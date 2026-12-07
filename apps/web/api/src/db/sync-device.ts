@@ -1,48 +1,51 @@
-import { vaultSchema } from '@visomi-stack/backend-db';
-import { deviceActionMessage, operationIdSchema, type DeviceAction, type KeyDomain } from '@visomi-stack/shared-db';
+import { deviceActionMessage, operationIdSchema, type DeviceAction } from '@visomi-stack/shared-db';
 import { HttpError } from '@visomi-stack/web-backend-shared';
-import { and, eq, isNull } from 'drizzle-orm';
 
 import { input, type ScopeAccess } from '../access/service';
 
 import { verifyDeviceAction } from './device-proof';
-import { scopeId } from './vault-access';
+import { requireCurrentOperation } from './operation-time';
+import type { PrivatePolicy, VaultAccess } from './vault-access';
 
-const { keyDevices } = vaultSchema;
-
-export async function requireSyncDevice(
+export async function authorizeSyncDevice(
+  vault: VaultAccess,
   context: ScopeAccess,
-  key: KeyDomain,
-  epoch: number,
-  { authorization, operationId, body }: { authorization: DeviceAction; operationId: string; body: unknown },
-): Promise<void> {
-  if (
-    authorization.epoch !== epoch ||
-    authorization.operationId !== operationId ||
-    deviceActionMessage({ ...authorization, key }) !== deviceActionMessage(authorization)
-  ) {
+  policy: PrivatePolicy,
+  { authorization, operationId, body }: { authorization?: DeviceAction; operationId?: string; body: unknown },
+) {
+  if (context.scope.kind !== policy.authorization.scope) {
+    throw new HttpError(403, 'scope_access_denied');
+  }
+
+  if (!authorization) {
+    throw new HttpError(403, 'device_approval_required');
+  }
+
+  const { key, registry } = await vault.registry(context, policy);
+  const target = vault.identity(context);
+  const id = input(operationIdSchema, operationId ?? authorization.operationId);
+  const expected = { ...authorization, key, target, operationId: id, epoch: registry.epoch };
+
+  if (deviceActionMessage(expected) !== deviceActionMessage(authorization)) {
     throw new HttpError(409, 'device_state_conflict');
   }
 
-  input(operationIdSchema, operationId);
-  const [device] = await context.tx
-    .select({ signing: keyDevices.signing })
-    .from(keyDevices)
-    .where(
-      and(
-        eq(keyDevices.tenantId, key.scope.tenantId),
-        eq(keyDevices.scopeId, scopeId(key.scope)),
-        eq(keyDevices.domain, key.domain),
-        eq(keyDevices.id, authorization.deviceId),
-        eq(keyDevices.ownerId, context.actor.principal.id),
-        isNull(keyDevices.revokedAt),
-        eq(keyDevices.removalRequested, false),
-      ),
-    );
+  const device = await vault.currentDevice(context, key, authorization.deviceId);
 
   if (!device) {
     throw new HttpError(403, 'device_approval_required');
   }
 
   verifyDeviceAction(device.signing, authorization, body);
+  requireCurrentOperation(id, policy);
+
+  return {
+    key,
+    registry,
+    target,
+    writer: {
+      id: authorization.deviceId,
+      accepted: device.writeGeneration === key.generation ? device.acceptedWrites : 0,
+    },
+  };
 }

@@ -15,7 +15,10 @@ export class VaultNoteDraft {
 
   readonly displayed = computed(() => this.text() ?? this.resource.vault.plaintext());
   readonly readOnly = computed(
-    () => this.resource.pending() || (!this.resource.synchronized() && this.resource.verifiedCursor() === null),
+    () =>
+      this.resource.writerReadOnly() ||
+      this.resource.pending() ||
+      (!this.resource.synchronized() && this.resource.verifiedCursor() === null),
   );
 
   readonly value = this.text.asReadonly();

@@ -4,6 +4,7 @@ import {
   dataAad,
   selectSyncProtocol,
   serializeDataEnvelope,
+  syncNonceBudgetExhausted,
   syncProtocol,
   syncPushRequestSchema,
   syncReadSchema,
@@ -21,12 +22,13 @@ import type { z } from 'zod';
 import { input, type Access, type ScopeAccess, type SessionActor } from '../access/service';
 
 import { publicHash } from './device-proof';
-import { VaultAccess } from './vault-access';
-import { requireCurrentOperation } from './operation-time';
+import { keyDevicePredicate, keyPredicate, VaultAccess } from './vault-access';
 import { BackupPayloads, type BackupReference } from './backup-payload';
-import { requireSyncDevice } from './sync-device';
+import { authorizeSyncDevice } from './sync-device';
+import { syncStreamPosition, SyncStateCheckpoints } from './sync-state';
 
 const { opaqueUnits: units, opaqueEvents: events, opaqueStreams: streams, opaqueCommands: commands } = vaultSchema;
+const generationInvocationLimit = 2 ** 30;
 
 function negotiateSyncProtocol(offered: readonly number[]) {
   const protocol = selectSyncProtocol(offered, syncProtocol);
@@ -43,13 +45,17 @@ export class OpaqueSync {
   private readonly vault: VaultAccess;
   private readonly payloads: BackupPayloads;
 
+  readonly checkpoints: SyncStateCheckpoints;
+
   constructor(
     private readonly access: Access,
     objects?: BackupObjects,
     private readonly notifyVault?: RealtimePublisher['notifyVault'],
+    private readonly invocationLimit = generationInvocationLimit,
   ) {
     this.vault = new VaultAccess(access);
     this.payloads = new BackupPayloads(objects);
+    this.checkpoints = new SyncStateCheckpoints(access);
   }
 
   async read(actor: SessionActor, target: unknown, domain: string, raw: unknown, csrf?: string) {
@@ -57,35 +63,32 @@ export class OpaqueSync {
     const protocol = negotiateSyncProtocol('protocols' in value ? value.protocols : [value.protocol]);
     const policy = this.vault.policy(domain);
 
-    const authorize = async (context: ScopeAccess) => {
-      this.scope(context, policy.authorization.scope);
-      const { registry, key } = await this.vault.registry(context, policy);
+    const authorize = (context: ScopeAccess) =>
+      authorizeSyncDevice(this.vault, context, policy, {
+        authorization: csrf ? value.authorization : undefined,
+        body: syncReadBody(value, csrf ?? ''),
+      });
+
+    const selection = await this.access.withScope(actor, target, 'read', async (context) => {
+      const { registry, writer, key, target: authorizedTarget } = await authorize(context);
 
       if (context.scope.objectBackup) {
-        const proof = value.authorization;
-
-        if (!proof || !csrf) {
-          throw new HttpError(403, 'device_approval_required');
-        }
-
-        await requireSyncDevice(context, key, registry.epoch, {
-          authorization: proof,
-          operationId: proof.operationId,
-          body: syncReadBody(value, csrf),
-        });
-
-        requireCurrentOperation(proof.operationId, policy);
         this.payloads.requireObjects();
       }
 
-      return registry;
-    };
+      const [stream] = await context.tx
+        .select(syncStreamPosition)
+        .from(streams)
+        .where(this.predicate(streams, context, domain));
+      const head = stream ? { cursor: stream.cursor, checkpoint: stream.checkpoint } : { cursor: 0, checkpoint: null };
 
-    const selection = await this.access.withScope(actor, target, 'read', async (context) => {
-      const registry = await authorize(context);
-      const head = await this.head(context, domain);
+      if (value.signedState && stream && value.head.cursor < stream.floorCursor && !context.scope.objectBackup) {
+        const recovery = await this.checkpoints.read(context, key, authorizedTarget, stream, writer.id);
 
-      await this.anchor(context, domain, value.head, head);
+        return { recovery };
+      }
+
+      await this.anchor(context, domain, value.head, head, stream);
 
       const candidates = await context.tx
         .select({
@@ -106,9 +109,20 @@ export class OpaqueSync {
         return bytes <= 2_097_152;
       });
 
-      return { scope: context.scope, registry, head, selected };
+      const checkpointRequest =
+        value.signedState &&
+        registry.phase === 'ready' &&
+        this.checkpoints.wanted(context, policy, registry.epoch, stream);
+      const checkpointRequested = await checkpointRequest;
+
+      return { scope: context.scope, registry, head, selected, writer, checkpointRequested };
     });
-    const { scope, registry, head, selected } = selection;
+
+    if (selection.recovery) {
+      return { protocol, ...selection.recovery };
+    }
+
+    const { scope, registry, head, selected, writer, checkpointRequested } = selection;
 
     const page = await Promise.all(
       selected.map(async ({ bytes: eventBytes, envelope, ...event }) => {
@@ -133,6 +147,8 @@ export class OpaqueSync {
       head,
       events: page,
       more: cursor < head.cursor,
+      ...(value.writerState && { writerAccepted: writer.accepted }),
+      ...(checkpointRequested && { checkpointRequested: true as const }),
     };
   }
 
@@ -157,26 +173,27 @@ export class OpaqueSync {
     const fingerprint = publicHash(JSON.stringify(body));
     const write = (uploaded?: BackupReference, reclaimedId?: string) =>
       this.access.withScope(actor, target, action, async (context) => {
-        this.scope(context, policy.authorization.scope);
-        const { registry, key } = await this.vault.registry(context, policy);
-
-        const expected = { ...value.envelope.context, key, target: this.vault.identity(context) };
-
-        if (dataAad(expected) !== dataAad(value.envelope.context)) {
-          throw new HttpError(409, 'envelope_context_invalid');
-        }
-
-        await requireSyncDevice(context, key, registry.epoch, {
+        const {
+          key,
+          registry,
+          writer,
+          target: authorizedTarget,
+        } = await authorizeSyncDevice(this.vault, context, policy, {
           authorization: value.authorization,
           operationId: value.operationId,
           body,
         });
 
+        const expected = { ...value.envelope.context, key, target: authorizedTarget };
+
+        if (dataAad(expected) !== dataAad(value.envelope.context)) {
+          throw new HttpError(409, 'envelope_context_invalid');
+        }
+
         if (registry.phase !== 'ready') {
           throw new HttpError(409, 'rotation_required');
         }
 
-        requireCurrentOperation(value.operationId, policy);
         const [previous] = await context.tx
           .select()
           .from(commands)
@@ -194,6 +211,10 @@ export class OpaqueSync {
           }
 
           return { cursor: previous.cursor, checkpoint: previous.checkpoint };
+        }
+
+        if (registry.nonceRotationRequired || registry.acceptedWrites >= this.invocationLimit) {
+          throw new HttpError(409, syncNonceBudgetExhausted);
         }
 
         const { head, current } = await this.writePosition(context, domain, value);
@@ -270,11 +291,24 @@ export class OpaqueSync {
           checkpoint,
         });
 
+        // The tenant lock covers every target using this key, including final object publication.
+        const acceptedWrites = registry.acceptedWrites + 1;
+
+        await context.tx
+          .update(vaultSchema.keyScopes)
+          .set({ acceptedWrites, nonceRotationRequired: acceptedWrites >= this.invocationLimit })
+          .where(keyPredicate(key));
+
+        await context.tx
+          .update(vaultSchema.keyDevices)
+          .set({ writeGeneration: key.generation, acceptedWrites: writer.accepted + 1 })
+          .where(keyDevicePredicate(key, writer.id));
+
         if (uploaded) {
           await this.payloads.clear(context, uploaded.id);
         }
 
-        return { cursor, checkpoint, backupScope: uploaded ? context.scope.id : undefined };
+        return { cursor, checkpoint, publishedScope: context.scope.id };
       });
 
     // Record the slot before anything can reach S3. Publication then rechecks authority and head under the tenant lock.
@@ -297,8 +331,8 @@ export class OpaqueSync {
       }
     }
 
-    if (result.backupScope) {
-      void this.notifyVault?.(result.backupScope, result.cursor).catch(() => undefined);
+    if (result.publishedScope) {
+      void this.notifyVault?.(result.publishedScope, domain, result.cursor).catch(() => undefined);
     }
 
     const receipt = { cursor: result.cursor, checkpoint: result.checkpoint };
@@ -363,12 +397,6 @@ export class OpaqueSync {
     }
   }
 
-  private scope(context: ScopeAccess, kind: string) {
-    if (context.scope.kind !== kind) {
-      throw new HttpError(403, 'scope_access_denied');
-    }
-  }
-
   private predicate(
     table: { tenantId: AnyPgColumn; scopeId: AnyPgColumn; domain: AnyPgColumn },
     context: ScopeAccess,
@@ -390,15 +418,17 @@ export class OpaqueSync {
     return head ?? { cursor: 0, checkpoint: null };
   }
 
-  private async anchor(context: ScopeAccess, domain: string, requested: SyncHead, current: SyncHead) {
+  private async anchor(
+    context: ScopeAccess,
+    domain: string,
+    requested: SyncHead,
+    current: SyncHead,
+    stream?: { floorCursor: number; floorCheckpoint: string | null },
+  ) {
     if (requested.cursor > current.cursor) {
       throw new HttpError(409, 'sync_rollback_detected');
     }
 
-    const [stream] = await context.tx
-      .select()
-      .from(streams)
-      .where(this.predicate(streams, context, domain));
     const floor = stream?.floorCursor ?? 0;
 
     if (requested.cursor < floor) {
