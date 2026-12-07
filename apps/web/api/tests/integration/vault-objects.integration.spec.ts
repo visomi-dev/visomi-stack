@@ -5,6 +5,7 @@ import {
   exampleWorkspaceTargetSchema,
   serializeDataEnvelope,
   syncHeadSchema,
+  syncPushReceiptSchema,
   syncReadBody,
   syncPageSchema,
   syncWatchBody,
@@ -348,9 +349,12 @@ it('stores ciphertext privately and publishes only verified references for the c
       body: { events: [] },
     });
 
-    const published = await f.owner.call(`${path}/push`, 'POST', value);
+    const published = await f.owner.call(`${path}/push`, 'POST', { ...value, protocols: [1] });
 
     expect(published.status).toBe(200);
+    const { protocol, ...head } = syncPushReceiptSchema.parse(published.body);
+
+    expect(protocol).toBe(1);
 
     await expect(f.owner.call('/example/vault/workspaces')).resolves.toMatchObject({
       status: 200,
@@ -365,7 +369,6 @@ it('stores ciphertext privately and publishes only verified references for the c
       body: { items: [], next: null },
     });
 
-    const head = syncHeadSchema.parse(published.body);
     const wire = serializeDataEnvelope(value.envelope);
     const { opaqueEvents, opaqueUnits } = vaultSchema;
     const stored = () => resource.db.select().from(opaqueUnits).where(eq(opaqueUnits.scopeId, scoped.target.scopeId));
@@ -412,6 +415,25 @@ it('stores ciphertext privately and publishes only verified references for the c
     const pulled = await f.owner.call(`${path}/pull`, 'POST', good);
 
     expect(syncPageSchema.parse(pulled.body).events[0].envelope).toEqual(value.envelope);
+
+    const offer = { protocols: [1, 2], head: read.head, limit: read.limit };
+    const negotiated = {
+      ...offer,
+      authorization: authorize(device, proof.key, 1, 'sync', {
+        body: syncReadBody(offer, f.owner.browserAuth.csrf),
+        operationId: createOperationId(globalThis.crypto),
+      }),
+    };
+
+    await expect(f.owner.call(`${path}/pull`, 'POST', negotiated)).resolves.toMatchObject({
+      status: 200,
+      body: { protocol: 1, events: [{ envelope: value.envelope }] },
+    });
+
+    await expect(f.owner.call(`${path}/pull`, 'POST', { ...negotiated, protocols: [1] })).resolves.toMatchObject({
+      status: 400,
+      body: { error: 'device_proof_invalid' },
+    });
 
     const next = push(device, proof, { head, epoch: 1, revision: 2, id: unit.id });
     const { backupStaging } = vaultSchema;
