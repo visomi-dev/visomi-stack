@@ -43,8 +43,10 @@ activation requirements.
    current head. The verification job uses full Git history.
 2. `nx affected` selects lint, type checks, generated-email checks, builds, unit
    tests, and isolated PostgreSQL integration tests from that shared range.
-3. The same range selects an E2E project matrix and the production-container
-   check. Each selected E2E project builds its own required artifacts.
+3. The same range selects regular E2E coverage and the production-container
+   check. Pull requests also stress directly changed auth specs using the
+   [PR diff](development.md#affected-end-to-end-specs). Each selected E2E
+   project builds its own required artifacts.
 4. The container task builds the complete gateway image, checks public routes
    and CSS, runs it with a read-only filesystem and temporary `/tmp`, verifies
    its unprivileged user and absence of build tools, and checks SIGTERM exit.
@@ -219,9 +221,11 @@ the separate explicit allowlist under [Browser error reporting](#browser-error-r
   `http.response.status_code` for HTTP completions. Auth and vault operations use
   [the reviewed operation table](../libs/web/backend/shared/src/lib/observability/lib/http-operations.ts),
   matched through static Express route contracts before auth and request validation.
-  These spans use `success` below HTTP 400, `rejected` for 4xx and `error` for
-  5xx or aborted responses. The span name remains `http.request`. Other routes
-  retain the existing HTTP outcome vocabulary.
+  Operation outcomes are `success` for completed responses below HTTP 400,
+  `rejected` for completed 4xx responses, `cancelled` for client disconnects
+  before the response finishes, and `error` for 5xx, server-side failures after
+  headers are sent, or forced shutdowns. All HTTP request spans use `cancelled`
+  for client disconnects and keep the name `http.request`.
 - Resource fields from the existing service, version and environment allowlists,
   and the fixed `visomi-stack.operational` instrumentation scope.
 
