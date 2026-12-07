@@ -221,9 +221,11 @@ the separate explicit allowlist under [Browser error reporting](#browser-error-r
   `http.response.status_code` for HTTP completions. Auth and vault operations use
   [the reviewed operation table](../libs/web/backend/shared/src/lib/observability/lib/http-operations.ts),
   matched through static Express route contracts before auth and request validation.
-  These spans use `success` below HTTP 400, `rejected` for 4xx and `error` for
-  5xx or aborted responses. The span name remains `http.request`. Other routes
-  retain the existing HTTP outcome vocabulary.
+  Operation outcomes are `success` for completed responses below HTTP 400,
+  `rejected` for completed 4xx responses, `cancelled` for client disconnects
+  before the response finishes, and `error` for 5xx, server-side failures after
+  headers are sent, or forced shutdowns. All HTTP request spans use `cancelled`
+  for client disconnects and keep the name `http.request`.
 - Resource fields from the existing service, version and environment allowlists,
   and the fixed `visomi-stack.operational` instrumentation scope.
 
