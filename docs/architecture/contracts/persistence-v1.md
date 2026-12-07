@@ -281,7 +281,9 @@ interoperability and independent security review remain pending.
 
 Chromium tests cover PRF ceremonies with a virtual authenticator, missing PRF,
 contextual AEAD, ciphertext IndexedDB, atomic pins, locking, encrypted recovery
-and backup, and device custody. The
+and backup, and device custody. The public sync transcripts replay through
+the production replica and page verifier in Chromium. The API test checks their
+signed requests and version selections. The
 [executed evidence](../../reviews/persistence-milestone.md) records the browser
 and server flows exercised.
 
@@ -334,11 +336,24 @@ No server decryption or domain merge occurs. [`BackupPayloads.read`][backup-payl
 [`OpaqueSync.read` and `write`][opaque].
 
 The web replica verifies contextual AEAD, predecessor/hash order and surviving
-local pins, then commits ciphertext/revisions/pins atomically. Its encrypted outbox
+local pins, then commits ciphertext/revisions/pins atomically. The shared page
+verifier accepts a runtime SHA-256 digest and an envelope authentication callback.
+Its encrypted outbox
 survives offline/conflict/ack loss and is removed only after the exact envelope
 appears in authenticated history. Explicit client/user conflict resolution can
 rebase into a fresh nonce/revision/head or discard that exact pending operation;
 retry logic never chooses automatically.
+
+A surviving device can reconnect after rotation with a write encrypted for the
+previous generation. The API rejects those original bytes with HTTP 409
+`envelope_context_invalid`, leaving the local pin and outbox intact. After the
+device verifies the new membership, opens its new key grant and pulls the
+current history, an explicit keep decision can open the pending envelope with
+the retained old key. The client encrypts a replacement under the new key and
+signs it with a fresh operation ID at the current epoch, head and revision.
+The replacement clears only after the replica authenticates it in pulled
+history. The browser rotation integration test exercises this path with a
+competing edit from the new generation.
 
 Snapshot payload meaning/coverage is domain-owned. This generic adapter does not
 silently replace a history with an unverified snapshot. An explicit owner-only [maintenance adapter](persistence-retention.md) compacts
@@ -355,7 +370,8 @@ of the consumer threat model. Storage metadata is never automatically loggable.
 
 ## Compatibility and migration
 
-The server/current web adapter accept explicit v1 and reject unsupported framing.
+The server accepts a legacy explicit v1 request and negotiates v1 from a version
+offer. It rejects unsupported framing. The current web adapter offers v1.
 The example consumer supports note schema v1 and requires its configured readers;
 an unavailable client capability never switches a domain to server-readable mode.
 Policy hashes reject silent manifest changes. Reader/key scope/recovery/schema/
