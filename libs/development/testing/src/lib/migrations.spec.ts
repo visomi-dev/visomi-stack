@@ -12,17 +12,25 @@ const execute = promisify(execFile);
 const script = fileURLToPath(new URL('../../../../../libs/backend/db/tools/migrate.mjs', import.meta.url));
 const migrationDirectory = new URL('../../../../../libs/backend/db/src/lib/migrations/', import.meta.url);
 
+// Cold Compose startup and teardown share the timeout with the migration subprocesses.
 it('rebuilds the schema with the Cloud role present and can apply Cloud RLS over existing policies', async ({
   signal,
 }) => {
-  const database = await testPostgres(undefined, 'web-api', signal);
+  const database = await testPostgres(undefined, 'web-api', signal, { applyMigrations: false });
   const pool = new Pool({ connectionString: database.url });
-  const migrations = await readdir(migrationDirectory, { withFileTypes: true });
-  const names = migrations.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 
   try {
-    // This fixture owns an isolated disposable database, never the developer's DATABASE_URL.
-    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA drizzle CASCADE;');
+    const migrations = await readdir(migrationDirectory, { withFileTypes: true });
+    const names = migrations
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+
+    // Recreate the role and membership that survive a schema wipe.
+    await pool.query(`
+      CREATE ROLE visomi_cloud_example_records NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+      GRANT visomi_cloud_example_records TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+    `);
 
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt === 1) {
@@ -59,7 +67,7 @@ it('rebuilds the schema with the Cloud role present and can apply Cloud RLS over
       );
       const history = await pool.query<{ name: string }>('SELECT name FROM drizzle.__drizzle_migrations ORDER BY id');
 
-      expect(history.rows.map(({ name }) => name).sort()).toEqual(names.sort());
+      expect(history.rows.map(({ name }) => name).sort()).toEqual(names);
       const enforced = await pool.query(`
         SELECT relname, relrowsecurity, relforcerowsecurity,
           has_table_privilege('visomi_cloud_example_records', oid, 'SELECT') AS can_read
@@ -94,19 +102,17 @@ it('rebuilds the schema with the Cloud role present and can apply Cloud RLS over
 
     await database.stop();
   }
-}, 60000);
+}, 120_000);
 
 it('accepts administrator-provisioned membership and preserves legacy writes for an unprivileged table owner', async ({
   signal,
 }) => {
-  const database = await testPostgres(undefined, 'web-api', signal);
+  const database = await testPostgres(undefined, 'web-api', signal, { applyMigrations: false });
   const pool = new Pool({ connectionString: database.url });
 
   try {
     await pool.query(`
-      DROP SCHEMA public CASCADE;
-      DROP SCHEMA drizzle CASCADE;
-      DROP ROLE visomi_cloud_example_records;
+      DROP SCHEMA public;
       CREATE ROLE limited_migration LOGIN PASSWORD 'synthetic-migration-password';
       ALTER DATABASE visomi_auth_test OWNER TO limited_migration;
       CREATE SCHEMA public AUTHORIZATION limited_migration;
@@ -173,7 +179,7 @@ it('accepts administrator-provisioned membership and preserves legacy writes for
 
     await database.stop();
   }
-}, 60000);
+}, 120_000);
 
 it('fails with a controlled message when configuration is absent or unreachable', async () => {
   for (const url of ['', 'postgresql://synthetic:synthetic-private-password@127.0.0.1:1/unused']) {

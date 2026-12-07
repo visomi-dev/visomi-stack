@@ -31,6 +31,11 @@ const fixtures = new Set<{ signal?: AbortSignal; stop: () => Promise<void> }>();
 const setupFailed = 'isolated_postgres_setup_failed';
 let shuttingDown = false;
 
+type PostgresInitialization = {
+  beforeMigrate?: (pool: Pool) => Promise<void>;
+  applyMigrations?: boolean;
+};
+
 function detachShutdown() {
   process.off('SIGINT', shutdownFixtures);
   process.off('SIGTERM', shutdownFixtures);
@@ -64,11 +69,11 @@ export function testPostgres(
   manifest?: string,
   app: TestCompose['app'] = 'web-api',
   signal?: AbortSignal,
-  beforeMigrate?: (pool: Pool) => Promise<void>,
+  initialization: PostgresInitialization = {},
 ) {
   const controller = new AbortController();
   const startupSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-  const startup = startTestPostgres(manifest, app, startupSignal, beforeMigrate);
+  const startup = startTestPostgres(manifest, app, startupSignal, initialization);
   const fixture = {
     signal,
     stop: async () => {
@@ -119,7 +124,7 @@ async function startTestPostgres(
   manifest: string | undefined,
   app: TestCompose['app'],
   signal: AbortSignal,
-  beforeMigrate: ((pool: Pool) => Promise<void>) | undefined,
+  { beforeMigrate, applyMigrations = true }: PostgresInitialization,
 ) {
   const temporaryRoot = manifest ? dirname(manifest) : tmpdir();
   let directory: string | undefined;
@@ -162,16 +167,17 @@ async function startTestPostgres(
 
     const url = `postgresql://visomi_test:synthetic-test-password@127.0.0.1:${match[1]}/visomi_auth_test`;
     const pool = new Pool({ connectionString: url, connectionTimeoutMillis: 1000 });
-    const db = drizzle({ client: pool, logger: false });
 
     try {
       await waitForPostgres(pool, signal);
 
       await beforeMigrate?.(pool);
 
-      await migrate(db, {
-        migrationsFolder: resolve(__dirname, '../../../../../libs/backend/db/src/lib/migrations'),
-      });
+      if (applyMigrations) {
+        await migrate(drizzle({ client: pool, logger: false }), {
+          migrationsFolder: resolve(__dirname, '../../../../../libs/backend/db/src/lib/migrations'),
+        });
+      }
     } finally {
       await pool.end();
     }

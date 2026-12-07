@@ -110,9 +110,17 @@ export class ExamplePrivateResource {
     this.vault.requirePrimary(access.binding);
 
     const committed = await this.recovery.enroll(examplePrivatePath(target), access, method);
+
+    this.current(access.signal);
+
+    // The new membership epoch invalidates the writer pin even if no realtime hint arrives.
+    this.writerReadOnlyState.set(true);
+
     const { registry } = await this.refreshMembership(target, committed);
 
     this.openingRegistry = registry;
+
+    await this.synchronize(target, false);
   }
 
   async watchProof(target: ExampleTarget) {
