@@ -17,6 +17,7 @@ import {
   encodeBytes,
   replicaId,
   SyncReplica,
+  webCryptoDigest,
   type DeviceCustody,
   type ReplicaStorage,
   type ReplicaTransport,
@@ -143,7 +144,7 @@ export function exampleReplica(
   return new SyncReplica(replicaId(ownerId, key, key.scope), key, key.scope, {
     store: storage,
     transport: exampleTransport(options),
-    crypto,
+    digest: webCryptoDigest(crypto),
     authenticate: (envelope) => {
       current();
       validateExampleEnvelope(binding, envelope);
