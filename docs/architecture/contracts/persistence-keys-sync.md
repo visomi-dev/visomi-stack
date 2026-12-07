@@ -295,11 +295,18 @@ does not establish hardware-backed custody on every platform.
 
 ## Transport and conflict behavior
 
-The first storage adapter uses private PostgreSQL JSONB ciphertext, without public
-object URLs or an external bucket. Each authorized target resource has an independent
-cursor/checkpoint stream, even when its key is inherited from a tenant or group.
-The server implements explicit v1 negotiation, bounded units, encrypted records,
-events, snapshots and tombstones. Domain merge is client-owned.
+Inline storage uses private PostgreSQL JSONB ciphertext. With object storage
+configured, Vault Example resources created directly under a tenant can use
+private S3-compatible storage for canonical envelopes. PostgreSQL stores the
+object references, and the API checks size, digest and generation on server-side
+reads before returning an envelope. Signed object URLs stay on the server.
+Each authorized target has an independent cursor/checkpoint stream, even when
+its key is inherited from a tenant or group. The sync request and page schemas
+require `protocol: 1` and support bounded encrypted records, events, snapshots
+and tombstones. Domain merge is client-owned.
+[`BackupPayloads.read`](../../../apps/web/api/src/db/backup-payload.ts),
+[`createPersistenceRouter`](../../../apps/web/api/src/db/router.ts),
+[`syncReadSchema`, `syncWriteSchema` and `syncPageSchema`](../../../libs/shared/db/src/lib/sync-contract.ts).
 
 Writes require current write/delete authority and a current device signature.
 The transaction checks expected object revision, stream cursor, prior checkpoint,
@@ -336,9 +343,14 @@ compacts aged prefixes while retaining a checkpoint floor and minimal revision
 gravestones. Expired clients fail closed with their pin/outbox preserved. There is
 no automatic expired-history bootstrap or provider backup expiry. Products that
 require fresh-device bootstrap after compaction need a trusted-state recovery path
-before enabling that operation. Notifications/realtime and external object-storage
-adapters remain disabled; polling reads apply current authorization every time.
-Enabling an adapter later requires the same access checks and metadata capture policy.
+before enabling that operation. Object-backed Vault Example workspaces can
+receive realtime cursor hints after publication. The socket checks current
+session, scope and device authority at subscription and again before each
+delivery. Clients fetch and verify the corresponding history over HTTP.
+Each object-backed pull checks scope access and a current signed device action.
+[`OpaqueSync.read` and `write`](../../../apps/web/api/src/db/opaque.ts),
+[`createVaultWatch`](../../../apps/web/api/src/db/vault-watch.ts),
+[`attachVaultWatch`](../../../apps/web/realtime/src/vault/watch.ts).
 
 Encrypted backup imports remain locked and exhaust the restored local encryption
 counter. User-held recovery does the same. Reads can recover historical content;
