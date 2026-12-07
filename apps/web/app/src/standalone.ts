@@ -2,7 +2,12 @@ import { createServer } from 'node:http';
 
 import { clientDirectory, createApp } from './server';
 
-import { browserAssets, createBrowserTelemetry, initializeObservability } from '@visomi-stack/web-backend-shared';
+import {
+  browserAssets,
+  createBrowserTelemetry,
+  httpConnectionDrainer,
+  initializeObservability,
+} from '@visomi-stack/web-backend-shared';
 
 const telemetry = initializeObservability({
   service: 'web-app',
@@ -10,6 +15,7 @@ const telemetry = initializeObservability({
   environment: process.env['NODE_ENV'],
 });
 const server = createServer();
+const closeHttpConnections = httpConnectionDrainer(server);
 let browserTelemetry: ReturnType<typeof createBrowserTelemetry> | undefined;
 let stopping = false;
 
@@ -20,7 +26,7 @@ async function stop(exitCode: number): Promise<void> {
 
   stopping = true;
   const deadline = setTimeout(() => process.exit(1), 5000);
-  const drain = setTimeout(() => server.closeAllConnections(), 3000);
+  const drain = setTimeout(closeHttpConnections, 3000);
 
   await new Promise<void>((resolve) => server.close(() => resolve()));
 

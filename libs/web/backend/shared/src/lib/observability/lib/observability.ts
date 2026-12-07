@@ -50,7 +50,7 @@ const httpOutcome = {
   success: 'success',
   client_error: 'rejected',
   server_error: 'error',
-  aborted: 'error',
+  aborted: 'cancelled',
   job_failed: 'error',
 } satisfies Record<Outcome, string>;
 
@@ -380,6 +380,7 @@ class ObservabilityRuntime implements Observability {
       completed = true;
       const labeled = operation === 'http.request' && isHttpOperation(label);
       const outcome = labeled ? httpOutcome[result] : approvedOutcome(result);
+      const spanOutcome = operation === 'http.request' && outcome === 'aborted' ? httpOutcome.aborted : outcome;
       const status = statusCode(rawStatus);
       const duration = Math.max(0, (performance.now() - started) / 1000);
       const attributes = {
@@ -414,8 +415,12 @@ class ObservabilityRuntime implements Observability {
         );
       }
 
-      isolate(() => span?.setAttributes(attributes));
-      isolate(() => span?.setStatus({ code: outcome === 'success' ? SpanStatusCode.OK : SpanStatusCode.ERROR }));
+      isolate(() => span?.setAttributes({ ...attributes, outcome: spanOutcome }));
+
+      if (spanOutcome !== 'cancelled') {
+        isolate(() => span?.setStatus({ code: spanOutcome === 'success' ? SpanStatusCode.OK : SpanStatusCode.ERROR }));
+      }
+
       isolate(() => span?.end());
     };
 
