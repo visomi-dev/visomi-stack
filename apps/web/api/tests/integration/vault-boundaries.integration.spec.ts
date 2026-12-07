@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Access } from '../../src/access/service';
 import { KeyDevices } from '../../src/db/devices';
+import { requiredHistoryGenerations } from '../../src/db/device-history';
 import { OpaqueSync } from '../../src/db/opaque';
 import { VaultAccess } from '../../src/db/vault-access';
 import { createVaultWatch } from '../../src/db/vault-watch';
@@ -99,6 +100,12 @@ describe('ciphertext API authorization and bounded failure states', () => {
     await expect(sync.read(f.owner.actor, target, domain, read, session.csrf)).resolves.toMatchObject({
       events: [{ envelope: write.envelope }],
     });
+
+    const history = await access.withScope(f.owner.actor, keyTarget, 'read', (context) =>
+      requiredHistoryGenerations(context, { ...proof.key, generation: 2 }),
+    );
+
+    expect(history).toEqual([1]);
 
     await expect(watch(session, watchProof)).resolves.toEqual({
       scopeId: target.scopeId,

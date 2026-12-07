@@ -328,7 +328,9 @@ returns it as `protocol` on the page. The client checks the selection against
 its offer and minimum before using the page. Offers contain 1–16 positive safe
 integers. Order and duplicates have no effect on selection. All pulls sign
 `["pull", offer, cursor, checkpoint, limit, csrf]` using the literal offered
-array or the numeric singleton offer.
+array or the numeric singleton offer. The ordered optional suffixes for writer
+state and signed state checkpoints are specified in the
+[v1 wire contract](persistence-v1.md#signed-state-checkpoints).
 
 For `POST …/sync/push`, the signed body already contains its `protocol`.
 A negotiated request adds `protocols` as transport metadata outside the signed
@@ -395,11 +397,9 @@ No transparency log, remote attestation or universal rollback protection is clai
 
 Current history consumes the configured byte quota along with current ciphertext.
 Writes append events; explicit owner-only [maintenance](persistence-retention.md)
-compacts aged prefixes while retaining a checkpoint floor and minimal revision
-gravestones. Expired clients fail closed with their pin/outbox preserved. There is
-no automatic expired-history bootstrap or provider backup expiry. Products that
-require fresh-device bootstrap after compaction need a trusted-state recovery path
-before enabling that operation. Object-backed Vault Example workspaces can
+compacts aged inline prefixes only through the latest valid signed state
+checkpoint. It retains the floor, current units and tombstone revision fences.
+Object-backed Vault Example workspaces can
 receive realtime cursor hints after publication. The socket checks current
 session, scope and device authority at subscription and again before each
 delivery. Clients fetch and verify the corresponding history over HTTP.
@@ -420,6 +420,43 @@ and the live reservation. It commits the reference and receipt and clears the
 reservation atomically. A retry uses the same staged key while its reservation
 is live, or receives the committed receipt. An expired reservation remains charged
 until the abandoned object has been deleted.
+
+### Authenticated recovery after inline history compaction
+
+The API requests a checkpoint on a ready pull when a nonempty inline stream
+lacks one, its membership epoch has changed, or
+the next uncovered event has aged past the retention horizon. A replica signs
+only after reaching the advertised head and reading its committed ciphertext
+and tombstone fences at that pin. The write condition at the API rejects a
+head that has advanced in the meantime. The API keeps one bounded snapshot per
+stream. The response includes the live envelopes, so enrollment and recovery
+must grant the generations needed by both snapshot envelopes and retained events.
+Published-object maintenance still only reclaims abandoned staged uploads.
+
+An expired replica verifies the signer against its independently anchored
+membership log. For the current generation, the signer must have been enrolled
+at the stated membership epoch and still be an active device. The replica
+checks the signed scope and head, the complete state digest, all live envelopes
+and its surviving local revision and generation floors. It verifies the next
+pull from that head before atomically committing the snapshot, pulled events,
+tombstone fences and new pin. Pending ciphertext stays in the outbox until the
+user explicitly rebases or discards it.
+
+For a domain configured with a user-held recovery key, the signed membership
+log proves that the recovered device was enrolled by a recovery identity.
+After recovery and rotation to a new generation it may import a checkpoint
+from an earlier generation whose signer was active at that checkpoint's signed
+epoch. The recovered device needs its historical data-key grants to open the
+snapshot. With total device loss, **freshness cannot be guaranteed**. The server
+can withhold a newer valid checkpoint or suffix, and the old signature proves
+neither when signing took place nor that the offered head is the latest.
+Compaction requires a checkpoint signed by a device still active in the current
+generation. An expired ordinary replica can wait for a surviving current
+device to refresh an unusable checkpoint after revocation or rotation.
+
+Deploy the server's signed-state support before clients opt in. A legacy client
+still receives `sync_history_expired` below the floor. Floors created before
+deployment need a surviving complete replica to supply a signed state.
 
 [`OpaqueSync.read` and `write`](../../../apps/web/api/src/db/opaque.ts),
 [`createVaultWatch`](../../../apps/web/api/src/db/vault-watch.ts),

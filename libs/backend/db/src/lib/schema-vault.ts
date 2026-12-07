@@ -18,6 +18,8 @@ import type {
   DeviceProof,
   MembershipRecord,
   PairingCodeExchange,
+  SyncStateProof,
+  SyncStateUnit,
 } from '@visomi-stack/shared-db';
 
 import { memberships, scopes } from './schema-persistence';
@@ -81,6 +83,8 @@ export const opaqueStreams = pgTable(
     checkpoint: text('checkpoint'),
     floorCursor: integer('floor_cursor').notNull().default(0),
     floorCheckpoint: text('floor_checkpoint'),
+    snapshotProof: jsonb('snapshot_proof').$type<SyncStateProof>(),
+    snapshotUnits: jsonb('snapshot_units').$type<SyncStateUnit[]>(),
   },
   (t) => [
     primaryKey({ columns: [t.tenantId, t.scopeId, t.domain] }),
@@ -93,6 +97,7 @@ export const opaqueStreams = pgTable(
       'vault_stream_floor',
       sql`${t.floorCursor} >= 0 AND ${t.floorCursor} <= ${t.cursor} AND ((${t.floorCursor} = 0 AND ${t.floorCheckpoint} IS NULL) OR (${t.floorCursor} > 0 AND ${t.floorCheckpoint} IS NOT NULL))`,
     ),
+    check('vault_stream_snapshot', sql`(${t.snapshotProof} IS NULL) = (${t.snapshotUnits} IS NULL)`),
   ],
 );
 

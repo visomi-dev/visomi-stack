@@ -203,6 +203,54 @@ The sync checkpoint hashes the UTF-8 bytes of
 `["visomi.sync-checkpoint",1,cursor,previous,serializedEnvelope]`, then encodes
 the digest as base64url. `serializedEnvelope` is the canonical JSON string
 inserted as a JSON string element, and `previous` is a checkpoint string or `null`.
+
+### Signed state checkpoints
+
+History event hashes and signed state checkpoints are distinct. A signed state
+checkpoint covers the current state of one target at a nonzero stream head.
+Its `proof` object has `head`, `membershipCheckpoint`, `stateDigest` and
+`authorization`. The checkpoint's device action uses the existing version 2
+framing, action `sync`, and the signer's key domain, target, generation, device
+ID, operation ID and membership epoch. The body hash covers the UTF-8 bytes of
+`["visomi.sync-state",1,head.cursor,head.checkpoint,membershipCheckpoint,stateDigest]`.
+Use the ECDSA P-256/SHA-256 P1363 encoding specified for device actions. The
+proof's operation ID expires for publication. The stored signature remains
+verifiable after that window.
+
+Each snapshot unit contains `objectId`, `revision`, `generation` and
+`envelope`. A live unit carries its canonical data envelope. A fence for a
+tombstone carries `null` in `envelope` and keeps its last revision and
+generation. Compute `stateDigest` as unpadded base64url SHA-256 over the
+UTF-8 compact JSON array of
+`[objectId,revision,generation,serializedEnvelopeOrNull]` entries. Sort the
+lowercase object UUIDs in ascending ASCII order and include each exactly once.
+The live envelope is inserted as a JSON string using the canonical data
+serializer. Its scope, object ID, revision and generation must agree with the
+unit and checkpoint. The revisions across all live units and fences must sum to
+the stream cursor because every event advances exactly one object by one
+revision. A generation must be positive and no higher than the checkpoint
+signer's generation. Limit a checkpoint to 10,000 units and 64 MiB of
+canonical live envelopes.
+
+For `POST …/sync/checkpoint`, send the proof alone. Under the scope transaction,
+the API compares its digest to the complete current inline state and its head
+and membership pin to the committed heads before saving the proof and units.
+Publication needs the current enrolled device's proof. Clients sign state from
+their locally verified replica at the advertised head.
+
+To opt in, send `signedState: true` on `POST …/sync/pull` and append
+`"signed-state"` as the last element of the signed pull body, after optional
+`"writer-state"`. A ready page may set `checkpointRequested: true`.
+For a cursor below the floor, an authorized response is
+`{protocol:1,floor,proof,units}`. Check that the floor is ahead of the local
+cursor and the signed head is at or above it. If the cursors match, the hashes
+must match. Verify the proof against the independently anchored signed
+membership log, match the target and key domain, recompute the state digest,
+and authenticate each live envelope. Then pull from the checkpoint head with
+the current membership generation and epoch. Install the checkpoint and the
+verified page or pages atomically with the pin. Existing local object fences
+and revisions cannot regress. Any pending signed ciphertext requires explicit
+conflict resolution and remains in the local outbox.
 The client also verifies AEAD under the expected context.
 [`syncCheckpointMessage`][sync-contract], [`SyncReplica.verifyPage`][replica].
 
@@ -408,18 +456,21 @@ The replacement clears only after the replica authenticates it in pulled
 history. The browser rotation integration test exercises this path with a
 competing edit from the new generation.
 
-Snapshot payload meaning/coverage is domain-owned. This generic adapter does not
-silently replace a history with an unverified snapshot. An explicit owner-only [maintenance adapter](persistence-retention.md) compacts
-aged prefixes and removes eligible tombstone ciphertext while retaining revision
-fences and a checkpoint floor. Expired clients fail closed; automatic
-expired-horizon bootstrap remains unsupported. Metadata/time retention declarations do not perform provider
-backup deletion. These limits must remain visible in product integration/release
-review, rather than promising completed physical retention enforcement.
+An explicit owner-only [maintenance adapter](persistence-retention.md) compacts
+aged inline prefixes only through a valid signed state checkpoint and retains a
+checkpoint floor and revision fences. An expired replica can then import the
+signed state. A legacy floor created before signing requires a surviving complete
+replica to publish a checkpoint. Published-object history and provider backups
+have separate retention bounds.
 
-A surviving newer checkpoint rejects an older restored server. Total rollback of
-server and every trusted client anchor cannot be detected by AEAD alone. First-use
-trust, unavailable devices and historical generation custody remain explicit parts
-of the consumer threat model. Storage metadata is never automatically loggable.
+A surviving newer checkpoint rejects an older restored server. After total
+device loss, a replacement device enrolled by a verified recovery identity can
+import a checkpoint signed by a device active at the checkpoint's membership
+epoch in a previous generation. Without a surviving data pin or independent
+freshness evidence, the server can withhold a newer valid checkpoint or suffix
+and replay older signed state. The signature alone cannot establish when it was
+made. First-use trust and historical key custody remain part of the consumer
+threat model. Storage metadata is never automatically loggable.
 
 ## Compatibility and migration
 

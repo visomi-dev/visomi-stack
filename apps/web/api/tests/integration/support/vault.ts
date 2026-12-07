@@ -23,6 +23,9 @@ import {
   membershipMessage,
   nextMembership,
   syncReadBody,
+  syncStateBody,
+  syncStateDigest,
+  syncStateUnit,
   verifyMembershipRecord,
   type CryptoScope,
   type DataContext,
@@ -35,6 +38,7 @@ import {
   type MembershipRecord,
   type DeviceProof,
   type SyncHead,
+  type DataEnvelope,
 } from '@visomi-stack/shared-db';
 import { expect } from 'vitest';
 
@@ -120,7 +124,12 @@ export function signedPull(
   csrf: string,
   device: Identity,
   key: KeyDomain,
-  query: ({ protocol: number } | { protocols: number[] }) & { head: SyncHead; limit?: number; writerState?: true } = {
+  query: ({ protocol: number } | { protocols: number[] }) & {
+    head: SyncHead;
+    limit?: number;
+    writerState?: true;
+    signedState?: true;
+  } = {
     protocol: 1,
     head: { cursor: 0, checkpoint: null },
   },
@@ -129,6 +138,65 @@ export function signedPull(
   const read = { ...query, limit: query.limit ?? 25 };
 
   return { ...read, authorization: authorize(device, key, epoch, 'sync', { target, body: syncReadBody(read, csrf) }) };
+}
+
+export async function signedState(
+  device: Identity,
+  membership: MembershipHead,
+  head: SyncHead,
+  envelopes: DataEnvelope[],
+) {
+  const units = envelopes.map(syncStateUnit).sort((a, b) => (a.objectId < b.objectId ? -1 : 1));
+  const target = membership.key.scope;
+  const stateDigest = await syncStateDigest(units, head, membership.key, target, membershipCrypto.digest);
+  const body = { head, stateDigest, membershipCheckpoint: membership.pin.checkpoint };
+
+  return {
+    ...body,
+    authorization: authorize(device, membership.key, membership.pin.epoch, 'sync', {
+      body: syncStateBody(body),
+      target,
+    }),
+  };
+}
+
+export async function expectNoObjectCheckpoint(
+  client: Client,
+  target: Fixture['target'],
+  device: Identity,
+  proof: DeviceProof,
+) {
+  await expect(client.call(`${vaultBase(target)}/devices`)).resolves.toMatchObject({
+    status: 200,
+    body: { objectBackup: true },
+  });
+
+  const path = `${vaultBase(target)}/sync`;
+  const membership = await membershipHead(client, target);
+  const unsupportedCheckpoint = await signedState(
+    device,
+    membership,
+    { cursor: 1, checkpoint: digest('synthetic object head') },
+    [push(device, proof).envelope],
+  );
+
+  await expect(client.call(`${path}/checkpoint`, 'POST', unsupportedCheckpoint)).resolves.toMatchObject({
+    status: 409,
+    body: { error: 'capability_unavailable' },
+  });
+
+  const snapshotOffer = await client.call(
+    `${path}/pull`,
+    'POST',
+    signedPull(client.browserAuth.csrf, device, proof.key, {
+      protocol: 1,
+      head: { cursor: 0, checkpoint: null },
+      signedState: true,
+    }),
+  );
+
+  expect(snapshotOffer.status).toBe(200);
+  expect(snapshotOffer.body).not.toHaveProperty('checkpointRequested');
 }
 
 export function deliver(

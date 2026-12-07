@@ -25,6 +25,7 @@ import { publicHash } from './device-proof';
 import { keyDevicePredicate, keyPredicate, VaultAccess } from './vault-access';
 import { BackupPayloads, type BackupReference } from './backup-payload';
 import { authorizeSyncDevice } from './sync-device';
+import { syncStreamPosition, SyncStateCheckpoints } from './sync-state';
 
 const { opaqueUnits: units, opaqueEvents: events, opaqueStreams: streams, opaqueCommands: commands } = vaultSchema;
 const generationInvocationLimit = 2 ** 30;
@@ -44,6 +45,8 @@ export class OpaqueSync {
   private readonly vault: VaultAccess;
   private readonly payloads: BackupPayloads;
 
+  readonly checkpoints: SyncStateCheckpoints;
+
   constructor(
     private readonly access: Access,
     objects?: BackupObjects,
@@ -52,6 +55,7 @@ export class OpaqueSync {
   ) {
     this.vault = new VaultAccess(access);
     this.payloads = new BackupPayloads(objects);
+    this.checkpoints = new SyncStateCheckpoints(access);
   }
 
   async read(actor: SessionActor, target: unknown, domain: string, raw: unknown, csrf?: string) {
@@ -66,15 +70,25 @@ export class OpaqueSync {
       });
 
     const selection = await this.access.withScope(actor, target, 'read', async (context) => {
-      const { registry, writer } = await authorize(context);
+      const { registry, writer, key, target: authorizedTarget } = await authorize(context);
 
       if (context.scope.objectBackup) {
         this.payloads.requireObjects();
       }
 
-      const head = await this.head(context, domain);
+      const [stream] = await context.tx
+        .select(syncStreamPosition)
+        .from(streams)
+        .where(this.predicate(streams, context, domain));
+      const head = stream ? { cursor: stream.cursor, checkpoint: stream.checkpoint } : { cursor: 0, checkpoint: null };
 
-      await this.anchor(context, domain, value.head, head);
+      if (value.signedState && stream && value.head.cursor < stream.floorCursor && !context.scope.objectBackup) {
+        const recovery = await this.checkpoints.read(context, key, authorizedTarget, stream, writer.id);
+
+        return { recovery };
+      }
+
+      await this.anchor(context, domain, value.head, head, stream);
 
       const candidates = await context.tx
         .select({
@@ -95,9 +109,20 @@ export class OpaqueSync {
         return bytes <= 2_097_152;
       });
 
-      return { scope: context.scope, registry, head, selected, writer };
+      const checkpointRequest =
+        value.signedState &&
+        registry.phase === 'ready' &&
+        this.checkpoints.wanted(context, policy, registry.epoch, stream);
+      const checkpointRequested = await checkpointRequest;
+
+      return { scope: context.scope, registry, head, selected, writer, checkpointRequested };
     });
-    const { scope, registry, head, selected, writer } = selection;
+
+    if (selection.recovery) {
+      return { protocol, ...selection.recovery };
+    }
+
+    const { scope, registry, head, selected, writer, checkpointRequested } = selection;
 
     const page = await Promise.all(
       selected.map(async ({ bytes: eventBytes, envelope, ...event }) => {
@@ -123,6 +148,7 @@ export class OpaqueSync {
       events: page,
       more: cursor < head.cursor,
       ...(value.writerState && { writerAccepted: writer.accepted }),
+      ...(checkpointRequested && { checkpointRequested: true as const }),
     };
   }
 
@@ -392,15 +418,17 @@ export class OpaqueSync {
     return head ?? { cursor: 0, checkpoint: null };
   }
 
-  private async anchor(context: ScopeAccess, domain: string, requested: SyncHead, current: SyncHead) {
+  private async anchor(
+    context: ScopeAccess,
+    domain: string,
+    requested: SyncHead,
+    current: SyncHead,
+    stream?: { floorCursor: number; floorCheckpoint: string | null },
+  ) {
     if (requested.cursor > current.cursor) {
       throw new HttpError(409, 'sync_rollback_detected');
     }
 
-    const [stream] = await context.tx
-      .select()
-      .from(streams)
-      .where(this.predicate(streams, context, domain));
     const floor = stream?.floorCursor ?? 0;
 
     if (requested.cursor < floor) {

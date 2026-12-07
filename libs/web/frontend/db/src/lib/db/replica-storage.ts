@@ -4,11 +4,14 @@ import {
   membershipPinSchema,
   serializeDataEnvelope,
   syncHeadSchema,
+  syncStateUnit,
+  syncStateUnitSchema,
   syncWriteSchema,
   VaultError,
   type DataEnvelope,
   type MembershipPin,
   type SyncEvent,
+  type SyncStateUnit,
 } from '@visomi-stack/shared-db';
 
 import type { PendingWrite, ReplicaPin, ReplicaStorage } from '../sync/replica';
@@ -19,7 +22,12 @@ const pinSchema = syncHeadSchema.safeExtend({
   generation: z.number().int().min(1).max(2_147_483_647),
   epoch: z.number().int().min(1).max(2_147_483_647),
 });
-const outboxSchema = z.strictObject({ value: syncWriteSchema, seen: z.boolean() });
+const outboxSchema = z.strictObject({
+  value: syncWriteSchema,
+  seen: z.boolean(),
+  needsRebase: z.literal(true).optional(),
+});
+const fenceSchema = syncStateUnitSchema.extend({ envelope: z.null() });
 const initial = (): ReplicaPin => ({ cursor: 0, checkpoint: null, generation: 1, epoch: 1 });
 const same = (left: ReplicaPin, right: ReplicaPin) =>
   left.cursor === right.cursor &&
@@ -124,17 +132,25 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
   async unit(id: string, objectId: string): Promise<DataEnvelope | undefined> {
     const value = await this.read('units', JSON.stringify([id, objectId]));
 
-    if (value === undefined) {
-      return undefined;
-    }
+    return readUnit(value, objectId)?.envelope ?? undefined;
+  }
 
-    const result = dataEnvelopeSchema.safeParse(value);
+  async revision(id: string, objectId: string): Promise<number> {
+    const value = await this.read('units', JSON.stringify([id, objectId]));
 
-    if (!result.success || result.data.context.objectId !== objectId) {
-      throw new VaultError('corrupt');
-    }
+    return readUnit(value, objectId)?.revision ?? 0;
+  }
 
-    return result.data;
+  async snapshot(id: string, expected: ReplicaPin): Promise<SyncStateUnit[]> {
+    return this.runTransaction('r', async () => {
+      const current = await this.pin(id);
+
+      if (!same(current, expected)) {
+        throw new VaultError('revision-conflict');
+      }
+
+      return this.scopeUnits(id);
+    });
   }
 
   async pending(id: string): Promise<PendingWrite | undefined> {
@@ -157,7 +173,16 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
     const value = await this.read('outbox', id);
     const result = outboxSchema.safeParse(value);
 
-    return result.success && result.data.value.operationId === operationId && result.data.seen;
+    return (
+      result.success && result.data.value.operationId === operationId && result.data.seen && !result.data.needsRebase
+    );
+  }
+
+  async requiresRebase(id: string, operationId: string): Promise<boolean> {
+    const value = await this.read('outbox', id);
+    const result = outboxSchema.safeParse(value);
+
+    return result.success && result.data.value.operationId === operationId && result.data.needsRebase === true;
   }
 
   async enqueue(id: string, value: PendingWrite, expected?: ReplicaPin): Promise<void> {
@@ -188,7 +213,7 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
         throw new VaultError('revision-conflict');
       }
 
-      await this.database.outbox.put({ value: parsed.data, seen: current.success ? current.data.seen : false }, id);
+      await this.database.outbox.put(current.success ? current.data : { value: parsed.data, seen: false }, id);
     });
   }
 
@@ -197,7 +222,12 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
       const raw = await this.database.outbox.get(id);
       const current = outboxSchema.safeParse(raw);
 
-      if (!current.success || current.data.value.operationId !== operationId || !current.data.seen) {
+      if (
+        !current.success ||
+        current.data.value.operationId !== operationId ||
+        !current.data.seen ||
+        current.data.needsRebase
+      ) {
         throw new VaultError('corrupt');
       }
 
@@ -205,7 +235,7 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
     });
   }
 
-  async resolve(id: string, operationId: string, replacement: PendingWrite | null): Promise<void> {
+  async resolve(id: string, operationId: string, replacement: PendingWrite | null, automatic = false): Promise<void> {
     const parsed = replacement === null ? null : syncWriteSchema.safeParse(replacement);
 
     if (parsed && !parsed.success) {
@@ -216,7 +246,11 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
       const raw = await this.database.outbox.get(id);
       const pending = outboxSchema.safeParse(raw);
 
-      if (!pending.success || pending.data.value.operationId !== operationId) {
+      if (
+        !pending.success ||
+        pending.data.value.operationId !== operationId ||
+        (automatic && pending.data.needsRebase)
+      ) {
         throw new VaultError('revision-conflict');
       }
 
@@ -238,14 +272,9 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
       const pin = pinned === undefined ? initial() : pinSchema.safeParse(pinned).data;
 
       requireReplacementHead(value, pin);
+      const revision = await this.revision(id, value.envelope.context.objectId);
 
-      const unit = await this.database.units.get(JSON.stringify([id, value.envelope.context.objectId]));
-      const current = dataEnvelopeSchema.safeParse(unit);
-
-      if (
-        (unit !== undefined && !current.success) ||
-        value.expectedRevision !== (current.success ? current.data.context.revision : 0)
-      ) {
+      if (value.expectedRevision !== revision) {
         throw new VaultError('revision-conflict');
       }
 
@@ -277,7 +306,13 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
     });
   }
 
-  async commit(id: string, expected: ReplicaPin, next: ReplicaPin, events: readonly SyncEvent[]): Promise<void> {
+  async commit(
+    id: string,
+    expected: ReplicaPin,
+    next: ReplicaPin,
+    events: readonly SyncEvent[],
+    replacement?: { units: readonly SyncStateUnit[]; signal: AbortSignal },
+  ): Promise<void> {
     const parsed = pinSchema.safeParse(next);
 
     if (!parsed.success) {
@@ -299,8 +334,17 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
         throw new VaultError('corrupt');
       }
 
-      if (
+      if (replacement) {
+        replacement.signal.throwIfAborted();
+
+        await this.installSnapshot(id, replacement.units);
+
+        if (pending.success) {
+          await this.database.outbox.put({ ...pending.data, seen: false, needsRebase: true }, id);
+        }
+      } else if (
         pending.success &&
+        !pending.data.needsRebase &&
         events.some(
           (event) => serializeDataEnvelope(event.envelope) === serializeDataEnvelope(pending.data.value.envelope),
         )
@@ -311,6 +355,8 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
       await this.storeEvents(id, events);
 
       await this.database.pins.put(parsed.data, id);
+
+      replacement?.signal.throwIfAborted();
     });
   }
 
@@ -328,17 +374,58 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
 
       const key = JSON.stringify([id, envelope.data.context.objectId]);
       const existing = await this.database.units.get(key);
-      const stored = dataEnvelopeSchema.safeParse(existing);
+      const stored = readUnit(existing, envelope.data.context.objectId);
 
       if (
-        (existing !== undefined && !stored.success) ||
-        envelope.data.context.revision !== (stored.success ? stored.data.context.revision : 0) + 1 ||
-        (stored.success && envelope.data.context.key.generation < stored.data.context.key.generation)
+        envelope.data.context.revision !== (stored?.revision ?? 0) + 1 ||
+        (stored && envelope.data.context.key.generation < stored.generation)
       ) {
         throw new VaultError('revision-conflict');
       }
 
       await this.database.units.put(envelope.data, key);
+    }
+  }
+
+  private async scopeUnits(id: string): Promise<SyncStateUnit[]> {
+    const prefix = `${JSON.stringify([id]).slice(0, -1)},`;
+    const units: SyncStateUnit[] = [];
+
+    await this.database.units
+      .where(':id')
+      .between(prefix, `${prefix}\uffff`)
+      .each((value, cursor) => {
+        const [, objectId] = JSON.parse(String(cursor.primaryKey));
+        const unit = readUnit(value, objectId)!;
+
+        units.push(unit.envelope ? syncStateUnit(unit.envelope) : unit);
+      });
+
+    return units;
+  }
+
+  private async installSnapshot(id: string, units: readonly SyncStateUnit[]): Promise<void> {
+    const incoming = new Map(units.map((unit) => [unit.objectId, unit]));
+    const stored = await this.scopeUnits(id);
+
+    for (const previous of stored) {
+      const next = incoming.get(previous.objectId);
+
+      if (
+        !next ||
+        next.revision < previous.revision ||
+        next.generation < previous.generation ||
+        (next.revision === previous.revision && !sameUnit(next, previous))
+      ) {
+        throw new VaultError('revision-conflict');
+      }
+    }
+
+    for (const { objectId, revision, generation, envelope } of units) {
+      await this.database.units.put(
+        envelope ?? { objectId, revision, generation, envelope: null },
+        JSON.stringify([id, objectId]),
+      );
     }
   }
 
@@ -352,14 +439,51 @@ export class IndexedDbReplicaStorage implements ReplicaStorage {
     }
   }
 
-  private async transaction(work: () => Promise<void>): Promise<void> {
+  private transaction(work: () => Promise<void>): Promise<void> {
+    return this.runTransaction('rw', work);
+  }
+
+  private async runTransaction<T>(mode: 'r' | 'rw', work: () => Promise<T>): Promise<T> {
     try {
       // Only IndexedDB promises belong here: AEAD and HTTP complete before entering this transaction.
-      await this.database.transaction('rw', this.database.pins, this.database.units, this.database.outbox, work);
+      const result = await this.database.transaction(
+        mode,
+        this.database.pins,
+        this.database.units,
+        this.database.outbox,
+        work,
+      );
+
+      return result;
     } catch (error) {
       throw storageError(error);
     }
   }
+}
+
+function readUnit(raw: unknown, objectId: string): SyncStateUnit | undefined {
+  if (raw === undefined) {
+    return;
+  }
+
+  const stored = dataEnvelopeSchema.safeParse(raw);
+  const unit = stored.success
+    ? { ...syncStateUnit(stored.data), envelope: stored.data }
+    : fenceSchema.safeParse(raw).data;
+
+  if (unit?.objectId !== objectId) {
+    throw new VaultError('corrupt');
+  }
+
+  return unit;
+}
+
+function sameUnit(left: SyncStateUnit, right: SyncStateUnit): boolean {
+  return (
+    left.generation === right.generation &&
+    (left.envelope && serializeDataEnvelope(left.envelope)) ===
+      (right.envelope && serializeDataEnvelope(right.envelope))
+  );
 }
 
 function requireSameOperationTarget(pending: PendingWrite, value: PendingWrite, operationId: string): void {

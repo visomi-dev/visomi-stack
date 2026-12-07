@@ -202,6 +202,19 @@ export function registerVaultRoutes(
       },
     },
     {
+      contract: contracts.checkpoint,
+      handler: async (req, res, value) => {
+        const result = await sync.checkpoints.publish(
+          actor(req),
+          { tenantId: value.params.tenantId, scopeId: value.params.scopeId },
+          value.params.domain,
+          value.body,
+        );
+
+        return res.json(result);
+      },
+    },
+    {
       contract: contracts.push,
       handler: async (req, res, value) => {
         const result = await sync.write(

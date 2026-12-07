@@ -5,6 +5,7 @@ import {
   syncProtocol,
   syncProtocolSelectionSchema,
   syncReadBody,
+  syncStateBody,
   syncWatchBody,
   syncWriteBody,
   syncWriteSchema,
@@ -16,6 +17,7 @@ import {
 } from '@visomi-stack/shared-db';
 import {
   encodeBytes,
+  membershipCrypto,
   replicaId,
   SyncReplica,
   webCryptoDigest,
@@ -30,7 +32,7 @@ import type { DatabaseHttp } from '../shared/db/http';
 import type { VaultSession } from '../shared/vault/vault-session';
 
 import { validateExampleEnvelope } from './example-contracts';
-import type { ExampleRoster } from './example-membership';
+import type { ExampleRoster, VerifiedMembership } from './example-membership';
 import { isSyncConflict } from './example-sync-conflict';
 
 type TransportOptions = {
@@ -42,6 +44,7 @@ type TransportOptions = {
   binding: WrappingContext;
   target: CryptoScope;
   registry: () => ExampleRoster | undefined;
+  membership?: () => VerifiedMembership | undefined;
 };
 
 export async function watchSync(
@@ -129,14 +132,13 @@ export async function prepareSyncWrite(
 
   current();
 
-  const previous = await storage.unit(id, objectId);
+  const revision = await storage.revision(id, objectId);
 
   current();
 
   await replica.requireWriter(pin);
 
   current();
-  const revision = previous?.context.revision ?? 0;
 
   if (expectedRevision !== undefined && revision !== expectedRevision) {
     throw new VaultError('revision-conflict');
@@ -183,6 +185,14 @@ export function exampleReplica(
     },
     minimumEpoch,
     reconcileWriter: (accepted) => vault.writer().reconcile(accepted, current),
+    ...(options.membership && {
+      checkpoints: {
+        crypto: membershipCrypto(crypto),
+        membership: options.membership,
+        deviceId: binding.deviceId,
+        publish: (head, stateDigest, signal) => publishCheckpoint(options, head, stateDigest, signal),
+      },
+    }),
   });
 }
 
@@ -210,7 +220,13 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
         throw new VaultError('unavailable');
       }
 
-      const body = { protocols: supported, head, limit: registry.objectBackup ? 100 : 25, writerState: true as const };
+      const body = {
+        protocols: supported,
+        head,
+        limit: registry.objectBackup ? 100 : 25,
+        writerState: true as const,
+        ...(options.membership && !registry.objectBackup && { signedState: true as const }),
+      };
       const authorization = await signedSyncAction(options, registry, (csrf) => syncReadBody(body, csrf), signal);
       const request = { ...body, authorization };
 
@@ -242,6 +258,47 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
       return response;
     },
   };
+}
+
+async function publishCheckpoint(options: TransportOptions, head: SyncHead, stateDigest: string, signal: AbortSignal) {
+  const { binding, crypto, path, api, custody } = options;
+  const membership = options.membership?.();
+  const registry = options.registry();
+
+  if (
+    !membership ||
+    !registry ||
+    registry.objectBackup ||
+    registry.phase !== 'ready' ||
+    registry.key.generation !== binding.key.generation ||
+    registry.epoch !== membership.head.pin.epoch
+  ) {
+    return;
+  }
+
+  const proof = { head, stateDigest, membershipCheckpoint: membership.head.pin.checkpoint };
+  const bodyHash = await webCryptoDigest(crypto)(JSON.stringify(syncStateBody(proof)));
+  const authorization = await custody.sign({
+    key: binding.key,
+    target: options.target,
+    deviceId: binding.deviceId,
+    epoch: registry.epoch,
+    operationId: createOperationId(crypto),
+    action: 'sync',
+    bodyHash,
+  });
+
+  signal.throwIfAborted();
+
+  await api.vault(`${path}/sync/checkpoint`, { ...proof, authorization }, signal).catch((error: unknown) => {
+    if (
+      signal.aborted ||
+      !(error instanceof HttpErrorResponse) ||
+      (error.status !== 0 && error.status !== 409 && error.status !== 429 && error.status < 500)
+    ) {
+      throw error;
+    }
+  });
 }
 
 function requireSyncProtocol(response: unknown, offered: readonly number[]): void {

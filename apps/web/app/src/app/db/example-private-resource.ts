@@ -326,6 +326,16 @@ export class ExamplePrivateResource {
     this.writerReadOnlyState.set(false);
 
     if (!allowChangedRevision) {
+      const needsRebase = await storage.requiresRebase(id, pending.operationId);
+
+      this.current(abortSignal);
+
+      if (needsRebase) {
+        this.conflictState.set(true);
+
+        throw new VaultError('revision-conflict');
+      }
+
       const seen = await storage.pendingSeen(id, pending.operationId);
 
       if (seen) {
@@ -348,7 +358,7 @@ export class ExamplePrivateResource {
 
       this.current(abortSignal);
 
-      await replica.resolve(pending.operationId, replacement);
+      await replica.resolve(pending.operationId, replacement, !allowChangedRevision);
     });
 
     this.current(abortSignal);
@@ -377,7 +387,7 @@ export class ExamplePrivateResource {
         access,
         objectId: target.objectId,
         flush,
-        reconcile: this.writerReadOnly(),
+        reconcile: this.writerReadOnly() || !this.backupPage,
         backed: this.backupPage,
         current: () => this.current(access.signal),
         onPending: (envelope) => this.observePending(access.binding, envelope),
@@ -711,6 +721,7 @@ export class ExamplePrivateResource {
       storage,
       vault: this.vault,
       registry: () => this.membershipState()?.registry,
+      membership: () => this.membershipState()?.verified,
       minimumEpoch,
       current: () => this.current(abortSignal),
     });

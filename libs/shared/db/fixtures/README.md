@@ -70,6 +70,19 @@ page verifier, WebCrypto and Chromium IndexedDB. The API suite checks the
 recorded requests with the production signature verifier and version selector.
 The transcripts are prepared for native client implementation and verification.
 
+## Signed state checkpoints
+
+`checkpoint-v1.json` includes a signed membership genesis and pin, the target
+and key domain, a live state and a state with a tombstone fence. `messages` gives
+the exact UTF-8 state, body and action inputs for the live proof. Import
+`dataKeyHex` as raw AES key bytes to authenticate the live envelope. The
+`negative` entries each specify the response and expected verifier code.
+Use their supplied `pin` when present and start with an empty replica pin
+otherwise. The incomplete state, wrong scope and wrong signer cases have
+valid signature bytes so verifiers must also check structure and authority.
+Regenerate this file with
+`node libs/web/frontend/db/tools/checkpoint-vectors.mjs --generate`.
+
 ## Running the checks
 
 `NX_NO_CLOUD=true pnpm nx run web-frontend-db:vectors-check` checks the committed
