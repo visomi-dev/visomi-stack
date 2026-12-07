@@ -14,11 +14,13 @@ import { exampleLocalKey } from './example-contracts';
 import type { ExampleRoster } from './example-membership';
 import { exampleReplica } from './example-transport';
 
-async function fixture(objectBackup?: true) {
+async function fixture(objectBackup?: true, ready = true, keyScope: 'resource' | 'tenant' = 'resource') {
   const tenantId = crypto.randomUUID();
   const scopeId = crypto.randomUUID();
+  const key = exampleLocalKey({ tenantId, scopeId });
+  const target = key.scope;
   const binding: WrappingContext = {
-    key: { ...exampleLocalKey({ tenantId, scopeId }), generation: 1 },
+    key: { ...key, scope: keyScope === 'tenant' ? { kind: 'tenant', tenantId } : target, generation: 1 },
     ownerId: crypto.randomUUID(),
     deviceId: crypto.randomUUID(),
     method: 'passkey-prf',
@@ -34,7 +36,7 @@ async function fixture(objectBackup?: true) {
     ciphertext: encodeBytes(new Uint8Array(17)),
     context: {
       key: binding.key,
-      target: binding.key.scope,
+      target,
       objectId: scopeId,
       schemaVersion: 1,
       revision: 1,
@@ -52,6 +54,7 @@ async function fixture(objectBackup?: true) {
     envelope,
     authorization: {
       key: binding.key,
+      target: envelope.context.target,
       deviceId: binding.deviceId,
       operationId,
       epoch: 1,
@@ -85,8 +88,9 @@ async function fixture(objectBackup?: true) {
     session: { token: async () => 'synthetic-csrf' },
     path: '/fixture',
     crypto,
-    custody: { ready: true, sign },
+    custody: { ready, sign },
     binding,
+    target: envelope.context.target,
     registry: () => registry,
     vault: { readEnvelope },
     storage,
@@ -108,17 +112,18 @@ async function fixture(objectBackup?: true) {
     more: false,
   };
 
-  return { replica, storage, vault, sign, readEnvelope, pending, page, head };
+  return { replica, storage, vault, sign, readEnvelope, pending, page, head, target: envelope.context.target };
 }
 
-it('offers v1 on a backed pull and binds the offer to the device proof', async () => {
-  const f = await fixture(true);
+it.each([undefined, true] as const)('signs the pull offer and target (object backup: %s)', async (backed) => {
+  const f = await fixture(backed, true, 'tenant');
+  const limit = backed ? 100 : 25;
 
   f.vault.mockResolvedValue(f.page);
 
   await f.replica.pull();
 
-  const bytes = new TextEncoder().encode(JSON.stringify(['pull', [1], 0, null, 100, 'synthetic-csrf']));
+  const bytes = new TextEncoder().encode(JSON.stringify(['pull', [1], 0, null, limit, 'synthetic-csrf']));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
 
   expect(f.vault).toHaveBeenCalledExactlyOnceWith(
@@ -126,8 +131,8 @@ it('offers v1 on a backed pull and binds the offer to the device proof', async (
     {
       protocols: [1],
       head: f.head,
-      limit: 100,
-      authorization: expect.objectContaining({ bodyHash: encodeBytes(new Uint8Array(digest)) }),
+      limit,
+      authorization: expect.objectContaining({ target: f.target, bodyHash: encodeBytes(new Uint8Array(digest)) }),
     },
     expect.any(AbortSignal),
   );
@@ -165,9 +170,20 @@ it('retries the stored v1 outbox as signed and checks the receipt before pulling
   expect(f.vault.mock.calls.map(([path, body]) => [path, body])).toEqual([
     ['/fixture/sync/push', { ...f.pending, protocols: [1] }],
     ['/fixture/sync/push', { ...f.pending, protocols: [1] }],
-    ['/fixture/sync/pull', { protocols: [1], head: f.head }],
+    [
+      '/fixture/sync/pull',
+      { protocols: [1], head: f.head, limit: 25, authorization: expect.objectContaining({ target: f.target }) },
+    ],
   ]);
 
-  expect(f.sign).not.toHaveBeenCalled();
+  expect(f.sign).toHaveBeenCalledOnce();
   expect(f.storage.acknowledged).toHaveBeenCalledExactlyOnceWith(expect.any(String), f.pending.operationId);
+});
+
+it('reports an enrollment requirement before attempting an unsigned pull', async () => {
+  const f = await fixture(undefined, false);
+
+  await expect(f.replica.pull()).rejects.toMatchObject({ code: 'device-approval-required' });
+
+  expect(f.vault).not.toHaveBeenCalled();
 });

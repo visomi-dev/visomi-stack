@@ -27,14 +27,23 @@ current authorized device's signature, current sharing authority, recipient
 membership/grant, and an individually contextualized encrypted delivery. The
 server validates proof and binding but never constructs or unwraps that delivery.
 
-Sync actions sign the product, domain, key scope and generation, signer device,
-random operation ID, current roster epoch, and SHA-256 of the canonical
-action body. `deviceActionMessage` is the
-signed array encoding. Writes hash
-`{protocol, operationId, expectedRevision, head, envelope}` in that field order.
-Backed pulls and notification subscriptions sign distinct messages bound to the
-session. Epoch and generation mismatches reject replay. The API checks current
-authority under the same tenant lock as the operation.
+Sync actions sign the product, domain, key scope and generation, exact authorized
+target, signer device, operation ID, current roster epoch, and SHA-256 of the
+canonical action body. `deviceActionMessage` defines the version 2 signed array.
+Writes hash `{protocol, operationId, expectedRevision, head, envelope}` in that
+field order. Pulls and notification subscriptions sign distinct messages bound
+to the session. An inherited tenant or group key can serve more than one stream,
+and each proof is valid only for its signed target and domain.
+
+Inline and object-backed storage share the same scope policy, current device,
+and request proof checks. The API rechecks object-backed pulls after fetching
+ciphertext and rechecks each watch before delivering a cursor. Realtime cursors
+are routed by stream target and domain. A zero cursor signals reconciliation for
+the affected membership or target. Pulls may continue during rotation for
+devices that remain current. Pushes and watches require a ready key scope.
+Encrypted key delivery checks the same current recipient status at its key
+scope and returns the current signed membership record containing that
+recipient's encrypted grant.
 
 Recipient fingerprints cover the full enrollment message. Backed Vault Example
 review links use a single 8-digit code and OPAQUE. The recipient is the OPAQUE
@@ -312,13 +321,14 @@ and tombstones. Domain merge is client-owned.
 
 Both peers currently support only protocol `1` and require a minimum of `1`.
 For `POST …/sync/pull`, the client sends `protocols` with its head and optional
-limit. A legacy request supplies `protocol: 1` as an implicit singleton offer.
+limit and a current device proof. A singleton request supplies `protocol: 1`
+as an implicit offer.
 The server chooses the highest common version at or above its minimum and
 returns it as `protocol` on the page. The client checks the selection against
 its offer and minimum before using the page. Offers contain 1–16 positive safe
-integers. Order and duplicates have no effect on selection. A backed pull signs
-`["pull", protocols, cursor, checkpoint, limit, csrf]` using the literal offered
-array. Legacy backed pulls keep the numeric protocol in that array position.
+integers. Order and duplicates have no effect on selection. All pulls sign
+`["pull", offer, cursor, checkpoint, limit, csrf]` using the literal offered
+array or the numeric singleton offer.
 
 For `POST …/sync/push`, the signed body already contains its `protocol`.
 A negotiated request adds `protocols` as transport metadata outside the signed
@@ -328,19 +338,25 @@ The negotiated receipt adds the selected `protocol` to the original cursor and
 checkpoint. A legacy push without an offer keeps the original receipt shape and
 implicitly uses v1. The browser offers only the version already signed in its
 pending operation and requires a matching receipt before pulling history.
-Stored outboxes, v1 signed body bytes, idempotency fingerprints and data-envelope
-bytes stay compatible across both request forms.
+The v1 signed body bytes, idempotency fingerprints and data-envelope bytes are
+the same across both request forms. Both forms require device-action framing
+version 2. Existing clients must enroll before pulling, and pending requests
+signed with the previous proof framing cannot be retried as-is.
 
 Negotiation errors use HTTP 400.
 
-| Code                        | Condition                                                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `request_invalid`           | The request shape or version offer is malformed.                                                               |
-| `sync_protocol_unsupported` | The offer contains no common version at or above the server minimum.                                           |
-| `sync_protocol_mismatch`    | The push declares a different protocol from the server’s selection.                                            |
-| `device_proof_invalid`      | The proof does not verify against the canonical action body, including the push protocol or backed pull offer. |
+| Code                        | Condition                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `request_invalid`           | The request shape or version offer is malformed.                                                        |
+| `sync_protocol_unsupported` | The offer contains no common version at or above the server minimum.                                    |
+| `sync_protocol_mismatch`    | The push declares a different protocol from the server’s selection.                                     |
+| `device_proof_invalid`      | The proof does not verify against the canonical action body, including the push protocol or pull offer. |
 
-For v2, first deploy server support for both versions and dispatch each payload
+A missing proof or a device that is absent, frozen, or revoked yields HTTP 403
+`device_approval_required`. A mismatched target, key domain, generation, epoch,
+or operation ID yields HTTP 409 `device_state_conflict`.
+
+For sync protocol v2, first deploy server support for both versions and dispatch each payload
 to its selected version’s schema and handler. Then clients can offer both on
 pull, validate the selection and use it when signing new writes. Keep existing
 outboxes pinned to their signed version. Raise a peer’s minimum only after the

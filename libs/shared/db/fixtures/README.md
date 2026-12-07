@@ -42,8 +42,9 @@ data open, local unwrap or device open.
 steps. Start each `transcripts` entry with an empty replica. Use the key domain,
 target and object ID from `events.first.envelope.context`, and import the AES
 keys in `dataKeys` as raw hex by generation. `signing` is the device's base64url
-SPKI and `csrf` is the synthetic session value used to sign pulls. Operation
-IDs have fixed timestamps. HTTP replay needs a fixture clock within their
+SPKI and `csrf` is the synthetic session value used to sign pulls. The requests
+use device-action framing version 2 and sign the authorized target separately
+from the key scope. Operation IDs have fixed timestamps. HTTP replay needs a fixture clock within their
 validity window.
 
 - `pushes` contains complete negotiated requests and receipts. An `enqueue`
@@ -73,7 +74,10 @@ The transcripts are prepared for native client implementation and verification.
 
 `NX_NO_CLOUD=true pnpm nx run web-frontend-db:vectors-check` checks the committed
 Node reference vectors, including the data matrix, along with the fixed device
-and PIN vectors. `cipher.spec.ts` and `devices.spec.ts` exercise the public matrix
+PIN and sync signature vectors. Run
+`node libs/web/frontend/db/tools/device-vectors.mjs --sign-sync` from the
+workspace root to re-sign the fixture requests after updating their proof
+framing. `cipher.spec.ts` and `devices.spec.ts` exercise the public matrix
 and rejection cases through the production parsers and WebCrypto adapters.
 They also use Node crypto to check decryption or authentication failure for the
 applicable vectors. These APIs can share a cryptographic provider. The files

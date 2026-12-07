@@ -9,6 +9,7 @@ import {
   syntheticHybridPolicy,
   exampleWorkspaceTargetSchema,
   exampleVaultTargetSchema,
+  type CryptoScope,
   type KeyDomain,
   type WrappingContext,
   type DataEnvelope,
@@ -92,18 +93,17 @@ export const rosterSchema = z.object({
   ),
 });
 
-export function validateExampleEnvelope(binding: WrappingContext | undefined, envelope: DataEnvelope): void {
+export function validateExampleEnvelope(binding: WrappingContext, target: CryptoScope, envelope: DataEnvelope): void {
   if (envelope.context.schemaVersion !== 1 || !['record', 'tombstone'].includes(envelope.context.kind)) {
     throw new VaultError('unsupported-version');
   }
 
   if (
-    !binding ||
     envelope.context.key.generation > binding.key.generation ||
     dataAad({
       ...envelope.context,
       key: { ...binding.key, generation: envelope.context.key.generation },
-      target: binding.key.scope,
+      target,
     }) !== dataAad(envelope.context)
   ) {
     throw new VaultError('corrupt');

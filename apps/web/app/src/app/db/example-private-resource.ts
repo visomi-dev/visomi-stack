@@ -21,7 +21,7 @@ import {
   exampleReplica,
   prepareSyncWrite,
   pullExamplePages,
-  watchBackup,
+  watchSync,
   synchronizeExampleReplica,
   acceptSynchronizedReplica,
   displayExampleEnvelope,
@@ -114,7 +114,7 @@ export class ExamplePrivateResource {
   async watchProof(target: ExampleTarget) {
     const registry = this.membershipState()?.registry;
 
-    return registry && watchBackup(this.session, this.active(target), registry);
+    return registry && watchSync(this.session, this.active(target), registry);
   }
 
   unlock(
@@ -437,7 +437,7 @@ export class ExamplePrivateResource {
     });
 
     this.temperature = 'cold';
-    this.selectReplica(examplePrivatePath(target), binding, custody, storage, registry.epoch);
+    this.selectReplica(target, binding, custody, storage, registry.epoch);
     this.membershipState.set({ registry, verified, deviceId: binding.deviceId });
     this.openingRegistry = registry;
 
@@ -527,7 +527,9 @@ export class ExamplePrivateResource {
       this.vault.lockContext(binding);
       this.close();
 
-      throw new VaultError('recovery-required');
+      const enrolled = registry.devices.some((device) => device.id === binding.deviceId);
+
+      throw new VaultError(enrolled ? 'recovery-required' : 'device-approval-required');
     }
 
     this.binding = access.binding;
@@ -541,7 +543,7 @@ export class ExamplePrivateResource {
     this.current(abortSignal);
 
     if (access.binding !== binding) {
-      this.selectReplica(path, access.binding, custody, storage, registry.epoch);
+      this.selectReplica(target, access.binding, custody, storage, registry.epoch);
     }
 
     this.membershipState.set({ registry, verified, deviceId: access.binding.deviceId });
@@ -574,9 +576,9 @@ export class ExamplePrivateResource {
     });
 
     this.temperature = temperature;
-    const id = replicaId(local.ownerId, local.key, local.key.scope);
+    const id = replicaId(local.ownerId, local.key, exampleLocalKey(target).scope);
 
-    this.selectReplica(examplePrivatePath(target), local, custody, storage, pinned.epoch);
+    this.selectReplica(target, local, custody, storage, pinned.epoch);
 
     const { envelope, pending } = await readLocalNote(storage, id, target.objectId);
 
@@ -592,7 +594,7 @@ export class ExamplePrivateResource {
   }
 
   private selectReplica(
-    path: string,
+    target: ExampleTarget,
     binding: WrappingContext,
     custody: DeviceCustody,
     storage: IndexedDbReplicaStorage,
@@ -607,7 +609,8 @@ export class ExamplePrivateResource {
     this.replica = exampleReplica({
       api: this.api,
       session: this.session,
-      path,
+      path: examplePrivatePath(target),
+      target: exampleLocalKey(target).scope,
       crypto: this.document.defaultView!.crypto,
       custody,
       binding,
@@ -634,10 +637,10 @@ export class ExamplePrivateResource {
   }
 
   private async show(envelope: DataEnvelope, target: ExampleTarget): Promise<void> {
-    const { binding, signal: abortSignal } = this.active(target);
+    const { binding, target: scope, signal: abortSignal } = this.active(target);
 
     try {
-      await displayExampleEnvelope(this.vault, binding, target.objectId, envelope);
+      await displayExampleEnvelope(this.vault, binding, scope, target.objectId, envelope);
     } catch (error) {
       this.rejectAlternate(error, abortSignal);
 
@@ -677,6 +680,8 @@ export class ExamplePrivateResource {
       throw new VaultError('stale-operation');
     }
 
+    const scope = exampleLocalKey(target).scope;
+
     return {
       storage,
       replica,
@@ -684,7 +689,8 @@ export class ExamplePrivateResource {
       custody,
       view,
       signal: this.controller.signal,
-      id: replicaId(binding.ownerId, binding.key, binding.key.scope),
+      target: scope,
+      id: replicaId(binding.ownerId, binding.key, scope),
     };
   }
 

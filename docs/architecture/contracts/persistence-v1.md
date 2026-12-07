@@ -165,25 +165,36 @@ WebKit compatibility. Zero-length or oversized results give `key-invalid`.
  generation,ownerId,deviceId,requestId,challenge,fingerprint,encryption]
 ```
 
-**Device action.** Object order is `key, deviceId, operationId, epoch, action,
-bodyHash, signature`. The object has no version member. The signed array
-includes version `1` and has action `"sync"`. `operationId` uses the protocol
+**Device action.** Object order is `key, target, deviceId, operationId, epoch,
+action, bodyHash, signature`. The object has no version member. The signed
+array uses device-action framing version `2` and action `"sync"`. The sync
+protocol version stays `1`. The key domain identifies the registry. The target
+tuple identifies the authorized stream independently of the registry's scope. `operationId` uses the protocol
 UUID schema here. Sync operation validation requires a lowercase UUIDv7 with
 issuance time in its first 48 bits. The signature covers the following array.
 [`deviceActionSchema` and `deviceActionMessage`][device-contract],
 [`WebCryptoDevices.signAction`][devices], [`operationIdSchema` and `operationTimestamp`][operations].
 
 ```text
-["visomi.device-action",1,product,domain,scopeTuple(key.scope),generation,
- deviceId,operationId,epoch,"sync",bodyHash]
+["visomi.device-action",2,product,domain,scopeTuple(key.scope),generation,
+ scopeTuple(target),deviceId,operationId,epoch,"sync",bodyHash]
 ```
 
 `bodyHash` is base64url SHA-256 of the UTF-8 compact JSON body. For a push, the
 object order is `protocol, operationId, expectedRevision, head, envelope`, with
 `protocol` equal to `1` and `head` ordered `cursor, checkpoint`. Embed the
-envelope as an object in its schema order. For an object-backed pull, hash
-`["pull",1,cursor,checkpoint,limit,csrf]`, using the parsed limit (default 25).
-For a watch, hash `["watch",1,csrf]`. `csrf` is the verified session's CSRF token.
+envelope as an object in its schema order. Both inline and object-backed pulls
+hash `["pull",offer,cursor,checkpoint,limit,csrf]`. The offer is the exact
+`protocols` array or the numeric `protocol` for a singleton request. Use the
+parsed limit (default 25). For a watch, hash `["watch",1,csrf]`. `csrf` is the
+verified session's CSRF token. Every sync operation requires a current device
+owned by the session principal and the current key generation and epoch. A
+missing proof or a device that is absent, frozen, or revoked yields
+`device_approval_required` (HTTP 403 or the watch connection error). A proof
+bound to a different target, key domain, generation, or epoch yields
+`device_state_conflict`. A changed signed field fails signature verification.
+Device-action framing version `1` is retired. Previously signed requests and
+outbox entries need the new proof format.
 [`syncWriteSchema`, `syncHeadSchema`, `syncReadBody` and `syncWatchBody`][sync-contract],
 [`signSyncWrite` and `signedSyncAction`][example-transport], [`OpaqueSync.read` and `write`][opaque],
 [`verifyDeviceAction`][device-proof], [`createVaultWatch`][vault-watch].

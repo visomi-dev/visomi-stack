@@ -24,6 +24,7 @@ export type VaultFailure =
   | 'revision-conflict'
   | 'unsupported-version'
   | 'passkey-not-registered'
+  | 'device-approval-required'
   | 'unlock-to-update'
   | 'primary-required'
   | 'pin-retry';

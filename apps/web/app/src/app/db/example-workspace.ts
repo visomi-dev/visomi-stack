@@ -455,6 +455,8 @@ export class ExampleWorkspace {
         this.noticeState.set(
           vaultWorkspaceNotice(error, this.backedSample, this.privateResource.pending(), this.binding()?.method),
         );
+
+        await this.vaultView.linkDeviceIfRequired(error, this.pairingParams());
       }
     } finally {
       if (abortSignal === this.controller.signal && !abortSignal.aborted) {

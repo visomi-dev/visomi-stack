@@ -10,7 +10,7 @@ import { PersistenceMaintenance } from '../../src/db/maintenance';
 import { SaasRecords } from '../../src/db/records';
 
 import { base, collection, fixture, grant, mutation, policy, resource } from './support/persistence';
-import { authorize, boot, identity, push, request, vaultBase } from './support/vault';
+import { authorize, boot, identity, push, request, signedPull, vaultBase } from './support/vault';
 
 const { records, commands } = persistenceSchema;
 const { opaqueEvents: events, opaqueUnits: units, opaqueStreams: streams, opaqueCommands, keyChallenges } = vaultSchema;
@@ -245,17 +245,17 @@ describe('explicit bounded persistence retention', () => {
     });
 
     const result = await f.owner.call(maintainPath(f, 'private-resources'), 'POST', { limit: 100 });
-    const old = await f.owner.call(`${path}/pull`, 'POST', { protocol: 1, head: first.body });
-    const freshClient = await f.owner.call(`${path}/pull`, 'POST', {
-      protocol: 1,
-      head: { cursor: 0, checkpoint: null },
-    });
-    const atFloor = await f.owner.call(`${path}/pull`, 'POST', { protocol: 1, head: second.body });
-    const wrongFloor = await f.owner.call(`${path}/pull`, 'POST', {
-      protocol: 1,
-      head: { ...second.body, checkpoint: Buffer.alloc(32, 5).toString('base64url') },
-    });
-    const rollback = await f.owner.call(`${path}/pull`, 'POST', { protocol: 1, head: { ...third.body, cursor: 4 } });
+    const pull = (head: SyncHead) =>
+      f.owner.call(
+        `${path}/pull`,
+        'POST',
+        signedPull(f.owner.browserAuth.csrf, device, proof.key, { protocol: 1, head }),
+      );
+    const old = await pull(first.body as unknown as SyncHead);
+    const freshClient = await pull({ cursor: 0, checkpoint: null });
+    const atFloor = await pull(second.body as unknown as SyncHead);
+    const wrongFloor = await pull({ cursor: 2, checkpoint: Buffer.alloc(32, 5).toString('base64url') });
+    const rollback = await pull({ ...(third.body as unknown as SyncHead), cursor: 4 });
     const [grave] = await resource.db
       .select()
       .from(units)
@@ -347,7 +347,14 @@ describe('explicit bounded persistence retention', () => {
     expect(after).toMatchObject({ floorCursor: 1, floorCheckpoint: (first.body as unknown as SyncHead).checkpoint });
     expect(remaining.map((row) => row.cursor)).toEqual([2]);
     const last = await f.owner.call(maintainPath(f, 'private-resources'), 'POST', { limit: 1 });
-    const final = await f.owner.call(`${vaultBase(f.target)}/sync/pull`, 'POST', { protocol: 1, head: second.body });
+    const final = await f.owner.call(
+      `${vaultBase(f.target)}/sync/pull`,
+      'POST',
+      signedPull(f.owner.browserAuth.csrf, device, proof.key, {
+        protocol: 1,
+        head: second.body as unknown as SyncHead,
+      }),
+    );
 
     expect(last.body).toMatchObject({ events: 1 });
     expect(final.body).toMatchObject({ events: [], more: false });

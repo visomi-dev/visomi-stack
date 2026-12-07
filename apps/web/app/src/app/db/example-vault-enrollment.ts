@@ -70,7 +70,7 @@ export async function openExampleDevice(options: {
     current();
 
     if (!custodyExists && enrolled) {
-      throw new VaultError('recovery-required');
+      throw new VaultError('device-approval-required');
     }
 
     const existingProvision = backedSample && !enrolled ? 'resume' : false;
@@ -264,7 +264,7 @@ export async function initializeExampleVault(options: {
   current();
 
   if (!existing && registry) {
-    throw new VaultError('recovery-required');
+    throw new VaultError('device-approval-required');
   }
 
   const initialKey =

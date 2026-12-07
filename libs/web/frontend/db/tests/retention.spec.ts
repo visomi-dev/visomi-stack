@@ -48,6 +48,7 @@ describe('actual Chromium expired synchronization horizon', () => {
             envelope: pendingEnvelope,
             authorization: {
               key: envelope.context.key,
+              target: envelope.context.target,
               deviceId: crypto.randomUUID(),
               operationId,
               epoch: 1,

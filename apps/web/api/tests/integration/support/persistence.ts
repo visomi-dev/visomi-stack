@@ -22,7 +22,7 @@ let decorateBackup: ((objects: BackupObjects) => BackupObjects) | undefined;
 let prepareDatabase: Parameters<typeof testPostgres>[3];
 
 export let backupObjects: BackupObjects | undefined;
-export const vaultNotice = vi.fn<(scopeId: string, cursor: number) => Promise<void>>();
+export const vaultNotice = vi.fn<(scopeId: string, domain: string, cursor: number) => Promise<void>>();
 export const pairingNotice = vi.fn<(userId: string) => Promise<void>>();
 export const cloudNotice = vi.fn<(userId: string) => Promise<void>>();
 export const cloudMail = vi.fn<MailTransport['send']>();

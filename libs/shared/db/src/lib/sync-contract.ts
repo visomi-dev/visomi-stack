@@ -77,6 +77,7 @@ export const syncWriteSchema = z.strictObject({
 export const syncPushRequestSchema = syncWriteSchema.extend({
   protocol: protocolVersionSchema,
   protocols: syncProtocolOfferSchema.optional(),
+  authorization: deviceActionSchema.optional(),
 });
 export const syncPushReceiptSchema = syncHeadSchema.safeExtend({ protocol: z.literal(1) });
 

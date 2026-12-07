@@ -226,7 +226,8 @@ export function createPersistenceRouter(
             actor(req),
             value.params,
             value.body.confirmScopeId,
-            (scopeId) => void auth.realtimePublisher?.notifyVault?.(scopeId, 0).catch(() => undefined),
+            (scopeId) =>
+              void auth.realtimePublisher?.notifyVault?.(scopeId, 'private-resources', 0).catch(() => undefined),
           );
 
           return res.json(result);

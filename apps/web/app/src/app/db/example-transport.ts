@@ -7,8 +7,8 @@ import {
   syncWatchBody,
   syncWriteBody,
   syncWriteSchema,
+  type CryptoScope,
   type DataEnvelope,
-  type DeviceAction,
   type SyncHead,
   VaultError,
   type WrappingContext,
@@ -39,16 +39,31 @@ type TransportOptions = {
   crypto: Crypto;
   custody: Pick<DeviceCustody, 'ready' | 'sign'>;
   binding: WrappingContext;
+  target: CryptoScope;
   registry: () => ExampleRoster | undefined;
 };
 
-export async function watchBackup(
+export async function watchSync(
   session: Session,
-  { binding, custody, view, signal }: Pick<SyncSigner, 'binding' | 'custody'> & { view: Window; signal: AbortSignal },
+  {
+    binding,
+    target,
+    custody,
+    view,
+    signal,
+  }: Pick<SyncSigner, 'binding' | 'target' | 'custody'> & {
+    view: Window;
+    signal: AbortSignal;
+  },
   registry: ExampleRoster,
 ) {
-  if (registry.objectBackup && registry.phase === 'ready') {
-    return signedSyncAction({ session, binding, custody, crypto: view.crypto }, registry, syncWatchBody, signal);
+  if (registry.phase === 'ready') {
+    return signedSyncAction(
+      { session, binding, target, custody, crypto: view.crypto },
+      registry,
+      syncWatchBody,
+      signal,
+    );
   }
 
   return undefined;
@@ -75,6 +90,7 @@ async function signSyncWrite(
 
   const authorization = await custody.sign({
     key: binding.key,
+    target: envelope.context.target,
     deviceId: binding.deviceId,
     operationId,
     epoch,
@@ -89,12 +105,14 @@ export async function prepareSyncWrite(
   {
     storage,
     binding,
+    target,
     custody,
     view,
     id,
   }: {
     storage: ReplicaStorage;
     binding: WrappingContext;
+    target: CryptoScope;
     custody: DeviceCustody;
     view: Window;
     id: string;
@@ -115,7 +133,7 @@ export async function prepareSyncWrite(
   const envelope = await vault.prepare(
     {
       key: binding.key,
-      target: binding.key.scope,
+      target,
       objectId,
       schemaVersion: 1,
       revision: (previous?.context.revision ?? 0) + 1,
@@ -138,16 +156,16 @@ export function exampleReplica(
     current: () => void;
   },
 ): SyncReplica {
-  const { binding, vault, storage, minimumEpoch, crypto, current } = options;
+  const { binding, target, vault, storage, minimumEpoch, crypto, current } = options;
   const { key, ownerId } = binding;
 
-  return new SyncReplica(replicaId(ownerId, key, key.scope), key, key.scope, {
+  return new SyncReplica(replicaId(ownerId, key, target), key, target, {
     store: storage,
     transport: exampleTransport(options),
     digest: webCryptoDigest(crypto),
     authenticate: (envelope) => {
       current();
-      validateExampleEnvelope(binding, envelope);
+      validateExampleEnvelope(binding, target, envelope);
 
       return vault.readEnvelope(envelope, false);
     },
@@ -179,17 +197,9 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
         throw new VaultError('unavailable');
       }
 
-      let request: { protocols: readonly number[]; head: SyncHead; limit?: number; authorization?: DeviceAction } = {
-        protocols: supported,
-        head,
-      };
-
-      if (registry.objectBackup) {
-        const body = { protocols: supported, head, limit: 100 };
-        const authorization = await signedSyncAction(options, registry, (csrf) => syncReadBody(body, csrf), signal);
-
-        request = { ...body, authorization };
-      }
+      const body = { protocols: supported, head, limit: registry.objectBackup ? 100 : 25 };
+      const authorization = await signedSyncAction(options, registry, (csrf) => syncReadBody(body, csrf), signal);
+      const request = { ...body, authorization };
 
       const response = await retryRestore(() => api.vault(`${path}/sync/pull`, request, signal), signal);
 
@@ -219,15 +229,19 @@ function requireSyncProtocol(response: unknown, offered: readonly number[]): voi
   }
 }
 
-type SyncSigner = Pick<TransportOptions, 'session' | 'crypto' | 'custody' | 'binding'>;
+type SyncSigner = Pick<TransportOptions, 'session' | 'crypto' | 'custody' | 'binding' | 'target'>;
 
 async function signedSyncAction(
-  { session, crypto, custody, binding }: SyncSigner,
+  { session, crypto, custody, binding, target }: SyncSigner,
   registry: { key: WrappingContext['key']; epoch: number },
   body: (csrf: string) => unknown,
   signal: AbortSignal,
 ) {
-  if (!custody.ready || registry.key.generation !== binding.key.generation) {
+  if (!custody.ready) {
+    throw new VaultError('device-approval-required');
+  }
+
+  if (registry.key.generation !== binding.key.generation) {
     throw new VaultError('recovery-required');
   }
 
@@ -238,6 +252,7 @@ async function signedSyncAction(
 
   const proof = await custody.sign({
     key: binding.key,
+    target,
     deviceId: binding.deviceId,
     epoch: registry.epoch,
     operationId: createOperationId(crypto),
@@ -391,11 +406,12 @@ export function finishLocalOpen(
 
 export function displayExampleEnvelope(
   vault: VaultSession,
-  binding: WrappingContext | undefined,
+  binding: WrappingContext,
+  target: CryptoScope,
   objectId: string,
   envelope: DataEnvelope,
 ): Promise<void> {
-  validateExampleEnvelope(binding, envelope);
+  validateExampleEnvelope(binding, target, envelope);
 
   if (envelope.context.objectId !== objectId) {
     throw new VaultError('corrupt');

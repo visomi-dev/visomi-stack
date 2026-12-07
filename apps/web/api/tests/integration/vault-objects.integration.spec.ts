@@ -265,9 +265,12 @@ it('stores ciphertext privately and publishes only verified references for the c
   const signWatch = (key = proof.key, op = createOperationId(globalThis.crypto)) =>
     authorize(device, key, 1, 'sync', { body: syncWatchBody(session.csrf), operationId: op });
 
-  await expect(watch(session, signWatch())).resolves.toBe(scoped.target.scopeId);
+  await expect(watch(session, signWatch())).resolves.toMatchObject({
+    scopeId: scoped.target.scopeId,
+    domain: proof.key.domain,
+  });
 
-  await expect(watch(session, undefined)).rejects.toMatchObject({ status: 400 });
+  await expect(watch(session, undefined)).rejects.toMatchObject({ status: 403, code: 'device_approval_required' });
 
   await expect(watch({ ...session, csrf: undefined }, signWatch())).rejects.toMatchObject({ status: 403 });
 
@@ -283,7 +286,7 @@ it('stores ciphertext privately and publishes only verified references for the c
 
   const inlineScope = { ...proof.key.scope, resourceId: f.target.scopeId };
 
-  await expect(watch(session, signWatch({ ...proof.key, scope: inlineScope }))).rejects.toMatchObject({ status: 403 });
+  await expect(watch(session, signWatch({ ...proof.key, scope: inlineScope }))).rejects.toMatchObject({ status: 409 });
 
   const { keyDevices, keyScopes } = vaultSchema;
   const scopeRegistry = eq(keyScopes.scopeId, scoped.target.scopeId);
@@ -567,8 +570,8 @@ it('stores ciphertext privately and publishes only verified references for the c
     await expect(repeated).resolves.toEqual(completed.body);
 
     expect(vaultNotice.mock.calls).toEqual([
-      [scoped.target.scopeId, 1],
-      [scoped.target.scopeId, 2],
+      [scoped.target.scopeId, 'private-resources', 1],
+      [scoped.target.scopeId, 'private-resources', 2],
     ]);
 
     await expect(stages()).resolves.toEqual([]);
