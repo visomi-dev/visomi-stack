@@ -149,6 +149,7 @@ export const sourceTags = {
   'apps/web/api/src/db/{records,operation-time}.ts': ['@sync', '@pairing', '@recovery', '@backup', '@cloud'],
   'apps/web/api/src/db/{router,contracts,composition*,maintenance}.ts': [...vaultTags, '@cloud'],
   'apps/web/api/src/db/{router,contracts}.ts': ['@persistence-access'],
+  'apps/web/api/tests/integration/vault-objects-compaction.integration.spec.ts': ['@sync', '@backup'],
   'apps/web/api/src/example/router.ts': ['@persistence-access', ...vaultTags, '@cloud'],
   'apps/web/api/src/example/cloud-sharing*.ts': ['@cloud'],
   'apps/web/gateway/src/*': ['@gateway'],

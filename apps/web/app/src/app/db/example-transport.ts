@@ -225,7 +225,7 @@ function exampleTransport(options: TransportOptions): ReplicaTransport {
         head,
         limit: registry.objectBackup ? 100 : 25,
         writerState: true as const,
-        ...(options.membership && !registry.objectBackup && { signedState: true as const }),
+        ...(options.membership && { signedState: true as const }),
       };
       const authorization = await signedSyncAction(options, registry, (csrf) => syncReadBody(body, csrf), signal);
       const request = { ...body, authorization };
