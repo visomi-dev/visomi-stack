@@ -23,7 +23,7 @@ import { input, type Access, type ScopeAccess, type SessionActor } from '../acce
 import { publicHash } from './device-proof';
 import { VaultAccess } from './vault-access';
 import { requireCurrentOperation } from './operation-time';
-import { BackupPayloads, type BackupReservation } from './backup-payload';
+import { BackupPayloads, type BackupReference } from './backup-payload';
 import { requireSyncDevice } from './sync-device';
 
 const { opaqueUnits: units, opaqueEvents: events, opaqueStreams: streams, opaqueCommands: commands } = vaultSchema;
@@ -57,7 +57,7 @@ export class OpaqueSync {
     const protocol = negotiateSyncProtocol('protocols' in value ? value.protocols : [value.protocol]);
     const policy = this.vault.policy(domain);
 
-    return this.access.withScope(actor, target, 'read', async (context) => {
+    const authorize = async (context: ScopeAccess) => {
       this.scope(context, policy.authorization.scope);
       const { registry, key } = await this.vault.registry(context, policy);
 
@@ -78,6 +78,11 @@ export class OpaqueSync {
         this.payloads.requireObjects();
       }
 
+      return registry;
+    };
+
+    const selection = await this.access.withScope(actor, target, 'read', async (context) => {
+      const registry = await authorize(context);
       const head = await this.head(context, domain);
 
       await this.anchor(context, domain, value.head, head);
@@ -100,25 +105,35 @@ export class OpaqueSync {
 
         return bytes <= 2_097_152;
       });
-      const page = await Promise.all(
-        selected.map(async ({ bytes: eventBytes, envelope, ...event }) => {
-          const opened = await this.payloads.read(context, envelope, eventBytes);
 
-          return { ...event, envelope: opened };
-        }),
-      );
-      const cursor = page.at(-1)?.cursor ?? value.head.cursor;
-
-      return {
-        protocol,
-        generation: registry.generation,
-        epoch: registry.epoch,
-        phase: registry.phase,
-        head,
-        events: page,
-        more: cursor < head.cursor,
-      };
+      return { scope: context.scope, registry, head, selected };
     });
+    const { scope, registry, head, selected } = selection;
+
+    const page = await Promise.all(
+      selected.map(async ({ bytes: eventBytes, envelope, ...event }) => {
+        const opened = await this.payloads.read(scope, envelope, eventBytes);
+
+        return { ...event, envelope: opened };
+      }),
+    );
+
+    if (scope.objectBackup) {
+      // A revocation that commits during the fetch must take effect before ciphertext is returned.
+      await this.access.withScope(actor, target, 'read', authorize);
+    }
+
+    const cursor = page.at(-1)?.cursor ?? value.head.cursor;
+
+    return {
+      protocol,
+      generation: registry.generation,
+      epoch: registry.epoch,
+      phase: registry.phase,
+      head,
+      events: page,
+      more: cursor < head.cursor,
+    };
   }
 
   async write(actor: SessionActor, target: unknown, domain: string, raw: unknown) {
@@ -138,7 +153,9 @@ export class OpaqueSync {
     }
 
     const action = value.envelope.context.kind === 'tombstone' ? 'delete' : 'write';
-    const write = (reservation?: BackupReservation) =>
+    const body = syncWriteBody(value);
+    const fingerprint = publicHash(JSON.stringify(body));
+    const write = (uploaded?: BackupReference, reclaimedId?: string) =>
       this.access.withScope(actor, target, action, async (context) => {
         this.scope(context, policy.authorization.scope);
         const { registry, key } = await this.vault.registry(context, policy);
@@ -148,8 +165,6 @@ export class OpaqueSync {
         if (dataAad(expected) !== dataAad(value.envelope.context)) {
           throw new HttpError(409, 'envelope_context_invalid');
         }
-
-        const body = syncWriteBody(value);
 
         await requireSyncDevice(context, key, registry.epoch, {
           authorization: value.authorization,
@@ -162,7 +177,6 @@ export class OpaqueSync {
         }
 
         requireCurrentOperation(value.operationId, policy);
-        const fingerprint = publicHash(JSON.stringify(body));
         const [previous] = await context.tx
           .select()
           .from(commands)
@@ -188,20 +202,22 @@ export class OpaqueSync {
 
         const cursor = head.cursor + 1;
         const checkpoint = publicHash(syncCheckpointMessage(cursor, head.checkpoint, value.envelope));
-        let envelope: typeof events.$inferInsert.envelope = value.envelope;
 
-        if (context.scope.objectBackup) {
-          if (!reservation) {
-            const slot = await this.payloads.reserve(context, value.operationId, fingerprint, bytes);
-
-            return { cursor, checkpoint, reservation: slot };
+        if (context.scope.objectBackup && !uploaded) {
+          if (reclaimedId) {
+            await this.payloads.clear(context, reclaimedId);
           }
 
-          const saved = await this.payloads.publish(context, reservation, value.envelope, wire, bytes);
+          const reservation = await this.payloads.reserve(context, value.operationId, fingerprint, bytes);
 
-          envelope = saved;
+          return { cursor, checkpoint, staging: { scopeId: context.scope.id, reservation } };
         }
 
+        if (uploaded) {
+          await this.payloads.requireReservation(context, uploaded.id);
+        }
+
+        const envelope = uploaded ?? value.envelope;
         const row = {
           tenantId: context.target.tenantId,
           scopeId: context.scope.id,
@@ -254,24 +270,35 @@ export class OpaqueSync {
           checkpoint,
         });
 
-        if (reservation) {
-          await this.payloads.clear(context, reservation.id);
+        if (uploaded) {
+          await this.payloads.clear(context, uploaded.id);
         }
 
-        return { cursor, checkpoint, backupScope: reservation ? context.scope.id : undefined };
+        return { cursor, checkpoint, backupScope: uploaded ? context.scope.id : undefined };
       });
 
     // Record the slot before anything can reach S3. Publication then rechecks authority and head under the tenant lock.
     let result = await write();
 
-    if (result.reservation) {
-      const published = await write(result.reservation);
+    while (result.staging) {
+      const { scopeId, reservation } = result.staging;
 
-      result = published;
+      if ('expiredId' in reservation) {
+        await this.payloads.deleteStaged(scopeId, reservation.expiredId);
 
-      if (result.backupScope) {
-        void this.notifyVault?.(result.backupScope, result.cursor).catch(() => undefined);
+        const reserved = await write(undefined, reservation.expiredId);
+
+        result = reserved;
+      } else {
+        const uploaded = await this.payloads.upload(scopeId, reservation, value.envelope, wire, bytes);
+        const published = await write(uploaded);
+
+        result = published;
       }
+    }
+
+    if (result.backupScope) {
+      void this.notifyVault?.(result.backupScope, result.cursor).catch(() => undefined);
     }
 
     const receipt = { cursor: result.cursor, checkpoint: result.checkpoint };
