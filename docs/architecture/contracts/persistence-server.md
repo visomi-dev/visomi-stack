@@ -10,9 +10,11 @@ separate implemented behavior from independent acceptance and provider operation
 under `/example`. The gateway adds `/api`. The executable supplies auth/database resources;
 importing the module opens no pool, listener, timer or network connection.
 The application without authentication does not mount the Example routers. The separate technical harness remains development/test only.
-`syntheticHybridPolicy` is an explicitly synthetic consumer example, not Nive
-configuration or a user-controlled reader-mode switch. Recovery `none` in that
-fixture does not choose a recovery policy for a real product.
+`syntheticHybridPolicy` is the example manifest. Its Vault domain declares `recovery: none`,
+which applies to the inline fixture. The [API permits a separate recovery identity](../../../apps/web/api/src/db/membership.ts#L286-L295)
+for object-backed scopes with that setting. The backed Vault Example enrolls it after the owner confirms saving the
+[bearer recovery file](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
+Recovery policy for Nive or another product remains a separate decision.
 
 The API stores a hash of the parsed complete manifest at tenant creation. A
 different manifest for an existing tenant returns `policy_migration_required`.
@@ -111,9 +113,9 @@ tables until a reviewed retention/migration operation handles them.
 | Immutable manifest hash                       | Prevent accidental reader downgrade without building a migration engine        | Configuration reordering may require migration; no silent conversion                    |
 | PostgreSQL schema in existing shared DB owner | Reuse Drizzle, migrations, testing and resource lifecycle                      | No new RLS role, pool, framework, dependency or live provisioning                       |
 
-Key generations, rotation barriers and opaque storage are implemented separately
-in the [key/sync adapter](persistence-keys-sync.md). New realtime subscriptions,
-background purge and production-provider backup/restore verification remain
-outside the enabled adapters. Existing auth-only realtime must not be described
-as authorizing tenant ciphertext subscriptions. Independent cryptographic review
-and real-product recovery/consent choices remain unresolved release gates.
+Key generations, rotation barriers and opaque storage are implemented in the
+[key/sync adapter](persistence-keys-sync.md). The backed Vault Example sends
+realtime cursor hints scoped to the target and domain. Vault watches recheck the
+session, scope and device proof at join and before delivery. Background purge
+and production-provider backup/restore verification remain open. Independent
+cryptographic review and product recovery and consent decisions remain release gates.

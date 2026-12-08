@@ -68,26 +68,25 @@ and product integration explicit about the selected policy.
 
 ## VIS-71 — authenticate state before enabling compaction for new devices
 
-Maintenance keeps the exact compacted floor checkpoint and revision fences.
-An expired client keeps its pin and encrypted outbox and returns
-`sync_history_expired`. This applies to a fresh replica starting at cursor zero.
-The device registry operation named bootstrap initializes an empty key scope.
-It does not supply a complete authenticated sync replica after compaction.
+Maintenance keeps the exact compacted floor checkpoint and revision fences. A
+replica below the floor, including a fresh replica at cursor zero, can opt in to
+signed state for inline or object-backed streams. Without opt-in or an eligible
+checkpoint, the API returns `sync_history_expired` and the replica keeps its pin
+and outbox. Device-registry bootstrap only initializes an empty key scope.
 
-A candidate for review is transfer from an authorized device that verified the
-complete state before the floor advanced. A complete transfer must bind the
-stream, key context, roster epoch, chosen head, unit commitments, and deletion
-and revision fences. The receiver needs an independently trusted current
-commitment, verifies the full transfer and any suffix, and imports it atomically
-without dropping a surviving pin or outbox. A valid old signed snapshot does
-not establish freshness. If no current trusted state survives, require explicit
-recovery and an independently approved trust source or local export/migration
-policy. A server-supplied checkpoint alone would not supply that assurance.
+An authorized device signs a commitment to verified state, including the stream,
+key context, membership checkpoint, data head, units and revision fences. The
+receiver verifies the signer against its independently anchored membership log,
+authenticates the units and verifies a continuation from the signed head. It
+imports the result atomically, enforcing surviving revision and generation floors
+and preserving the outbox for explicit resolution. Total device loss can leave
+a configured recovery identity usable, while establishing freshness still needs
+independent evidence of current state because the server can withhold newer state.
 
-Acceptance needs two-device tests after compaction, missing-unit and
-tombstone-resurrection cases, stale signed snapshots, interrupted import,
-and a surviving outbox that must be rebased explicitly. The current fail-closed
-behavior allows the protocol to be reviewed without changing existing formats.
+Acceptance should assess the evidence for two-device recovery after compaction,
+missing units, tombstone resurrection, stale signed snapshots, interrupted import
+and explicit rebase of surviving outbox entries.
+[Signed-state recovery contract](../architecture/contracts/persistence-keys-sync.md#authenticated-recovery-after-history-compaction).
 
 ## VIS-74 — retention, backup evidence and privacy wording
 
