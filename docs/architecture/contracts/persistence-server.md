@@ -10,9 +10,12 @@ separate implemented behavior from independent acceptance and provider operation
 under `/example`. The gateway adds `/api`. The executable supplies auth/database resources;
 importing the module opens no pool, listener, timer or network connection.
 The application without authentication does not mount the Example routers. The separate technical harness remains development/test only.
-`syntheticHybridPolicy` is the example manifest. Its Vault domain declares `recovery: none`,
-which applies to the inline fixture. The [API permits a separate recovery identity](../../../apps/web/api/src/db/membership.ts#L286-L295)
-for object-backed scopes with that setting. The backed Vault Example enrolls it after the owner confirms saving the
+`syntheticHybridPolicy` is the Vault and technical harness manifest. Its Vault domain declares
+`recovery: none` for inline scopes and `objectBackedRecovery: user-held-recovery-key`
+for object-backed scopes. The optional override is valid only for synchronized,
+client-key-only domains. Enrollment checks the effective
+declaration and requires the recovery identity to belong to the acting account.
+The backed Vault Example enrolls it after the owner confirms saving the
 [bearer recovery file](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
 Recovery policy for Nive or another product remains a separate decision.
 
@@ -21,6 +24,12 @@ different manifest for an existing tenant returns `policy_migration_required`.
 No operation silently migrates readers, storage or recovery. Rejecting harmless
 manifest reordering is conservative; a later canonical manifest revision can
 address that through an explicit migration.
+
+Adding the recovery declaration changes the Vault and harness manifest hash.
+Workspace lists and pending setup use the current hash. Owners of older
+synthetic Vault workspaces can use the existing setup flow to create a new vault.
+An older workspace link returns `policy_migration_required` and the app explains
+how to return to setup. The Cloud Example uses a separate, unchanged manifest.
 
 All operations require a current verified cloud session. The access service
 locks identity/session and then the tenant in the same transaction as the
@@ -73,12 +82,19 @@ request; it is not an atomic whole-tenant snapshot. Search treats `%`, `_` and
 backslash as literal user text, and only searches the explicitly allowed title.
 ZK or unknown domains fail with `domain_adapter_incompatible`, even for admins.
 
+Composition requires SaaS domains to declare the supported `internal`
+classification and the projected `object-id` and `revision` metadata. SaaS
+supports optional title search and rejects analytics, AI and jobs. Invalid
+domain settings report the domain and rejected setting in configuration errors.
+Runtime HTTP errors keep their fixed codes.
+
 ## Migration, retention and recovery operations
 
-The generated `persistence_*` schema migration is additive and was applied only
-by the isolated test harness. Do not run it against live databases as part of
-this implementation. RLS is not enabled and no RLS guarantee is claimed; current
-isolation depends on scoped queries plus the service transaction boundary.
+The generic harness relies on scoped queries and the service transaction
+boundary. Cloud Example additionally enforces RLS on `persistence_records` and
+`persistence_commands` (idempotency receipts). It switches record operations to
+a restricted non-bypass role and sets the verified actor, tenant and scope for
+the current transaction.
 
 The policy's active retention window excludes expired records from reads/list/
 search/export. Delete replaces active title/body with empty strings and retains
@@ -111,7 +127,7 @@ tables until a reviewed retention/migration operation handles them.
 | Membership plus explicit scoped grant         | Fail closed for a new member; inheritance supports tenant/group/resource roles | Scope grant rules are server authority only; not key possession                         |
 | Paged UUID cursor                             | Existing PostgreSQL primitives, bounded deterministic traversal                | Concurrent inserts do not form a snapshot; export consumer must handle pages/revocation |
 | Immutable manifest hash                       | Prevent accidental reader downgrade without building a migration engine        | Configuration reordering may require migration; no silent conversion                    |
-| PostgreSQL schema in existing shared DB owner | Reuse Drizzle, migrations, testing and resource lifecycle                      | No new RLS role, pool, framework, dependency or live provisioning                       |
+| PostgreSQL schema in existing shared DB owner | Reuse Drizzle, migrations, testing and resource lifecycle                      | Cloud Example uses a dedicated restricted record role                                   |
 
 Key generations, rotation barriers and opaque storage are implemented in the
 [key/sync adapter](persistence-keys-sync.md). The backed Vault Example sends

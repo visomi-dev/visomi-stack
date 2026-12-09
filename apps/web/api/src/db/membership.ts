@@ -15,7 +15,7 @@ import type { Access, ScopeAccess } from '../access/service';
 
 import { membershipCrypto } from './device-proof';
 import { requireHistory } from './device-history';
-import { keyPredicate, VaultAccess } from './vault-access';
+import { keyPredicate, VaultAccess, type PrivatePolicy } from './vault-access';
 
 const { keyDevices, keyMembership, keyScopes } = vaultSchema;
 
@@ -235,7 +235,7 @@ async function applyMembershipChange(
 
       break;
     case 'approve':
-      requireRecoveryApproval(context, change, new VaultAccess(access).policy(key.domain).recovery);
+      requireRecoveryApproval(context, change, new VaultAccess(access).policy(key.domain));
 
       await access.requireRecipient(context, change.proof.ownerId);
 
@@ -286,11 +286,14 @@ async function insertMember({ tx, target }: ScopeAccess, domain: string, proof: 
 function requireRecoveryApproval(
   context: ScopeAccess,
   change: Extract<MembershipRecord['payload']['change'], { kind: 'approve' }>,
-  recovery: 'none' | 'user-held-recovery-key',
+  policy: PrivatePolicy,
 ): void {
-  const allowed = context.scope.objectBackup || recovery === 'user-held-recovery-key';
+  const recovery = context.scope.objectBackup ? (policy.objectBackedRecovery ?? policy.recovery) : policy.recovery;
 
-  if (change.memberKind === 'recovery' && (!allowed || change.proof.ownerId !== context.actor.principal.id)) {
+  if (
+    change.memberKind === 'recovery' &&
+    (recovery !== 'user-held-recovery-key' || change.proof.ownerId !== context.actor.principal.id)
+  ) {
     throw new HttpError(403, 'scope_access_denied');
   }
 }

@@ -3035,6 +3035,13 @@
           <context context-type="linenumber">425</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="cloudPolicyMigrationRequired" datatype="html">
+        <source>This workspace uses an older policy. Return to the Cloud example to create a new workspace.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/cloud/cloud-workspace.ts</context>
+          <context context-type="linenumber">423</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="cloudExampleDenied" datatype="html">
         <source>This account doesn’t have access to the test workspace.</source>
         <context-group purpose="location">
@@ -4585,6 +4592,13 @@
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/not-found/not-found.html</context>
           <context context-type="linenumber">8,11</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="vaultPolicyMigrationRequired" datatype="html">
+        <source>This vault uses an older policy. Return to the Vault example to set up a new vault. Keep any encrypted copies and recovery files from the old vault.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-messages.ts</context>
+          <context context-type="linenumber">48</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultRecoveryExpired" datatype="html">

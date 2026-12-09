@@ -1762,6 +1762,10 @@
         <source>Access removed.</source>
         <target>La cuenta ya no tiene acceso.</target>
       </trans-unit>
+      <trans-unit id="cloudPolicyMigrationRequired" datatype="html">
+        <source>This workspace uses an older policy. Return to the Cloud example to create a new workspace.</source>
+        <target>Este espacio de trabajo usa una política anterior. Regresa al ejemplo de la nube para crear un espacio nuevo.</target>
+      </trans-unit>
       <trans-unit id="cloudExampleDenied" datatype="html">
         <source>This account doesn’t have access to the test workspace.</source>
         <target>Esta cuenta no tiene acceso al espacio de trabajo de prueba.</target>
@@ -2281,6 +2285,10 @@
       <trans-unit id="vaultDeletionPending" datatype="html">
         <source>Deletion is in progress. Return to Your vaults and retry deleting this vault in a minute.</source>
         <target>La eliminación está en curso. Regresa a Tus bóvedas y vuelve a intentar eliminarla en un minuto.</target>
+      </trans-unit>
+      <trans-unit id="vaultPolicyMigrationRequired" datatype="html">
+        <source>This vault uses an older policy. Return to the Vault example to set up a new vault. Keep any encrypted copies and recovery files from the old vault.</source>
+        <target>Esta bóveda usa una política anterior. Regresa al ejemplo de la bóveda para configurar una nueva. Conserva las copias cifradas y los archivos de recuperación de la bóveda anterior.</target>
       </trans-unit>
       <trans-unit id="vaultRecoveryExpired" datatype="html">
         <source>Recovery setup expired. Start again and save the new file.</source>

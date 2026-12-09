@@ -8,15 +8,29 @@ import {
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
+import { Access } from '../../src/access/service';
 import { membershipCrypto } from '../../src/db/device-proof';
+import { KeyDevices } from '../../src/db/devices';
 
-import { base, fixture, grant, resource, enableBackupObjects, pairingNotice, vaultNotice } from './support/persistence';
+import {
+  base,
+  client,
+  fixture,
+  grant,
+  policy,
+  resource,
+  enableBackupObjects,
+  pairingNotice,
+  vaultNotice,
+} from './support/persistence';
 import {
   boot,
   bootstrapBody,
   deliver,
+  domain,
   identity,
   membershipHead,
+  prove,
   request,
   push,
   transition,
@@ -98,6 +112,64 @@ it('commits both enrolled identities together and rejects mismatched recovery ap
     status: 200,
     body: { next: valid.recovery.next },
   });
+});
+
+it('denies recovery without the manifest grant and lets an old Vault owner set up a new vault', async () => {
+  const owner = await client();
+  const legacy = structuredClone(policy);
+  const privateDomain = legacy.domains[1];
+
+  if (privateDomain.readers !== 'client-keys-only') {
+    throw new Error('synthetic_fixture_invalid');
+  }
+
+  delete privateDomain.objectBackedRecovery;
+  const access = new Access(resource.db, legacy);
+  const setup = await access.startExampleVault(owner.actor);
+  const target = exampleWorkspaceTargetSchema.parse(setup);
+  const devices = new KeyDevices(access);
+  const primaryDevice = identity();
+  const recoveryDevice = identity(primaryDevice.encryption);
+  const challenge = async (device: typeof primaryDevice) => {
+    const requested = await devices.request(owner.actor, target, domain, { deviceId: device.id, keys: device.keys });
+
+    return prove(device, requested);
+  };
+  const primaryProof = await challenge(primaryDevice);
+  const { primary } = await bootstrapBody(primaryDevice, primaryProof);
+  const proof = await challenge(recoveryDevice);
+  const head = await verifyMembershipRecord(membershipCrypto, primary);
+  const recovery = await transition(primaryDevice, head, {
+    kind: 'approve',
+    memberKind: 'recovery',
+    proof,
+    delivery: deliver(proof),
+  });
+
+  await expect(devices.bootstrap(owner.actor, target, domain, { primary, recovery })).rejects.toMatchObject({
+    status: 403,
+    code: 'scope_access_denied',
+  });
+
+  const retryProof = await challenge(primaryDevice);
+  const retry = await bootstrapBody(primaryDevice, retryProof);
+
+  await devices.bootstrap(owner.actor, target, domain, { primary: retry.primary });
+
+  await expect(owner.call(`${vaultBase(target)}/devices`)).resolves.toMatchObject({
+    status: 409,
+    body: { error: 'policy_migration_required' },
+  });
+
+  await expect(owner.call('/example/vault/workspaces')).resolves.toMatchObject({
+    status: 200,
+    body: { items: [], pendingSetup: false },
+  });
+
+  const replacement = await owner.call('/example/vault/workspaces/setup', 'POST', {});
+
+  expect(replacement.status).toBe(200);
+  expect(exampleWorkspaceTargetSchema.parse(replacement.body).tenantId).not.toBe(target.tenantId);
 });
 
 it('invalidates backed Vault watchers after approval, revocation, and rotation', async () => {

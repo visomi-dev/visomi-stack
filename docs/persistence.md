@@ -16,7 +16,7 @@ See [Vault and Cloud examples](persistence-examples.md) for the opt-in browser f
 
 Use the strict `ProductPolicy` contract in `@visomi-stack/shared-db`.
 Name business domains and classify their content. For each domain declare storage,
-readers, authorization, retention, quotas, exposed metadata and server capabilities.
+readers, authorization, retention, quotas, exposed metadata, recovery and server capabilities.
 Identity remains a separate cloud-readable domain even in a ZK product.
 
 | Content location | Server-authorized readers | Client keys only                                                          |
@@ -30,6 +30,16 @@ encryption or TLS alone does not make that content zero-knowledge. Hybrid means
 different domains have different readers; it is not a global promise that every
 field is hidden from the server. The synthetic example keeps operations readable
 by the server and private resources decryptable only by client key holders.
+
+The current SaaS adapter supports the `internal` classification and requires
+`object-id` and `revision` in the visible metadata declaration. Title search is
+optional. Analytics, AI and jobs are unavailable. Policy and adapter
+configuration errors identify the affected domain and rejected setting.
+
+For a synchronized client-key-only domain, a manifest can
+declare `objectBackedRecovery: user-held-recovery-key` to allow a user-held
+recovery signing identity for object-backed scopes. The Vault Example declares
+this override and keeps `recovery: none` for inline scopes.
 
 Choose tenant, group or resource **key** scope according to sharing/lifecycle
 requirements. A record is a transport/domain unit, not an independently created key

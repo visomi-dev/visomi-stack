@@ -113,11 +113,10 @@ record rules are missing, deny. Realtime must recheck on join and emission and
 invalidate revoked subscriptions; connection authentication alone is insufficient.
 
 Serialize membership changes and affected writes in database transactions,
-rechecking identity and membership epochs. No persistent authorization cache
-initially. Jobs re-resolve current authority. RLS is not adopted here: application
-predicates and transaction tests are required, with no RLS claim. Adding RLS later
-requires a non-bypass role, owner/FORCE RLS analysis and transaction-local pool
-context tests; session-global `set_config` would be unsafe with pooling.
+rechecking identity and membership epochs. The generic harness relies on scoped
+application predicates and the service transaction boundary. Cloud Example also
+enforces PostgreSQL row-level security on records and idempotency receipts using
+a restricted, non-bypass role and transaction-local actor, tenant and scope.
 
 One random DEK belongs to a tenant, group or resource generation. No record DEKs
 as the base design. A shared key grants cryptographic access to its whole domain;
