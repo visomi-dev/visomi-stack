@@ -388,6 +388,11 @@ Authorization is checked on every read/write; there are no public object URLs or
 unprotected domain notifications. Background jobs, external storage and realtime
 are unsupported composition capabilities until implemented with the same checks.
 
+**2026-12-08 update.** The backed Vault Example now authorizes object access and
+rechecks scope and device authority before delivering realtime watch hints.
+Cloud Example enforces RLS for records and idempotency receipts through a
+restricted role. The generic harness uses application predicates.
+
 Current hard budgets include 1 MiB plaintext per crypto unit, a 2 MiB encrypted
 HTTP request/pull-page ceiling, bounded page/roster/challenge counts, per-domain
 scope bytes/units, 100 units/16 MiB per encrypted backup batch, and a local 2^20

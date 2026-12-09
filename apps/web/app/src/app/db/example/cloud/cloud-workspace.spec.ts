@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -27,6 +28,34 @@ function deferredPage() {
 }
 
 afterEach(() => TestBed.resetTestingModule());
+
+it('directs an older Cloud workspace back to the example', async () => {
+  const { tenantId, scopeId } = workspace(10);
+  const params = convertToParamMap({ tenantId, scopeId });
+  const cloud = vi.fn().mockRejectedValue(
+    new HttpErrorResponse({
+      status: 409,
+      error: { error: 'policy_migration_required' },
+    }),
+  );
+
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      CloudWorkspace,
+      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params }, paramMap: of(params) } },
+      { provide: DatabaseHttp, useValue: { cloud } },
+      { provide: ExampleAvailability, useValue: { enabled: signal(true) } },
+    ],
+  });
+  const current = TestBed.inject(CloudWorkspace);
+
+  TestBed.tick();
+
+  await vi.waitFor(() =>
+    expect(current.readError()).toContain('Return to the Cloud example to create a new workspace.'),
+  );
+});
 
 it('refreshes the visible UUID range after pagination, removing revoked workspaces without dropping later pages', async () => {
   const [addedFirst, first, addedSecond, revoked, third, addedThird, last] = [5, 10, 15, 20, 30, 35, 40].map(workspace);

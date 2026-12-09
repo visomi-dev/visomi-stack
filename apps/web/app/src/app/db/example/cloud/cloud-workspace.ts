@@ -412,13 +412,15 @@ export class CloudWorkspace {
     const code = error instanceof HttpErrorResponse ? error.error?.error : undefined;
     const denied = status === 403;
 
-    if (denied || status === 401) {
+    if (denied || status === 401 || code === 'policy_migration_required') {
       this.page.set(null);
       this.workspaces.set(null);
       this.edit(null);
     }
 
     switch (code) {
+      case 'policy_migration_required':
+        return $localize`:@@cloudPolicyMigrationRequired:This workspace uses an older policy. Return to the Cloud example to create a new workspace.`;
       case 'cloud_recipient_unavailable':
         return $localize`:@@cloudShareRecipient:Use the email address of another verified Stack account.`;
       case 'cloud_mail_unavailable':

@@ -475,5 +475,6 @@ key separately from signing authority. See the [v1 nonce policy](persistence-v1.
 A data-key-only wrapper restores decryption access. Cloud device enrollment
 after total signing-device loss requires surviving signing custody or an
 enrolled recovery identity. The inline fixture uses `recovery: none`. The
-backed Vault Example enrolls a recovery identity and gives its owner a
+manifest opts object-backed scopes into `objectBackedRecovery: user-held-recovery-key`.
+The backed Vault Example enrolls a recovery identity and gives its owner a
 [bearer recovery file](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
