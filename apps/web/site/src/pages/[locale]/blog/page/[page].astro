@@ -1,0 +1,15 @@
+---
+import BlogList from '../../../../blog/blog-list.astro';
+import { readBlogPage } from '../../../../blog/blog-queries';
+import { isSiteLocale } from '../../../../content/site';
+
+const { locale } = Astro.params;
+
+if (!isSiteLocale(locale)) return new Response(null, { status: 404 });
+
+const result = await readBlogPage(Astro.locals, locale, Astro.params.page);
+
+Astro.response.status = result.status;
+---
+
+<BlogList locale={locale} result={result} />

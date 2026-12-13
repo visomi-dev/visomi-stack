@@ -2,7 +2,7 @@ import { en } from './en';
 import { es } from './es';
 
 export type SiteLocale = 'en' | 'es';
-export type SitePage = 'home' | 'architecture' | 'docs' | 'ui' | 'foundations';
+export type SitePage = 'home' | 'architecture' | 'docs' | 'ui' | 'foundations' | 'blog';
 
 export const repositoryUrl = 'https://github.com/visomi-dev/visomi-stack';
 const paths: Record<SitePage, string> = {
@@ -11,6 +11,7 @@ const paths: Record<SitePage, string> = {
   docs: 'docs/',
   ui: 'ui/',
   foundations: 'foundations/',
+  blog: 'blog/',
 };
 
 export function sitePath(locale: SiteLocale, page: SitePage): string {

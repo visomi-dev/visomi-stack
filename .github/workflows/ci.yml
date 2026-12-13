@@ -100,9 +100,9 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium
+      - name: Install site browsers
         if: matrix.project == 'web-site'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Start the app browser server
         id: app-browsers
         if: matrix.project == 'web-app-e2e'

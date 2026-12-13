@@ -1,5 +1,6 @@
 export const en = {
   nav: {
+    blog: 'Blog',
     home: 'Overview',
     architecture: 'Architecture',
     docs: 'Documentation',

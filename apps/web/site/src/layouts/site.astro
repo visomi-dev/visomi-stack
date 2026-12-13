@@ -4,12 +4,26 @@ import Header from '../components/site/header.astro';
 import ConsentNotice from '../components/site/consent-notice.astro';
 import Container from '../components/container.astro';
 import Footer from '../components/site/footer.astro';
+import { blogLanguage } from '../blog/blog-copy';
 import { siteCopy, type SiteLocale, type SitePage } from '../content/site';
-type Props = { locale: SiteLocale; page: SitePage | 'privacy'; title: string; description: string };
-const { locale, page, title, description } = Astro.props;
+type Props = {
+  locale: SiteLocale;
+  page: SitePage | 'privacy';
+  title: string;
+  description: string;
+  languagePath?: string;
+  ogType?: 'article';
+};
+const { locale, page, title, description, languagePath, ogType } = Astro.props;
 ---
 
-<BaseLayout locale={locale} title={title} description={description}>
+<BaseLayout
+  locale={locale}
+  title={title}
+  description={description}
+  lang={page === 'blog' ? blogLanguage(locale) : locale}
+  ogType={ogType}
+>
   <slot name="head" slot="head" />
 
   <div id="top">
@@ -20,7 +34,7 @@ const { locale, page, title, description } = Astro.props;
       {siteCopy[locale].skip}
     </a>
 
-    <Header locale={locale} page={page} />
+    <Header locale={locale} page={page} languagePath={languagePath} />
 
     <main
       id="main"

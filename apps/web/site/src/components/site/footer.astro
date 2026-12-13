@@ -29,7 +29,7 @@ const copy = siteCopy[locale];
         </Heading>
 
         <ul>
-          {(['architecture', 'ui', 'foundations'] as const).map((page) => (
+          {(['architecture', 'ui', 'foundations', 'blog'] as const).map((page) => (
             <li>
               <Link
                 href={sitePath(locale, page)}

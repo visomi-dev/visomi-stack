@@ -12,7 +12,7 @@ pnpm nx build web-site
 pnpm nx serve web-gateway       # Compiled site + API, /en/ on the gateway port
 pnpm nx typecheck web-site
 pnpm nx lint web-site
-pnpm nx e2e web-site            # Chromium against the compiled Express gateway
+pnpm nx e2e web-site            # Compiled gateway, including the cross-browser blog suite
 ```
 
 Public pages live at `/en/` and `/es/`; `/` redirects to English. `/api` and
@@ -21,3 +21,7 @@ Unknown public pages return 404. The site does not implement authentication.
 
 See [Web foundations](../../../docs/web-foundations.md) for shared styles,
 themes, localization, build boundaries and verification.
+
+The [blog publishing guide](../../../docs/blog-publishing.md) covers the English and
+Mexican Spanish posts, local PostgreSQL setup, and the publishing command. Blog
+browser tests use disposable PostgreSQL through Podman Compose on viserver.

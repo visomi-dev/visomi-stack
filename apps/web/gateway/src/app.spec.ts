@@ -317,21 +317,26 @@ describe('gateway composition', () => {
 
     expect(failed).toEqual({ status: 500, body: { error: 'internal_error' } });
   });
-  it('mounts public middleware after reserved routes and sanitizes its failures', async () => {
+  it.each([
+    ['/en/', false],
+    ['/es/blog/synthetic-article/', true],
+  ])('mounts and secures public middleware for %s', async (path, nonce) => {
     const handler = vi.fn<RequestHandler>((_request, response) => response.json({ page: 'synthetic_site' }));
     const site = { handler, clientDirectory: '/synthetic/missing/client' };
     const api = apiFixture((_request, _response, next) => next());
     const app = createGatewayApp({ api, site });
 
-    for (const path of ['/api/missing', '/app', '/app/es/missing']) {
-      const result = await dispatch(app, path);
+    for (const reservedPath of ['/api/missing', '/app', '/app/es/missing']) {
+      const result = await dispatch(app, reservedPath);
 
       expect(result).toEqual({ status: 404, body: { error: 'not_found' } });
     }
     expect(handler).not.toHaveBeenCalled();
-    const rendered = await dispatch(app, '/en/');
+    const inspect = vi.fn();
+    const rendered = await dispatch(app, path, inspect);
 
     expect(rendered).toEqual({ status: 200, body: { page: 'synthetic_site' } });
+    expect(String(inspect.mock.calls[0][0]['content-security-policy']).includes("'nonce-")).toBe(nonce);
     handler.mockImplementation((_request, _response, next) => next(new Error('synthetic_private_site_error')));
     const failed = await dispatch(app, '/es/');
 

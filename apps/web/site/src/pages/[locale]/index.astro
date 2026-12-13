@@ -57,7 +57,7 @@ const count = Object.values(componentGroups).flat().length;
         </Text>
 
         <Heading as="h1" ui-size="hero" id="hero-title" class="max-w-2xl">
-          {copy.headline}{' '}
+          <Fragment>{`${copy.headline} `}</Fragment>
 
           <Text as="span" ui-size="inherit" tone="accent" class="mt-2 block">
             {copy.accent}
@@ -77,6 +77,10 @@ const count = Object.values(componentGroups).flat().length;
 
           <LinkButton href={sitePath(locale, 'architecture')} variant="secondary" class="w-full sm:w-auto">
             {copy.secondary}
+          </LinkButton>
+
+          <LinkButton href={sitePath(locale, 'blog')} variant="ghost" class="w-full sm:w-auto">
+            {labels.nav.blog}
           </LinkButton>
         </div>
 

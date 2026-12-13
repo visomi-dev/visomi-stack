@@ -8,17 +8,18 @@ import BrowserPrivacy from './browser-privacy.astro';
 import Link from '../link.astro';
 import LinkButton from '../link-button.astro';
 import Icon from './icon.astro';
+import { blogLanguage } from '../../blog/blog-copy';
 import { applicationPath, siteCopy, sitePath, type SiteLocale, type SitePage } from '../../content/site';
-type Props = { locale: SiteLocale; page: SitePage | 'privacy' };
-const { locale, page } = Astro.props;
+type Props = { locale: SiteLocale; page: SitePage | 'privacy'; languagePath?: string };
+const { locale, page, languagePath } = Astro.props;
 const copy = siteCopy[locale];
-const pages = ['home', 'architecture', 'docs', 'ui'] as const;
+const pages = ['home', 'architecture', 'docs', 'ui', 'blog'] as const;
 const language = locale === 'en' ? 'es' : 'en';
 const languages = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Español' },
 ] as const;
-const languagePath = Astro.url.pathname.replace(/^\/(en|es)(?=\/)/, `/${language}`) + Astro.url.search;
+const alternatePath = languagePath ?? Astro.url.pathname.replace(/^\/(en|es)(?=\/)/, `/${language}`) + Astro.url.search;
 ---
 
 <header
@@ -59,7 +60,7 @@ const languagePath = Astro.url.pathname.replace(/^\/(en|es)(?=\/)/, `/${language
                 {code === locale ? (
                   <span
                     class={languageSwitcher.optionClasses(true)}
-                    lang={code}
+                    lang={page === 'blog' ? blogLanguage(code) : code}
                     aria-current="true"
                     data-current-language
                   >
@@ -67,9 +68,9 @@ const languagePath = Astro.url.pathname.replace(/^\/(en|es)(?=\/)/, `/${language
                   </span>
                 ) : (
                   <a
-                    href={languagePath}
-                    hreflang={code}
-                    lang={code}
+                    href={alternatePath}
+                    hreflang={page === 'blog' ? blogLanguage(code) : code}
+                    lang={page === 'blog' ? blogLanguage(code) : code}
                     rel="alternate"
                     class={languageSwitcher.optionClasses(false)}
                     data-language-switcher

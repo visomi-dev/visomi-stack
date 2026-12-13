@@ -5,6 +5,13 @@
   "sourceRoot": "apps/web/site/src",
   "tags": ["scope:web-frontend", "type:app"],
   "targets": {
+    "blog-sync": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --import tsx apps/web/site/tools/blog-sync.mts",
+        "env": { "TSX_TSCONFIG_PATH": "tsconfig.base.json" }
+      }
+    },
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
@@ -88,6 +95,7 @@
           "env": "DEV_PORT_BASE"
         },
         "{workspaceRoot}/tools/development/ports.mjs",
+        "{workspaceRoot}/content/blog/**/*",
         {
           "dependentTasksOutputFiles": "**/*",
           "transitive": true

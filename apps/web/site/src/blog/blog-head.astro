@@ -1,0 +1,33 @@
+---
+import { blogLanguage } from './blog-copy';
+import { blogFeedPath } from './blog-paths';
+import type { SiteLocale } from '../content/site';
+
+type Props = {
+  locale: SiteLocale;
+  canonicalPath?: string;
+  alternates?: Partial<Record<SiteLocale, string>>;
+};
+
+const { locale, canonicalPath, alternates = {} } = Astro.props;
+const absolute = (path: string) => new URL(path, Astro.site ?? Astro.url).href;
+const canonical = canonicalPath && absolute(canonicalPath);
+---
+
+<link rel="alternate" type="application/rss+xml" href={absolute(blogFeedPath(locale))} />
+
+{canonical && (
+  <>
+    <link rel="canonical" href={canonical} />
+
+    <meta property="og:url" content={canonical} />
+  </>
+)}
+
+{(['en', 'es'] as const).map((language) => {
+  const path = alternates[language];
+
+  return path && <link rel="alternate" hreflang={blogLanguage(language)} href={absolute(path)} />;
+})}
+
+{alternates.en && <link rel="alternate" hreflang="x-default" href={absolute(alternates.en)} />}

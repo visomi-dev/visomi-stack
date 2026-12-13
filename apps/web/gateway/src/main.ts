@@ -202,6 +202,7 @@ function configureApplication({
     ...(backupObjects ? { backupObjects } : {}),
     api,
     site,
+    database: database?.db,
     application: angular,
     auth,
     observability,

@@ -1,0 +1,98 @@
+---
+import Card from '../components/card.astro';
+import Container from '../components/container.astro';
+import Heading from '../components/heading.astro';
+import Link from '../components/link.astro';
+import Pagination from '../components/pagination.astro';
+import Text from '../components/text.astro';
+import type { SiteLocale } from '../content/site';
+import SiteLayout from '../layouts/site.astro';
+
+import { blogCopy } from './blog-copy';
+import BlogHead from './blog-head.astro';
+import { blogDate, blogFeedPath, blogPagePath, blogPostPath } from './blog-paths';
+import type { readBlogPage } from './blog-queries';
+import BlogStatus from './blog-status.astro';
+
+type Props = { locale: SiteLocale; result: Awaited<ReturnType<typeof readBlogPage>> };
+
+const { locale, result } = Astro.props;
+const copy = blogCopy[locale];
+const page = result.status === 200 ? result.page : 1;
+const label = `${copy.page} ${page}`;
+const canonical = blogPagePath(locale, page);
+const alternates = page === 1 ? { en: blogPagePath('en', 1), es: blogPagePath('es', 1) } : { [locale]: canonical };
+const languagePath = blogPagePath(locale === 'en' ? 'es' : 'en', 1);
+---
+
+{result.status === 200 ? (
+  <SiteLayout
+    locale={locale}
+    page="blog"
+    title={page === 1 ? copy.title : `${copy.title} · ${label}`}
+    description={copy.description}
+    languagePath={languagePath}
+  >
+    <BlogHead slot="head" locale={locale} canonicalPath={canonical} alternates={alternates} />
+
+    <Container width="lg" gutter="compact" class="space-y-8 py-10 sm:py-14">
+      <header class="space-y-3">
+        <Heading as="h1" ui-size="hero">
+          {copy.title}
+        </Heading>
+
+        <Text ui-size="lead" tone="muted">
+          {copy.description}
+        </Text>
+
+        <Link href={blogFeedPath(locale)} class="inline-flex min-h-11 items-center">
+          RSS
+        </Link>
+      </header>
+
+      {result.posts.length > 0 ? (
+        <ul class="space-y-4">
+          {result.posts.map((post) => (
+            <li>
+              <Card class="space-y-2">
+                <Heading ui-size="lg">
+                  <Link href={blogPostPath(locale, post.slug)}>{post.title}</Link>
+                </Heading>
+
+                <Text ui-size="sm" tone="muted">
+                  <time datetime={post.publishedAt.toISOString()}>{blogDate(locale, post.publishedAt)}</time>
+                </Text>
+
+                <Text tone="muted">{post.summary}</Text>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Text tone="muted">{copy.empty}</Text>
+      )}
+
+      {(page > 1 || result.hasNext) && (
+        <Pagination aria-label={copy.pagination} class="flex-wrap">
+          {page > 1 && (
+            <Link href={blogPagePath(locale, page - 1)} rel="prev" class="inline-flex min-h-11 items-center">
+              {copy.previous}
+            </Link>
+          )}
+
+          <Text as="span" ui-size="sm" aria-current="page">
+            {label}
+          </Text>
+
+          {result.hasNext && (
+            <Link href={blogPagePath(locale, page + 1)} rel="next" class="inline-flex min-h-11 items-center">
+              {copy.next}
+            </Link>
+          )}
+        </Pagination>
+      )}
+    </Container>
+  </SiteLayout>
+) : (
+  <BlogStatus locale={locale} status={result.status} />
+)}

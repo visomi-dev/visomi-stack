@@ -1,0 +1,17 @@
+{
+  "translationKey": "introducing-visomi-stack",
+  "en": {
+    "slug": "introducing-visomi-stack",
+    "title": "Introducing Visomi Stack, a reusable application foundation",
+    "summary": "Why Visomi Stack brings gateway composition, authentication, persistence policies, and release checks together, and what remains open for Vault.",
+    "status": "published",
+    "publishedAt": "2026-12-09T06:00:00Z"
+  },
+  "es": {
+    "slug": "presentacion-de-visomi-stack",
+    "title": "Visomi Stack, una base reutilizable para aplicaciones",
+    "summary": "Cómo Visomi Stack reúne el gateway, la autenticación, las políticas de datos y las pruebas, y qué decisiones siguen abiertas en Vault.",
+    "status": "published",
+    "publishedAt": "2026-12-09T06:00:00Z"
+  }
+}

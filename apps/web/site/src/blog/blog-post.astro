@@ -1,0 +1,127 @@
+---
+import { text } from '@visomi-stack/web-frontend-ui';
+
+import Container from '../components/container.astro';
+import Heading from '../components/heading.astro';
+import Link from '../components/link.astro';
+import Text from '../components/text.astro';
+import type { SiteLocale } from '../content/site';
+import SiteLayout from '../layouts/site.astro';
+
+import { blogCopy, blogLanguage } from './blog-copy';
+import BlogHead from './blog-head.astro';
+import { blogDate, blogPagePath, blogPostPath } from './blog-paths';
+import type { readBlogPost } from './blog-queries';
+import BlogStatus from './blog-status.astro';
+
+type Props = { locale: SiteLocale; result: Awaited<ReturnType<typeof readBlogPost>> };
+
+const { locale, result } = Astro.props;
+const copy = blogCopy[locale];
+const article = result.status === 200 ? result : undefined;
+const post = article?.post;
+const translation = article?.translation;
+const path = post && blogPostPath(locale, post.slug);
+const translatedPath = translation && blogPostPath(translation.locale, translation.slug);
+const alternates = { [locale]: path, ...(translation && { [translation.locale]: translatedPath }) };
+const languagePath = translatedPath ?? blogPagePath(locale === 'en' ? 'es' : 'en', 1);
+const nonce = Astro.locals.cspNonce;
+const datePublished = post?.publishedAt.toISOString();
+const dateModified = post?.lastModified.toISOString();
+const schema =
+  post &&
+  path &&
+  JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.summary,
+    url: new URL(path, Astro.site ?? Astro.url).href,
+    inLanguage: blogLanguage(locale),
+    datePublished,
+    dateModified,
+    publisher: { '@type': 'Organization', name: 'Visomi Stack' },
+  }).replaceAll('<', '\\u003c');
+---
+
+{post ? (
+  <SiteLayout
+    locale={locale}
+    page="blog"
+    title={post.title}
+    description={post.summary}
+    languagePath={languagePath}
+    ogType="article"
+  >
+    <Fragment slot="head">
+      <BlogHead locale={locale} canonicalPath={path} alternates={alternates} />
+
+      <meta property="article:published_time" content={datePublished} />
+
+      <meta property="article:modified_time" content={dateModified} />
+
+      {nonce && <script is:inline type="application/ld+json" nonce={nonce} set:html={schema} />}
+    </Fragment>
+
+    <Container width="md" gutter="compact" class="py-8 sm:py-12">
+      <nav class="flex flex-wrap items-center justify-between gap-x-4" aria-label={copy.title}>
+        <Link href={blogPagePath(locale, 1)} class="inline-flex min-h-11 items-center">
+          {copy.back}
+        </Link>
+
+        {translation && translatedPath && (
+          <Link
+            href={translatedPath}
+            hreflang={blogLanguage(translation.locale)}
+            class="inline-flex min-h-11 items-center"
+          >
+            {copy.translation}
+          </Link>
+        )}
+      </nav>
+
+      <article class="mt-6 min-w-0 space-y-8">
+        <header class="space-y-4 border-b border-zinc-200 pb-6 dark:border-zinc-800">
+          <Heading as="h1" ui-size="hero" class="wrap-anywhere">
+            {post.title}
+          </Heading>
+
+          <Text ui-size="sm" tone="muted">
+            <time datetime={datePublished}>{blogDate(locale, post.publishedAt)}</time>
+          </Text>
+
+          <Text ui-size="lead" tone="muted">
+            {post.summary}
+          </Text>
+        </header>
+
+        <div
+          class:list={[
+            'blog-prose space-y-4 wrap-anywhere [&_a]:text-blue-700 [&_a]:underline [&_a]:underline-offset-4 [&_a]:focus-visible:outline-2 [&_a]:dark:text-blue-300 [&_h2]:mt-9 [&_h3]:mt-6 [&_li]:ms-6 [&_li+li]:mt-2 [&_ol]:list-decimal [&_pre]:overflow-auto [&_ul]:list-disc',
+            text.classes({ leading: 'relaxed' }),
+          ]}
+        >
+          <Fragment set:html={post.bodyHtml} />
+        </div>
+      </article>
+    </Container>
+  </SiteLayout>
+) : (
+  <BlogStatus locale={locale} status={result.status === 404 ? 404 : 503} />
+)}
+
+<style>
+  .blog-prose :global(h2),
+  .blog-prose :global(h3) {
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .blog-prose :global(h2) {
+    font-size: 1.5rem;
+  }
+
+  .blog-prose :global(h3) {
+    font-size: 1.25rem;
+  }
+</style>

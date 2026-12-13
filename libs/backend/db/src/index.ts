@@ -3,5 +3,6 @@ export type { Database, DatabaseResource } from './lib/database';
 export * as authSchema from './lib/schema-auth';
 export * as persistenceSchema from './lib/schema-persistence';
 export * as vaultSchema from './lib/schema-vault';
+export { blogPosts } from './lib/schema-blog';
 export { DATABASE, DATABASE_POOL } from './lib/tokens';
 export type { BackupObjects } from './lib/backup-objects';

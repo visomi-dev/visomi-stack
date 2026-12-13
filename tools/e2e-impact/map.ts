@@ -169,6 +169,9 @@ export const sourceTags = {
   'apps/web/site/src/consent-confirmation.ts': ['@site', '@consent'],
   'apps/web/site/src/browser-privacy.ts': ['@site', '@consent', '@telemetry'],
   'apps/web/site/src/{observability.ts,logger.js}': ['@telemetry'],
+  'apps/web/site/src/{blog/**,env.d.ts,pages/**/blog/**,pages/{sitemap.xml,robots.txt}.ts}': ['@blog'],
+  'apps/web/site/tools/blog-*': ['@blog'],
+  'content/blog/**': ['@blog'],
   'apps/web/site/src/ui-docs.ts': ['@site'],
   'apps/web/site/public/**': ['@site', '@site-pages'],
 
@@ -200,6 +203,7 @@ export const sourceTags = {
   'libs/backend/db/src/lib/schema-vault.ts': vaultTags,
   'libs/backend/db/src/lib/backup-objects.ts': ['@backup'],
   'libs/backend/db/src/lib/schema-persistence*.ts': [...vaultTags, '@cloud'],
+  'libs/backend/db/src/lib/schema-blog.ts': ['@blog'],
   'libs/backend/db/src/lib/schema-visits*.ts': ['@telemetry'],
 } as const;
 
@@ -265,6 +269,8 @@ export const sourceRoots = [
   'apps/web/realtime/src/',
   'apps/web/site/src/',
   'apps/web/site/public/',
+  'apps/web/site/tools/',
+  'content/blog/',
   'libs/',
 ] as const;
 
