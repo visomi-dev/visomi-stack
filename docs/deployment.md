@@ -320,6 +320,9 @@ Jaeger UI through the same tunnel and search `http.request`, `frontend.flow`,
 `frontend.vault.phase`, or `auth.session.lost` under `web-gateway`. Filter using
 `operation`, `flow` or `phase` as applicable.
 
+The authenticated app also offers a bounded dashboard and an instrumentation
+example. See [owner observability setup](observability-dashboard.md).
+
 ### Disable export and plan future workers
 
 In an authorized operational change, remove the three receiver settings together

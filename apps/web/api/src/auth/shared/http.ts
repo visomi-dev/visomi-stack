@@ -14,7 +14,14 @@ export function sessionView(request: Request) {
 
   return {
     authenticated: request.isAuthenticated(),
-    user: user ? { id: user.id, email: user.email ?? null, emailVerified: user.emailVerified ?? false } : null,
+    user: user
+      ? {
+          id: user.id,
+          email: user.email ?? null,
+          emailVerified: user.emailVerified ?? false,
+          ...(user.level === 'full' && user.emailVerified && user.role === 'admin' ? { role: 'admin' as const } : {}),
+        }
+      : null,
     csrfToken: request.session.csrf,
     access: user?.level ?? 'anonymous',
     method: user?.method ?? null,

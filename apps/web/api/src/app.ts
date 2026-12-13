@@ -18,6 +18,12 @@ import type { AuthRuntime } from './auth/runtime';
 import { exampleVaultDeleteContract } from './db/contracts';
 import { authContracts, createOpenApiDocument, documentationContract, homeContract } from './openapi';
 import { createExampleRouter, examplePath } from './example/router';
+import {
+  createObservabilityRouter,
+  observabilityContracts,
+  observabilityPath,
+  privateObservability,
+} from './observability/router';
 
 export { createAuthentication } from './auth/runtime';
 export { anonymous } from './auth/shared/authorization';
@@ -58,12 +64,15 @@ export function createApp(options: AppOptions = {}) {
     app.use(securityHeaders());
   }
 
+  app.use(observabilityPath, privateObservability);
+
   if (options.auth) {
     if ((options.authMode ?? 'managed') === 'managed') {
       app.use(options.auth.middleware);
     }
 
     app.use('/auth', createAuthRouter(options.auth), authErrorHandler);
+    app.use(observabilityPath, createObservabilityRouter(options.auth, process.env));
   } else {
     app.use('/auth', (_request, _response, next) => next(new HttpError(503, 'authentication_unavailable')));
   }
@@ -107,7 +116,7 @@ function operationRoutes(examples: readonly RouteContract[] = []) {
     vault.push({ ...exampleVaultDeleteContract, path: vaultPrefix + exampleVaultDeleteContract.path });
   }
 
-  const contracts = [...authContracts, ...vault];
+  const contracts = [...authContracts, ...vault, ...observabilityContracts];
 
   for (const { method, path, operationId } of contracts) {
     const operation = httpOperationFor(operationId);
