@@ -1,0 +1,110 @@
+<h2>Antes de que alguien pueda probar el producto</h2>
+
+<p>
+  Imagina una aplicación pequeña para compartir notas. La primera pantalla puede resolverse pronto. Al invitar a otra
+  persona aparecen preguntas más duraderas. ¿Cómo entra a su cuenta? ¿Puede el servidor leer esas notas? ¿Qué queda
+  registrado cuando falla una solicitud? ¿Qué pruebas hacen falta antes de desplegar un cambio? Otro producto tendrá
+  reglas propias, pero muchas de esas conversaciones volverán a empezar desde cero.
+</p>
+
+<p>
+  Visomi Stack reúne esas decisiones en una base reutilizable para aplicaciones, hecha con Nx y TypeScript. La
+  organización sigue Screaming Architecture y el diseño orientado al dominio (DDD). Las carpetas nombran dominios y
+  capacidades para que su comportamiento y sus contratos queden juntos. Lo que de verdad sirve a varias partes, como la
+  infraestructura común, va en bibliotecas compartidas. Al abrir el repositorio para cambiar una función, lo primero es
+  ubicar la capacidad que la ofrece.
+</p>
+
+<h2>La entrada al sistema y el acceso a la cuenta</h2>
+
+<p>
+  La API compilada de Express, el sitio en Astro y la aplicación Angular con renderizado en el servidor comparten origen
+  gracias a un gateway en Express. El ejecutable gestiona la entrada HTTP pública y el ciclo de vida de sus recursos
+  compartidos. El diseño reserva un worker para el trabajo en segundo plano. En el ejemplo Vault sí hay un uso concreto
+  de tiempo real: el canal envía un cursor a los dispositivos aprobados y cada navegador solicita los cambios cifrados
+  por su cuenta mediante HTTP autorizado.
+</p>
+
+<p>
+  Entre los flujos de autenticación documentados están las passkeys, las contraseñas, el inicio de sesión con Google y
+  los códigos de un solo uso por correo. También hay verificación de correo, TOTP, códigos de respaldo y flujos
+  restringidos para recuperar el acceso y registrar dispositivos. PostgreSQL guarda las sesiones. Las operaciones de la
+  API que cambian datos requieren el origen configurado y un token CSRF asociado a la sesión. En Vault, entrar a la
+  cuenta y desbloquear las claves del navegador son acciones separadas. Son dos pasos que conviene entender al diseñar
+  una pantalla que trabaje con datos privados.
+</p>
+
+<h2>La política de datos empieza por el dominio</h2>
+
+<p>
+  El ADR de persistencia parte de preguntas concretas. ¿Dónde se guarda el contenido? ¿Quién lo puede procesar? ¿Quién
+  tiene permiso para recibirlo o modificarlo? Cada dominio declara sus respuestas. En SaaS, el servidor autorizado puede
+  leer los datos. En conocimiento cero, las claves están en los clientes. Un producto híbrido puede adoptar una política
+  distinta en cada dominio. El servicio mantiene acceso a los datos de cuentas y sesiones en los tres modelos.
+</p>
+
+<p>
+  Los ejemplos Cloud y Vault ayudan a aterrizar esa elección. Si lo que interesa es compartir una nota mediante permisos
+  de cuenta, Cloud muestra cómo hacerlo con PostgreSQL, permisos explícitos y reglas por fila. Los servicios de
+  confianza y los administradores de la base pueden leer ese contenido. Vault ilustra otra clase de flujo. Un navegador
+  registrado se desbloquea con WebAuthn PRF en una passkey compatible o mediante un PIN local elegido expresamente.
+  Antes de sincronizar una edición, el navegador la cifra y la guarda en una cola de salida en IndexedDB. El ejemplo con
+  respaldo guarda el contenido cifrado en un almacén privado de objetos compatible con S3. PostgreSQL conserva la
+  referencia y los metadatos de acceso. Los dispositivos aprobados pueden descargar el historial cifrado y abrirlo con
+  sus propias claves.
+</p>
+
+<h2>Pruebas, despliegue y telemetría</h2>
+
+<p>
+  Una solicitud de cambio usa Nx y las etiquetas de Playwright para seleccionar pruebas de extremo a extremo de las
+  áreas afectadas. Cuando el impacto es incierto, se ejecutan todas las pruebas de los proyectos afectados. La rama
+  principal y las ejecuciones manuales de CI usan las suites completas. Para el despliegue, el repositorio documenta un
+  perfil del gateway en Railway en el que las migraciones son un paso previo a la publicación.
+</p>
+
+<p>
+  Las trazas de OpenTelemetry se exportan cuando se configura el receptor privado. El envío automático desde el
+  navegador empieza desactivado y depende del consentimiento de la persona. Los informes de visitas llevan una categoría
+  de página permitida y el idioma. La telemetría de la aplicación tiene una lista explícita de campos y valores
+  admitidos que deja fuera los identificadores de clientes, los cuerpos de las solicitudes y los tokens.
+</p>
+
+<h2>Lo que falta para cerrar el diseño de Vault</h2>
+
+<p>
+  La persistencia sigue siendo provisional.
+  <strong>
+    La revisión criptográfica independiente está pendiente y es un requisito para publicar el trabajo de cifrado y
+    sincronización de Vault.
+  </strong>
+  El PIN de seis dígitos facilita el uso sin conexión. Quien consiga una copia de la envoltura cifrada puede probar PIN
+  sin conexión. Vault parte de un navegador de confianza. Si el código del cliente se ve comprometido, puede leer los
+  datos o usar las claves mientras la bóveda está abierta. El servicio sigue viendo metadatos como tamaños y tiempos de
+  operación.
+</p>
+
+<p>
+  Si se pierden todos los dispositivos, el archivo de recuperación conserva un punto de control anterior de los
+  dispositivos autorizados. Queda por decidir cómo advertir que el estado recuperado podría estar desactualizado.
+  También quedan decisiones sobre quién custodia ese archivo, cuánto historial puede recibir un dispositivo nuevo y cómo
+  acotar las operaciones de cifrado entre clientes copiados o restaurados. Las decisiones de recuperación del producto y
+  el texto de privacidad aplicable aún requieren aprobación. Falta también validar el ejemplo Vault en un iPhone físico
+  con Safari.
+</p>
+
+<p>
+  Una clave de datos expuesta todavía permite abrir el contenido anterior cifrado con ella. Si el historial se ha
+  compactado, una réplica atrasada puede necesitar claves utilizables y un punto de control firmado que cumpla las
+  condiciones de recuperación. El proveedor aplica sus propios plazos de retención a los respaldos. La revisión también
+  tiene que valorar durante cuánto tiempo conviene usar los mecanismos actuales de firma y entrega de claves. Los
+  clientes nativos y de escritorio necesitarían verificaciones propias.
+</p>
+
+<ul>
+  <li><a href="/es/architecture/">Leer la arquitectura de Visomi Stack</a></li>
+
+  <li><a href="/es/">Visitar stack.visomi.dev</a></li>
+
+  <li><a href="https://github.com/visomi-dev/visomi-stack">Explorar el repositorio en GitHub</a></li>
+</ul>

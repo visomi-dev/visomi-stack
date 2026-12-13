@@ -63,6 +63,7 @@ it('rebuilds the schema with the Cloud role present and can apply Cloud RLS over
           'vault_backup_staging',
           'vault_key_membership',
           'site_visit_days',
+          'blog_posts',
         ]),
       );
       const history = await pool.query<{ name: string }>('SELECT name FROM drizzle.__drizzle_migrations ORDER BY id');

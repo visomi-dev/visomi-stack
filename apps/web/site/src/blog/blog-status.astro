@@ -1,0 +1,33 @@
+---
+import Container from '../components/container.astro';
+import Heading from '../components/heading.astro';
+import Link from '../components/link.astro';
+import type { SiteLocale } from '../content/site';
+import SiteLayout from '../layouts/site.astro';
+
+import { blogCopy } from './blog-copy';
+import { blogPagePath } from './blog-paths';
+
+type Props = { locale: SiteLocale; status: 404 | 503 };
+
+const { locale, status } = Astro.props;
+const copy = blogCopy[locale];
+const title = status === 404 ? copy.notFound : copy.unavailable;
+const languagePath = blogPagePath(locale === 'en' ? 'es' : 'en', 1);
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<SiteLayout locale={locale} page="blog" title={title} description={title} languagePath={languagePath}>
+  <meta slot="head" name="robots" content="noindex" />
+
+  <Container width="md" gutter="compact" class="space-y-4 py-14">
+    <Heading as="h1" ui-size="xl">
+      {title}
+    </Heading>
+
+    <Link href={blogPagePath(locale, 1)} class="inline-flex min-h-11 items-center">
+      {copy.back}
+    </Link>
+  </Container>
+</SiteLayout>

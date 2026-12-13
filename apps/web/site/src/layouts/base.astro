@@ -9,13 +9,15 @@ type Props = {
   title: string;
   description?: string;
   telemetry?: boolean;
+  lang?: 'en' | 'es' | 'es-MX';
+  ogType?: 'website' | 'article';
 };
 
-const { locale, title, description, telemetry = true } = Astro.props;
+const { locale, title, description, telemetry = true, lang = locale, ogType = 'website' } = Astro.props;
 ---
 
 <!doctype html>
-<html lang={locale}>
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
 
@@ -27,13 +29,13 @@ const { locale, title, description, telemetry = true } = Astro.props;
 
     <meta property="og:site_name" content="Visomi Stack" />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
 
     <meta property="og:title" content={`${title} · Visomi Stack`} />
 
     {description && <meta property="og:description" content={description} />}
 
-    <meta property="og:locale" content={locale === 'en' ? 'en_US' : 'es_ES'} />
+    <meta property="og:locale" content={{ en: 'en_US', es: 'es_ES', 'es-MX': 'es_MX' }[lang]} />
 
     <link rel="icon" type="image/svg+xml" href={favicon} />
 

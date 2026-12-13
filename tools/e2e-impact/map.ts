@@ -77,7 +77,7 @@ export const sourceTags = {
   'apps/web/app/src/app/auth/totp/{manage,qr-code}/**': ['@totp'],
   'apps/web/app/src/app/auth/totp/totp.ts': ['@totp', '@recovery-codes'],
   'apps/web/app/src/app/auth/devices/**': ['@devices'],
-  'apps/web/app/src/app/auth/session/**': ['@session'],
+  'apps/web/app/src/app/auth/session/**': ['@session', '@observability'],
   'apps/web/app/src/app/auth/session/reauthenticate/**': ['@pwd-auth', '@google', '@devices'],
   'apps/web/app/src/app/auth/session/methods.ts': ['@passkeys', '@pwd-auth', '@google', '@totp'],
   'apps/web/app/src/app/auth/session/browser-realtime-session*.ts': ['@cloud', '@sync'],
@@ -121,10 +121,12 @@ export const sourceTags = {
   'apps/web/app/src/app/shared/realtime/**': ['@cloud'],
   'apps/web/app/src/app/vault/unlock/**': ['@vault-unlock', '@unlock-methods'],
   'apps/web/app/src/app/observability/**': ['@consent', '@telemetry'],
+  'apps/web/app/src/app/observability/dashboard/**': ['@observability'],
   'apps/web/app/src/app/{foundations,home,not-found}/**': ['@shell'],
   'apps/web/app/src/app/i18n/**': ['@i18n'],
   'apps/web/app/src/{server,ssr-*}.ts': ['@gateway'],
   'apps/web/api/src/openapi*.ts': ['@api'],
+  'apps/web/api/src/observability/**': ['@observability'],
   'apps/web/api/src/assets/**': ['@api'],
   'apps/web/api/src/access/**': ['@persistence-access', ...vaultTags, '@cloud'],
   'apps/web/api/src/auth/email/**': ['@otp'],
@@ -140,6 +142,7 @@ export const sourceTags = {
   'apps/web/api/src/auth/passkeys/{contract,controller,router,service*}.ts': ['@passkeys', '@vault-setup', '@pairing'],
   'apps/web/api/src/auth/{router,runtime}*.ts': ['@api', ...authTags],
   'apps/web/api/src/auth/shared/**': ['@api', ...authTags],
+  'apps/web/api/src/auth/shared/{contracts,http,identity}.ts': ['@observability'],
   'apps/web/api/src/db/cloud-example.ts': ['@cloud'],
   'apps/web/api/src/db/{backup-payload,s3-backup*}.ts': ['@backup'],
   'apps/web/api/src/db/{devices,device-schemas}.ts': ['@vault-setup', '@pairing', '@recovery'],
@@ -166,6 +169,9 @@ export const sourceTags = {
   'apps/web/site/src/consent-confirmation.ts': ['@site', '@consent'],
   'apps/web/site/src/browser-privacy.ts': ['@site', '@consent', '@telemetry'],
   'apps/web/site/src/{observability.ts,logger.js}': ['@telemetry'],
+  'apps/web/site/src/{blog/**,env.d.ts,pages/**/blog/**,pages/{sitemap.xml,robots.txt}.ts}': ['@blog'],
+  'apps/web/site/tools/blog-*': ['@blog'],
+  'content/blog/**': ['@blog'],
   'apps/web/site/src/ui-docs.ts': ['@site'],
   'apps/web/site/public/**': ['@site', '@site-pages'],
 
@@ -191,9 +197,13 @@ export const sourceTags = {
   'libs/shared/db/fixtures/**': vaultTags,
 
   'libs/backend/db/src/lib/{schema-auth*,tokens}.ts': authTags,
+  'libs/backend/db/src/lib/schema-auth.ts': ['@observability'],
+  'libs/web/{backend/shared/src/lib/observability/lib/http-operations,shared/observability/src/lib/{activity,jaeger-traces}}.ts':
+    ['@observability'],
   'libs/backend/db/src/lib/schema-vault.ts': vaultTags,
   'libs/backend/db/src/lib/backup-objects.ts': ['@backup'],
   'libs/backend/db/src/lib/schema-persistence*.ts': [...vaultTags, '@cloud'],
+  'libs/backend/db/src/lib/schema-blog.ts': ['@blog'],
   'libs/backend/db/src/lib/schema-visits*.ts': ['@telemetry'],
 } as const;
 
@@ -259,6 +269,8 @@ export const sourceRoots = [
   'apps/web/realtime/src/',
   'apps/web/site/src/',
   'apps/web/site/public/',
+  'apps/web/site/tools/',
+  'content/blog/',
   'libs/',
 ] as const;
 

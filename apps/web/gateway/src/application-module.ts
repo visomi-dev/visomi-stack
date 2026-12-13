@@ -3,7 +3,7 @@ import type { Request, RequestHandler } from 'express';
 
 export type AuthSnapshot = {
   authenticated: boolean;
-  user: { id: string; email: string | null; emailVerified: boolean } | null;
+  user: { id: string; email: string | null; emailVerified: boolean; role?: 'admin' } | null;
   access: 'anonymous' | 'unverified' | 'full' | 'recovery' | 'enrollment';
   method: 'passkey' | 'password' | 'google' | 'recovery' | 'device' | null;
   nextStep: 'verify_email' | 'add_email' | 'enroll_method' | null;

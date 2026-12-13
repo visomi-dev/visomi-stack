@@ -1,0 +1,108 @@
+<h2>The work that repeats with every product</h2>
+
+<p>
+  A new product can begin with one clear idea. Before anyone can try it, there are practical questions to answer. How
+  does someone sign in? Which parts of the application need access to stored records? What should appear in a trace when
+  a request fails? How do we run the relevant browser checks and put the result behind a public URL? Each question is
+  worth answering deliberately. Repeating the whole exercise for every product makes those answers harder to compare and
+  maintain.
+</p>
+
+<p>
+  Visomi Stack is a reusable application foundation built with Nx and TypeScript. The idea is to give those recurring
+  decisions a common home while leaving product rules with the team that owns them. Its approach combines Screaming
+  Architecture and Domain-Driven Design. A feature folder names a domain or capability, and its behavior and contracts
+  live close together. Infrastructure used by several domains belongs in shared libraries. That gives someone opening
+  the repository a practical first step: find the capability they intend to change and follow its boundary.
+</p>
+
+<h2>One entry point and explicit boundaries</h2>
+
+<p>
+  One Express gateway hosts the compiled Express API, the Astro website, and the Angular application with server-side
+  rendering. The executable owns the public HTTP listener and the lifecycle of its shared resources. That arrangement
+  gives all three surfaces a common public origin. The architecture sets aside a worker boundary for background
+  processing. Realtime has a concrete role in the Vault example: it sends a cursor hint to approved subscribers, and the
+  browser fetches the encrypted changes through its authorized HTTP endpoint.
+</p>
+
+<p>
+  Authentication is one of the common capabilities. The documented flows include passkeys, passwords, Google sign-in,
+  and email one-time codes. The API also supports email verification, TOTP, backup codes, and restricted recovery and
+  device enrollment. PostgreSQL stores sessions, and API mutations require the configured origin and a session-bound
+  CSRF token. For Vault, signing in and unlocking browser custody are separate actions. That distinction matters when
+  deciding what a verified account can do and what still requires a local key.
+</p>
+
+<h2>Decide who can read the data</h2>
+
+<p>
+  The persistence ADR makes the policy explicit for each business domain. It declares where content lives, who can
+  process it, and who is authorized to receive or change it. SaaS domains are readable by authorized server code.
+  Zero-knowledge domains use client-held keys. A hybrid product can combine both in different domains. Account and
+  session data remain readable by the service in every mode. For a product team, that makes the data boundary a concrete
+  choice it can describe for each domain.
+</p>
+
+<p>
+  The Cloud and Vault examples make the choice easier to see. Cloud writes notes to PostgreSQL and supports sharing
+  through explicit grants and row-level rules. Trusted services and database administrators can read stored Cloud
+  content. In Vault, an enrolled browser unlocks with the WebAuthn PRF extension on a supported passkey or with an
+  explicit offline PIN. Before a pending edit goes out, the browser encrypts it and saves it in an IndexedDB outbox. In
+  the backed example, private S3-compatible object storage holds the encrypted envelope. PostgreSQL holds its reference
+  and access metadata. Approved devices can pull the encrypted history and open it with their own local custody. These
+  examples give a team concrete paths to examine before choosing a policy for its own records.
+</p>
+
+<h2>Decide what to test and what to collect</h2>
+
+<p>
+  On pull requests, Nx impact and Playwright feature-area tags guide end-to-end selection. Shared changes can reach the
+  suites that consume them, and ambiguous changes fall back to all specs in affected projects. CI runs the full suites
+  on pushes to main and on manual requests. On the deployment side, the repository documents a Railway gateway profile
+  with checked-in migrations as a pre-deploy step. Those are two places where making ownership explicit helps when an
+  application grows beyond its first feature.
+</p>
+
+<p>
+  OpenTelemetry trace export starts off and requires a configured private receiver. Automatic browser reporting starts
+  off too, with a visitor choice governing sharing. A visit report carries the allowed page category and language.
+  Application telemetry uses a field and value allowlist that excludes customer identifiers, request bodies, and tokens.
+  These limits make telemetry configuration another design task worth handling alongside the feature itself.
+</p>
+
+<h2>What still needs a decision</h2>
+
+<p>
+  The persistence work is provisional.
+  <strong>
+    The independent cryptographic review is pending and is a release barrier for the Vault encryption and
+    synchronization work.
+  </strong>
+  The six-digit offline PIN is a usability trade-off: someone who copies the encrypted wrapper can attempt guesses
+  offline. Vault assumes a trusted browser client. Compromised client code can read plaintext or use keys while the
+  vault is unlocked. The service can also see metadata such as the size and timing of operations.
+</p>
+
+<p>
+  Freshness after total device loss remains an open decision. A saved recovery file anchors an earlier membership
+  checkpoint, so the recovered state may be behind. The review also leaves decisions about custody of the recovery file,
+  how much history a new enrollment can receive, and how to establish a bound on encryption operations across copied or
+  restored clients. Product recovery decisions and applicable privacy wording still need approval. Physical iPhone
+  Safari validation of Vault is pending as well.
+</p>
+
+<p>
+  An exposed data key can still open older data encrypted under that key. When the stored history has been compacted, an
+  expired replica may need both usable keys and an eligible signed checkpoint to recover. Providers have their own
+  backup retention. The review still has to address the lifetime of the signing and key-delivery choices. Native and
+  desktop clients would need their own verification.
+</p>
+
+<ul>
+  <li><a href="/en/architecture/">Read the Stack architecture overview</a></li>
+
+  <li><a href="/en/">Visit stack.visomi.dev</a></li>
+
+  <li><a href="https://github.com/visomi-dev/visomi-stack">Explore the repository on GitHub</a></li>
+</ul>

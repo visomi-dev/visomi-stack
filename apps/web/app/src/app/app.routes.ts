@@ -1,6 +1,13 @@
 import type { Routes } from '@angular/router';
 
-import { anonymousGuard, enrollmentGuard, entryGuard, fullGuard, unverifiedGuard } from './auth/session/navigation';
+import {
+  adminGuard,
+  anonymousGuard,
+  enrollmentGuard,
+  entryGuard,
+  fullGuard,
+  unverifiedGuard,
+} from './auth/session/navigation';
 
 export const appRoutes: Routes = [
   {
@@ -124,6 +131,11 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./db/example/cloud/cloud-example').then((m) => m.CloudExample),
       },
       { path: 'home', loadComponent: () => import('./home/home').then((m) => m.Home) },
+      {
+        path: 'admin/observability',
+        canMatch: [adminGuard],
+        loadComponent: () => import('./observability/dashboard/dashboard').then((m) => m.ObservabilityDashboard),
+      },
       {
         path: 'db-example',
         loadComponent: () => import('./db/example/example').then((m) => m.DatabaseExampleRoute),

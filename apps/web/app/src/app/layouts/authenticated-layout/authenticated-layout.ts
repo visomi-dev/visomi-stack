@@ -21,7 +21,7 @@ import {
 import { AuthHttp } from '../../auth/shared/http';
 import { Action } from '../../auth/shared/action';
 import { AuthFeedback } from '../../auth/shared/feedback/feedback';
-import { Session } from '../../auth/session/session';
+import { isAdminSession, Session } from '../../auth/session/session';
 import { Logout } from '../../auth/session/logout';
 import { AuthNavigation } from '../../auth/shared/navigation';
 import { VaultSyncIndicator } from '../../shared/vault/vault-sync-indicator/vault-sync-indicator';
@@ -124,6 +124,15 @@ export class AuthenticatedLayout {
         ]
       : []),
     this.navbarItems[1],
+    ...(isAdminSession(this.session)
+      ? [
+          {
+            path: '/admin/observability',
+            label: $localize`:@@observabilityTitle:Observability`,
+            icon: 'M3 12h4l3-7 4 14 3-7h4',
+          },
+        ]
+      : []),
   ]);
   protected readonly canLockVault = computed(() =>
     this.vault.knownBindings().some((binding) => this.vault.canResume(binding)),

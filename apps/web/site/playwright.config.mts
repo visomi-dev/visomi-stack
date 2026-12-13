@@ -44,5 +44,15 @@ export default defineConfig({
       metadata: { application: 'astro' },
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'astro-blog-firefox',
+      testMatch: '**/website-blog.spec.ts',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'astro-blog-webkit',
+      testMatch: '**/website-blog.spec.ts',
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
 });

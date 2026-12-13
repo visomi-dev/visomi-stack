@@ -1,4 +1,4 @@
-import type { BackupObjects } from '@visomi-stack/backend-db';
+import type { BackupObjects, Database } from '@visomi-stack/backend-db';
 import {
   type VisitAnalytics,
   HttpError,
@@ -20,6 +20,7 @@ type GatewayOptions = {
   exampleHarness?: boolean;
   backupObjects?: BackupObjects;
   site?: SiteModule;
+  database?: Database;
   application?: ApplicationModule;
   auth?: EmbeddedAuthentication;
   observability?: Observability;
@@ -157,9 +158,16 @@ export function createGatewayApp(options: GatewayOptions) {
     next();
   });
 
-  if (options.site) {
-    app.use(serveStatic(options.site.clientDirectory, { index: false, redirect: false }));
-    app.use(options.site.handler);
+  const site = options.site;
+
+  if (site) {
+    app.use(serveStatic(site.clientDirectory, { index: false, redirect: false }));
+    app.use((request, response, next) =>
+      site.handler(request, response, next, {
+        database: options.database,
+        cspNonce: response.locals['cspNonce'],
+      }),
+    );
   }
 
   app.use((request, response, next) => errors(new HttpError(404, 'not_found'), request, response, next));
@@ -185,19 +193,24 @@ function registerSecurity(app: Express, options: GatewayOptions): void {
   }
 
   const headers = securityHeaders();
+  const blogArticleHeaders = securityHeaders({ nonce: true });
   const applicationHeaders = securityHeaders({
     nonce: true,
     wasm: true,
     google: options.auth?.googleEnabled === true,
   });
 
-  app.use((request, response, next) =>
-    (request.path === '/app' || request.path.startsWith('/app/') ? applicationHeaders : headers)(
-      request,
-      response,
-      next,
-    ),
-  );
+  app.use((request, response, next) => {
+    if (request.path === '/app' || request.path.startsWith('/app/')) {
+      return applicationHeaders(request, response, next);
+    }
+
+    if (/^\/(en|es)\/blog\/[a-z0-9-]+\/?$/.test(request.path)) {
+      return blogArticleHeaders(request, response, next);
+    }
+
+    return headers(request, response, next);
+  });
 }
 
 function registerTelemetry(app: Express, options: GatewayOptions): void {

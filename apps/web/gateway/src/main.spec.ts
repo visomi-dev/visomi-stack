@@ -448,6 +448,7 @@ describe('gateway executable ownership', () => {
     expect(boundary.createGatewayApp).toHaveBeenCalledWith({
       api: boundary.api,
       site: boundary.site,
+      database: undefined,
       application: boundary.application,
       auth: undefined,
       observability: boundary.observability,
@@ -475,8 +476,10 @@ describe('gateway executable ownership', () => {
       config: {},
       realtimePublisher: expect.any(Object),
     });
+    const database = boundary.database.db;
+
     expect(boundary.createGatewayApp).toHaveBeenCalledWith(
-      expect.objectContaining({ auth: boundary.auth, trustProxy: ['127.0.0.1', '::1'] }),
+      expect.objectContaining({ auth: boundary.auth, database, trustProxy: ['127.0.0.1', '::1'] }),
     );
     boundary.signals.get('SIGTERM')!();
 

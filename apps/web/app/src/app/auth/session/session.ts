@@ -15,6 +15,10 @@ export function isFullSession(status: SessionStatus, snapshot: SessionSnapshot):
   return status === 'ready' && snapshot.access === 'full' && snapshot.user?.emailVerified === true;
 }
 
+export function isAdminSession(session: Session): boolean {
+  return session.full() && session.user()?.role === 'admin';
+}
+
 export abstract class Session {
   abstract readonly snapshot: Signal<SessionSnapshot>;
   abstract readonly status: Signal<SessionStatus>;
