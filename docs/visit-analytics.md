@@ -35,6 +35,14 @@ view contains only the allowlisted category and language. The receiver adds
 the fixed deployment site key. The browser sends no credentials, referrer,
 URL, cookie or person or resource identifier in the visit payload.
 
+The same choice governs automatic browser diagnostics and the
+[feature activity catalog](observability-dashboard.md#feature-catalog-and-consent).
+Product events and timed browser spans use `/telemetry/activity`. They are off
+by default. Withdrawal drops unsent activity immediately, including activity
+waiting for a server permit. Jaeger expires the resulting spans after 48 hours.
+Server debugging spans use the same 48-hour retention and operate independently
+of the browser choice.
+
 ## Storage and configuration
 
 The gateway uses the existing PostgreSQL connection and the same canonical
@@ -66,7 +74,7 @@ both receivers. Railway set it to the same value as `AUTH_ORIGIN`, and test
 fixtures and the Jaeger smoke test set their own gateway origin. Standalone
 Angular still uses its independent `BROWSER_TELEMETRY_ORIGIN` for the browser
 receiver. VIS-86 also retires the separate browser error and performance toggles.
-The browser choice governs both types of automatic capture and delivery.
+The browser choice governs automatic capture and delivery.
 
 1. Validate the consent and one-off report flows with the previous flags
    present. Then verify visits, errors and performance with those flags absent,

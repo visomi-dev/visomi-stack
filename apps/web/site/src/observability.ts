@@ -8,6 +8,7 @@ import {
 
 const consent = createBrowserConsent(window);
 const documentPermit = consent.permit() ?? null;
+
 let earlyReports = 0;
 let reporter: ReturnType<Awaited<ReturnType<typeof loadBrowserReporter>>['createBrowserReporter']> | undefined;
 let loading: Promise<NonNullable<typeof reporter>> | undefined;
@@ -21,12 +22,9 @@ function syncReports(): void {
 }
 
 function load() {
-  loading ??= loadBrowserReporter().then(({ createBrowserReporter, trackVisits, siteVisitPage }) => {
+  loading ??= loadBrowserReporter().then(({ createBrowserReporter, connectSiteActivity }) => {
     reporter = createBrowserReporter('web-site', window, consent, { documentPermit, globalErrors: false });
-    trackVisits(window, consent, siteVisitPage, {
-      ignoreCurrent: !documentPermit || consent.permit() !== documentPermit,
-    });
-
+    connectSiteActivity(reporter, window, documentPermit);
     reporter.subscribePending(syncReports);
 
     return reporter;

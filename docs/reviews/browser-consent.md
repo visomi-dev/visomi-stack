@@ -54,3 +54,10 @@ redirects anonymous visitors to sign-in.
 
 - [Vault example setup, 1366 × 1024, light](fixtures/vault-demo/vault-desktop-initial.png)
 - [Vault example in the authenticated mobile menu, 390 × 844, dark](fixtures/vault-demo/vault-mobile-menu-dark.png)
+
+Feature opens, realtime connections and timed browser flows use the same
+automatic-sharing choice tested here. The observability browser tests exercise
+feature activity with no choice, after opting in, and after withdrawing.
+The [catalog and consent boundary](../observability-dashboard.md#feature-catalog-and-consent)
+describe the allowed activity and the 48-hour Jaeger retention for browser and
+consent-independent server spans.

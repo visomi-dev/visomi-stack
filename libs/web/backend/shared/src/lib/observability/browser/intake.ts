@@ -12,6 +12,7 @@ import type { BrowserAssets } from './assets';
 
 import {
   applications,
+  browserActivityApplication,
   browserErrorCodes,
   browserErrorKinds,
   browserPerformanceMetrics,
@@ -187,7 +188,7 @@ export function createBrowserTelemetry(options: {
   }
 
   function acceptActivity(body: unknown, response: Response): void {
-    if (!options.assets['web-app'] || !isBrowserActivity(body)) {
+    if (!isBrowserActivity(body) || !options.assets[browserActivityApplication(body)]) {
       response.status(400).json({ error: 'telemetry_invalid' });
 
       return;

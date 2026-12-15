@@ -198,8 +198,11 @@ export const sourceTags = {
 
   'libs/backend/db/src/lib/{schema-auth*,tokens}.ts': authTags,
   'libs/backend/db/src/lib/schema-auth.ts': ['@observability'],
-  'libs/web/{backend/shared/src/lib/observability/lib/http-operations,shared/observability/src/lib/{activity,jaeger-traces}}.ts':
+  'libs/web/{backend/shared/src/lib/observability/lib/http-operations,shared/observability/src/lib/{activity,features,jaeger-traces}}.ts':
     ['@observability'],
+  'apps/web/app/src/app/ui/data/line-chart/**': ['@observability', '@shell'],
+  'libs/web/frontend/ui/src/lib/line-chart.ts': ['@observability', '@shell'],
+  'apps/web/realtime/src/observability.ts': ['@observability', '@cloud', '@sync', '@devices'],
   'libs/backend/db/src/lib/schema-vault.ts': vaultTags,
   'libs/backend/db/src/lib/backup-objects.ts': ['@backup'],
   'libs/backend/db/src/lib/schema-persistence*.ts': [...vaultTags, '@cloud'],

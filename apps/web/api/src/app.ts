@@ -15,15 +15,9 @@ import type { BackupObjects } from '@visomi-stack/backend-db';
 
 import { authErrorHandler, createAuthRouter } from './auth/router';
 import type { AuthRuntime } from './auth/runtime';
-import { exampleVaultDeleteContract } from './db/contracts';
-import { authContracts, createOpenApiDocument, documentationContract, homeContract } from './openapi';
+import { apiOperationContracts, createOpenApiDocument, documentationContract, homeContract } from './openapi';
 import { createExampleRouter, examplePath } from './example/router';
-import {
-  createObservabilityRouter,
-  observabilityContracts,
-  observabilityPath,
-  privateObservability,
-} from './observability/router';
+import { createObservabilityRouter, observabilityPath, privateObservability } from './observability/router';
 
 export { createAuthentication } from './auth/runtime';
 export { anonymous } from './auth/shared/authorization';
@@ -109,14 +103,13 @@ function observeApi(
 // Match the same static templates before auth, CSRF, and body validation can reject the request.
 function operationRoutes(examples: readonly RouteContract[] = []) {
   const router = Router();
-  const vaultPrefix = `${examplePath}/vault`;
-  const vault = examples.filter(({ path }) => path.startsWith(`${vaultPrefix}/`));
 
-  if (vault.length) {
-    vault.push({ ...exampleVaultDeleteContract, path: vaultPrefix + exampleVaultDeleteContract.path });
-  }
+  router.use((_request, response, next) => {
+    setHttpOperation(response, 'api.unmatched');
+    next();
+  });
 
-  const contracts = [...authContracts, ...vault, ...observabilityContracts];
+  const contracts = apiOperationContracts(examples);
 
   for (const { method, path, operationId } of contracts) {
     const operation = httpOperationFor(operationId);

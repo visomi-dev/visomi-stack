@@ -404,7 +404,13 @@ it('accepts only the activity allowlist and creates independent spans', async ()
     prfOutputs: 'none',
   };
 
-  for (const body of [flow, phase, { kind: 'session_lost' }]) {
+  for (const body of [
+    flow,
+    phase,
+    { kind: 'session_lost' },
+    { kind: 'usage', event: 'blog_opened' },
+    { kind: 'usage', event: 'cloud_opened' },
+  ]) {
     const response = await f.send(body, {}, '/activity');
 
     expect(response.status).toBe(202);
@@ -420,6 +426,9 @@ it('accepts only the activity allowlist and creates independent spans', async ()
     { ...phase, phase: 'code_exchange' },
     { ...flow, email: marker, rawError: marker },
     { kind: 'session_lost', sessionId: marker },
+    { kind: 'usage', event: marker },
+    { kind: 'usage', event: 'cloud_opened', feature: 'cloud' },
+    { kind: 'usage', event: 'cloud_opened', email: marker },
   ]) {
     const response = await f.send(body, {}, '/activity');
 
@@ -431,18 +440,21 @@ it('accepts only the activity allowlist and creates independent spans', async ()
   const spans = f.spans.getFinishedSpans().filter(({ name }) => name !== 'http.request');
 
   expect(spans.map(({ name, attributes }) => [name, attributes])).toEqual([
-    ['frontend.flow', { flow: 'vault_unlock', outcome: 'success', duration_ms: 21 }],
+    ['frontend.flow', { feature: 'vault', flow: 'vault_unlock', outcome: 'success', duration_ms: 21 }],
     [
       'frontend.vault.phase',
       {
         phase: 'webauthn_result',
+        feature: 'vault',
         outcome: 'cancelled',
         duration_ms: 13,
         temperature: 'cold',
         prf_outputs: 'none',
       },
     ],
-    ['auth.session.lost', {}],
+    ['auth.session.lost', { feature: 'auth' }],
+    ['frontend.usage', { feature: 'blog', event: 'blog_opened' }],
+    ['frontend.usage', { feature: 'cloud', event: 'cloud_opened' }],
   ]);
   expect(spans.every((span) => !span.parentSpanContext && !span.events.length && !span.links.length)).toBe(true);
   expect(f.lines.join('')).not.toContain(marker);

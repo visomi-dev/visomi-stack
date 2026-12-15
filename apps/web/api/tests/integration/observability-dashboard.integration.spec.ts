@@ -45,13 +45,14 @@ describe('owner observability dashboard', () => {
 
       const operation = url.searchParams.get('query.operationName')!;
 
-      if (mode === 'empty' || operation === 'frontend.vault.phase' || operation === 'auth.session.lost') {
+      if (mode === 'empty' || !['http.request', 'frontend.flow'].includes(operation)) {
         response.writeHead(404).end(JSON.stringify({ error: { message: 'No traces found' } }));
 
         return;
       }
 
-      const envelope = JSON.stringify(syntheticJaegerTrace(operation));
+      const end = Date.parse(url.searchParams.get('query.startTimeMax')!);
+      const envelope = JSON.stringify(syntheticJaegerTrace(operation, end - 1_000));
 
       if (mode === 'oversize') {
         response.end(' '.repeat(2 * 1024 * 1024 + 1));
@@ -113,7 +114,9 @@ describe('owner observability dashboard', () => {
     expect(elevated.data.user).toMatchObject({ role: 'admin' });
 
     const headers = { cookie: browser.cookie };
-    const response = await fetch(`${origin}${path}?start=1900&limit=999999&service=private`, { headers });
+    const response = await fetch(`${origin}${path}?window=6h&feature=observability&operation=observability.example`, {
+      headers,
+    });
     const body = await response.text();
 
     expect(response.status).toBe(200);
@@ -122,20 +125,34 @@ describe('owner observability dashboard', () => {
     expect(JSON.parse(body)).toMatchObject({
       state: 'ready',
       limited: false,
-      groups: [
-        { name: 'telemetry_example', count: 2, failureRate: 0.5, p50: 121, p95: 121 },
-        { name: 'observability.example', count: 2, failureRate: 0.5, p50: 20, p95: 100 },
-      ],
-      failures: expect.arrayContaining([
-        {
-          key: 'operation observability.example',
-          outcome: 'rejected',
-          traceId: syntheticFailureTraceId,
-          at: expect.any(Number),
-        },
-      ]),
+      backend: {
+        groups: [
+          { name: 'observability.example', feature: 'observability', count: 2, failureRate: 0.5, p50: 20, p95: 100 },
+        ],
+        operations: ['observability.example'],
+        series: [
+          {
+            feature: 'observability',
+            buckets: expect.arrayContaining([expect.objectContaining({ count: 2, failed: 1, p50: 20, p95: 100 })]),
+          },
+        ],
+        failures: [
+          {
+            key: 'operation observability.example',
+            feature: 'observability',
+            outcome: 'rejected',
+            traceId: syntheticFailureTraceId,
+            at: expect.any(Number),
+          },
+        ],
+      },
+      usage: {
+        groups: [
+          { name: 'telemetry_example', feature: 'observability', count: 2, failureRate: 0.5, p50: 121, p95: 121 },
+        ],
+      },
     });
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(6);
 
     for (const request of requests) {
       expect(request.authorization).toBe(authorization);
@@ -146,9 +163,25 @@ describe('owner observability dashboard', () => {
       expect(params.get('query.searchDepth')).toBe('100');
       expect(params.get('query.rawTraces')).toBe('true');
       expect(Date.parse(params.get('query.startTimeMax')!) - Date.parse(params.get('query.startTimeMin')!)).toBe(
-        86_400_000,
+        21_600_000,
       );
     }
+
+    for (const query of [
+      'window=49h',
+      'window=1h&window=6h',
+      'feature=unknown',
+      'operation=observability.example',
+      'feature=auth&operation=observability.example',
+      'feature=observability&operation=unregistered',
+      'start=1900&limit=999999&service=private',
+    ]) {
+      const invalid = await fetch(`${origin}${path}?${query}`, { headers });
+
+      expect(invalid.status).toBe(400);
+      expect(invalid.headers.get('cache-control')).toBe('private, no-store');
+    }
+    expect(requests).toHaveLength(6);
 
     const example = await fetch(`${origin}${path}/example`, { headers });
 
@@ -159,7 +192,7 @@ describe('owner observability dashboard', () => {
     const revoked = await fetch(`${origin}${path}`, { headers });
 
     expect(revoked.status).toBe(403);
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(6);
 
     const regular = await browser.call('GET', '/session');
 
@@ -184,7 +217,12 @@ describe('owner observability dashboard', () => {
     const emptyBody: unknown = await empty.json();
 
     expect(empty.status).toBe(200);
-    expect(emptyBody).toEqual({ state: 'ready', limited: false, groups: [], failures: [] });
+    expect(emptyBody).toEqual({
+      state: 'ready',
+      limited: false,
+      backend: { groups: [], failures: [], series: [], operations: [] },
+      usage: { groups: [], failures: [] },
+    });
 
     for (const failureMode of ['error', 'partial', 'oversize'] as const) {
       mode = failureMode;

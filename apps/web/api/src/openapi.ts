@@ -10,6 +10,8 @@ import { passwordContracts } from './auth/password/contract';
 import { recoveryContracts } from './auth/recovery/contract';
 import { sessionsContracts } from './auth/sessions/contract';
 import { totpContracts } from './auth/totp/contract';
+import { exampleVaultDeleteContract } from './db/contracts';
+import { examplePath } from './example/router';
 import { observabilityContracts } from './observability/router';
 
 export const homeContract = defineRoute({
@@ -94,4 +96,17 @@ export function createOpenApiDocument(basePath = '/', examples: readonly RouteCo
       },
     },
   });
+}
+
+export function apiOperationContracts(examples: readonly RouteContract[]) {
+  return [
+    homeContract,
+    documentationContract,
+    ...authContracts,
+    ...observabilityContracts,
+    ...examples,
+    ...(examples.length
+      ? [{ ...exampleVaultDeleteContract, path: `${examplePath}/vault${exampleVaultDeleteContract.path}` }]
+      : []),
+  ];
 }

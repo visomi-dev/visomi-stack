@@ -17,43 +17,36 @@ import { cloudSharingContracts } from './cloud-sharing-contracts';
 
 export const examplePath = '/example';
 
-export function createExampleRouter(auth: AuthRuntime, harness?: boolean, objects?: BackupObjects) {
-  const router = Router();
+export function exampleContracts(harness = false) {
   const shared = Object.values(persistenceContracts);
   const records = Object.values(persistenceRecordContracts);
-  const subdomains = [
-    {
-      path: '/vault',
-      router: createPersistenceRouter(auth, syntheticHybridPolicy, { harness, objects }),
-      contracts: [
-        ...shared.map((contract) =>
-          contract === persistenceContracts.listWorkspaces ? exampleVaultWorkspacesContract : contract,
-        ),
-        exampleVaultSetupContract,
-        ...Object.values(vaultContracts),
-        ...(harness ? records : []),
-      ],
-    },
-    {
-      path: '/cloud',
-      router: createPersistenceRouter(auth, cloudExamplePolicy),
-      contracts: [
-        ...[...shared, ...records].map((contract) => ({
-          ...contract,
-          operationId: `cloud_example_${contract.operationId}`,
-        })),
-        ...Object.values(cloudSharingContracts),
-      ],
-    },
+  const vault = [
+    ...shared.map((contract) =>
+      contract === persistenceContracts.listWorkspaces ? exampleVaultWorkspacesContract : contract,
+    ),
+    exampleVaultSetupContract,
+    ...Object.values(vaultContracts),
+    ...(harness ? records : []),
+  ];
+  const cloud = [
+    ...[...shared, ...records].map((contract) => ({
+      ...contract,
+      operationId: `cloud_example_${contract.operationId}`,
+    })),
+    ...Object.values(cloudSharingContracts),
   ];
 
-  for (const subdomain of subdomains) {
-    router.use(subdomain.path, subdomain.router);
-  }
+  return [
+    ...vault.map((contract) => ({ ...contract, path: `${examplePath}/vault${contract.path}` })),
+    ...cloud.map((contract) => ({ ...contract, path: `${examplePath}/cloud${contract.path}` })),
+  ];
+}
 
-  const contracts = subdomains.flatMap(({ path, contracts: subdomainContracts }) =>
-    subdomainContracts.map((contract) => ({ ...contract, path: `${examplePath}${path}${contract.path}` })),
-  );
+export function createExampleRouter(auth: AuthRuntime, harness?: boolean, objects?: BackupObjects) {
+  const router = Router();
 
-  return { router, contracts };
+  router.use('/vault', createPersistenceRouter(auth, syntheticHybridPolicy, { harness, objects }));
+  router.use('/cloud', createPersistenceRouter(auth, cloudExamplePolicy));
+
+  return { router, contracts: exampleContracts(harness) };
 }

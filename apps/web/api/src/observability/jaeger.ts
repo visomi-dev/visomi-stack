@@ -1,19 +1,19 @@
 import { URL } from 'node:url';
 
 import { z } from 'zod';
-import { isHttpOperation } from '@visomi-stack/web-backend-shared';
+import { featureForOperation } from '@visomi-stack/web-backend-shared';
 
 import {
   aggregateTraces,
   gatewaySpans,
   traceOperations,
   traceService,
+  telemetryWindowHours,
   type ObservabilitySnapshot,
+  type TelemetrySelection,
 } from '@visomi-stack/web-shared-observability';
 
 const searchDepth = 100;
-const failureLimit = 20;
-const windowMs = 24 * 60 * 60 * 1000;
 const timeoutMs = 5_000;
 const responseByteLimit = 2 * 1024 * 1024;
 
@@ -62,13 +62,13 @@ function queryConnection(environment: NodeJS.ProcessEnv) {
 export function createObservabilityQuery(environment: NodeJS.ProcessEnv) {
   const connection = queryConnection(environment);
 
-  return async (): Promise<ObservabilitySnapshot> => {
+  return async (selection: TelemetrySelection): Promise<ObservabilitySnapshot> => {
     if (connection.state !== 'configured') {
       return { state: connection.state };
     }
 
     const end = Date.now();
-    const start = end - windowMs;
+    const start = end - telemetryWindowHours[selection.window] * 3_600_000;
     const deadline = new AbortController();
 
     try {
@@ -77,20 +77,18 @@ export function createObservabilityQuery(environment: NodeJS.ProcessEnv) {
         traceOperations.map((operation) => fetchWindow(connection, operation, start, end, signal)),
       );
 
-      const { groups, failures } = aggregateTraces(
-        results.flatMap(({ traces }) => traces),
-        isHttpOperation,
-        {
-          start: start * 1000,
-          end: end * 1000,
-        },
-      );
-
       return {
         state: 'ready',
         limited: results.some(({ limited }) => limited),
-        groups,
-        failures: failures.slice(0, failureLimit),
+        ...aggregateTraces(
+          results.flatMap(({ traces }) => traces),
+          featureForOperation,
+          {
+            ...selection,
+            start: start * 1000,
+            end: end * 1000,
+          },
+        ),
       };
     } catch {
       return { state: 'query_error' };

@@ -9,7 +9,7 @@ export function syntheticJaegerTrace(operation: string, start = Date.now() - 1_0
   const http = operation === 'http.request';
   const failedOutcome = http ? 'rejected' : 'error';
   const attributes = http
-    ? [stringAttribute('operation', 'observability.example')]
+    ? [stringAttribute('operation', 'observability.example'), stringAttribute('feature', 'observability')]
     : [stringAttribute('flow', 'telemetry_example'), { key: 'duration_ms', value: { intValue: '121' } }];
 
   return {
@@ -19,15 +19,17 @@ export function syntheticJaegerTrace(operation: string, start = Date.now() - 1_0
           resource: { attributes: [stringAttribute('service.name', 'web-gateway')] },
           scopeSpans: [
             {
-              spans: [1, 2].map((index) => ({
+              spans: (http ? [1, 2, 3] : [1, 2]).map((index) => ({
                 name: operation,
-                traceId: http ? httpTraceIds[index - 1] : flowTraceIds[index - 1],
+                traceId: index === 3 ? 'e'.repeat(32) : (http ? httpTraceIds : flowTraceIds)[index - 1],
                 spanId: String(index).repeat(16),
                 startTimeUnixNano: `${start + index}000000`,
                 endTimeUnixNano: `${start + (index === 1 ? 21 : 102)}000000`,
                 attributes: [
-                  ...attributes,
-                  stringAttribute('outcome', index === 1 ? 'success' : failedOutcome),
+                  ...(index === 3
+                    ? [stringAttribute('operation', 'auth.session.read'), stringAttribute('feature', 'auth')]
+                    : attributes),
+                  stringAttribute('outcome', index === 2 ? failedOutcome : 'success'),
                   stringAttribute('url.full', `https://example.test/${syntheticTraceMarker}`),
                   stringAttribute('user.email', `${syntheticTraceMarker}@example.test`),
                 ],

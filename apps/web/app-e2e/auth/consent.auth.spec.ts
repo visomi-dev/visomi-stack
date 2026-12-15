@@ -694,7 +694,10 @@ for (const [origin, destination] of [
 
 test('emits flow outcomes with consent and detects unexpected session loss', area, async ({ page }) => {
   const observed = requests(page);
-  const activity = () => observed.filter(({ path }) => path === '/telemetry/activity');
+  const activity = () =>
+    observed.filter(
+      ({ path, payload }) => path === '/telemetry/activity' && (payload as { kind?: string })?.kind !== 'usage',
+    );
 
   await signup(page);
 

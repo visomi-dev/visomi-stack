@@ -367,8 +367,14 @@ export async function observeBrowserActivities(page: Page): Promise<BrowserActiv
   await page.addInitScript((key) => localStorage.setItem(key, 'accept:0-0-0-1'), browserConsentKey);
 
   page.on('response', (response) => {
-    if (response.url().endsWith('/telemetry/activity') && response.status() === 202) {
-      activities.push(response.request().postDataJSON());
+    if (!(response.url().endsWith('/telemetry/activity') && response.status() === 202)) {
+      return;
+    }
+
+    const activity: BrowserActivity = response.request().postDataJSON();
+
+    if (activity.kind !== 'usage') {
+      activities.push(activity);
     }
   });
 

@@ -1,5 +1,12 @@
+import { telemetryFeatures, type TelemetryFeature } from '@visomi-stack/web-shared-observability';
+
+type FeatureOperation = `${TelemetryFeature}.${string}`;
+
 /** Reviewed operation names keyed by static OpenAPI operation ID. */
 export const httpOperations = {
+  api_home: 'api.home',
+  api_openapi: 'api.openapi',
+  observability_snapshot: 'observability.snapshot',
   observability_example: 'observability.example',
   password_signUp: 'auth.password.signup',
   password_signIn: 'auth.password.signin',
@@ -64,6 +71,7 @@ export const httpOperations = {
   vault_device_revoke: 'vault.devices.revoke',
   vault_device_rotate: 'vault.devices.rotate',
   vault_sync_pull: 'vault.sync.pull',
+  vault_sync_checkpoint: 'vault.sync.checkpoint',
   vault_sync_push: 'vault.sync.push',
   persistence_example_workspaces: 'vault.workspaces.list',
   example_vault_start_setup: 'vault.workspaces.setup',
@@ -78,10 +86,59 @@ export const httpOperations = {
   persistence_export: 'vault.records.export',
   persistence_record: 'vault.records.read',
   persistence_mutation: 'vault.records.mutate',
-} as const;
+  cloud_example_persistence_example_workspaces: 'cloud.workspaces.list',
+  cloud_example_persistence_maintenance: 'cloud.maintenance',
+  cloud_example_persistence_policy: 'cloud.policy.read',
+  cloud_example_persistence_create_tenant: 'cloud.tenant.create',
+  cloud_example_persistence_create_scope: 'cloud.scope.create',
+  cloud_example_persistence_member: 'cloud.member.change',
+  cloud_example_persistence_grant: 'cloud.grant.change',
+  cloud_example_persistence_records: 'cloud.records.list',
+  cloud_example_persistence_export: 'cloud.records.export',
+  cloud_example_persistence_record: 'cloud.records.read',
+  cloud_example_persistence_mutation: 'cloud.records.mutate',
+  cloud_list_readers: 'cloud.readers.list',
+  cloud_create_share_link: 'cloud.share.link.create',
+  cloud_disable_share_link: 'cloud.share.link.disable',
+  cloud_redeem_share_link: 'cloud.share.link.redeem',
+  cloud_share_with_email: 'cloud.share.email',
+  cloud_remove_reader: 'cloud.readers.remove',
+} as const satisfies Record<string, FeatureOperation>;
 
-type HttpOperation = (typeof httpOperations)[keyof typeof httpOperations];
-const approved = new Set<string>(Object.values(httpOperations));
+const otherOperations = [
+  'api.unmatched',
+  'app.render',
+  'blog.index',
+  'blog.article',
+  'blog.feed',
+  'site.page',
+  'site.asset',
+  'site.unmatched',
+  'observability.browser.intake',
+  'observability.visits',
+  'realtime.health',
+  'realtime.handshake',
+  'realtime.devices.subscribe',
+  'realtime.devices.notify',
+  'realtime.session.subscribe',
+  'realtime.session.check',
+  'realtime.session.notify',
+  'realtime.cloud.notify',
+  'realtime.vault.pairing.notify',
+  'realtime.vault.subscribe',
+  'realtime.vault.notify',
+] as const satisfies readonly FeatureOperation[];
+
+export type HttpOperation = (typeof httpOperations)[keyof typeof httpOperations] | (typeof otherOperations)[number];
+const approved = new Set<string>([...Object.values(httpOperations), ...otherOperations]);
+
+export function featureForOperation(operation: unknown): TelemetryFeature | undefined {
+  if (isHttpOperation(operation)) {
+    return telemetryFeatures.find((feature) => operation.startsWith(`${feature}.`));
+  }
+
+  return undefined;
+}
 
 export function isHttpOperation(value: unknown): value is HttpOperation {
   return typeof value === 'string' && approved.has(value);
