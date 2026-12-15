@@ -143,6 +143,7 @@ export default defineRailway(() => {
       OTEL_EXPORTER_OTLP_HEADERS: jaeger.env.OTLP_AUTH_HEADER,
       OTEL_METRICS_EXPORTER: 'none',
       OTEL_LOGS_EXPORTER: 'none',
+      JAEGER_QUERY_URL: 'http://${{jaeger.RAILWAY_PRIVATE_DOMAIN}}:16686',
     },
   });
 
