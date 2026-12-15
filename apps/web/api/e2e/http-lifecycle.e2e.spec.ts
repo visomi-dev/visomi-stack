@@ -26,18 +26,26 @@ test(
 
     const telemetry = await telemetryFiles.read();
     const completions = telemetry.logs.filter((log) => ids.includes(log.requestId as string));
+    const outcomes = [
+      { operation: 'api.home', outcome: 'success', status: 200, category: 'none' },
+      { operation: 'api.unmatched', outcome: 'rejected', status: 404, category: 'not_found' },
+    ];
 
     expect(completions).toHaveLength(2);
-    expect(completions.map((log) => log.outcome)).toEqual(['success', 'client_error']);
-    expect(completions.map((log) => log.status)).toEqual([200, 404]);
-    for (const log of completions) {
+    expect(completions.map((log) => [log.outcome, log.status])).toEqual(
+      outcomes.map(({ outcome, status }) => [outcome, status]),
+    );
+    for (const [index, log] of completions.entries()) {
       const span = telemetry.spans.find((entry) => (entry.context as { spanId: string }).spanId === log.spanId);
+      const { operation, outcome, status, category } = outcomes[index];
 
       expect(span?.name).toBe('http.request');
       expect(span?.attributes).toEqual({
-        operation: 'http.request',
-        outcome: log.outcome,
-        'http.response.status_code': log.status,
+        operation,
+        outcome,
+        'http.response.status_code': status,
+        feature: 'api',
+        'error.category': category,
       });
       expect(span?.parent).toBeUndefined();
     }

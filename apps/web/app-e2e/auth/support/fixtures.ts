@@ -343,7 +343,10 @@ export const test = base.extend<{ consoleErrors: void; rateLimitIsolation: void 
   ],
   rateLimitIsolation: [
     async ({ consoleErrors: _consoleErrors, context }, use) => {
-      await context.setExtraHTTPHeaders(authClientHeaders());
+      await context.setExtraHTTPHeaders({
+        ...authClientHeaders(),
+        'x-e2e-telemetry-scope': randomUUID(),
+      });
 
       // Independent journeys share the fixture's service-wide auth budget.
       // Renew only that bucket in the isolated database and retain all client limits.

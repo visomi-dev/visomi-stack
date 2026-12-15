@@ -39,6 +39,34 @@ const compose = (...args) =>
   }).trim();
 let child;
 let fixtureWritten = false;
+const spanKeys = {
+  'http.request': ['operation', 'outcome', 'http.response.status_code', 'feature', 'error.category'],
+  'realtime.operation': ['operation', 'outcome', 'feature', 'error.category'],
+  'job.execute': ['operation', 'outcome'],
+  'frontend.error': [
+    'operation',
+    'outcome',
+    'frontend.application',
+    'frontend.error.code',
+    'frontend.error.kind',
+    'frontend.screen',
+    'frontend.release',
+    'code.asset',
+    'code.line',
+    'code.column',
+  ],
+  'frontend.performance': [
+    'operation',
+    'outcome',
+    'frontend.application',
+    'frontend.screen',
+    'frontend.performance.lcp',
+  ],
+  'frontend.usage': ['feature', 'event'],
+  'frontend.flow': ['feature', 'flow', 'outcome', 'duration_ms'],
+  'frontend.vault.phase': ['feature', 'phase', 'outcome', 'duration_ms', 'temperature', 'prf_outputs'],
+  'auth.session.lost': ['feature'],
+};
 
 async function eventually(work) {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -69,6 +97,7 @@ async function startGateway(endpoint) {
     await import('./dist/apps/web/gateway/main.js');
     process.on('message', async () => {
       const runtime = globalThis[Symbol.for('visomi-stack.observability.v1')].runtime;
+      runtime.beginRealtime('realtime.session.check').finish('client_error', 403);
       await runtime.runJob(undefined, async () => undefined);
       try { await runtime.runJob(undefined, async () => { throw new Error('${marker}'); }); } catch {}
       process.disconnect();
@@ -167,6 +196,7 @@ try {
   });
 
   assert.equal(wrongPassword.status, 401, 'The receiver must reject an incorrect password');
+  const startedAt = new Date();
   const gateway = await startGateway(receiver);
 
   for (const [path, status] of [
@@ -258,6 +288,7 @@ try {
       durationMs: 5,
     },
     { kind: 'session_lost' },
+    { kind: 'usage', event: 'blog_opened' },
   ]) {
     const response = await fetch(`${gateway.origin}/telemetry/activity`, {
       method: 'POST',
@@ -276,28 +307,41 @@ try {
   const verifiedApplications = new Set();
   const performanceApplications = new Set();
   const readTrace = async (id) => {
-    const response = await fetch(`${query}/api/v3/traces/${id}?raw_traces=true`);
-    const body = await response.text();
-    const records = body
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line));
+    const [trace] = await queryResources(`${query}/api/v3/traces/${id}?raw_traces=true`);
 
-    return records.flatMap((record) => record.result?.resourceSpans ?? [])[0];
+    return trace;
   };
 
   for (const log of logs) {
     const trace = await eventually(() => readTrace(log.traceId));
-    const serialized = JSON.stringify(trace);
 
-    assert.ok(!serialized.includes(marker));
-    assert.ok(!serialized.includes('f'.repeat(32)));
-    assert.deepEqual(trace.resource.attributes.map((attribute) => attribute.key).sort(), [
-      'deployment.environment.name',
-      'service.name',
-      'service.version',
-    ]);
-    verifyOperationalScopes(trace.scopeSpans, verifiedApplications, performanceApplications);
+    verifyTrace(trace, verifiedApplications, performanceApplications);
+  }
+
+  // These standalone browser spans have no correlated request or completion log.
+  for (const operation of ['frontend.usage', 'frontend.flow', 'frontend.vault.phase', 'auth.session.lost']) {
+    const params = new URLSearchParams({
+      'query.serviceName': 'web-gateway',
+      'query.operationName': operation,
+      'query.startTimeMin': startedAt.toISOString(),
+      'query.startTimeMax': new Date().toISOString(),
+      'query.searchDepth': '5',
+      'query.rawTraces': 'true',
+    });
+    const traces = await eventually(async () => {
+      const resources = await queryResources(`${query}/api/v3/traces?${params}`);
+
+      return resources.length && resources;
+    });
+
+    const spanNames = traces.flatMap(({ scopeSpans }) =>
+      scopeSpans.flatMap(({ spans }) => spans.map((span) => span.name)),
+    );
+
+    assert.deepEqual(spanNames, [operation]);
+    for (const trace of traces) {
+      verifyTrace(trace, verifiedApplications, performanceApplications);
+    }
   }
   const report = execFileSync(process.execPath, ['--import', 'tsx', 'tools/deployment/telemetry-report.mjs'], {
     cwd: root,
@@ -308,6 +352,8 @@ try {
   assert.match(report, /flow vault_unlock \| 1 \| 0.0% \| 0 \| 10.0 \| 10.0/);
   assert.match(report, /phase webauthn_result \| 1/);
   assert.match(report, /signal auth.session.lost \| 1/);
+  assert.match(report, /event blog_opened \| 1/);
+  assert.match(report, /operation realtime.session.check \| 1 \| 100.0%/);
   assert.match(report, /operation auth.session.read \| 1 \| 100.0%/);
   assert.ok(!report.includes(marker));
   assert.deepEqual([...verifiedApplications].sort(), ['web-app', 'web-site']);
@@ -344,8 +390,28 @@ try {
   }
 }
 
-function verifyOperationalScopes(scopeSpans, verifiedApplications, performanceApplications) {
-  for (const scope of scopeSpans) {
+async function queryResources(url) {
+  const response = await fetch(url);
+  const body = await response.text();
+
+  return body
+    .trim()
+    .split('\n')
+    .flatMap((line) => JSON.parse(line).result?.resourceSpans ?? []);
+}
+
+function verifyTrace(trace, verifiedApplications, performanceApplications) {
+  const serialized = JSON.stringify(trace);
+
+  assert.ok(!serialized.includes(marker));
+  assert.ok(!serialized.includes('f'.repeat(32)));
+  assert.deepEqual(trace.resource.attributes.map((attribute) => attribute.key).sort(), [
+    'deployment.environment.name',
+    'service.name',
+    'service.version',
+  ]);
+
+  for (const scope of trace.scopeSpans) {
     assert.equal(scope.scope.name, 'visomi-stack.operational');
     for (const span of scope.spans) {
       verifyOperationalSpan(span, verifiedApplications, performanceApplications);
@@ -354,9 +420,10 @@ function verifyOperationalScopes(scopeSpans, verifiedApplications, performanceAp
 }
 
 function verifyOperationalSpan(span, verifiedApplications, performanceApplications) {
-  assert.ok(['http.request', 'job.execute', 'frontend.error', 'frontend.performance'].includes(span.name));
+  assert.ok(Object.hasOwn(spanKeys, span.name), 'Unexpected operational span kind');
   assert.equal(span.events?.length ?? 0, 0, 'Application spans must not carry events or exceptions');
   assert.equal(span.links?.length ?? 0, 0);
+  const expected = [...spanKeys[span.name]];
 
   if (span.name === 'frontend.error') {
     verifiedApplications.add(
@@ -377,6 +444,7 @@ function verifyOperationalSpan(span, verifiedApplications, performanceApplicatio
     );
 
     if (span.attributes.find((attribute) => attribute.key === 'frontend.application').value.stringValue === 'web-app') {
+      expected.push('frontend.performance.route_completed');
       assert.equal(
         span.attributes.find((attribute) => attribute.key === 'frontend.performance.route_completed').value.doubleValue,
         25.5,
@@ -385,38 +453,10 @@ function verifyOperationalSpan(span, verifiedApplications, performanceApplicatio
   }
 
   assert.ok(!span.status?.message);
-  const keys = span.attributes.map((attribute) => attribute.key);
-
-  const allowed = ['operation', 'outcome'];
-
-  switch (span.name) {
-    case 'frontend.performance':
-      allowed.push(
-        'frontend.application',
-        'frontend.screen',
-        'frontend.performance.lcp',
-        'frontend.performance.route_completed',
-      );
-      break;
-    case 'frontend.error':
-      allowed.push(
-        'frontend.application',
-        'frontend.error.code',
-        'frontend.error.kind',
-        'frontend.screen',
-        'frontend.release',
-        'code.asset',
-        'code.line',
-        'code.column',
-      );
-      break;
-    default:
-      // Badger's Jaeger model roundtrip uses the legacy HTTP status attribute name.
-      allowed.push('http.response.status_code', 'http.status_code');
-  }
-
-  assert.ok(
-    keys.every((key) => allowed.includes(key)),
-    `Span attributes must remain allowlisted: ${keys.join(', ')}`,
+  // The Jaeger storage roundtrip may emit the legacy name for the HTTP status attribute.
+  const keys = span.attributes.map(({ key }) =>
+    span.name === 'http.request' && key === 'http.status_code' ? 'http.response.status_code' : key,
   );
+
+  assert.deepEqual(keys.sort(), expected.sort(), `Span attributes must match the allowlist for ${span.name}`);
 }

@@ -64,6 +64,7 @@ const performanceSchema = z.strictObject({
         measurements.every(({ name, value }) => name !== 'cls' || value <= 10),
     ),
 });
+const testScopeSchema = z.uuidv4();
 
 export function createBrowserTelemetry(options: {
   observability: Observability;
@@ -84,6 +85,7 @@ export function createBrowserTelemetry(options: {
   );
   const router = Router();
   const store = new MemoryStore();
+  const isolateTestBuckets = process.env['NODE_ENV'] === 'test' && process.env['E2E_TELEMETRY_ISOLATION'] === 'true';
 
   function sign(purpose: 'report' | 'correlate', context?: Correlation): string {
     const body = Buffer.from(
@@ -143,8 +145,17 @@ export function createBrowserTelemetry(options: {
       // Fixed buckets keep performance traffic out of the existing error/config budget, without retaining identifiers.
       keyGenerator: (request) => {
         const path = request.path.toLowerCase().replace(/\/$/, '');
+        const bucket = path === '/performance' || path === '/activity' ? path : 'global';
 
-        return path === '/performance' || path === '/activity' ? path : 'global';
+        if (isolateTestBuckets) {
+          const scope = testScopeSchema.safeParse(request.get('x-e2e-telemetry-scope'));
+
+          if (scope.success) {
+            return `${bucket}:${scope.data}`;
+          }
+        }
+
+        return bucket;
       },
       standardHeaders: false,
       legacyHeaders: false,
