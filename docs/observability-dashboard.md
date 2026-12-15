@@ -92,8 +92,9 @@ returns 404. View and API responses use `Cache-Control: private, no-store`.
 
 ## Configure the private query connection
 
-Set these variables on the Railway **gateway** service because it hosts the API.
-Use the same variables on any standalone API executable that serves the dashboard.
+The [Railway IaC definition](../.railway/railway.ts) sets `JAEGER_QUERY_URL` on
+the **gateway** service that hosts the API. Configure the query URL on any
+standalone API executable that serves the dashboard.
 
 | Variable                                         | Value                                                                                                                                             |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
