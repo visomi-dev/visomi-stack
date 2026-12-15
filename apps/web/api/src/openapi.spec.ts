@@ -2,12 +2,13 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 
 import { createInjector } from '@visomi-stack/backend-shared';
-import { httpErrorHandler } from '@visomi-stack/web-backend-shared';
+import type * as BackendWeb from '@visomi-stack/web-backend-shared';
+import { featureForOperation, httpErrorHandler, httpOperationFor, routes } from '@visomi-stack/web-backend-shared';
 import express, { json, type Request, type RequestHandler, type Response } from 'express';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { type z } from 'zod';
 
-import { createApp } from './app';
+import { authConfig, createApp, createAuthentication } from './app';
 import type { devicesContracts, RequestApprovalInput } from './auth/devices/contract';
 import { DevicesController } from './auth/devices/controller';
 import { createDeviceRouter } from './auth/devices/router';
@@ -17,8 +18,15 @@ import { googleContracts } from './auth/google/contract';
 import { loginPasswordSchema, newPasswordSchema } from './auth/password/schema';
 import { SessionResponses } from './auth/sessions/response';
 import { AUTHORIZATION_POLICY, Authorization, denyPermissions } from './auth/shared/authorization';
+import { exampleContracts } from './example/router';
 import { observabilityContracts } from './observability/router';
-import { authContracts, type createOpenApiDocument } from './openapi';
+import { apiOperationContracts, authContracts, createOpenApiDocument } from './openapi';
+
+vi.mock('@visomi-stack/web-backend-shared', async (importOriginal) => {
+  const actual = await importOriginal<typeof BackendWeb>();
+
+  return { ...actual, routes: { register: vi.fn(actual.routes.register) } };
+});
 
 function dispatch(app: RequestHandler, path: string, body?: unknown, method = 'GET') {
   const request = new IncomingMessage(new Socket()) as Request;
@@ -51,6 +59,44 @@ function dispatch(app: RequestHandler, path: string, body?: unknown, method = 'G
 }
 
 describe('authentication contracts and injectable HTTP controllers', () => {
+  it('maps every registered API operation, including harness routes, to a reviewed feature', () => {
+    const contracts = apiOperationContracts(exampleContracts(true));
+    const document = createOpenApiDocument('/', exampleContracts(true));
+    const auth = createAuthentication({
+      database: {} as Parameters<typeof createAuthentication>[0]['database'],
+      pool: {} as Parameters<typeof createAuthentication>[0]['pool'],
+      config: authConfig({
+        origin: 'http://localhost:3000',
+        rpId: 'localhost',
+        secret: 'synthetic-test-authentication-secret',
+      }),
+    });
+    const registrations = vi.mocked(routes.register);
+
+    registrations.mockClear();
+    createApp({ auth, exampleHarness: true });
+
+    expect(
+      registrations.mock.calls.flatMap(([, entries]) => entries.map(({ contract }) => contract.operationId)).sort(),
+    ).toEqual(contracts.map(({ operationId }) => operationId.replace(/^cloud_example_/, '')).sort());
+
+    for (const { operationId, path } of contracts) {
+      const feature = featureForOperation(httpOperationFor(operationId));
+
+      expect(feature, operationId).toBeDefined();
+
+      if (path.startsWith('/example/cloud/')) {
+        expect(feature, operationId).toBe('cloud');
+      }
+    }
+
+    for (const path of Object.values(document.paths!)) {
+      for (const operation of Object.values(path)) {
+        expect(featureForOperation(httpOperationFor(operation.operationId)), operation.operationId).toBeDefined();
+      }
+    }
+  });
+
   it('publishes a complete resource-free OpenAPI document with the standalone or embedded base path', async () => {
     const standalone = await dispatch(createApp(), '/openapi.json');
     const embedded = await dispatch(createApp({ basePath: '/api' }), '/openapi.json');

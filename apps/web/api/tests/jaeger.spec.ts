@@ -28,7 +28,7 @@ describe('private Jaeger query', () => {
 
     vi.stubGlobal('fetch', fetch);
 
-    const result = await createObservabilityQuery(environment)();
+    const result = await createObservabilityQuery(environment)({ window: '24h' });
 
     expect(result).toEqual({ state: 'query_error' });
     expect(fetch).not.toHaveBeenCalled();
@@ -53,19 +53,23 @@ describe('private Jaeger query', () => {
 
     vi.stubGlobal('fetch', fetch);
 
-    const result = await createObservabilityQuery(configured)();
+    const result = await createObservabilityQuery(configured)({ window: '24h' });
 
-    expect(result).toMatchObject({ state: 'ready', limited: true, groups: [{ count: 100, failureRate: 1 }] });
+    expect(result).toMatchObject({
+      state: 'ready',
+      limited: true,
+      backend: { groups: [{ count: 100, failureRate: 1 }] },
+    });
 
     if (result.state === 'ready') {
-      expect(result.failures).toHaveLength(20);
+      expect(result.backend.failures).toHaveLength(20);
     }
   });
 
   it.each([204, 200, 404])('treats an unrecognized response with status %i as a query error', async (status) => {
     vi.stubGlobal('fetch', () => new Response(status === 204 ? null : '', { status }));
 
-    const result = await createObservabilityQuery(configured)();
+    const result = await createObservabilityQuery(configured)({ window: '24h' });
 
     expect(result).toEqual({ state: 'query_error' });
   });
@@ -82,10 +86,10 @@ describe('private Jaeger query', () => {
 
     vi.stubGlobal('fetch', fetch);
 
-    const pending = createObservabilityQuery(configured)();
+    const pending = createObservabilityQuery(configured)({ window: '24h' });
 
     expect(timeout).toHaveBeenCalledWith(5_000);
-    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch).toHaveBeenCalledTimes(6);
     expect(fetch).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({ redirect: 'error' }));
 
     deadline.abort();

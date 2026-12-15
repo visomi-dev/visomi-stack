@@ -364,6 +364,12 @@ commit to avoid waiting on host disk flushes in every test transaction. Native
 PostgreSQL and Redis are unnecessary.
 The default suites skip Redis and the inherited MinIO service. The Vault object backup API and authenticated browser fixtures start a dedicated SeaweedFS service in their disposable Compose project.
 
+The auth Playwright fixture enables `E2E_TELEMETRY_ISOLATION` on its loopback
+gateway with `NODE_ENV=test`. It assigns a fresh synthetic telemetry scope to
+each test's browser context. Tabs in that context share the normal intake
+budgets, and parallel tests and repeats have independent counters. The scope
+is used only as part of the in-memory limiter key.
+
 Tests default to `podman compose` locally. Use `PODMAN_COMPOSE_PROVIDER` to choose
 its provider. Hosted CI sets `TEST_COMPOSE_CLI=docker`. The E2E wrapper explicitly
 builds both required images. The app image packages the artifacts Nx built on the

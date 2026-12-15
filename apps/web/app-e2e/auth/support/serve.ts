@@ -137,6 +137,7 @@ async function serve(): Promise<void> {
         ...process.env,
         NODE_OPTIONS: '',
         NODE_ENV: 'test',
+        E2E_TELEMETRY_ISOLATION: 'true',
         HOST: '127.0.0.1',
         PORT: String(ports.e2eAuth),
         DATABASE_URL: postgres.url,

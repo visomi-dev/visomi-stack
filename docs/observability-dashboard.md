@@ -2,25 +2,66 @@
 
 Open **Observability** from the authenticated workspace sidebar or mobile menu.
 The route is `/app/en/admin/observability` in English and
-`/app/es/admin/observability` in Spanish. It uses the same operation, flow,
-vault phase, and session loss classifications as the
-[telemetry health report](deployment.md#auth-and-vault-health-report).
+`/app/es/admin/observability` in Spanish.
 
-The dashboard queries the previous 24 hours on refresh. Jaeger searches for up
-to 100 traces per span name, and the dashboard flags windows that reach that
-search depth. Counts describe returned spans. The command-line report can split
-full windows into smaller searches for a more complete count. Failure rate is
-the fraction of returned events that were rejected or errored. Cancellations
-remain in the denominator and have a separate count. Latencies are nearest-rank
-p50 and p95 in milliseconds. Session loss has no duration. The latest 20
-failures show their UTC timestamp, controlled outcome, activity name, and
-trace ID. Look up a trace ID in Jaeger through the
-[private SSH tunnel](deployment.md#auth-and-vault-health-report).
+Choose **1 h**, **6 h**, **24 h** (the default), or **48 h**. The feature
+filter scopes both sections. Selecting a feature enables the backend
+operation drill-down. Each backend feature has volume, failure rate and
+latency charts with a table of the 12 UTC buckets. A bucket includes its
+start and ends at the next start. The final bucket includes the end of the
+query window. Empty buckets have zero volume and no latency or rate reading.
+Latency uses nearest-rank p50 and p95 in milliseconds. Failure rate divides
+rejections and errors by all returned operations, including cancellations.
+Browser usage shows product events, measured flows, vault phases, and
+session loss grouped by feature. The two sections use independent activity
+counts. A single operation can produce both a server span and browser activity.
+
+Jaeger searches for up to 100 traces per span name, and the dashboard flags
+windows that reach that search depth. Counts describe the returned sample.
+The [command-line report](deployment.md#auth-and-vault-health-report) can
+split full windows into smaller searches for a more complete auth and vault
+count. The snapshot API returns up to 20 recent failures per section with UTC
+timestamps, controlled outcomes, activity names, and random trace IDs. The
+dashboard lists recent backend failures alongside the charts.
+Look up a trace ID in Jaeger through the private SSH tunnel described there.
 
 An unset query configuration shows **disabled**. A successful search with no
-matching spans shows **no matching traces**. Invalid configuration, timeouts,
-upstream failures, and malformed or partial responses show **query failed**.
-The API returns only the fixed error state for a failed query.
+matches shows separate backend and browser empty states. Invalid upstream
+configuration, timeouts, malformed responses and partial responses show
+**query failed**. The API returns a fixed error state for upstream failures.
+
+## Feature catalog and consent
+
+| Feature         | Backend operations                                                             | Browser activity with consent                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`           | API availability, OpenAPI, unmatched API requests                              |                                                                                                                                                                       |
+| `app`           | Angular shell, SSR, and asset requests                                         | `app_opened` for home or foundations                                                                                                                                  |
+| `auth`          | Session, password, passkey, Google, email, TOTP, recovery and device approval  | `auth_opened`, `signup`, `email_verify`, `signin_passkey`, `signin_password`, `signin_google`, `recovery`, and session loss                                           |
+| `blog`          | Index and paginated listings, articles and RSS feed                            | `blog_opened`                                                                                                                                                         |
+| `cloud`         | Cloud workspace, records, access and sharing                                   | `cloud_opened`                                                                                                                                                        |
+| `observability` | Private snapshot and synthetic example, browser intake and visit endpoints     | `observability_opened`, `telemetry_example`                                                                                                                           |
+| `realtime`      | Handshakes, session checks, subscriptions, notifications and standalone health | `realtime_connected` for session connections                                                                                                                          |
+| `site`          | Website pages, assets and unmatched gateway requests                           | `site_opened` for home, architecture, docs or UI                                                                                                                      |
+| `vault`         | Workspaces, keys and devices, pairing, sync, maintenance and access            | `vault_opened`, `vault_pairing`, `vault_unlock`, and the phases `click_to_webauthn`, `webauthn_result`, `code_exchange`, `approval_to_install`, `first_verified_sync` |
+
+Backend capture works with browser diagnostics off. Each registered route or
+realtime capability records its reviewed operation, derived feature, elapsed
+span duration, controlled outcome, and allowlisted error category. HTTP status
+is bounded. Error categories are `none`, `cancelled`, `invalid_request`,
+`unauthenticated`, `forbidden`, `not_found`, `conflict`, `rate_limited`,
+`rejected`, `unavailable`, and `internal`. The capture policy excludes account
+and resource identifiers, hashes of identifiers, network metadata, raw URLs,
+queries, credentials, bodies, storage values, and exception text.
+
+Browser activity uses the existing automatic-sharing grant. It starts off,
+honors GPC and DNT, and checks the same live grant at capture and delivery.
+Withdrawal drops unsent activity and aborts pending delivery. Product events
+carry only the catalog event name. Timed flows and phases carry a fixed
+activity name, bounded milliseconds, and a controlled outcome. The server
+derives the feature and creates independent spans with fresh random IDs.
+The [Jaeger configuration](../.railway/jaeger.yaml) expires all stored spans
+after **48 hours**. [PostgreSQL visit counters](visit-analytics.md) have their
+own retention.
 
 ## Grant or revoke owner access
 
@@ -62,10 +103,15 @@ standalone API executable that serves the dashboard.
 
 Keep port 16686 on the private network. The separate authenticated
 [OTLP ingestion configuration](deployment.md#collector-configuration) controls
-what gets stored. The API uses Jaeger's v3 HTTP `GET /api/v3/traces`, with four
-fixed span-name searches scoped to `web-gateway`. Searches share a five-second
-deadline and the API reads at most 2 MiB per upstream response. These settings
-and the upstream address are server-only. [Jaeger 2.22 query API](https://jaegertracing.netlify.app/docs/2.22/architecture/apis/)
+what gets stored. The API uses Jaeger's v3 HTTP `GET /api/v3/traces` with six fixed
+span-name searches scoped to `web-gateway`: `http.request`,
+`realtime.operation`, `frontend.flow`, `frontend.usage`,
+`frontend.vault.phase`, and `auth.session.lost`. Searches share a five-second
+deadline and the API reads at most 2 MiB per response. The owner-only
+`GET /api/admin/observability` endpoint accepts `window`, `feature`, and
+`operation`. The operation requires its matching feature. The API validates
+these inputs and applies feature and operation filters to the bounded sample.
+[Jaeger 2.22 query API](https://jaegertracing.netlify.app/docs/2.22/architecture/apis/)
 
 The API validates activity names and outcomes against the same allowlists used
 at capture and validates trace and span IDs before aggregating. It sends
@@ -83,8 +129,8 @@ diagnostics preference and with Jaeger querying disabled.
 1. **Name the server operation.** The API's [example route contract](../apps/web/api/src/observability/router.ts)
    uses `observability_example` as its static operation ID. Register
    `observability.example` in the [HTTP operation allowlist](../libs/web/backend/shared/src/lib/observability/lib/http-operations.ts).
-   Match the static route before authentication through the
-   [API's existing operation matcher](../apps/web/api/src/app.ts).
+   The [API operation matcher](../apps/web/api/src/app.ts) uses the static
+   route contract before authentication. The operation prefix determines the feature.
    The HTTP middleware emits `http.request` with the fixed operation name,
    validated status, and outcome from the response lifecycle. A 204 is
    `success`, a 4xx is `rejected`, a 5xx is `error`, and an interrupted

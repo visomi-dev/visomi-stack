@@ -10,6 +10,7 @@ import {
   type BrowserErrorCode,
   type BrowserFlow,
   type BrowserOutcome,
+  type BrowserUsageEvent,
   type createBrowserReporter,
 } from '@visomi-stack/web-shared-observability';
 import { trackVisits } from '@visomi-stack/web-shared-observability/visits';
@@ -20,6 +21,14 @@ const verificationPaths = {
   signin_google: ['/auth/google/verify-email'],
   recovery: ['/auth/recovery/verify', '/auth/recovery/enroll', '/auth/reset-password'],
 } satisfies Partial<Record<BrowserFlow, string[]>>;
+
+const usageRoutes = [
+  [/^\/(?:home|foundations)$/, 'app_opened'],
+  [/^\/(?:auth(?:\/|$)|account$|security(?:\/|$))/, 'auth_opened'],
+  [/^\/db-example\/cloud(?:\/|$)/, 'cloud_opened'],
+  [/^\/db-example(?:\/[^/]+\/[^/]+\/[^/]+)?$/, 'vault_opened'],
+  [/^\/admin\/observability$/, 'observability_opened'],
+] as const satisfies readonly [RegExp, BrowserUsageEvent][];
 
 type ActivityTimer = NonNullable<ReturnType<ReturnType<typeof createBrowserReporter>['activityTimer']>>;
 
@@ -89,12 +98,18 @@ export class BrowserTelemetry {
       () => Boolean(this.reporter?.consent.permit()),
       () => void this.reporter?.sendActivity({ kind: 'session_lost' }),
     );
+
+  private lastUsageEvent?: BrowserUsageEvent;
+
   private readonly consentChange = this.reporter?.consent.subscribe(() => {
     this.loss?.refresh();
 
-    if (!this.reporter?.consent.permit()) {
-      this.pendingFlows.clear();
+    if (this.reporter?.consent.permit()) {
+      return;
     }
+
+    this.pendingFlows.clear();
+    this.lastUsageEvent = undefined;
   });
 
   private visits?: ReturnType<typeof trackVisits>;
@@ -117,6 +132,16 @@ export class BrowserTelemetry {
       }
     }
 
+    if (this.reporter.consent.permit()) {
+      const usage = usageRoutes.find(([pattern]) => pattern.test(path))?.[1];
+
+      if (usage && usage !== this.lastUsageEvent) {
+        this.usage(usage);
+      }
+
+      this.lastUsageEvent = usage;
+    }
+
     if (this.visits) {
       this.visits.update();
     } else {
@@ -129,6 +154,10 @@ export class BrowserTelemetry {
     this.reporter?.stop();
     this.reporter?.consent.stop();
   });
+
+  usage(event: BrowserUsageEvent): void {
+    void this.reporter?.sendActivity({ kind: 'usage', event });
+  }
 
   timer() {
     return this.reporter?.activityTimer();

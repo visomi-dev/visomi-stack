@@ -3,7 +3,7 @@ export const browserPrivacyCopy = {
     title: 'Privacy settings',
     privacy: 'Privacy',
     reportsTitle: 'Error reports',
-    invitation: 'You can share visit counts, performance data, and errors to improve Visomi Stack.',
+    invitation: 'You can share visit counts, feature activity, performance data, and errors to improve Visomi Stack.',
     manualHeading: 'Send one error report',
     manualDetail:
       'When automatic sharing is off, this page can keep a short description of an unexpected error in memory for up to five minutes. You can review it, send it yourself, or discard it. Sending a report does not turn on automatic sharing.',
@@ -15,10 +15,10 @@ export const browserPrivacyCopy = {
     reject: 'No thanks',
     thanks: 'Thanks for sharing.',
     purposeLink: 'How we use this data',
-    purpose: 'How we use analytics, performance data, and error reports',
+    purpose: 'How we use visit counts, feature activity, performance data, and error reports',
     analytics: 'We count visits by page category and language to see which parts of the site and app people use.',
     telemetry:
-      'We use timings and predefined outcomes to find slow pages, diagnose errors, and check that sign-in and vault operations work. We don’t send URLs, IDs for people or resources, account or vault data, or original error messages or stack traces.',
+      'We record predefined feature activity and use timings and predefined outcomes to find slow pages, diagnose errors, and check that sign-in and vault operations work. We don’t send URLs, IDs for people or resources, account or vault data, or original error messages or stack traces.',
     revoke:
       'Choose No thanks here to stop automatic sharing in this browser. You can return using the Privacy link. Your choice doesn’t affect account access or server diagnostics.',
     pending: 'Error report available',
@@ -46,7 +46,7 @@ export const browserPrivacyCopy = {
     title: 'Configuración de privacidad',
     privacy: 'Privacidad',
     reportsTitle: 'Reportes de error',
-    invitation: 'Puedes compartir datos de visitas, rendimiento y errores para mejorar Visomi Stack.',
+    invitation: 'Puedes compartir datos de visitas, uso de funciones, rendimiento y errores para mejorar Visomi Stack.',
     manualHeading: 'Enviar un reporte de error',
     manualDetail:
       'Si el envío automático está desactivado, esta página puede guardar en memoria una descripción breve de un error inesperado por hasta cinco minutos. Puedes revisarla y decidir si quieres enviar el reporte o descartarlo. Enviarlo no activa el envío automático.',
@@ -58,10 +58,10 @@ export const browserPrivacyCopy = {
     reject: 'No compartir',
     thanks: 'Gracias',
     purposeLink: 'Cómo usamos estos datos',
-    purpose: 'Cómo usamos los datos de visitas, rendimiento y errores',
+    purpose: 'Cómo usamos los datos de visitas, uso de funciones, rendimiento y errores',
     analytics: 'Contamos las visitas por tipo de página e idioma para saber qué partes del sitio y de la app se usan.',
     telemetry:
-      'Usamos mediciones de tiempo y resultados predefinidos para detectar páginas lentas, diagnosticar errores y comprobar que el inicio de sesión y las operaciones del vault funcionan. No enviamos direcciones web, identificadores de personas o recursos, datos de tu cuenta o del vault, ni mensajes originales o trazas de error.',
+      'Registramos eventos predefinidos de uso de funciones y usamos mediciones de tiempo y resultados predefinidos para detectar páginas lentas, diagnosticar errores y comprobar que el inicio de sesión y las operaciones del vault funcionan. No enviamos direcciones web, identificadores de personas o recursos, datos de tu cuenta o del vault, ni mensajes originales o trazas de error.',
     revoke:
       'Elige No compartir aquí para detener el envío automático en este navegador. Puedes volver desde el enlace Privacidad. Tu decisión no afecta el acceso a tu cuenta ni los diagnósticos del servidor.',
     pending: 'Reporte de error disponible',

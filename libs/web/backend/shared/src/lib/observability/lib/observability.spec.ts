@@ -384,19 +384,43 @@ it('exports reviewed HTTP operations and a controlled completion outcome', () =>
   expect(spans.map(({ name, attributes }) => ({ name, attributes }))).toEqual([
     {
       name: 'http.request',
-      attributes: { operation: 'auth.email.verify', outcome: 'success', 'http.response.status_code': 204 },
+      attributes: {
+        operation: 'auth.email.verify',
+        outcome: 'success',
+        feature: 'auth',
+        'error.category': 'none',
+        'http.response.status_code': 204,
+      },
     },
     {
       name: 'http.request',
-      attributes: { operation: 'vault.devices.request', outcome: 'rejected', 'http.response.status_code': 401 },
+      attributes: {
+        operation: 'vault.devices.request',
+        outcome: 'rejected',
+        feature: 'vault',
+        'error.category': 'unauthenticated',
+        'http.response.status_code': 401,
+      },
     },
     {
       name: 'http.request',
-      attributes: { operation: 'vault.sync.push', outcome: 'error', 'http.response.status_code': 503 },
+      attributes: {
+        operation: 'vault.sync.push',
+        outcome: 'error',
+        feature: 'vault',
+        'error.category': 'unavailable',
+        'http.response.status_code': 503,
+      },
     },
     {
       name: 'http.request',
-      attributes: { operation: 'vault.sync.pull', outcome: 'cancelled', 'http.response.status_code': 200 },
+      attributes: {
+        operation: 'vault.sync.pull',
+        outcome: 'cancelled',
+        feature: 'vault',
+        'error.category': 'cancelled',
+        'http.response.status_code': 200,
+      },
     },
     {
       name: 'http.request',
@@ -405,7 +429,29 @@ it('exports reviewed HTTP operations and a controlled completion outcome', () =>
   ]);
   expect(spans[2].status.code).toBe(SpanStatusCode.ERROR);
   expect(spans[3].status.code).toBe(SpanStatusCode.UNSET);
+  expect(JSON.stringify(spans.map(({ attributes }) => attributes))).not.toContain(marker);
   expect(JSON.stringify(f.lines)).not.toContain(marker);
+});
+
+it('exports reviewed realtime operations using the operational policy', () => {
+  const f = fixture();
+  const operation = f.telemetry.beginRealtime('realtime.vault.subscribe');
+
+  expect(operation.run(f.telemetry.correlation)?.traceId).toMatch(/^[a-f0-9]{32}$/);
+
+  operation.finish('client_error', 403);
+
+  expect(f.spans.getFinishedSpans().map(({ name, attributes }) => ({ name, attributes }))).toEqual([
+    {
+      name: 'realtime.operation',
+      attributes: {
+        operation: 'realtime.vault.subscribe',
+        outcome: 'rejected',
+        feature: 'realtime',
+        'error.category': 'forbidden',
+      },
+    },
+  ]);
 });
 
 it('exports a cancelled span for an aborted HTTP request without a reviewed operation', () => {
@@ -429,7 +475,7 @@ it('ignores invalid and stopped activity and exports browser errors with only al
   f.telemetry.frontendActivity({ kind: 'flow', flow: 'recovery', outcome: 'error', durationMs: -1 });
   f.telemetry.frontendActivity({ kind: 'vault_phase', phase: 'code_exchange', outcome: 'error', durationMs: 100 });
   expect(f.spans.getFinishedSpans().map(({ attributes }) => attributes)).toEqual([
-    { phase: 'code_exchange', outcome: 'error', duration_ms: 100 },
+    { phase: 'code_exchange', feature: 'vault', outcome: 'error', duration_ms: 100 },
   ]);
 
   await f.telemetry.shutdown();

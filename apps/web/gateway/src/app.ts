@@ -5,6 +5,8 @@ import {
   type createBrowserTelemetry,
   httpObservability,
   securityHeaders,
+  setHttpOperation,
+  type HttpOperation,
   type Observability,
 } from '@visomi-stack/web-backend-shared';
 import express, { Router, static as serveStatic, type RequestHandler, type Express } from 'express';
@@ -42,6 +44,8 @@ export function createGatewayApp(options: GatewayOptions) {
 
   // This namespace never falls through to authentication or website rendering.
   const publicFiles = Router();
+
+  publicFiles.use(markOperation('site.asset'));
 
   publicFiles.use((request, response, next) => {
     try {
@@ -161,7 +165,11 @@ export function createGatewayApp(options: GatewayOptions) {
   const site = options.site;
 
   if (site) {
-    app.use(serveStatic(site.clientDirectory, { index: false, redirect: false }));
+    app.use(markOperation('site.asset'), serveStatic(site.clientDirectory, { index: false, redirect: false }));
+    app.use(markOperation('site.page'));
+    app.use(/^\/(?:en|es)\/blog(?:\/|$)/, markOperation('blog.index'));
+    app.use(/^\/(?:en|es)\/blog\/[^/]+\/?$/, markOperation('blog.article'));
+    app.use(/^\/(?:en|es)\/blog\/rss\.xml\/?$/, markOperation('blog.feed'));
     app.use((request, response, next) =>
       site.handler(request, response, next, {
         database: options.database,
@@ -185,7 +193,9 @@ function registerSecurity(app: Express, options: GatewayOptions): void {
   }
 
   if (options.observability) {
-    app.use(httpObservability(options.observability));
+    app.use(httpObservability(options.observability), markOperation('site.unmatched'));
+    app.use('/app', markOperation('app.render'));
+    app.use('/api', markOperation('api.unmatched'));
   }
 
   if ((options.helmetMode ?? 'managed') !== 'managed') {
@@ -213,7 +223,17 @@ function registerSecurity(app: Express, options: GatewayOptions): void {
   });
 }
 
+function markOperation(operation: HttpOperation): RequestHandler {
+  return (_request, response, next) => {
+    setHttpOperation(response, operation);
+    next();
+  };
+}
+
 function registerTelemetry(app: Express, options: GatewayOptions): void {
+  app.use('/telemetry', markOperation('observability.browser.intake'));
+  app.use('/telemetry/visits', markOperation('observability.visits'));
+
   if (options.visits) {
     app.use('/telemetry/visits', options.visits.router);
   }

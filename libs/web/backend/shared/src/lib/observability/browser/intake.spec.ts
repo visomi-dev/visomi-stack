@@ -30,6 +30,7 @@ afterEach(async () => {
     await close();
   }
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 async function fixture(useClock = true, includeApp = false) {
@@ -223,21 +224,39 @@ describe('private browser error intake', () => {
     expect(invalidOrigin.status).toBe(403);
   });
 
-  it('bounds performance intake without spending the error/configuration budget', async () => {
-    const f = await fixture();
-    const body = { application: 'web-site', screen: 'home', measurements: [{ name: 'lcp', value: 120 }] };
+  it.each([
+    ['production', 429],
+    ['test', 202],
+  ] as const)(
+    'bounds performance intake and isolates synthetic contexts only in test mode (%s)',
+    async (environment, otherScopeStatus) => {
+      vi.stubEnv('NODE_ENV', environment);
+      vi.stubEnv('E2E_TELEMETRY_ISOLATION', 'true');
+      const f = await fixture();
+      const body = { application: 'web-site', screen: 'home', measurements: [{ name: 'lcp', value: 120 }] };
+      const scope = '00000000-0000-4000-8000-000000000001';
+      const headers = { 'x-e2e-telemetry-scope': scope };
 
-    for (let count = 0; count < 120; count++) {
-      const response = await f.send(body, {}, '/performance');
+      for (let count = 0; count < 120; count++) {
+        const response = await f.send(body, headers, '/performance');
 
-      expect(response.status).toBe(202);
-    }
-    const limited = await f.send(body, {}, '/performance');
-    const error = await f.send();
+        expect(response.status).toBe(202);
+      }
+      const limited = await f.send(body, headers, '/performance');
+      const other = await f.send(
+        body,
+        { 'x-e2e-telemetry-scope': '00000000-0000-4000-8000-000000000002' },
+        '/performance',
+      );
+      const error = await f.send(report, headers);
 
-    expect(limited.status).toBe(429);
-    expect(error.status).toBe(202);
-  });
+      expect(limited.status).toBe(429);
+      expect(other.status).toBe(otherScopeStatus);
+      expect(error.status).toBe(202);
+      expect(f.lines.join('')).not.toContain(scope);
+      expect(JSON.stringify(f.spans.getFinishedSpans().map((span) => span.attributes))).not.toContain(scope);
+    },
+  );
   it('shares an intake across both applications while isolating assets and release fingerprints', async () => {
     const f = await fixture(true, true);
     const appAsset = 'b'.repeat(64);
@@ -404,7 +423,13 @@ it('accepts only the activity allowlist and creates independent spans', async ()
     prfOutputs: 'none',
   };
 
-  for (const body of [flow, phase, { kind: 'session_lost' }]) {
+  for (const body of [
+    flow,
+    phase,
+    { kind: 'session_lost' },
+    { kind: 'usage', event: 'blog_opened' },
+    { kind: 'usage', event: 'cloud_opened' },
+  ]) {
     const response = await f.send(body, {}, '/activity');
 
     expect(response.status).toBe(202);
@@ -420,6 +445,9 @@ it('accepts only the activity allowlist and creates independent spans', async ()
     { ...phase, phase: 'code_exchange' },
     { ...flow, email: marker, rawError: marker },
     { kind: 'session_lost', sessionId: marker },
+    { kind: 'usage', event: marker },
+    { kind: 'usage', event: 'cloud_opened', feature: 'cloud' },
+    { kind: 'usage', event: 'cloud_opened', email: marker },
   ]) {
     const response = await f.send(body, {}, '/activity');
 
@@ -431,18 +459,21 @@ it('accepts only the activity allowlist and creates independent spans', async ()
   const spans = f.spans.getFinishedSpans().filter(({ name }) => name !== 'http.request');
 
   expect(spans.map(({ name, attributes }) => [name, attributes])).toEqual([
-    ['frontend.flow', { flow: 'vault_unlock', outcome: 'success', duration_ms: 21 }],
+    ['frontend.flow', { feature: 'vault', flow: 'vault_unlock', outcome: 'success', duration_ms: 21 }],
     [
       'frontend.vault.phase',
       {
         phase: 'webauthn_result',
+        feature: 'vault',
         outcome: 'cancelled',
         duration_ms: 13,
         temperature: 'cold',
         prf_outputs: 'none',
       },
     ],
-    ['auth.session.lost', {}],
+    ['auth.session.lost', { feature: 'auth' }],
+    ['frontend.usage', { feature: 'blog', event: 'blog_opened' }],
+    ['frontend.usage', { feature: 'cloud', event: 'cloud_opened' }],
   ]);
   expect(spans.every((span) => !span.parentSpanContext && !span.events.length && !span.links.length)).toBe(true);
   expect(f.lines.join('')).not.toContain(marker);

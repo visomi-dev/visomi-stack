@@ -31,15 +31,33 @@ export {
 export { browserConsentKey, createBrowserConsent, type BrowserConsent } from './lib/consent';
 export { connectConsentNotice, consentConfirmationSeconds, type ConsentNoticeView } from './lib/consent-notice';
 export { browserPrivacyCopy } from './lib/privacy-copy';
-export { isBrowserActivity } from './lib/activity';
-export { aggregateTraces, gatewaySpans, traceOperations, traceService } from './lib/jaeger-traces';
-export type { ObservabilitySnapshot, TelemetryFailure, TelemetryKind } from './lib/jaeger-traces';
+export { browserActivityApplication, browserFlowFeature, browserUsageFeature, isBrowserActivity } from './lib/activity';
+export {
+  aggregateTraces,
+  gatewaySpans,
+  traceOperations,
+  traceService,
+  telemetryWindows,
+  telemetryWindowHours,
+} from './lib/jaeger-traces';
+export type {
+  ObservabilitySnapshot,
+  TelemetryFailure,
+  TelemetryKind,
+  TelemetryGroup,
+  TelemetrySeries,
+  TelemetrySelection,
+  TelemetryWindow,
+} from './lib/jaeger-traces';
 export type {
   BrowserActivity,
   BrowserActivityTiming,
   BrowserFlow,
   BrowserOutcome,
+  BrowserUsageEvent,
   PrfOutputs,
   VaultPhase,
   VaultTemperature,
 } from './lib/activity';
+
+export { telemetryFeatures, type TelemetryFeature } from './lib/features';

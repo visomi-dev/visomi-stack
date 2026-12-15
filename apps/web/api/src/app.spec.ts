@@ -200,6 +200,10 @@ it('sets reviewed operations for matched methods and templates before authentica
     ['PATCH', `/auth/passkeys/${marker}?value=${marker}`, 'auth.passkeys.rename'],
     ['POST', `/example/vault/tenants/${marker}/scopes/${marker}/domains/${marker}/sync/push`, 'vault.sync.push'],
     ['GET', `/admin/observability/example?value=${marker}`, 'observability.example'],
+    ['GET', '/admin/observability', 'observability.snapshot'],
+    ['GET', '/example/cloud/policy', 'cloud.policy.read'],
+    ['GET', '/openapi.json', 'api.openapi'],
+    ['GET', '/', 'api.home'],
   ]) {
     const result = await dispatch(app, path, undefined, method);
 
@@ -210,15 +214,15 @@ it('sets reviewed operations for matched methods and templates before authentica
   const unmatched = await dispatch(app, '/auth/session', undefined, 'POST');
 
   expect(unmatched.status).toBe(401);
-  expect(setHttpOperation).toHaveBeenCalledTimes(4);
+  expect(setHttpOperation).toHaveBeenLastCalledWith(expect.anything(), 'api.unmatched');
 });
 
-it('leaves contracts with no reviewed label unclassified', async () => {
+it('uses a generic operation when the registered label is unavailable', async () => {
   vi.mocked(httpOperationFor).mockReturnValueOnce(undefined);
   const app = createApp({ observability: {} as Observability });
 
-  const result = await dispatch(app, '/auth/password/sign-up', undefined, 'POST');
+  const result = await dispatch(app, '/');
 
-  expect(result.status).toBe(503);
-  expect(setHttpOperation).not.toHaveBeenCalled();
+  expect(result.status).toBe(200);
+  expect(setHttpOperation).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'api.unmatched');
 });
