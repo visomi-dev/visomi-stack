@@ -39,6 +39,7 @@ const fixture = {
               span(10, 'frontend.flow', { flow: 'recovery', outcome: 'error', duration_ms: 42 }, 400, 9),
               span(11, 'http.request', { operation: 'auth.session.read', outcome: 'cancelled' }),
               span(12, 'http.request', { operation: 'auth.session.read', outcome: 'unknown' }),
+              span(13, 'frontend.usage', { event: 'cloud_opened' }),
             ],
           },
         ],
@@ -55,6 +56,7 @@ test('aggregates windowed, unique approved spans and formats only approved field
   assert.match(formatted, /flow signin_password \| 2 \| 0.0% \| 1 \| 350.0 \| 900.0/);
   assert.match(formatted, /phase webauthn_result \| 1 \| 0.0% \| 0 \| 33.0 \| 33.0/);
   assert.match(formatted, /signal auth.session.lost \| 1 \| 100.0% \| 0 \| — \| —/);
+  assert.match(formatted, /event cloud_opened \| 1 \| 0.0% \| 0 \| — \| —/);
   assert.deepEqual(
     result.failures.map(({ outcome, traceId }) => [outcome, traceId]),
     [
@@ -68,4 +70,16 @@ test('aggregates windowed, unique approved spans and formats only approved field
 
 test('formats an empty window', () => {
   assert.equal(formatReport(aggregateTraces([])), 'No matching telemetry in the selected window.');
+});
+
+test('keeps all approved failures in the command-line report', () => {
+  const [{ resource }] = fixture.result.resourceSpans;
+  const spans = Array.from({ length: 24 }, (_, index) =>
+    span(index + 1, 'http.request', { operation: 'auth.session.read', outcome: 'error' }, 100_000, index),
+  );
+  const traces = [{ result: { resourceSpans: [{ resource, scopeSpans: [{ spans }] }] } }];
+  const result = aggregateTraces(traces);
+
+  assert.equal(result.failures.length, 24);
+  assert.equal(result.failures[0].at, 23);
 });

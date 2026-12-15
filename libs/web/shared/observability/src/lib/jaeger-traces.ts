@@ -175,7 +175,7 @@ function collectSection() {
         groups: [...groups.entries()]
           .sort(([a, first], [b, second]) => first.feature.localeCompare(second.feature) || a.localeCompare(b))
           .map(([key, { counts, ...group }]) => ({ key, ...group, ...metrics(counts) })),
-        failures: failures.sort((a, b) => b.at - a.at || a.traceId.localeCompare(b.traceId)).slice(0, 20),
+        failures: failures.sort((a, b) => b.at - a.at || a.traceId.localeCompare(b.traceId)),
       };
     },
   };

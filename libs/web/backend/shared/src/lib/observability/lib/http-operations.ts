@@ -1,4 +1,4 @@
-import { telemetryFeatures, type TelemetryFeature } from '@visomi-stack/web-shared-observability';
+import type { TelemetryFeature } from '@visomi-stack/web-shared-observability';
 
 type FeatureOperation = `${TelemetryFeature}.${string}`;
 
@@ -134,7 +134,8 @@ const approved = new Set<string>([...Object.values(httpOperations), ...otherOper
 
 export function featureForOperation(operation: unknown): TelemetryFeature | undefined {
   if (isHttpOperation(operation)) {
-    return telemetryFeatures.find((feature) => operation.startsWith(`${feature}.`));
+    // The registry checks every operation prefix against FeatureOperation.
+    return operation.split('.', 1)[0] as TelemetryFeature;
   }
 
   return undefined;

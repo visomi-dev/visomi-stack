@@ -14,6 +14,7 @@ import {
 } from '@visomi-stack/web-shared-observability';
 
 const searchDepth = 100;
+const failureLimit = 20;
 const timeoutMs = 5_000;
 const responseByteLimit = 2 * 1024 * 1024;
 
@@ -76,19 +77,21 @@ export function createObservabilityQuery(environment: NodeJS.ProcessEnv) {
       const results = await Promise.all(
         traceOperations.map((operation) => fetchWindow(connection, operation, start, end, signal)),
       );
+      const { backend, usage } = aggregateTraces(
+        results.flatMap(({ traces }) => traces),
+        featureForOperation,
+        {
+          ...selection,
+          start: start * 1000,
+          end: end * 1000,
+        },
+      );
 
       return {
         state: 'ready',
         limited: results.some(({ limited }) => limited),
-        ...aggregateTraces(
-          results.flatMap(({ traces }) => traces),
-          featureForOperation,
-          {
-            ...selection,
-            start: start * 1000,
-            end: end * 1000,
-          },
-        ),
+        backend: { ...backend, failures: backend.failures.slice(0, failureLimit) },
+        usage: { ...usage, failures: usage.failures.slice(0, failureLimit) },
       };
     } catch {
       return { state: 'query_error' };
