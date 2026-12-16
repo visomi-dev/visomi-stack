@@ -138,9 +138,11 @@ describe('owner observability dashboard', () => {
         ],
         failures: [
           {
-            key: 'operation observability.example',
+            key: 'operation observability.example rejected',
             feature: 'observability',
-            outcome: 'rejected',
+            name: 'observability.example',
+            category: 'rejected',
+            count: 1,
             traceId: syntheticFailureTraceId,
             at: expect.any(Number),
           },

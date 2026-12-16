@@ -28,5 +28,6 @@ export {
   featureForOperation,
   httpOperationFor,
   isHttpOperation,
+  isPublicPageOperation,
   type HttpOperation,
 } from './lib/observability/lib/http-operations';

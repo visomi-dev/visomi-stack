@@ -1,11 +1,11 @@
 import { URL } from 'node:url';
 
 import { z } from 'zod';
-import { featureForOperation } from '@visomi-stack/web-backend-shared';
+import { featureForOperation, isPublicPageOperation } from '@visomi-stack/web-backend-shared';
 
 import {
   aggregateTraces,
-  gatewaySpans,
+  limitedSearchStart,
   traceOperations,
   traceService,
   telemetryWindowHours,
@@ -77,19 +77,23 @@ export function createObservabilityQuery(environment: NodeJS.ProcessEnv) {
       const results = await Promise.all(
         traceOperations.map((operation) => fetchWindow(connection, operation, start, end, signal)),
       );
+      const coveredStart = Math.max(start, ...results.map(({ limitedFrom }) => limitedFrom ?? start));
+      const limited = results.some(({ limitedFrom }) => limitedFrom !== undefined);
       const { backend, usage } = aggregateTraces(
         results.flatMap(({ traces }) => traces),
-        featureForOperation,
+        { featureForOperation, isPublicPageOperation },
         {
           ...selection,
-          start: start * 1000,
+          start: coveredStart * 1000,
           end: end * 1000,
         },
       );
 
       return {
         state: 'ready',
-        limited: results.some(({ limited }) => limited),
+        ...(limited
+          ? { limited: true, coveredRange: coveredStart < end ? { start: coveredStart, end } : null }
+          : { limited: false }),
         backend: { ...backend, failures: backend.failures.slice(0, failureLimit) },
         usage: { ...usage, failures: usage.failures.slice(0, failureLimit) },
       };
@@ -128,7 +132,7 @@ async function fetchWindow(
     .map((line) => JSON.parse(line));
 
   if (response.status === 404 && lines.length === 1 && notFound.safeParse(lines[0]).success) {
-    return { traces: [], limited: false };
+    return { traces: [], limitedFrom: undefined };
   }
 
   if (!response.ok || !lines.length) {
@@ -137,9 +141,8 @@ async function fetchWindow(
 
   // A streaming error can follow otherwise valid envelopes. Reject partial responses.
   const traces = lines.map((line) => envelope.parse(line));
-  const traceIds = new Set([...gatewaySpans(traces)].map((span) => span['traceId']));
 
-  return { traces, limited: traceIds.size >= searchDepth };
+  return { traces, limitedFrom: limitedSearchStart(traces, operation, start, end, searchDepth) };
 }
 
 async function readBoundedBody(response: Response): Promise<string> {

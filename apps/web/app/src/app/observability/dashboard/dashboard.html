@@ -88,8 +88,18 @@
       </div>
     } @else if (result.state === 'ready') {
       @if (result.limited) {
-        <div appUI="alert" tone="warning" role="status" i18n="@@observabilityLimited">
-          The query reached its search limit. The measurements may cover only part of the window.
+        <div appUI="alert" tone="warning" role="status" class="space-y-1">
+          <p i18n="@@observabilityLimited">
+            The query reached its search limit. The measurements may cover only part of the window.
+          </p>
+
+          @if (result.coveredRange; as range) {
+            <p i18n="@@observabilityCoveredRange">
+              Covered range (UTC) {{ range.start | date: 'medium' : 'UTC' }} – {{ range.end | date: 'medium' : 'UTC' }}
+            </p>
+          } @else {
+            <p i18n="@@observabilityNoCoveredRange">No complete time interval is available.</p>
+          }
         </div>
       }
 
@@ -107,7 +117,7 @@
             appUI="card"
             padding="sm"
             layout="plain"
-            class="min-w-0 space-y-3"
+            class="min-w-0 space-y-2"
             aria-labelledby="observability-summary"
           >
             <h3 appUI uiSize="sm" id="observability-summary" i18n="@@observabilitySummary">Backend operations</h3>
@@ -130,19 +140,29 @@
 
             @if (result.backend.failures.length) {
               <p appUI tone="muted" uiSize="sm" i18n="@@observabilityTraceHelp">
-                Look up a trace ID in the private Jaeger UI.
+                Each group shows the latest occurrence. Look up its example trace ID in the private Jaeger UI.
               </p>
 
               <ul class="space-y-2">
-                @for (failure of result.backend.failures; track $index) {
+                @for (failure of result.backend.failures; track failure.key) {
                   <li class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span appUI="text" uiSize="sm">{{ failure.at / 1_000 | date: 'medium' : 'UTC' }} UTC</span>
+                    <code appUI variant="plain" class="break-all">{{ failure.name }}</code>
 
-                    <code appUI variant="plain" class="break-all">{{ failure.key.split(' ')[1] }}</code>
+                    <span appUI="text" uiSize="sm">{{ failureLabels[failure.category] }}</span>
 
-                    <span appUI="text" uiSize="sm">{{ outcomeLabels[failure.outcome] }}</span>
+                    <span appUI="text" uiSize="sm" i18n="@@observabilityFailureCount">
+                      {failure.count, plural, =1 {1 occurrence} other {{{ failure.count | number }} occurrences}}
+                    </span>
 
-                    <code appUI variant="plain" class="break-all">{{ failure.traceId }}</code>
+                    <time
+                      appUI="text"
+                      uiSize="sm"
+                      [attr.datetime]="failure.at / 1_000 | date: 'yyyy-MM-ddTHH:mm:ss\'Z\'' : 'UTC'"
+                    >
+                      {{ failure.at / 1_000 | date: 'medium' : 'UTC' }} UTC
+                    </time>
+
+                    <code appUI variant="plain" class="break-all select-all">{{ failure.traceId }}</code>
                   </li>
                 }
               </ul>
@@ -160,12 +180,18 @@
 
         <p appUI tone="muted" i18n="@@observabilityUsageConsent">Activity shared with browser diagnostics consent.</p>
 
-        @for (entry of usageByFeature(); track entry[0]) {
-          @let heading = 'observability-usage-' + entry[0];
-          <h3 appUI uiSize="sm" [id]="heading">{{ featureLabels[entry[0]] }}</h3>
+        @if (usageByFeature().length) {
+          <div class="space-y-6">
+            @for (entry of usageByFeature(); track entry[0]) {
+              @let heading = 'observability-usage-' + entry[0];
+              <div class="min-w-0 space-y-2">
+                <h3 appUI uiSize="sm" [id]="heading">{{ featureLabels[entry[0]] }}</h3>
 
-          <app-observability-activity-table [groups]="entry[1]" [heading]="heading" [labels]="featureLabels" />
-        } @empty {
+                <app-observability-activity-table [groups]="entry[1]" [heading]="heading" [labels]="featureLabels" />
+              </div>
+            }
+          </div>
+        } @else {
           <p appUI tone="muted" role="status" i18n="@@observabilityUsageEmpty">
             No matching browser activity in this window.
           </p>

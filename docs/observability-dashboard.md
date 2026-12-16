@@ -9,21 +9,35 @@ filter scopes both sections. Selecting a feature enables the backend
 operation drill-down. Each backend feature has volume, failure rate and
 latency charts with a table of the 12 UTC buckets. A bucket includes its
 start and ends at the next start. The final bucket includes the end of the
-query window. Empty buckets have zero volume and no latency or rate reading.
+displayed window. Empty buckets have zero volume and no latency or rate reading.
 Latency uses nearest-rank p50 and p95 in milliseconds. Failure rate divides
-rejections and errors by all returned operations, including cancellations.
+rejections and errors by returned operations, including cancellations.
+Public page misses (`not_found` on `site.page`, `app.render`, `blog.index`,
+`blog.article`, and `blog.feed`) still contribute to volume and latency.
+The **Not found** column counts them per operation and per feature bucket.
+They are excluded from both sides of the failure rate and from Recent
+failures. A bucket or operation with only public page misses has no rate
+reading. API 404s and server errors still count as failures.
 Browser usage shows product events, measured flows, vault phases, and
 session loss grouped by feature. The two sections use independent activity
 counts. A single operation can produce both a server span and browser activity.
 
-Jaeger searches for up to 100 traces per span name, and the dashboard flags
-windows that reach that search depth. Counts describe the returned sample.
+Jaeger searches for up to 100 traces per span name. For each search that
+reaches that depth, the API finds the oldest cutoff among the traces' latest
+matching span starts. The common range begins at the next millisecond after
+the latest search cutoff, excluding potential ties. The dashboard warns about
+the limit and shows the resulting UTC range. Charts and totals use only that
+range, with 12 buckets sized to fit it. If the cutoff leaves no interval, the
+dashboard reports that and shows no aggregates.
 The [command-line report](deployment.md#auth-and-vault-health-report) can
 split full windows into smaller searches for a more complete auth and vault
-count. The snapshot API returns up to 20 recent failures per section with UTC
-timestamps, controlled outcomes, activity names, and random trace IDs. The
-dashboard lists recent backend failures alongside the charts.
-Look up a trace ID in Jaeger through the private SSH tunnel described there.
+count. The snapshot API returns up to 20 failure groups per section, newest
+first. Each group combines an operation or activity name with its allowlisted
+error category and includes the count, most recent UTC timestamp, and one
+example trace ID from that occurrence. Older traces and browser activities
+without a category use the controlled outcome label. The dashboard shows the
+backend groups with localized labels. Look up an example trace ID in Jaeger
+through the private SSH tunnel described there.
 
 An unset query configuration shows **disabled**. A successful search with no
 matches shows separate backend and browser empty states. Invalid upstream
@@ -113,9 +127,9 @@ deadline and the API reads at most 2 MiB per response. The owner-only
 these inputs and applies feature and operation filters to the bounded sample.
 [Jaeger 2.22 query API](https://jaegertracing.netlify.app/docs/2.22/architecture/apis/)
 
-The API validates activity names and outcomes against the same allowlists used
-at capture and validates trace and span IDs before aggregating. It sends
-aggregate measurements and bounded failure rows. Private upstream attributes,
+The API validates activity names, outcomes and error categories against
+allowlists and validates trace and span IDs before aggregating. It sends
+aggregate measurements and bounded failure groups. Private upstream attributes,
 raw exceptions, account information, and collector URLs are excluded. The
 dashboard renders data after browser startup, and its snapshot is excluded
 from Angular's HTTP transfer cache.

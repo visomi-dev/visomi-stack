@@ -16,7 +16,7 @@ export class FeatureCharts {
   protected readonly id = computed(() => `observability-series-${this.series().feature}`);
   protected readonly counts = computed(() => this.series().buckets.map(({ count }) => count));
   protected readonly rates = computed(() =>
-    this.series().buckets.map(({ count, failureRate }) => (count ? failureRate : null)),
+    this.series().buckets.map(({ count, notFound, failureRate }) => (count > notFound ? failureRate : null)),
   );
   protected readonly p50 = computed(() => this.series().buckets.map(({ p50 }) => p50));
   protected readonly p95 = computed(() => this.series().buckets.map(({ p95 }) => p95));

@@ -2463,7 +2463,10 @@
       <trans-unit id="observabilityP50" datatype="html"><source>p50 (ms)</source><target>p50 (ms)</target></trans-unit>
       <trans-unit id="observabilityP95" datatype="html"><source>p95 (ms)</source><target>p95 (ms)</target></trans-unit>
       <trans-unit id="observabilityFailures" datatype="html"><source>Recent failures</source><target>Fallas recientes</target></trans-unit>
-      <trans-unit id="observabilityTraceHelp" datatype="html"><source>Look up a trace ID in the private Jaeger UI.</source><target>Busca el ID de la traza en la interfaz privada de Jaeger.</target></trans-unit>
+      <trans-unit id="observabilityTraceHelp" datatype="html">
+        <source> Each group shows the latest occurrence. Look up its example trace ID in the private Jaeger UI. </source>
+        <target>Cada grupo muestra la ocurrencia más reciente. Busca el ID de la traza de ejemplo en la interfaz privada de Jaeger.</target>
+      </trans-unit>
       <trans-unit id="observabilityNoFailures" datatype="html"><source>No failures in the returned traces.</source><target>No hay fallas en las trazas devueltas.</target></trans-unit>
       <trans-unit id="observabilityLoading" datatype="html"><source>Loading telemetry…</source><target>Cargando telemetría…</target></trans-unit>
       <trans-unit id="observabilityExampleTitle" datatype="html"><source>Telemetry example</source><target>Ejemplo de telemetría</target></trans-unit>
@@ -2673,6 +2676,62 @@
           <context context-type="sourcefile">apps/web/app/src/app/observability/dashboard/activity-table/activity-table.ts</context>
           <context context-type="linenumber">16</context>
         </context-group>
+      </trans-unit>
+      <trans-unit id="observabilityCoveredRange" datatype="html">
+        <source> Covered range (UTC) <x id="INTERPOLATION" equiv-text="{{ range.start | date: &apos;medium&apos; : &apos;UTC&apos; }}"/> – <x id="INTERPOLATION_1" equiv-text="{{ range.end | date: &apos;medium&apos; : &apos;UTC&apos; }}"/> </source>
+        <target>Periodo cubierto (UTC) <x id="INTERPOLATION"/> – <x id="INTERPOLATION_1"/></target>
+      </trans-unit>
+      <trans-unit id="observabilityNoCoveredRange" datatype="html">
+        <source>No complete time interval is available.</source>
+        <target>No hay un intervalo de tiempo completo disponible.</target>
+      </trans-unit>
+      <trans-unit id="observabilityNotFound" datatype="html">
+        <source>Not found</source>
+        <target>No encontrados</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorCancelled" datatype="html">
+        <source>Cancelled</source>
+        <target>Cancelado</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorUnavailable" datatype="html">
+        <source>Unavailable</source>
+        <target>No disponible</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorInternal" datatype="html">
+        <source>Internal error</source>
+        <target>Error interno</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorInvalidRequest" datatype="html">
+        <source>Invalid request</source>
+        <target>Solicitud no válida</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorUnauthenticated" datatype="html">
+        <source>Unauthenticated</source>
+        <target>Sin autenticar</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorForbidden" datatype="html">
+        <source>Forbidden</source>
+        <target>Acceso denegado</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorNotFound" datatype="html">
+        <source>Not found</source>
+        <target>No encontrado</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorConflict" datatype="html">
+        <source>Conflict</source>
+        <target>Conflicto</target>
+      </trans-unit>
+      <trans-unit id="observabilityErrorRateLimited" datatype="html">
+        <source>Rate limited</source>
+        <target>Límite de solicitudes alcanzado</target>
+      </trans-unit>
+      <trans-unit id="observabilityFailureCount" datatype="html">
+        <source> <x id="ICU" equiv-text="{failure.count, plural, =1 {1 occurrence} other {{{ failure.count | number }} occurrences}}" xid="4710992207291859671"/> </source>
+        <target><x id="ICU"/></target>
+      </trans-unit>
+      <trans-unit id="8821746490033479279" datatype="html">
+        <source>{VAR_PLURAL, plural, =1 {1 occurrence} other {<x id="INTERPOLATION"/> occurrences}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 ocurrencia} other {<x id="INTERPOLATION"/> ocurrencias}}</target>
       </trans-unit>
     </body>
   </file>

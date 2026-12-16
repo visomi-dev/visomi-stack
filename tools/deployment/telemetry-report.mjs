@@ -1,9 +1,12 @@
 import { parseArgs } from 'node:util';
 
-import { featureForOperation } from '../../libs/web/backend/shared/src/lib/observability/lib/http-operations';
+import {
+  featureForOperation,
+  isPublicPageOperation,
+} from '../../libs/web/backend/shared/src/lib/observability/lib/http-operations';
 import {
   aggregateTraces as summarize,
-  gatewaySpans,
+  limitedSearchStart,
   traceOperations,
   traceService,
 } from '../../libs/web/shared/observability/src/lib/jaeger-traces';
@@ -13,7 +16,7 @@ const limit = 100;
 class ReportError extends Error {}
 
 export function aggregateTraces(traces, { start = 0, end = Number.MAX_SAFE_INTEGER } = {}) {
-  const { backend, usage } = summarize(traces, featureForOperation, { start, end });
+  const { backend, usage } = summarize(traces, { featureForOperation, isPublicPageOperation }, { start, end });
 
   return {
     groups: [...backend.groups, ...usage.groups].sort((a, b) => a.key.localeCompare(b.key)),
@@ -31,32 +34,34 @@ export function formatReport({ groups, failures }) {
   }
 
   const lines = [
-    'Operation / flow / phase / signal / event | Count | Failed % | Cancelled | p50 ms | p95 ms',
-    ...groups.map(
-      ({ key, count, failureRate, cancelled, p50, p95 }) =>
-        `${key} | ${count} | ${(failureRate * 100).toFixed(1)}% | ${cancelled} | ${milliseconds(p50)} | ${milliseconds(p95)}`,
-    ),
+    'Operation / flow / phase / signal / event | Count | Not found | Failed % | Cancelled | p50 ms | p95 ms',
+    ...groups.map(({ key, count, notFound, failureRate, cancelled, p50, p95 }) => {
+      const rate = count > notFound ? `${(failureRate * 100).toFixed(1)}%` : '—';
+
+      return `${key} | ${count} | ${notFound} | ${rate} | ${cancelled} | ${milliseconds(p50)} | ${milliseconds(p95)}`;
+    }),
   ];
 
   if (failures.length) {
     lines.push(
       '',
       'Failures (newest first)',
-      ...failures.map(({ key, outcome, traceId }) => `${key} | ${outcome} | ${traceId}`),
+      'Name | Category | Count | Example trace ID',
+      ...failures.map(({ name, category, count, traceId }) => `${name} | ${category} | ${count} | ${traceId}`),
     );
   }
 
   return lines.join('\n');
 }
 
-async function fetchWindow(endpoint, headers, operation, start, end) {
+export async function fetchWindow(endpoint, headers, operation, start, end) {
   const url = new URL(endpoint);
 
   url.search = new URLSearchParams({
     'query.serviceName': traceService,
     'query.operationName': operation,
-    'query.startTimeMin': new Date(Math.floor(start / 1000)).toISOString(),
-    'query.startTimeMax': new Date(Math.ceil(end / 1000)).toISOString(),
+    'query.startTimeMin': new Date(start).toISOString(),
+    'query.startTimeMax': new Date(end).toISOString(),
     'query.searchDepth': String(limit),
     'query.rawTraces': 'true',
   });
@@ -80,14 +85,12 @@ async function fetchWindow(endpoint, headers, operation, start, end) {
     throw new ReportError('Jaeger query returned an invalid or partial response.');
   }
 
-  const traceIds = new Set([...gatewaySpans(result)].map((span) => span.traceId));
-
-  if (traceIds.size < limit) {
+  if (limitedSearchStart(result, operation, start, end, limit) === undefined) {
     return result;
   }
 
   // Jaeger FindTraces has a search depth but no cursor. Subdivide full windows.
-  if (end - start < 1_000_000) {
+  if (end - start < 1_000) {
     throw new ReportError('Jaeger search reached its trace limit within one second. Report would be incomplete.');
   }
 
@@ -155,8 +158,8 @@ function queryConnection() {
 async function main() {
   const minutes = lookbackMinutes();
   const { endpoint, headers } = queryConnection();
-  const end = Date.now() * 1000;
-  const start = end - minutes * 60_000_000;
+  const end = Date.now();
+  const start = end - minutes * 60_000;
   const traces = [];
 
   for (const operation of traceOperations) {
@@ -165,7 +168,7 @@ async function main() {
     traces.push(...records);
   }
 
-  console.log(formatReport(aggregateTraces(traces, { start, end })));
+  console.log(formatReport(aggregateTraces(traces, { start: start * 1000, end: end * 1000 })));
 }
 
 if (import.meta.main) {

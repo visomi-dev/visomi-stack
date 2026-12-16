@@ -8,9 +8,13 @@ const operation = 'observability.example';
 const operationFeatures = new Map([
   [operation, 'observability'],
   ['auth.session.read', 'auth'],
+  ['site.page', 'site'],
+  ['api.unmatched', 'api'],
 ] as const);
-const featureForOperation = (value: unknown) =>
-  typeof value === 'string' ? [...operationFeatures].find(([name]) => name === value)?.[1] : undefined;
+const catalog = {
+  featureForOperation: (value: unknown) => [...operationFeatures].find(([name]) => name === value)?.[1],
+  isPublicPageOperation: (value: string) => value === 'site.page',
+};
 const attribute = (key: string, value: string | number) => ({
   key,
   value: typeof value === 'number' ? { intValue: String(value) } : { stringValue: value },
@@ -28,6 +32,12 @@ const envelope = (spans: unknown[], service = 'web-gateway') => ({
     resourceSpans: [{ resource: { attributes: [attribute('service.name', service)] }, scopeSpans: [{ spans }] }],
   },
 });
+const categorizedRequest = (id: number, name: string, outcome: string, category: string) =>
+  span(id, 'http.request', 10, [
+    attribute('operation', name),
+    attribute('outcome', outcome),
+    attribute('error.category', category),
+  ]);
 
 describe('Jaeger v3 trace aggregation', () => {
   it('uses nearest rank, excludes cancellations from failed counts, and deduplicates spans', () => {
@@ -46,7 +56,7 @@ describe('Jaeger v3 trace aggregation', () => {
       ),
     );
 
-    const { backend } = aggregateTraces([fixture, fixture], featureForOperation, { start: 0, end: 24_000 });
+    const { backend } = aggregateTraces([fixture, fixture], catalog, { start: 0, end: 24_000 });
 
     expect(backend).toMatchObject({
       groups: [
@@ -63,10 +73,44 @@ describe('Jaeger v3 trace aggregation', () => {
         },
       ],
       failures: [
-        { key: 'operation observability.example', feature: 'observability', outcome: 'error', traceId, at: 20_000 },
-        { key: 'operation observability.example', feature: 'observability', outcome: 'rejected', traceId, at: 19_000 },
+        { name: operation, category: 'error', count: 1, traceId, at: 20_000 },
+        { name: operation, category: 'rejected', count: 1, traceId, at: 19_000 },
       ],
     });
+  });
+
+  it('groups by operation and category and keeps page misses out of both sides of the failure rate', () => {
+    const latestTraceId = 'b'.repeat(32);
+    const result = aggregateTraces(
+      [
+        envelope([
+          { ...categorizedRequest(12, 'api.unmatched', 'rejected', 'not_found'), traceId: latestTraceId },
+          categorizedRequest(10, 'site.page', 'rejected', 'not_found'),
+          categorizedRequest(8, 'site.page', 'rejected', 'not_found'),
+          categorizedRequest(7, 'site.page', 'error', 'internal'),
+          categorizedRequest(5, 'site.page', 'success', 'none'),
+          categorizedRequest(4, 'api.unmatched', 'rejected', 'not_found'),
+          categorizedRequest(3, 'api.unmatched', 'rejected', 'rate_limited'),
+          categorizedRequest(2, 'api.unmatched', 'rejected', 'none'),
+          categorizedRequest(1, 'api.unmatched', 'error', privateMarker),
+        ]),
+      ],
+      catalog,
+      { start: 0, end: 24_000 },
+    );
+
+    expect(result.backend.groups).toMatchObject([
+      { name: 'api.unmatched', count: 5, failed: 4, notFound: 0, failureRate: 0.8 },
+      { name: 'site.page', count: 4, failed: 1, notFound: 2, failureRate: 0.5 },
+    ]);
+    expect(result.backend.failures).toMatchObject([
+      { name: 'api.unmatched', category: 'not_found', count: 2, at: 12_000, traceId: latestTraceId },
+      { name: 'site.page', category: 'internal', count: 1 },
+      { name: 'api.unmatched', category: 'rate_limited', count: 1 },
+      { name: 'api.unmatched', category: 'error', count: 1 },
+    ]);
+    expect(result.backend.series[1].buckets[4]).toMatchObject({ count: 1, failed: 0, notFound: 1 });
+    expect(JSON.stringify(result)).not.toContain(privateMarker);
   });
 
   it('uses the reported browser duration, and drops private or malformed names, IDs and times', () => {
@@ -101,7 +145,7 @@ describe('Jaeger v3 trace aggregation', () => {
           span(7, 'auth.session.lost', 1, []),
         ]),
       ],
-      featureForOperation,
+      catalog,
       { start: 1_000, end: 6_000 },
     );
 
@@ -111,7 +155,15 @@ describe('Jaeger v3 trace aggregation', () => {
       { key: 'phase webauthn_result', count: 1, cancelled: 1, failureRate: 0, p50: 12, p95: 12 },
     ]);
     expect(result.usage.failures).toEqual([
-      { key: 'signal auth.session.lost', feature: 'auth', outcome: 'error', traceId, at: 5_000 },
+      {
+        key: 'signal auth.session.lost error',
+        feature: 'auth',
+        name: 'auth.session.lost',
+        category: 'error',
+        count: 1,
+        traceId,
+        at: 5_000,
+      },
     ]);
     expect(JSON.stringify(result)).not.toContain(privateMarker);
   });
@@ -139,7 +191,7 @@ describe('Jaeger v3 trace aggregation', () => {
       span(7, 'frontend.usage', 1, [attribute('event', 'observability_opened')]),
       span(8, 'frontend.usage', 1, [attribute('event', privateMarker)]),
     ]);
-    const selected = aggregateTraces([fixture], featureForOperation, {
+    const selected = aggregateTraces([fixture], catalog, {
       start: 1_000,
       end: 25_000,
       feature: 'observability',
@@ -157,7 +209,7 @@ describe('Jaeger v3 trace aggregation', () => {
     expect(selected.usage.groups).toMatchObject([{ kind: 'event', name: 'observability_opened', count: 1 }]);
     expect(JSON.stringify(selected)).not.toContain(privateMarker);
 
-    const grouped = aggregateTraces([fixture], featureForOperation, { start: 1_000, end: 25_000 });
+    const grouped = aggregateTraces([fixture], catalog, { start: 1_000, end: 25_000 });
 
     expect(grouped.backend.series.map(({ feature }) => feature)).toEqual(['auth', 'observability']);
   });

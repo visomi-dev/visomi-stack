@@ -13,6 +13,30 @@ import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
 
 const noop = () => undefined;
 
+function dashboardTrace(operation: string) {
+  const trace = syntheticJaegerTrace(operation);
+
+  if (operation === 'http.request') {
+    const [scope] = trace.result.resourceSpans[0].scopeSpans;
+    const [, rejected] = scope.spans;
+    const missingOperations = ['api.unmatched', 'api.unmatched', 'site.page', 'site.page'];
+
+    scope.spans.push(
+      ...missingOperations.map((name, index) => ({
+        ...rejected,
+        traceId: String(index + 1).repeat(32),
+        attributes: [
+          { key: 'operation', value: { stringValue: name } },
+          { key: 'outcome', value: { stringValue: 'rejected' } },
+          { key: 'error.category', value: { stringValue: 'not_found' } },
+        ],
+      })),
+    );
+  }
+
+  return trace;
+}
+
 async function serve(): Promise<void> {
   const directory = process.env['E2E_TELEMETRY_DIR'];
 
@@ -108,7 +132,7 @@ async function serve(): Promise<void> {
         const operation = query.searchParams.get('query.operationName');
 
         if (operation === 'http.request' || operation === 'frontend.flow') {
-          response.end(JSON.stringify(syntheticJaegerTrace(operation)));
+          response.end(JSON.stringify(dashboardTrace(operation)));
         } else {
           response.writeHead(404).end(JSON.stringify({ error: { message: 'No traces found' } }));
         }

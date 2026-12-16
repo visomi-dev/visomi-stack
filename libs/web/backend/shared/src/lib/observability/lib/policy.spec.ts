@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { featureForOperation, httpOperationFor } from './http-operations';
+import { featureForOperation, httpOperationFor, isPublicPageOperation } from './http-operations';
 import {
   environment,
   errorCode,
@@ -114,6 +114,16 @@ it('derives feature only from a reviewed operation label', () => {
   expect(featureForOperation('auth.session.read')).toBe('auth');
   expect(featureForOperation('auth.SYNTHETIC_PRIVATE_MARKER')).toBeUndefined();
   expect(featureForOperation('constructor')).toBeUndefined();
+});
+
+it('recognizes only the registered public page and blog operations', () => {
+  for (const operation of ['site.page', 'blog.index', 'blog.article', 'blog.feed', 'app.render']) {
+    expect(isPublicPageOperation(operation)).toBe(true);
+  }
+
+  for (const operation of ['api.unmatched', 'blog.unreviewed', 'site.asset', 'site.unmatched']) {
+    expect(isPublicPageOperation(operation)).toBe(false);
+  }
 });
 
 it.each<[Outcome, unknown, string]>([
