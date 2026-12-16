@@ -1,8 +1,9 @@
 <section appUI="card" padding="sm" layout="plain" class="min-w-0 space-y-3" [attr.aria-labelledby]="id()">
   <h3 appUI uiSize="sm" [id]="id()">{{ label() }}</h3>
   @let buckets = series().buckets;
-  @let start = buckets[0].at / 1000 | date: 'MMM d, HH:mm' : 'UTC';
-  @let end = buckets[buckets.length - 1].at / 1000 | date: 'MMM d, HH:mm' : 'UTC';
+  @let axisFormat = buckets[1].at - buckets[0].at < 60_000_000 ? 'MMM d, HH:mm:ss' : 'MMM d, HH:mm';
+  @let start = buckets[0].at / 1000 | date: axisFormat : 'UTC';
+  @let end = buckets[buckets.length - 1].at / 1000 | date: axisFormat : 'UTC';
 
   <div class="grid gap-4 xl:grid-cols-3">
     <figure class="min-w-0 space-y-2">
@@ -62,6 +63,8 @@
 
           <th role="columnheader" scope="col" i18n="@@observabilityCount">Count</th>
 
+          <th role="columnheader" scope="col" i18n="@@observabilityNotFound">Not found</th>
+
           <th role="columnheader" scope="col" i18n="@@observabilityErrors">Failures</th>
 
           <th role="columnheader" scope="col" i18n="@@observabilityFailureRate">Failure rate</th>
@@ -83,13 +86,18 @@
             </td>
 
             <td role="cell">
+              <span data-slot="label" aria-hidden="true" i18n="@@observabilityNotFound">Not found</span>
+              {{ bucket.notFound | number }}
+            </td>
+
+            <td role="cell">
               <span data-slot="label" aria-hidden="true" i18n="@@observabilityErrors">Failures</span>
               {{ bucket.failed | number }}
             </td>
 
             <td role="cell">
               <span data-slot="label" aria-hidden="true" i18n="@@observabilityFailureRate">Failure rate</span>
-              {{ bucket.count ? (bucket.failureRate | percent: '1.0-1') : '—' }}
+              {{ bucket.count > bucket.notFound ? (bucket.failureRate | percent: '1.0-1') : '—' }}
             </td>
 
             <td role="cell">

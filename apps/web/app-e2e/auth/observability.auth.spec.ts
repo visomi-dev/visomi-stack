@@ -31,6 +31,31 @@ test('shows private telemetry to an admin in the desktop and mobile shell', area
 
   await expect(page.getByRole('img', { name: 'Observability Latency (ms)' })).toBeVisible();
 
+  const backend = page.getByRole('table', { name: 'Backend operations' });
+  const website = backend.getByRole('row', { name: /site\.page/ });
+  const apiOperation = backend.getByRole('row', { name: /api\.unmatched/ });
+
+  await expect(website.locator('td[headers*="not-found"]')).toHaveText(/\b2\s*$/);
+
+  await expect(website.locator('td[headers*="-rate"]')).toHaveText(/—/);
+
+  await expect(apiOperation.locator('td[headers*="-rate"]')).toHaveText(/100%/);
+
+  await expect(backend.getByRole('columnheader', { name: 'Not found' })).toBeAttached();
+
+  const failures = page.getByRole('region', { name: 'Recent failures' });
+  const apiFailure = failures.getByRole('listitem').filter({ hasText: 'api.unmatched' });
+
+  await expect(apiFailure).toHaveCount(1);
+
+  await expect(apiFailure).toContainText('Not found');
+
+  await expect(apiFailure).toContainText('2 occurrences');
+
+  await expect(apiFailure.getByText('1'.repeat(32), { exact: true })).toBeVisible();
+
+  await expect(failures).not.toContainText('site.page');
+
   const feature = page.getByRole('combobox', { name: 'Feature', exact: true });
 
   await feature.selectOption('observability');
@@ -55,7 +80,13 @@ test('shows private telemetry to an admin in the desktop and mobile shell', area
 
   await expect(page.getByRole('img', { name: 'Authentication Volume' })).toHaveCount(0);
 
-  await page.getByText('View chart data by bucket (UTC)', { exact: true }).click();
+  const chartData = page.getByText('View chart data by bucket (UTC)', { exact: true });
+
+  await chartData.focus();
+
+  await chartData.press('Enter');
+
+  await expect(chartData).toBeFocused();
 
   const buckets = page.getByRole('table', { name: /Observability View chart data/ });
 
@@ -87,7 +118,7 @@ test('shows private telemetry to an admin in the desktop and mobile shell', area
 
   const activities = await observeBrowserActivities(page);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 812 });
 
   await page.emulateMedia({ colorScheme: 'dark' });
 
@@ -105,11 +136,22 @@ test('shows private telemetry to an admin in the desktop and mobile shell', area
 
   await expect(backendTable.getByRole('columnheader', { name: 'Tasa de fallas' })).toBeAttached();
 
+  await expect(backendTable.getByRole('columnheader', { name: 'No encontrados' })).toBeAttached();
+
+  const localizedFailure = page
+    .getByRole('region', { name: 'Fallas recientes' })
+    .getByRole('listitem')
+    .filter({ hasText: 'api.unmatched' });
+
+  await expect(localizedFailure).toContainText('No encontrado');
+
+  await expect(localizedFailure).toContainText('2 ocurrencias');
+
   await expect(page.getByRole('img', { name: 'Observabilidad Latencia (ms)' })).toBeVisible();
 
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
 
-  expect(width).toBe(390);
+  expect(width).toBe(375);
 
   await page.getByRole('button', { name: 'Ejecutar ejemplo', exact: true }).click();
 
@@ -158,7 +200,7 @@ test('hides the route from regular users and denies access after revocation', ar
   await expect(page.getByRole('link', { name: 'Observability', exact: true })).toHaveCount(0);
 });
 
-test('shows disabled, empty and query failure states', area, async ({ page }) => {
+test('shows disabled, partial coverage, empty and query failure states', area, async ({ page }) => {
   const email = await signup(page);
 
   await setAccountRole(email, 'admin');
@@ -177,7 +219,8 @@ test('shows disabled, empty and query failure states', area, async ({ page }) =>
     route.fulfill({
       json: {
         state: 'ready',
-        limited: false,
+        limited: true,
+        coveredRange: { start: Date.UTC(2026, 11, 16, 19, 45), end: Date.UTC(2026, 11, 16, 20) },
         backend: { groups: [], failures: [], operations: [], series: [] },
         usage: { groups: [], failures: [] },
       },
@@ -188,17 +231,27 @@ test('shows disabled, empty and query failure states', area, async ({ page }) =>
 
   await refresh.click();
 
+  const coverage = page.getByRole('status').filter({ hasText: 'The query reached its search limit.' });
+
+  await expect(coverage).toContainText('Covered range (UTC) Dec 16, 2026, 7:45:00 PM – Dec 16, 2026, 8:00:00 PM');
+
   await expect(page.getByText('No matching backend traces in this window.')).toBeVisible();
 
   await expect(page.getByText('No matching browser activity in this window.')).toBeVisible();
+
+  await page.goto('/app/es/admin/observability');
+
+  await expect(
+    page.getByRole('status').filter({ hasText: 'La consulta alcanzó el límite de búsqueda.' }),
+  ).toContainText(/Periodo cubierto \(UTC\).*19:45:00.*20:00:00/);
 
   await page.unroute(snapshots);
 
   await page.route(snapshots, (route) => route.fulfill({ status: 502, json: { state: 'query_error' } }));
 
-  await refresh.click();
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
 
-  await expect(page.getByRole('alert').filter({ hasText: 'The Jaeger query failed.' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'La consulta a Jaeger falló.' })).toBeVisible();
 });
 
 test(

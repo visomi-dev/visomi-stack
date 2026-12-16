@@ -34,7 +34,8 @@ export { browserPrivacyCopy } from './lib/privacy-copy';
 export { browserActivityApplication, browserFlowFeature, browserUsageFeature, isBrowserActivity } from './lib/activity';
 export {
   aggregateTraces,
-  gatewaySpans,
+  limitedSearchStart,
+  telemetryFailureCategories,
   traceOperations,
   traceService,
   telemetryWindows,

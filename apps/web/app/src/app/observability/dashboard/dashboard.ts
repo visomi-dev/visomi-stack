@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,6 +18,7 @@ import {
   telemetryWindowHours,
   telemetryWindows,
   type ObservabilitySnapshot,
+  type TelemetryFailure,
   type TelemetryFeature,
   type TelemetryGroup,
   type TelemetrySelection,
@@ -37,6 +38,7 @@ import {
     Text,
     NavigationHeading,
     DatePipe,
+    DecimalPipe,
     FeatureCharts,
     ActivityTable,
   ],
@@ -85,10 +87,19 @@ export class ObservabilityDashboard {
     site: $localize`:@@observabilityFeatureSite:Website`,
     vault: $localize`:@@observabilityFeatureVault:Vault`,
   } as const;
-  protected readonly outcomeLabels = {
+  protected readonly failureLabels = {
     error: $localize`:@@observabilityFailed:Error`,
+    cancelled: $localize`:@@observabilityErrorCancelled:Cancelled`,
+    unavailable: $localize`:@@observabilityErrorUnavailable:Unavailable`,
+    internal: $localize`:@@observabilityErrorInternal:Internal error`,
+    invalid_request: $localize`:@@observabilityErrorInvalidRequest:Invalid request`,
+    unauthenticated: $localize`:@@observabilityErrorUnauthenticated:Unauthenticated`,
+    forbidden: $localize`:@@observabilityErrorForbidden:Forbidden`,
+    not_found: $localize`:@@observabilityErrorNotFound:Not found`,
+    conflict: $localize`:@@observabilityErrorConflict:Conflict`,
+    rate_limited: $localize`:@@observabilityErrorRateLimited:Rate limited`,
     rejected: $localize`:@@observabilityRejected:Rejected`,
-  };
+  } satisfies Record<TelemetryFailure['category'], string>;
 
   protected changeWindow(value: string): void {
     const window = this.windows.find((candidate) => candidate === value);

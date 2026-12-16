@@ -28,6 +28,23 @@ export type TelemetrySelection = { window: TelemetryWindow; feature?: TelemetryF
 const bucketCount = 12;
 
 const httpOutcomes = ['success', 'rejected', 'cancelled', 'error'] as const;
+const errorCategories = [
+  'cancelled',
+  'unavailable',
+  'internal',
+  'invalid_request',
+  'unauthenticated',
+  'forbidden',
+  'not_found',
+  'conflict',
+  'rate_limited',
+  'rejected',
+] as const;
+
+export const telemetryFailureCategories = [...errorCategories, 'error'] as const;
+
+type ErrorCategory = (typeof errorCategories)[number] | 'none';
+
 const traceIdPattern = /^(?!0+$)[a-f0-9]{32}$/;
 const spanIdPattern = /^(?!0+$)[a-f0-9]{16}$/;
 const timestampPattern = /^\d{1,20}$/;
@@ -35,8 +52,10 @@ const timestampPattern = /^\d{1,20}$/;
 export type TelemetryKind = 'operation' | 'flow' | 'phase' | 'signal' | 'event';
 export type TelemetryFailure = {
   key: string;
+  name: string;
   feature: TelemetryFeature;
-  outcome: 'rejected' | 'error';
+  category: (typeof telemetryFailureCategories)[number];
+  count: number;
   traceId: string;
   at: number;
 };
@@ -44,6 +63,7 @@ type TelemetryMetrics = {
   count: number;
   failed: number;
   cancelled: number;
+  notFound: number;
   failureRate: number;
   p50: number | null;
   p95: number | null;
@@ -64,13 +84,22 @@ type TelemetrySummary = {
   usage: TelemetrySection;
 };
 export type ObservabilitySnapshot =
-  { state: 'disabled' | 'query_error' } | ({ state: 'ready'; limited: boolean } & TelemetrySummary);
+  | { state: 'disabled' | 'query_error' }
+  | ({ state: 'ready' } & TelemetrySummary &
+      ({ limited: false } | { limited: true; coveredRange: { start: number; end: number } | null }));
+
+type OperationCatalog = {
+  featureForOperation: (value: unknown) => TelemetryFeature | undefined;
+  isPublicPageOperation: (operation: string) => boolean;
+};
 
 type Event = Pick<TelemetryGroup, 'feature' | 'kind' | 'name'> & {
   outcome: (typeof httpOutcomes)[number];
+  category?: ErrorCategory;
+  notFound?: boolean;
   durationMs?: number;
 };
-type Counts = Pick<TelemetryMetrics, 'count' | 'failed' | 'cancelled'> & { durations: number[] };
+type Counts = Pick<TelemetryMetrics, 'count' | 'failed' | 'cancelled' | 'notFound'> & { durations: number[] };
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -96,7 +125,7 @@ function attribute(attributes: unknown, name: string): string | number | undefin
 }
 
 /** Jaeger v3 emits OTLP envelopes. Only the selected resource contributes spans. */
-export function* gatewaySpans(envelopes: readonly unknown[]) {
+function* gatewaySpans(envelopes: readonly unknown[]) {
   for (const envelope of envelopes) {
     for (const item of items(record(record(envelope)['result'])['resourceSpans'])) {
       const resource = record(item);
@@ -124,30 +153,75 @@ function spanIdentity(span: Record<string, unknown>) {
   return undefined;
 }
 
-function emptyCounts(): Counts {
-  return { count: 0, failed: 0, cancelled: 0, durations: [] };
+/** Returns the first covered millisecond when the newest-first Badger search reaches its depth. */
+export function limitedSearchStart(
+  traces: readonly unknown[],
+  spanName: string,
+  start: number,
+  end: number,
+  depth: number,
+): number | undefined {
+  const latestByTrace = new Map<string, number>();
+
+  for (const span of gatewaySpans(traces)) {
+    if (span['name'] !== spanName) {
+      continue;
+    }
+
+    const identity = spanIdentity(span);
+
+    if (identity && identity.at >= start * 1_000 && identity.at <= end * 1_000) {
+      const { traceId, at } = identity;
+
+      latestByTrace.set(traceId, Math.max(at, latestByTrace.get(traceId) ?? at));
+    }
+  }
+
+  if (latestByTrace.size >= depth) {
+    // Badger ranks each trace by its latest matching span. Other traces can tie at the cutoff.
+    return Math.floor(Math.min(...latestByTrace.values()) / 1_000) + 1;
+  }
+
+  return undefined;
 }
 
-function tally(counts: Counts, { outcome, durationMs }: Event): void {
+function emptyCounts(): Counts {
+  return { count: 0, failed: 0, cancelled: 0, notFound: 0, durations: [] };
+}
+
+function failureCategory({ outcome, category, notFound }: Event): TelemetryFailure['category'] | undefined {
+  if ((outcome === 'error' || outcome === 'rejected') && category !== 'none' && !notFound) {
+    return category ?? outcome;
+  }
+
+  return undefined;
+}
+
+function tally(counts: Counts, event: Event): void {
+  const { outcome, durationMs, notFound } = event;
+
   counts.count++;
 
   if (durationMs !== undefined) {
     counts.durations.push(durationMs);
   }
 
-  if (outcome === 'cancelled') {
+  if (notFound) {
+    counts.notFound++;
+  } else if (outcome === 'cancelled') {
     counts.cancelled++;
-  } else if (outcome !== 'success') {
+  } else if (failureCategory(event)) {
     counts.failed++;
   }
 }
 
 function metrics({ durations, ...counts }: Counts): TelemetryMetrics {
   durations.sort((a, b) => a - b);
+  const rateCount = counts.count - counts.notFound;
 
   return {
     ...counts,
-    failureRate: counts.count ? counts.failed / counts.count : 0,
+    failureRate: rateCount ? counts.failed / rateCount : 0,
     p50: durations[Math.ceil(durations.length * 0.5) - 1] ?? null,
     p95: durations[Math.ceil(durations.length * 0.95) - 1] ?? null,
   };
@@ -155,27 +229,46 @@ function metrics({ durations, ...counts }: Counts): TelemetryMetrics {
 
 function collectSection() {
   const groups = new Map<string, Pick<Event, 'feature' | 'kind' | 'name'> & { counts: Counts }>();
-  const failures: TelemetryFailure[] = [];
+  const failures = new Map<string, TelemetryFailure>();
 
   return {
     add(event: Event, { traceId, at }: { traceId: string; at: number }): void {
-      const { feature, kind, name, outcome } = event;
+      const { feature, kind, name } = event;
       const key = `${kind} ${name}`;
       const group = groups.get(key) ?? { feature, kind, name, counts: emptyCounts() };
 
       tally(group.counts, event);
       groups.set(key, group);
 
-      if (outcome === 'error' || outcome === 'rejected') {
-        failures.push({ key, feature, outcome, traceId, at });
+      const category = failureCategory(event);
+
+      if (!category) {
+        return;
       }
+
+      const failureKey = `${key} ${category}`;
+      const previous = failures.get(failureKey);
+      const example =
+        !previous || at > previous.at || (at === previous.at && traceId < previous.traceId)
+          ? { at, traceId }
+          : previous;
+
+      failures.set(failureKey, {
+        key: failureKey,
+        feature,
+        name,
+        category,
+        count: (previous?.count ?? 0) + 1,
+        at: example.at,
+        traceId: example.traceId,
+      });
     },
     summary(): TelemetrySection {
       return {
         groups: [...groups.entries()]
           .sort(([a, first], [b, second]) => first.feature.localeCompare(second.feature) || a.localeCompare(b))
           .map(([key, { counts, ...group }]) => ({ key, ...group, ...metrics(counts) })),
-        failures: failures.sort((a, b) => b.at - a.at || a.traceId.localeCompare(b.traceId)),
+        failures: [...failures.values()].sort((a, b) => b.at - a.at || a.key.localeCompare(b.key)),
       };
     },
   };
@@ -183,7 +276,7 @@ function collectSection() {
 
 export function aggregateTraces(
   traces: readonly unknown[],
-  featureForOperation: (value: unknown) => TelemetryFeature | undefined,
+  operationsCatalog: OperationCatalog,
   { start, end, feature, operation }: { start: number; end: number; feature?: TelemetryFeature; operation?: string },
 ): TelemetrySummary {
   const backend = collectSection();
@@ -191,16 +284,16 @@ export function aggregateTraces(
   const operations = new Set<string>();
   const series = new Map<TelemetryFeature, Counts[]>();
   const seen = new Set<string>();
-  const width = Math.max(1, Math.ceil((end - start) / bucketCount));
+  const duration = end - start;
 
-  for (const span of gatewaySpans(traces)) {
+  for (const span of duration > 0 ? gatewaySpans(traces) : []) {
     const identity = spanIdentity(span);
 
     if (!identity || identity.at < start || identity.at > end || seen.has(identity.id)) {
       continue;
     }
 
-    const event = classify(span, identity.startTime, featureForOperation);
+    const event = classify(span, identity.startTime, operationsCatalog);
 
     if (!event || (feature && event.feature !== feature)) {
       continue;
@@ -219,7 +312,7 @@ export function aggregateTraces(
       backend.add(event, identity);
 
       const buckets = series.get(event.feature) ?? Array.from({ length: bucketCount }, emptyCounts);
-      const index = Math.min(bucketCount - 1, Math.floor((identity.at - start) / width));
+      const index = Math.min(bucketCount - 1, Math.floor(((identity.at - start) * bucketCount) / duration));
 
       tally(buckets[index], event);
       series.set(event.feature, buckets);
@@ -234,7 +327,10 @@ export function aggregateTraces(
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([name, buckets]) => ({
           feature: name,
-          buckets: buckets.map((counts, index) => ({ at: start + index * width, ...metrics(counts) })),
+          buckets: buckets.map((counts, index) => ({
+            at: start + Math.ceil((index * duration) / bucketCount),
+            ...metrics(counts),
+          })),
         })),
     },
     usage: usage.summary(),
@@ -254,10 +350,10 @@ function httpDuration(startTime: string, endTime: unknown): number | undefined {
 function classify(
   span: Record<string, unknown>,
   startTime: string,
-  featureForOperation: (value: unknown) => TelemetryFeature | undefined,
+  operationsCatalog: OperationCatalog,
 ): Event | undefined {
   if (span['name'] === 'http.request' || span['name'] === 'realtime.operation') {
-    return classifyBackend(span, startTime, featureForOperation);
+    return classifyBackend(span, startTime, operationsCatalog);
   }
 
   return classifyBrowser(span);
@@ -266,7 +362,7 @@ function classify(
 function classifyBackend(
   { name, attributes, endTimeUnixNano: endTime }: Record<string, unknown>,
   startTime: string,
-  featureForOperation: (value: unknown) => TelemetryFeature | undefined,
+  { featureForOperation, isPublicPageOperation }: OperationCatalog,
 ): Event | undefined {
   const outcome = attribute(attributes, 'outcome');
   const operation = attribute(attributes, 'operation');
@@ -283,7 +379,18 @@ function classifyBackend(
     includesValue(httpOutcomes, outcome) &&
     durationMs !== undefined
   ) {
-    return { kind: 'operation', feature, name: operation, outcome, durationMs };
+    const value = attribute(attributes, 'error.category');
+    const category = value === 'none' || includesValue(errorCategories, value) ? value : undefined;
+
+    return {
+      kind: 'operation',
+      feature,
+      name: operation,
+      outcome,
+      category,
+      notFound: category === 'not_found' && isPublicPageOperation(operation),
+      durationMs,
+    };
   }
 
   return undefined;
