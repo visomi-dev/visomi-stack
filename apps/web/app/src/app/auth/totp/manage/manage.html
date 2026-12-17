@@ -8,7 +8,19 @@
     </p>
   </header>
 
-  @if (codes().length) {
+  <span class="sr-only" aria-live="polite" aria-atomic="true">
+    @if (loading()) {
+      <ng-container i18n="@@authLoadingMethods">Loading sign-in methods…</ng-container>
+    }
+  </span>
+
+  @if (loading()) {
+    <div class="grid gap-3" aria-busy="true">
+      <app-skeleton class="w-2/3" />
+
+      <app-skeleton shape="block" class="w-full sm:w-52" />
+    </div>
+  } @else if (codes().length) {
     <app-backup-display [codes]="codes()" />
   } @else if (setup(); as pending) {
     <app-totp-qr [uri]="pending.uri" />
@@ -23,7 +35,14 @@
       [loading]="action.pending() === 'confirmCode'"
     />
 
-    <button appUI variant="secondary" (click)="cancelSetup()" i18n="@@authCancel" class="w-full sm:w-fit">
+    <button
+      appUI
+      variant="secondary"
+      [disabled]="action.busy()"
+      (click)="cancelSetup()"
+      i18n="@@authCancel"
+      class="w-full sm:w-fit"
+    >
       Cancel
     </button>
   } @else if (enabled()) {
@@ -61,12 +80,20 @@
             [disabled]="action.busy()"
             (click)="remove()"
             i18n="@@authConfirm"
-            [attr.aria-busy]="action.pending() === 'remove'"
+            [busy]="action.pending() === 'remove'"
           >
             Confirm
           </button>
 
-          <button appUI variant="secondary" (click)="cancelRemoval(disableTotp)" i18n="@@authCancel">Cancel</button>
+          <button
+            appUI
+            variant="secondary"
+            [disabled]="action.busy()"
+            (click)="cancelRemoval(disableTotp)"
+            i18n="@@authCancel"
+          >
+            Cancel
+          </button>
         </div>
       </section>
     }
@@ -77,7 +104,7 @@
       (click)="start()"
       i18n="@@authEnableTotp"
       class="w-full sm:w-fit"
-      [attr.aria-busy]="action.pending() === 'start'"
+      [busy]="action.pending() === 'start'"
     >
       Set up authenticator
     </button>

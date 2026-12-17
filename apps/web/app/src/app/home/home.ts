@@ -3,13 +3,14 @@ import { Component, computed, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { NavigationHeading } from '../shared/navigation-heading';
-import { Alert, Badge, Button, Card, Heading, LineChart, LinkButton, Loader, Table, Text } from '../ui';
+import { Skeleton, Alert, Badge, Button, Card, Heading, LineChart, LinkButton, Table, Text } from '../ui';
 
 import { CheckBatches } from './check-batches/check-batches';
 
 @Component({
   selector: 'app-private-home',
   imports: [
+    Skeleton,
     NavigationHeading,
     Alert,
     Badge,
@@ -19,7 +20,7 @@ import { CheckBatches } from './check-batches/check-batches';
     Heading,
     LineChart,
     LinkButton,
-    Loader,
+
     Table,
     Text,
     RouterLink,
@@ -39,7 +40,6 @@ export class Home {
       return sampleDays;
     },
   });
-
   protected readonly days = computed(() => (this.sample.hasValue() ? this.sample.value().slice(-this.period()) : []));
   protected readonly batches = computed(() => this.days().flatMap(({ batches }) => batches));
   protected readonly total = computed(() => this.days().reduce((sum, day) => sum + day.total, 0));
@@ -47,4 +47,11 @@ export class Home {
   protected readonly failed = computed(() => this.total() - this.passed());
   protected readonly series = computed(() => this.days().map(({ total }) => total));
   protected readonly peak = computed(() => Math.max(0, ...this.series()));
+
+  protected readonly checkLabels = [
+    $localize`:@@exampleChecksRun:Checks run`,
+    $localize`:@@exampleChecksPassed:Passed`,
+    $localize`:@@exampleChecksFailed:Failed`,
+  ];
+  protected readonly placeholderRows = Array.from({ length: 14 });
 }

@@ -2934,7 +2934,7 @@
         </context-group>
       </trans-unit>
       <trans-unit id="cloudShareReadersLoading" datatype="html">
-        <source> Loading reader access… </source>
+        <source>Loading reader access…</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/cloud/cloud-example.html</context>
           <context context-type="linenumber">502,504</context>
@@ -5421,6 +5421,64 @@
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/observability/dashboard/dashboard.ts</context>
           <context context-type="linenumber">100</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authLoadingDeviceReview" datatype="html">
+        <source>Loading device request…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/devices/review/review.html</context>
+          <context context-type="linenumber">12,16</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authLoadingMethods" datatype="html">
+        <source>Loading sign-in methods…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/google/manage/manage.html</context>
+          <context context-type="linenumber">18,20</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/password/manage/manage.html</context>
+          <context context-type="linenumber">77,79</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/session/reauthenticate/reauthenticate.html</context>
+          <context context-type="linenumber">16,18</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/session/security/security.html</context>
+          <context context-type="linenumber">44,46</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/totp/manage/manage.html</context>
+          <context context-type="linenumber">13,17</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authLoadingPasskeys" datatype="html">
+        <source>Loading passkeys…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/passkeys/manage/manage.html</context>
+          <context context-type="linenumber">25,29</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authLoadingSessions" datatype="html">
+        <source>Loading sessions…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/session/sessions/sessions.html</context>
+          <context context-type="linenumber">64,68</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="cloudJoinLoading" datatype="html">
+        <source>Loading the invitation…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/cloud/join/cloud-join.html</context>
+          <context context-type="linenumber">6,9</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="cloudJoining" datatype="html">
+        <source>Opening workspace…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/cloud/join/cloud-join.html</context>
+          <context context-type="linenumber">30,32</context>
         </context-group>
       </trans-unit>
     </body>

@@ -1,17 +1,16 @@
 import type { ElementRef } from '@angular/core';
-import { Component, afterRenderEffect, input, viewChild } from '@angular/core';
+import { Component, afterRenderEffect, computed, input, viewChild } from '@angular/core';
 
-import { Alert, Loader } from '../../../ui';
+import { Alert } from '../../../ui';
 import type { Action } from '../action';
 
 @Component({
   selector: 'app-auth-feedback',
-  imports: [Alert, Loader],
+  imports: [Alert],
   templateUrl: './feedback.html',
   host: {
     class: 'block min-w-0 space-y-3',
-    '[hidden]': '!action().error() && !action().notice() && !action().busy()',
-    '[class.sr-only]': '(!indicator() || action().pending() !== null) && !action().error() && !action().notice()',
+    '[class.sr-only]': '!action().error() && !action().notice()',
   },
 })
 export class AuthFeedback {
@@ -21,7 +20,13 @@ export class AuthFeedback {
   private focusedVersion = 0;
 
   readonly action = input.required<Action>();
-  readonly indicator = input(true);
+  readonly announce = input(true);
+
+  protected readonly announcing = computed(() => {
+    const pending = this.action().pending();
+
+    return this.announce() && pending !== null && !['provider', 'load'].includes(pending);
+  });
 
   private readonly renderEffect = afterRenderEffect({
     write: () => {

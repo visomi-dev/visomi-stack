@@ -11,6 +11,7 @@ import {
   NavItem,
   Navbar,
   Button,
+  BusyButton,
   Link,
   ThemeSwitcher,
   Dialog,
@@ -48,6 +49,7 @@ import { ExampleVaultPairingNotices } from '../../db/example-vault-pairing-notic
     NavItem,
     Navbar,
     Button,
+    BusyButton,
     Link,
     Alert,
     RouterLink,
@@ -82,6 +84,7 @@ export class AuthenticatedLayout {
 
   protected readonly sidebarCompact = signal(false);
   protected readonly accountOpen = signal(false);
+  protected readonly signingOutFromDesktop = signal<boolean | null>(null);
 
   readonly session = inject(Session);
 
@@ -152,11 +155,25 @@ export class AuthenticatedLayout {
   readonly navigation = inject(AuthNavigation);
   readonly action = inject(Action);
 
-  logout(): void {
-    void this.signOut.run({
-      clearFlowState: () => this.navigation.clearNotification(),
-      checkSessionOnFailure: true,
-    });
+  async logout(desktop: boolean): Promise<void> {
+    if (this.action.busy()) {
+      return;
+    }
+
+    this.signingOutFromDesktop.set(desktop);
+
+    try {
+      await this.signOut.run({
+        clearFlowState: () => this.navigation.clearNotification(),
+        checkSessionOnFailure: true,
+      });
+    } finally {
+      this.signingOutFromDesktop.set(null);
+
+      if (!this.destroyRef.destroyed && this.action.error()) {
+        this.closeAccount(desktop);
+      }
+    }
   }
 
   protected accountToggle(event: ToggleEvent): void {

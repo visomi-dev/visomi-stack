@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { form, FormField, required, disabled, submit } from '@angular/forms/signals';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, LinkButton, Heading, Text, Link, Field, Input, Card } from '../../../ui';
+import { Skeleton, Button, BusyButton, LinkButton, Heading, Text, Link, Field, Input, Card } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -20,8 +20,10 @@ import { Passwords } from '../passwords';
 @Component({
   selector: 'app-manage-password',
   imports: [
+    Skeleton,
     NavigationHeading,
     Button,
+    BusyButton,
     LinkButton,
     Heading,
     Text,
@@ -48,6 +50,8 @@ export class ManagePassword {
 
   readonly model = signal({ password: '' });
   private readonly cleanup = this.destroyRef.onDestroy(() => this.model.set({ password: '' }));
+
+  protected readonly loading = signal(true);
 
   readonly action = inject(Action);
 
@@ -199,12 +203,14 @@ export class ManagePassword {
 
   private readonly initialize = afterNextRender(
     () =>
-      void this.action.run(async () => {
-        const methods = await this.methods.list();
+      void this.action
+        .load(async () => {
+          const methods = await this.methods.list();
 
-        this.exists.set(methods.password);
-        this.loaded.set(true);
-      }),
+          this.exists.set(methods.password);
+          this.loaded.set(true);
+        })
+        .finally(() => this.loading.set(false)),
   );
 
   private readonly protectDraft = effect((onCleanup) => {

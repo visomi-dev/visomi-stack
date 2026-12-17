@@ -66,21 +66,30 @@ export class Action {
 
     this.busyState.set(true);
     this.pendingState.set(name ?? null);
+
+    try {
+      await this.load(work, abortSignal);
+    } finally {
+      if (!this.destroyRef.destroyed && !abortSignal?.aborted) {
+        this.busyState.set(false);
+        this.pendingState.set(null);
+      }
+    }
+  }
+
+  async load(work: () => Promise<void>, abortSignal?: AbortSignal): Promise<void> {
+    if (this.destroyRef.destroyed || abortSignal?.aborted) {
+      return;
+    }
+
     this.errorState.set('');
     this.noticeState.set('');
 
     try {
       await work();
     } catch (error) {
-      if (this.destroyRef.destroyed || abortSignal?.aborted) {
-        return;
-      }
-
-      await this.handleError(error);
-    } finally {
       if (!this.destroyRef.destroyed && !abortSignal?.aborted) {
-        this.busyState.set(false);
-        this.pendingState.set(null);
+        await this.handleError(error);
       }
     }
   }

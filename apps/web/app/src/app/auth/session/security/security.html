@@ -39,7 +39,13 @@
   }
 
   @if (!vaultTarget) {
-    <div class="grid gap-4 sm:grid-cols-2">
+    <span class="sr-only" aria-live="polite" aria-atomic="true">
+      @if (loading()) {
+        <ng-container i18n="@@authLoadingMethods">Loading sign-in methods…</ng-container>
+      }
+    </span>
+
+    <div class="grid gap-4 sm:grid-cols-2" [attr.aria-busy]="loading()">
       <section appUI="card">
         <h2 appUI uiSize="sm" i18n="@@authPasskeys">Passkeys</h2>
 
@@ -58,7 +64,11 @@
       <section appUI="card">
         <h2 appUI uiSize="sm" i18n="@@authPassword">Password</h2>
 
-        <p appUI tone="muted">{{ methods()?.password ? enabled : disabled }}</p>
+        @if (loading()) {
+          <app-skeleton class="my-1 w-24" />
+        } @else {
+          <p appUI tone="muted">{{ methods()?.password ? enabled : disabled }}</p>
+        }
 
         <a
           appUI
@@ -70,11 +80,17 @@
         </a>
       </section>
 
-      @if (session.providers()?.google?.enabled || methods()?.google?.length) {
+      @if (
+        session.providers()?.google?.enabled || methods()?.google?.length || (loading() && session.providersLoading())
+      ) {
         <section appUI="card">
           <h2 appUI uiSize="sm">Google</h2>
 
-          <p appUI tone="muted">{{ methods()?.google?.length ? enabled : disabled }}</p>
+          @if (loading()) {
+            <app-skeleton class="my-1 w-24" />
+          } @else {
+            <p appUI tone="muted">{{ methods()?.google?.length ? enabled : disabled }}</p>
+          }
 
           <a
             appUI
@@ -87,11 +103,15 @@
         </section>
       }
 
-      @if (session.providers()?.totp || methods()?.totp) {
+      @if (session.providers()?.totp || methods()?.totp || (loading() && session.providersLoading())) {
         <section appUI="card">
           <h2 appUI uiSize="sm" i18n="@@authAuthenticator">Authenticator app</h2>
 
-          <p appUI tone="muted">{{ methods()?.totp ? enabled : disabled }}</p>
+          @if (loading()) {
+            <app-skeleton class="my-1 w-24" />
+          } @else {
+            <p appUI tone="muted">{{ methods()?.totp ? enabled : disabled }}</p>
+          }
 
           <a
             appUI

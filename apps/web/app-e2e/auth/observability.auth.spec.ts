@@ -110,7 +110,34 @@ test('shows private telemetry to an admin in the desktop and mobile shell', area
     }
   });
 
-  await page.getByRole('button', { name: 'Run example', exact: true }).click();
+  const run = page.getByRole('button', { name: 'Run example', exact: true });
+  const initialSize = await run.boundingBox();
+  let complete!: () => void;
+  const runGate = new Promise<void>((resolve) => {
+    complete = resolve;
+  });
+
+  await page.route(`**${api}/example`, async (route) => {
+    await runGate;
+
+    await route.continue();
+  });
+
+  try {
+    await run.click();
+
+    await expect(run).toBeFocused();
+
+    await expect(run).toHaveAttribute('aria-busy', 'true');
+
+    await expect(run).toHaveAttribute('data-busy-spinner', 'true');
+
+    const busySize = await run.boundingBox();
+
+    expect(busySize?.width).toBe(initialSize?.width);
+  } finally {
+    complete();
+  }
 
   await expect(page.getByText('Example completed.', { exact: true })).toBeVisible();
 

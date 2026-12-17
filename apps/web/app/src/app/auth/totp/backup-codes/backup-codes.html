@@ -35,12 +35,18 @@
             [disabled]="action.busy()"
             (click)="regenerate()"
             i18n="@@authConfirm"
-            [attr.aria-busy]="action.pending() === 'regenerate'"
+            [busy]="action.pending() === 'regenerate'"
           >
             Confirm
           </button>
 
-          <button appUI variant="secondary" (click)="cancelReplacement(replaceCodes)" i18n="@@authCancel">
+          <button
+            appUI
+            variant="secondary"
+            [disabled]="action.busy()"
+            (click)="cancelReplacement(replaceCodes)"
+            i18n="@@authCancel"
+          >
             Cancel
           </button>
         </div>

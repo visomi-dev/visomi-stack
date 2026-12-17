@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link } from '../../../ui';
+import { Button, BusyButton, Heading, Text, Link } from '../../../ui';
 import { Session } from '../../session/session';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
@@ -14,7 +14,18 @@ import { Email } from '../email';
 
 @Component({
   selector: 'app-account',
-  imports: [NavigationHeading, Button, Heading, Text, Link, RouterLink, AuthFeedback, EmailEntry, CodeEntry],
+  imports: [
+    NavigationHeading,
+    Button,
+    BusyButton,
+    Heading,
+    Text,
+    Link,
+    RouterLink,
+    AuthFeedback,
+    EmailEntry,
+    CodeEntry,
+  ],
   providers: [Action, AuthHttp, Email],
   templateUrl: './account.html',
 })

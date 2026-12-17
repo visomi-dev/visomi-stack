@@ -29,6 +29,7 @@ import {
   PinInput,
   Text,
   Textarea,
+  Skeleton,
 } from '../../ui';
 import { Session } from '../../auth/session/session';
 import { Navigation } from '../../shared/navigation';
@@ -43,6 +44,7 @@ import { ExampleVaultPairingNotices } from '../example-vault-pairing-notices';
   selector: 'app-example-vault-devices',
   host: { class: 'grid min-w-0 gap-4' },
   imports: [
+    Skeleton,
     Alert,
     Badge,
     Button,

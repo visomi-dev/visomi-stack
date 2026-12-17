@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, Alert } from '../../../ui';
+import { Button, BusyButton, Heading, Text, Link, Alert } from '../../../ui';
 import { Session } from '../../session/session';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
@@ -19,6 +19,7 @@ import { Passkeys } from '../passkeys';
   imports: [
     NavigationHeading,
     Button,
+    BusyButton,
     Heading,
     Text,
     Link,

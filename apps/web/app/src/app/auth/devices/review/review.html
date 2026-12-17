@@ -7,7 +7,19 @@
     </p>
   </header>
 
-  @if (status() === 'pending') {
+  <span class="sr-only" aria-live="polite" aria-atomic="true">
+    @if (loading()) {
+      <ng-container i18n="@@authLoadingDeviceReview">Loading device request…</ng-container>
+    }
+  </span>
+
+  @if (loading()) {
+    <div class="grid gap-3" aria-busy="true">
+      <app-skeleton shape="block" class="h-16" />
+
+      <app-skeleton shape="block" class="w-full sm:w-52" />
+    </div>
+  } @else if (status() === 'pending') {
     <form novalidate class="space-y-5" [attr.data-submitted]="attempted() ? '' : null" (submit)="decide($event, true)">
       <app-field
         control-id="device-pairing-code"
@@ -26,7 +38,7 @@
           type="submit"
           [disabled]="action.busy()"
           i18n="@@authApproveDevice"
-          [attr.aria-busy]="action.pending() === 'approve'"
+          [busy]="action.pending() === 'approve'"
         >
           Approve request
         </button>
@@ -38,7 +50,7 @@
           [disabled]="action.busy()"
           (click)="decide($event, false)"
           i18n="@@authDenyDevice"
-          [attr.aria-busy]="action.pending() === 'deny'"
+          [busy]="action.pending() === 'deny'"
         >
           Deny request
         </button>

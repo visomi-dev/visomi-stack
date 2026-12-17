@@ -10,10 +10,10 @@
     />
   }
   @case ('saving') {
-    <section class="flex max-w-lg min-w-0 flex-col gap-6" aria-busy="true">
+    <section class="flex max-w-lg min-w-0 flex-col gap-6">
       <h1 appUI appNavigationHeading i18n="@@authPasswordSaving">Saving your password</h1>
 
-      <button appUI type="button" class="w-full sm:w-fit" disabled aria-busy="true" i18n="@@authSavePassword">
+      <button appUI type="button" class="w-full sm:w-fit" disabled [busy]="true" i18n="@@authSavePassword">
         Save password
       </button>
 
@@ -72,54 +72,69 @@
         </p>
       </header>
 
-      <form novalidate [attr.data-submitted]="attempted() ? '' : null" class="space-y-5" (submit)="save($event)">
-        <app-field
-          #field="appField"
-          control-id="manage-password"
-          [label]="passwordLabel"
-          [description]="policy"
-          [error]="fields.password().errors()[0]?.message ?? ''"
-        >
-          <div class="relative">
-            <input
-              appUI
-              class="pr-24"
-              id="manage-password"
-              [type]="visible() ? 'text' : 'password'"
-              autocomplete="new-password"
-              [formField]="fields.password"
-              [attr.aria-invalid]="fields.password().touched() && fields.password().invalid()"
-              [attr.aria-describedby]="field.describedBy()"
-            />
+      <span class="sr-only" aria-live="polite" aria-atomic="true">
+        @if (loading()) {
+          <ng-container i18n="@@authLoadingMethods">Loading sign-in methods…</ng-container>
+        }
+      </span>
 
-            <button
-              appUI
-              variant="ghost"
-              size="sm"
-              type="button"
-              class="absolute inset-y-0 right-0 min-w-16"
-              [attr.aria-pressed]="visible()"
-              aria-controls="manage-password"
-              aria-label="Show or hide password"
-              i18n-aria-label="@@authTogglePassword"
-              (click)="togglePasswordVisibility()"
-            >
-              {{ visible() ? hideLabel : showLabel }}
-            </button>
-          </div>
-        </app-field>
+      @if (loading()) {
+        <div class="grid gap-3" aria-busy="true">
+          <app-skeleton shape="block" class="h-28" />
 
-        <button
-          appUI
-          type="submit"
-          class="w-full sm:w-fit"
-          [disabled]="action.busy() || !loaded()"
-          i18n="@@authSavePassword"
-          [attr.aria-busy]="action.pending() === 'save'"
-        >
-          Save password
-        </button>
-      </form>
+          <app-skeleton shape="block" class="w-full sm:w-44" />
+        </div>
+      } @else {
+        <form novalidate [attr.data-submitted]="attempted() ? '' : null" class="space-y-5" (submit)="save($event)">
+          <app-field
+            #field="appField"
+            control-id="manage-password"
+            [label]="passwordLabel"
+            [description]="policy"
+            [error]="fields.password().errors()[0]?.message ?? ''"
+          >
+            <div class="relative">
+              <input
+                appUI
+                class="pr-24"
+                id="manage-password"
+                [type]="visible() ? 'text' : 'password'"
+                autocomplete="new-password"
+                [formField]="fields.password"
+                [attr.aria-invalid]="fields.password().touched() && fields.password().invalid()"
+                [attr.aria-describedby]="field.describedBy()"
+              />
+
+              <button
+                appUI
+                variant="ghost"
+                size="sm"
+                type="button"
+                class="absolute inset-y-0 right-0 min-w-16"
+                [attr.aria-pressed]="visible()"
+                aria-controls="manage-password"
+                aria-label="Show or hide password"
+                i18n-aria-label="@@authTogglePassword"
+                [disabled]="action.busy()"
+                (click)="togglePasswordVisibility()"
+              >
+                {{ visible() ? hideLabel : showLabel }}
+              </button>
+            </div>
+          </app-field>
+
+          <button
+            appUI
+            type="submit"
+            class="w-full sm:w-fit"
+            [disabled]="action.busy() || !loaded()"
+            i18n="@@authSavePassword"
+            [busy]="action.pending() === 'save'"
+          >
+            Save password
+          </button>
+        </form>
+      }
 
       @if (exists()) {
         <button
@@ -149,12 +164,18 @@
                 [disabled]="action.busy()"
                 (click)="remove()"
                 i18n="@@authConfirmRemove"
-                [attr.aria-busy]="action.pending() === 'remove'"
+                [busy]="action.pending() === 'remove'"
               >
                 Confirm removal
               </button>
 
-              <button appUI variant="secondary" (click)="cancelRemoval(removePassword)" i18n="@@authCancel">
+              <button
+                appUI
+                variant="secondary"
+                [disabled]="action.busy()"
+                (click)="cancelRemoval(removePassword)"
+                i18n="@@authCancel"
+              >
                 Cancel
               </button>
             </div>

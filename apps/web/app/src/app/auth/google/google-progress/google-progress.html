@@ -1,17 +1,19 @@
-<p appUI role="status" class="flex items-center gap-3">
-  @if (active()) {
-    <span appUI="loader" aria-hidden="true"></span>
+<div class="grid justify-items-center gap-3 text-center">
+  <span appUI="loader" variant="centered" [class.invisible]="!active() || !spinner()"></span>
 
-    @switch (intent()) {
-      @case ('link') {
-        <span i18n="@@authGoogleLinkProgress">Linking your Google account…</span>
-      }
-      @case ('reauth') {
-        <span i18n="@@authGoogleReauthProgress">Confirming with Google…</span>
-      }
-      @default {
-        <span i18n="@@authGoogleSignInProgress">Signing in with Google…</span>
+  <span class="text-sm" aria-live="polite" aria-atomic="true">
+    @if (active()) {
+      @switch (intent()) {
+        @case ('link') {
+          <span i18n="@@authGoogleLinkProgress">Linking your Google account…</span>
+        }
+        @case ('reauth') {
+          <span i18n="@@authGoogleReauthProgress">Confirming with Google…</span>
+        }
+        @default {
+          <span i18n="@@authGoogleSignInProgress">Signing in with Google…</span>
+        }
       }
     }
-  }
-</p>
+  </span>
+</div>

@@ -1,11 +1,11 @@
 ---
-import { text } from '@visomi-stack/web-frontend-ui';
+import { loader, skeleton, text } from '@visomi-stack/web-frontend-ui';
 import { uiDocs, type UiLocale } from '../../ui-docs';
 import Alert from '../alert.astro';
-import Loader from '../loader.astro';
 import Disclosure from '../disclosure.astro';
 import Dialog from '../dialog.astro';
 import Button from '../button.astro';
+import Code from '../code.astro';
 import Heading from '../heading.astro';
 import Text from '../text.astro';
 import Preview from './preview.astro';
@@ -51,16 +51,105 @@ const labels = uiDocs[locale];
   id="loader"
   locale={locale}
   angular={
-    '<span role="status"><span appUI="loader" aria-hidden="true"></span><span class="sr-only">Loading</span></span>'
+    '<button appUI [busy]="saving()">Save</button>\n<span class="sr-only" aria-live="polite">{{ saving() ? "Saving…" : "" }}</span>\n<app-page-loader [active]="navigating()" />'
   }
-  astro={'<Loader label="Loading example" />'}
+  astro={'<Button aria-busy="true" disabled>Save</Button>'}
 >
-  <div class="flex items-center gap-3">
-    <Loader label={labels.loading} />
+  <ul class="list-disc space-y-3 ps-5 text-sm">
+    {locale === 'en' ? (
+      <>
+        <li>
+          Put the spinner inside the pressed button, for example Save. Keep its label and width, set aria-busy, keep
+          focus, and disable the other form buttons.
+        </li>
 
-    <Text as="span" ui-size="sm" tone="muted">
-      {labels.loading}
-    </Text>
+        <li>Attach buttonless progress to the field, for example a verification code that submits when complete.</li>
+
+        <li>Use content-shaped skeletons for data, for example session cards.</li>
+
+        <li>
+          Center a large loader only for a Google return, first boot, or a whole-view operation without content to
+          preview.
+        </li>
+
+        <li>Keep the thin top bar for route navigation.</li>
+      </>
+    ) : (
+      <>
+        <li>
+          Coloca el indicador dentro del botón que se presionó, por ejemplo Guardar. Conserva su texto, ancho y foco,
+          usa aria-busy y desactiva los demás botones del formulario.
+        </li>
+
+        <li>Junto al campo, indica el progreso de una acción sin botón, como verificar un código al completarlo.</li>
+
+        <li>Usa esqueletos con la forma de los datos, como tarjetas de sesiones.</li>
+
+        <li>
+          Centra un indicador grande solo al regresar de Google, durante el arranque inicial o si una operación bloquea
+          toda la vista y aún no hay contenido.
+        </li>
+
+        <li>Conserva la barra delgada superior para la navegación entre rutas.</li>
+      </>
+    )}
+  </ul>
+
+  <p class="mt-4 text-sm">
+    {locale === 'en'
+      ? 'Announce each action once in a polite live region. Show the spinner after 300 ms and keep it visible for at least 400 ms. Reduced motion uses the static mark and disables skeleton shimmer.'
+      : 'Anuncia cada acción una sola vez con aria-live="polite". Muestra el indicador después de 300 ms y mantenlo visible al menos 400 ms. Con movimiento reducido se muestra el isotipo fijo y se desactiva el brillo de los esqueletos.'}
+  </p>
+
+  <div aria-hidden="true" class="mt-5 grid gap-4">
+    <div class="h-1 w-full rounded bg-blue-600 dark:bg-blue-400"></div>
+
+    <Button aria-busy="true" disabled class="w-fit">
+      {locale === 'en' ? 'Save' : 'Guardar'}
+    </Button>
+
+    <div class="flex w-fit items-center gap-2">
+      <Code variant="plain">• • • • • •</Code>
+
+      <span class={loader.classes()}></span>
+    </div>
+
+    <span class:list={[loader.classes({ variant: 'centered' }), 'justify-self-center']}></span>
+  </div>
+</Preview>
+
+<Preview
+  id="skeleton"
+  locale={locale}
+  angular={
+    '<span class="sr-only" aria-live="polite">Loading sessions…</span>\n<div aria-busy="true">\n  <app-skeleton shape="card" />\n</div>'
+  }
+  astro={'<div aria-hidden="true" class={skeleton.classes({ shape: "block" })}></div>'}
+>
+  <div aria-hidden="true" class="grid gap-4">
+    <span class:list={[skeleton.classes(), 'w-1/2']}></span>
+
+    <span class={skeleton.classes({ shape: 'block' })}></span>
+
+    <div class={skeleton.classes({ shape: 'card' })}>
+      <span class:list={[skeleton.classes(), 'w-2/5']}></span>
+
+      <span class:list={[skeleton.classes(), 'w-4/5']}></span>
+
+      <span class:list={[skeleton.classes(), 'w-3/5']}></span>
+    </div>
+
+    <div class={skeleton.classes({ shape: 'row' })}>
+      {[1, 2, 3].map(() => (
+        <span class={skeleton.classes()}></span>
+      ))}
+    </div>
+
+    <div class={skeleton.classes({ shape: 'chart' })}>
+      {['h-1/4', 'h-1/2', 'h-1/3', 'h-2/3', 'h-3/4'].map((height) => (
+        <span class:list={['ui-skeleton flex-1 rounded-t-md', height]}></span>
+      ))}
+    </div>
   </div>
 </Preview>
 

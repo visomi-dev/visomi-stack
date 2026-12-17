@@ -1,7 +1,7 @@
-import { Component, DestroyRef, afterNextRender, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { Button } from '../../../ui';
+import { Button, BusyButton } from '../../../ui';
 import { Email } from '../../email/email';
 import { AuthHttp, retryDelay } from '../http';
 import { Journey } from '../journey';
@@ -10,7 +10,7 @@ import { AuthFeedback } from '../feedback/feedback';
 
 @Component({
   selector: 'app-resend-code',
-  imports: [Button, AuthFeedback],
+  imports: [Button, BusyButton, AuthFeedback],
   providers: [Action, AuthHttp, Email],
   host: { class: 'flex min-w-0 flex-col gap-3' },
   templateUrl: './resend.html',
@@ -22,6 +22,7 @@ export class ResendCode {
 
   readonly action = inject(Action);
 
+  readonly disabled = input(false);
   readonly sent = output<void>();
 
   readonly clock = signal(0);
@@ -39,7 +40,7 @@ export class ResendCode {
   resend(): void {
     const current = this.journey.challenge();
 
-    if (!current) {
+    if (!current || this.disabled() || this.remaining() > 0) {
       return;
     }
 

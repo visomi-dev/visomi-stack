@@ -50,6 +50,7 @@
             aria-controls="reset-password"
             aria-label="Show or hide password"
             i18n-aria-label="@@authTogglePassword"
+            [disabled]="action.busy()"
             (click)="togglePasswordVisibility()"
           >
             {{ visible() ? hideLabel : showLabel }}
@@ -103,13 +104,13 @@
         class="w-full"
         [disabled]="action.busy()"
         i18n="@@authResetPassword"
-        [attr.aria-busy]="action.pending() === 'save'"
+        [busy]="action.pending() === 'save'"
       >
         Reset password
       </button>
     </form>
 
-    <app-resend-code />
+    <app-resend-code [disabled]="action.busy()" />
   } @else {
     <div appUI="alert" tone="warning" role="status" i18n="@@authRestartChallenge">
       We couldn’t resume verification. Start again to request a new code.

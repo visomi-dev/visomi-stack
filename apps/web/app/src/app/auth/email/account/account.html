@@ -21,7 +21,7 @@
       (click)="resend()"
       i18n="@@authResend"
       class="w-full sm:w-fit"
-      [attr.aria-busy]="action.pending() === 'resend'"
+      [busy]="action.pending() === 'resend'"
     >
       Send a new code
     </button>

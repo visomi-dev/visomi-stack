@@ -1,14 +1,28 @@
 import { DOCUMENT } from '@angular/common';
-import { afterRenderEffect, Component, inject, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ExampleWorkspace } from '../../db/example-workspace';
 import { NavigationHeading } from '../../shared/navigation-heading';
-import { Button, Card, Field, Heading, Link, PinInput, Text } from '../../ui';
+import { busyIndicator } from '../../ui/feedback/busy-indicator';
+import { Loader, Skeleton, Button, BusyButton, Card, Field, Heading, Link, PinInput, Text } from '../../ui';
 
 @Component({
   selector: 'app-vault-unlock',
-  imports: [Button, Card, Field, Heading, Link, NavigationHeading, PinInput, RouterLink, Text],
+  imports: [
+    Loader,
+    Skeleton,
+    Button,
+    BusyButton,
+    Card,
+    Field,
+    Heading,
+    Link,
+    NavigationHeading,
+    PinInput,
+    RouterLink,
+    Text,
+  ],
   templateUrl: './vault-unlock.html',
 })
 export class VaultUnlock {
@@ -16,7 +30,25 @@ export class VaultUnlock {
 
   private readonly pin = viewChild(PinInput);
 
+  protected readonly pending = signal<'passkey' | 'pin' | null>(null);
+
+  protected readonly pinSpinner = busyIndicator(computed(() => this.pending() === 'pin'));
+
   readonly workspace = inject(ExampleWorkspace);
+
+  protected async unlock(method: 'passkey' | 'pin'): Promise<void> {
+    if (this.workspace.busy() || this.pending()) {
+      return;
+    }
+
+    this.pending.set(method);
+
+    try {
+      await (method === 'pin' ? this.workspace.unlockWithPin() : this.workspace.unlock());
+    } finally {
+      this.pending.set(null);
+    }
+  }
 
   private readonly refocusAfterUnlockError = afterRenderEffect({
     write: () => {

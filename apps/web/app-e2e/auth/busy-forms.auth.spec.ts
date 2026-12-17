@@ -91,12 +91,16 @@ async function checkBusy(page: Page, button: Locator, endpoint: string, screensh
 
     await expect(page.locator('app-auth-feedback [appUI="loader"]')).toHaveCount(0);
 
-    await expect(page.getByRole('status', { name: /Working|Procesando/ })).toHaveCount(1);
+    await expect(
+      page.locator('app-auth-feedback [aria-live="polite"]').filter({ hasText: /Working|Procesando/ }),
+    ).toHaveCount(1);
 
     const during = await button.boundingBox();
 
     expect(during?.width).toBe(before?.width);
     expect(during?.height).toBe(before?.height);
+
+    await expect(button).toHaveAttribute('data-busy-spinner', 'true');
 
     const indicator = await button.evaluate((element) => {
       const style = getComputedStyle(element, '::after');
@@ -134,7 +138,9 @@ async function checkBusy(page: Page, button: Locator, endpoint: string, screensh
 async function checkAutomaticBusy(page: Page, code: string, endpoint: string, screenshot: string): Promise<void> {
   const form = page.locator('app-code-entry form');
   const input = form.locator('#verification-code');
-  const status = page.getByRole('status').filter({ hasText: /Verifying code|Verificando el código/ });
+  const entry = page.locator('app-code-entry');
+  const field = entry.locator('[aria-busy]').filter({ has: page.locator('#verification-code') });
+  const status = entry.locator('span[aria-live="polite"]');
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -156,13 +162,15 @@ async function checkAutomaticBusy(page: Page, code: string, endpoint: string, sc
   try {
     await input.fill(code);
 
-    await expect(form).toHaveAttribute('aria-busy', 'true');
+    await expect(field).toHaveAttribute('aria-busy', 'true');
 
     await expect(input).toBeDisabled();
 
-    await expect(status).toBeVisible();
+    await expect(status).toHaveText(/Verifying code|Verificando el código/);
 
-    await expect(status.locator('[appUI="loader"]')).toBeVisible();
+    await expect(field.locator('[appUI="loader"]')).toBeVisible();
+
+    await expect(page.locator('app-auth-feedback [appUI="loader"]')).toHaveCount(0);
 
     await expect(page.locator('button[aria-busy="true"]')).toHaveCount(0);
 
@@ -177,9 +185,9 @@ async function checkAutomaticBusy(page: Page, code: string, endpoint: string, sc
     release();
   }
 
-  await expect(form).toHaveAttribute('aria-busy', 'false');
+  await expect(field).toHaveAttribute('aria-busy', 'false');
 
-  await expect(status).toHaveCount(0);
+  await expect(status).toBeEmpty();
 
   await expect(input).toBeEnabled();
 

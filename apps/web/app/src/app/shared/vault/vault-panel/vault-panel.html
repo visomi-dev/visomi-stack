@@ -1,11 +1,17 @@
-<section class="space-y-5" [attr.aria-busy]="busy()">
+<section class="space-y-5">
   <header class="space-y-2">
     <h2 appUI i18n="@@vaultHeading">Private resource</h2>
 
     <p appUI tone="muted" i18n="@@vaultSeparation">You’re signed in. Unlock this resource separately on this device.</p>
   </header>
 
-  <p role="status" aria-live="polite">{{ status() }}</p>
+  <p class="min-h-6" aria-live="polite">
+    @if (busy()) {
+      <span class="sr-only" i18n="@@authWorking">Working…</span>
+    } @else {
+      {{ status() }}
+    }
+  </p>
 
   @if (binding().method === 'pin-argon2id' && !ready()) {
     <p appUI tone="muted" i18n="@@vaultPanelPinWarning">
@@ -38,7 +44,7 @@
 
   <div class="flex flex-wrap gap-3">
     @if (!allowInitialize() || sample() === undefined) {
-      <button appUI type="button" [disabled]="busy() || ready()" (click)="unlock()">
+      <button appUI type="button" [disabled]="busy() || ready()" [busy]="pending() === 'unlock'" (click)="unlock()">
         @if (binding().method === 'pin-argon2id') {
           <span i18n="@@vaultPanelPinUnlock">Unlock with PIN</span>
         } @else {
@@ -48,7 +54,14 @@
     }
 
     @if (allowInitialize()) {
-      <button appUI type="button" variant="secondary" [disabled]="busy() || ready()" (click)="unlock(true)">
+      <button
+        appUI
+        type="button"
+        variant="secondary"
+        [disabled]="busy() || ready()"
+        [busy]="pending() === 'initialize'"
+        (click)="unlock(true)"
+      >
         @if (sample() === undefined) {
           <span i18n="@@vaultInitialize">Set up an empty vault on this device</span>
         } @else {
@@ -62,7 +75,15 @@
 
   @if (ready()) {
     @if (sample() !== undefined) {
-      <button appUI type="button" variant="secondary" [disabled]="busy()" (click)="read()" i18n="@@vaultDemoRead">
+      <button
+        appUI
+        type="button"
+        variant="secondary"
+        [disabled]="busy()"
+        [busy]="pending() === 'read'"
+        (click)="read()"
+        i18n="@@vaultDemoRead"
+      >
         Open the example note
       </button>
     } @else {
@@ -92,18 +113,32 @@
         </app-field>
 
         <div class="flex flex-wrap gap-3">
-          <button appUI type="submit" [disabled]="busy()" i18n="@@vaultSave">Save encrypted change</button>
+          <button appUI type="submit" [disabled]="busy()" [busy]="pending() === 'save'" i18n="@@vaultSave">
+            Save encrypted change
+          </button>
 
-          <button appUI type="button" variant="secondary" [disabled]="busy()" (click)="read()" i18n="@@vaultRead">
+          <button
+            appUI
+            type="button"
+            variant="secondary"
+            [disabled]="busy()"
+            [busy]="pending() === 'read'"
+            (click)="read()"
+            i18n="@@vaultRead"
+          >
             Read on this device
           </button>
         </div>
       </form>
     }
 
-    @if (vault.plaintext()) {
-      <pre class="rounded-lg border p-4 break-words whitespace-pre-wrap">{{ vault.plaintext() }}</pre>
-    }
+    <div [attr.aria-busy]="pending() === 'read'">
+      @if (pending() === 'read') {
+        <app-skeleton shape="block" class="min-h-16" />
+      } @else if (vault.plaintext()) {
+        <pre class="rounded-lg border p-4 break-words whitespace-pre-wrap">{{ vault.plaintext() }}</pre>
+      }
+    </div>
   }
 
   @if (notice()) {

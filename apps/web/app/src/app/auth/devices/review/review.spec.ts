@@ -55,14 +55,14 @@ it('cancels stale reviews and clears pairing codes when Angular reuses the page 
   await harness.fixture.whenStable();
 
   expect(page.status()).toBeNull();
-  expect(page.action.busy()).toBe(true);
+  expect(harness.routeNativeElement?.querySelector('[aria-busy="true"] app-skeleton')).not.toBeNull();
   reviews[1].resolve({ requestId: secondId, status: 'pending', expiresAt: '2099-01-01T00:00:00Z' });
 
   await harness.fixture.whenStable();
 
   expect(page.status()).toBe('pending');
 
-  await vi.waitFor(() => expect(page.action.busy()).toBe(false));
+  await vi.waitFor(() => expect(harness.routeNativeElement?.querySelector('app-skeleton')).toBeNull());
 
   await harness.fixture.whenStable();
 
@@ -108,7 +108,7 @@ it('ignores an approval result after the review link changes and cancels on dest
   await harness.fixture.whenStable();
 
   expect(page.status()).toBeNull();
-  expect(page.action.busy()).toBe(true);
+  expect(harness.routeNativeElement?.querySelector('[aria-busy="true"] app-skeleton')).not.toBeNull();
   expect(page.action.error()).toBe('');
   harness.fixture.destroy();
   expect(reviews[1].signal.aborted).toBe(true);

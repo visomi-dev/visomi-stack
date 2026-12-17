@@ -3,7 +3,7 @@ import { Component, DestroyRef, afterNextRender, computed, inject, signal } from
 import { Router, RouterLink } from '@angular/router';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link } from '../../../ui';
+import { Button, BusyButton, Heading, Text, Link } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action, errorMessage } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -14,7 +14,7 @@ import { Devices, type DeviceRequest, type DeviceStatus } from '../devices';
 
 @Component({
   selector: 'app-device-approval',
-  imports: [NavigationHeading, Button, Heading, Text, Link, RouterLink, AuthFeedback, EmailEntry],
+  imports: [NavigationHeading, Button, BusyButton, Heading, Text, Link, RouterLink, AuthFeedback, EmailEntry],
   providers: [Action, AuthHttp, Devices],
   templateUrl: './request.html',
 })

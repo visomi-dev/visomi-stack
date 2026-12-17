@@ -11,7 +11,19 @@
     <app-google-progress [active]="googlePending" intent="reauth" />
 
     <div class="flex min-w-0 flex-col gap-6" [class.invisible]="googlePending" [attr.inert]="googlePending ? '' : null">
-      @if (pending()) {
+      <span class="sr-only" aria-live="polite" aria-atomic="true">
+        @if (loading()) {
+          <ng-container i18n="@@authLoadingMethods">Loading sign-in methods…</ng-container>
+        }
+      </span>
+
+      @if (loading()) {
+        <div class="grid gap-3" aria-busy="true">
+          <app-skeleton shape="block" />
+
+          <app-skeleton shape="block" />
+        </div>
+      } @else if (pending()) {
         @if (pending()?.method === 'google') {
           <p appUI tone="muted" i18n="@@authGoogleVerifyDescription">
             Enter the code we sent to your email to finish signing in with Google.
@@ -26,7 +38,7 @@
         />
 
         @if (pending()?.factor === 'email') {
-          <app-resend-code />
+          <app-resend-code [disabled]="action.busy()" />
         } @else {
           <button
             appUI
@@ -47,7 +59,7 @@
             [disabled]="action.busy()"
             (click)="passkey()"
             i18n="@@authConfirmPasskey"
-            [attr.aria-busy]="action.pending() === 'passkey'"
+            [busy]="action.pending() === 'passkey'"
           >
             Confirm with a passkey
           </button>
@@ -100,6 +112,7 @@
                     aria-controls="reauth-password"
                     aria-label="Show or hide password"
                     i18n-aria-label="@@authTogglePassword"
+                    [disabled]="action.busy()"
                     (click)="togglePasswordVisibility()"
                   >
                     {{ visible() ? hideLabel : showLabel }}
@@ -114,7 +127,7 @@
                 class="w-full"
                 [disabled]="action.busy()"
                 i18n="@@authConfirmPassword"
-                [attr.aria-busy]="action.pending() === 'password'"
+                [busy]="action.pending() === 'password'"
               >
                 Continue
               </button>

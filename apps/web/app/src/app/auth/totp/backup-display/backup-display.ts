@@ -1,13 +1,13 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, afterRenderEffect, inject, input, signal } from '@angular/core';
 
-import { Button, LinkButton, Text } from '../../../ui';
+import { Button, BusyButton, LinkButton, Text } from '../../../ui';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
 
 @Component({
   selector: 'app-backup-display',
-  imports: [Button, LinkButton, Text, AuthFeedback],
+  imports: [Button, BusyButton, LinkButton, Text, AuthFeedback],
   providers: [Action],
   templateUrl: './backup-display.html',
 })

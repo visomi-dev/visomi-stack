@@ -11,18 +11,16 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Button } from '../../../ui';
+import { Button, BusyButton, Skeleton } from '../../../ui';
 import type { Pending, SessionView } from '../../session/models';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
 import { AuthHttp } from '../../shared/http';
 import { Google } from '../google';
 
-import { skeleton } from '@visomi-stack/web-frontend-ui';
-
 @Component({
   selector: 'app-google-button',
-  imports: [Button, AuthFeedback],
+  imports: [Button, BusyButton, AuthFeedback, Skeleton],
   providers: [Action, AuthHttp, Google],
   host: { class: 'flex w-full max-w-[400px] min-w-0 flex-col gap-3 self-center' },
   templateUrl: './google-button.html',
@@ -38,12 +36,9 @@ export class GoogleButton {
 
   readonly action = inject(Action);
 
-  readonly intent = input<'login' | 'link' | 'reauth'>('login');
   readonly checking = input(false);
-
   protected readonly loading = computed(
     () =>
-      this.intent() === 'login' &&
       !this.action.error() &&
       (this.checking() ||
         this.initializing() ||
@@ -52,8 +47,7 @@ export class GoogleButton {
         this.google.rendering()),
   );
 
-  protected readonly skeleton = skeleton.classes();
-
+  readonly intent = input<'login' | 'link' | 'reauth'>('login');
   readonly disabled = input(false);
   readonly completed = output<SessionView | (Pending & { factor: 'email' })>();
   readonly processing = output<boolean>();
@@ -76,7 +70,7 @@ export class GoogleButton {
             }
           },
           failed: (error) => {
-            void this.action.run(async () => {
+            void this.action.load(async () => {
               throw error;
             });
           },

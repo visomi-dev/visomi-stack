@@ -15,7 +15,7 @@
     appUI
     variant="secondary"
     class="w-full sm:w-fit"
-    [disabled]="action.busy()"
+    [disabled]="loading() || action.busy()"
     (click)="toggleRevocationConfirmation('others')"
     i18n="@@authEndOtherSessions"
   >
@@ -35,17 +35,41 @@
           [disabled]="action.busy()"
           (click)="revokeOthers()"
           i18n="@@authConfirm"
-          [attr.aria-busy]="action.pending() === 'revokeOthers'"
+          [busy]="action.pending() === 'revokeOthers'"
         >
           Confirm
         </button>
 
-        <button appUI variant="secondary" (click)="cancelRevocation(endOthers)" i18n="@@authCancel">Cancel</button>
+        <button
+          appUI
+          variant="secondary"
+          [disabled]="action.busy()"
+          (click)="cancelRevocation(endOthers)"
+          i18n="@@authCancel"
+        >
+          Cancel
+        </button>
       </div>
     </section>
   }
 
   <app-auth-feedback [action]="action" />
+
+  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
+    Back to security
+  </a>
+
+  <span class="sr-only" aria-live="polite" aria-atomic="true">
+    @if (loading()) {
+      <ng-container i18n="@@authLoadingSessions">Loading sessions…</ng-container>
+    }
+  </span>
+
+  @if (loading()) {
+    <div aria-busy="true">
+      <app-skeleton shape="card" class="min-h-[218px]" />
+    </div>
+  }
 
   @for (entry of entries(); track entry.id) {
     <section appUI="card">
@@ -98,19 +122,23 @@
               [disabled]="action.busy()"
               (click)="revoke(entry.id)"
               i18n="@@authConfirm"
-              [attr.aria-busy]="action.pending() === 'revoke:' + entry.id"
+              [busy]="action.pending() === 'revoke:' + entry.id"
             >
               Confirm
             </button>
 
-            <button appUI variant="secondary" (click)="cancelRevocation(endSession)" i18n="@@authCancel">Cancel</button>
+            <button
+              appUI
+              variant="secondary"
+              [disabled]="action.busy()"
+              (click)="cancelRevocation(endSession)"
+              i18n="@@authCancel"
+            >
+              Cancel
+            </button>
           </div>
         </div>
       }
     </section>
   }
-
-  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
-    Back to security
-  </a>
 </section>

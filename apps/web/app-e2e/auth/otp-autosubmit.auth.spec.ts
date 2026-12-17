@@ -102,9 +102,9 @@ for (const [label, endpoint, start, retry] of [
 
         await input.press(incorrect.at(-1)!);
 
-        await expect(form).toHaveAttribute('aria-busy', 'true');
+        await expect(form.locator('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
 
-        await expect(page.getByRole('status').filter({ hasText: 'Verifying code…' })).toBeVisible();
+        await expect(form.locator('span[aria-live="polite"]')).toHaveText('Verifying code…');
 
         await expect(input).toBeDisabled();
 

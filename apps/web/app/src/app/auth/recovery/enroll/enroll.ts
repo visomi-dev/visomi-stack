@@ -3,7 +3,7 @@ import { form, FormField, required, disabled, submit } from '@angular/forms/sign
 
 import { BrowserTelemetry, measureFlow } from '../../../observability/browser-telemetry';
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Field, Input, Disclosure } from '../../../ui';
+import { Button, BusyButton, Heading, Text, Field, Input, Disclosure } from '../../../ui';
 import { Session } from '../../session/session';
 import { Logout } from '../../session/logout';
 import { AuthHttp } from '../../shared/http';
@@ -19,7 +19,19 @@ import { Recovery } from '../recovery';
 
 @Component({
   selector: 'app-recovery-enroll',
-  imports: [NavigationHeading, Button, Heading, Text, Field, Input, FormField, AuthFeedback, CodeEntry, Disclosure],
+  imports: [
+    NavigationHeading,
+    Button,
+    BusyButton,
+    Heading,
+    Text,
+    Field,
+    Input,
+    FormField,
+    AuthFeedback,
+    CodeEntry,
+    Disclosure,
+  ],
   providers: [Action, AuthHttp, Passkeys, Recovery, Logout],
   templateUrl: './enroll.html',
 })

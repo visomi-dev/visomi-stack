@@ -7,7 +7,7 @@ export { Navbar } from './layout/navbar';
 export { Topbar } from './layout/topbar/topbar';
 export { Sidebar } from './layout/sidebar/sidebar';
 export { AppShell } from './layout/app-shell/app-shell';
-export { Button } from './actions/button';
+export { Button, BusyButton } from './actions/button';
 export { LinkButton } from './actions/link-button';
 export { Heading } from './typography/heading';
 export { Text } from './typography/text';
@@ -40,6 +40,7 @@ export { RadioCard } from './forms/radio-card';
 export { InputGroup } from './forms/input-group';
 export { Alert } from './feedback/alert';
 export { Loader } from './feedback/loader';
+export { Skeleton } from './feedback/skeleton/skeleton';
 export { Disclosure } from './overlays/disclosure';
 export { Dialog } from './overlays/dialog';
 

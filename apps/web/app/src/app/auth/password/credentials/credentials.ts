@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { disabled, email, form, FormField, required, submit } from '@angular/forms/signals';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, Field, Input } from '../../../ui';
+import { Button, BusyButton, Heading, Text, Link, Field, Input } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -16,7 +16,19 @@ import { Passwords } from '../passwords';
 
 @Component({
   selector: 'app-password-credentials',
-  imports: [NavigationHeading, Button, Heading, Text, Link, Field, Input, FormField, RouterLink, AuthFeedback],
+  imports: [
+    NavigationHeading,
+    Button,
+    BusyButton,
+    Heading,
+    Text,
+    Link,
+    Field,
+    Input,
+    FormField,
+    RouterLink,
+    AuthFeedback,
+  ],
   providers: [Action, AuthHttp, Passwords, Passkeys],
   templateUrl: './credentials.html',
 })

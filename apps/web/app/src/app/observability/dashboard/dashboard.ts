@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { Session } from '../../auth/session/session';
 import { NavigationHeading } from '../../shared/navigation-heading';
-import { Alert, Button, Card, Code, Heading, Label, Loader, Select, Text } from '../../ui';
+import { Skeleton, Alert, Button, BusyButton, Card, Code, Heading, Label, Select, Text } from '../../ui';
 import { BrowserTelemetry, measureFlow } from '../browser-telemetry';
 
 import { ObservabilityDashboardApi } from './dashboard-api';
@@ -27,13 +27,15 @@ import {
 @Component({
   selector: 'app-observability-dashboard',
   imports: [
+    Skeleton,
     Alert,
     Button,
+    BusyButton,
     Card,
     Code,
     Heading,
     Label,
-    Loader,
+
     Select,
     Text,
     NavigationHeading,
@@ -163,6 +165,10 @@ export class ObservabilityDashboard {
   }
 
   protected async runExample(): Promise<void> {
+    if (this.example() === 'running') {
+      return;
+    }
+
     this.example.set('running');
 
     try {
