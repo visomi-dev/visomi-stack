@@ -158,6 +158,7 @@ for (const locale of ['en', 'es'] as const) {
 for (const screen of [
   {
     title: 'Sessions',
+    area: { tag: '@session' },
     path: '/app/en/security/sessions',
     url: /\/api\/auth\/sessions$/,
     loading: 'Loading sessions…',
@@ -169,6 +170,7 @@ for (const screen of [
   },
   {
     title: 'Observability',
+    area: { tag: '@observability' },
     path: '/app/en/admin/observability',
     url: /\/api\/admin\/observability\?/,
     loading: 'Loading telemetry…',
@@ -181,7 +183,7 @@ for (const screen of [
     },
   },
 ]) {
-  test(`${screen.title} renders content-shaped skeletons while its data loads`, async ({ page }) => {
+  test(`${screen.title} renders content-shaped skeletons while its data loads`, screen.area, async ({ page }) => {
     await screen.prepare(page);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -229,7 +231,7 @@ for (const screen of [
 }
 
 for (const width of [1280, 375]) {
-  test(`the ${width}px account menu keeps progress in the sign-out button`, async ({ page }) => {
+  test(`the ${width}px account menu keeps progress in the sign-out button`, { tag: '@session' }, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
 
     await signup(page);
