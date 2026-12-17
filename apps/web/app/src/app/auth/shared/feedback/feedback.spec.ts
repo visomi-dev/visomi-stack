@@ -20,11 +20,14 @@ it('keeps inline progress accessible without clipping errors or notices', async 
   const action = fixture.debugElement.injector.get(Action);
 
   fixture.componentRef.setInput('action', action);
-  fixture.componentRef.setInput('indicator', false);
 
   await fixture.whenStable();
 
-  action.setProcessing(true);
+  let finish!: () => void;
+  const running = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const actionDone = action.run(() => running, { name: 'save' });
 
   await fixture.whenStable();
 
@@ -32,7 +35,8 @@ it('keeps inline progress accessible without clipping errors or notices', async 
 
   expect(host.classList.contains('sr-only')).toBe(true);
   expect(host.hidden).toBe(false);
-  expect(host.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Working…');
+  expect(host.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('Working…');
+  expect(host.querySelector('[appUI="loader"]')).toBeNull();
   action.setError('Synthetic action error');
 
   await fixture.whenStable();
@@ -46,6 +50,9 @@ it('keeps inline progress accessible without clipping errors or notices', async 
 
   expect(host.classList.contains('sr-only')).toBe(false);
   expect(host.textContent).toContain('Synthetic action notice');
+  finish();
+
+  await actionDone;
 });
 
 it('focuses the owning alert after rendering and supports repeating the same failed action', async () => {

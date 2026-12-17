@@ -266,7 +266,7 @@ for (const locale of ['en', 'es']) {
         name: locale === 'en' ? 'Use a password' : 'Usar contraseña',
         exact: true,
       });
-      const progress = page.getByRole('status').filter({
+      const progress = page.locator('app-google-progress [aria-live="polite"]').filter({
         hasText: locale === 'en' ? 'Signing in with Google…' : 'Iniciando sesión con Google…',
       });
 

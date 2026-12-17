@@ -92,7 +92,7 @@ async function startSignIn(page: Type<SignIn | SignUp>) {
   const fixture = TestBed.createComponent(page);
   const http = TestBed.inject(HttpTestingController);
   const root = fixture.nativeElement as HTMLElement;
-  const status = () => root.querySelector('app-google-progress [role="status"]');
+  const status = () => root.querySelector('app-google-progress [aria-live="polite"]');
 
   fixture.detectChanges();
 

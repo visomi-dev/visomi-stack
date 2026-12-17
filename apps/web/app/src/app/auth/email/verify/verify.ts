@@ -1,7 +1,7 @@
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text } from '../../../ui';
+import { Button, BusyButton, Heading, Text } from '../../../ui';
 import { Session } from '../../session/session';
 import { Logout } from '../../session/logout';
 import { AuthHttp } from '../../shared/http';
@@ -16,7 +16,7 @@ import { Email } from '../email';
 
 @Component({
   selector: 'app-email-verify',
-  imports: [NavigationHeading, Button, Heading, Text, AuthFeedback, CodeEntry, EmailEntry, ResendCode],
+  imports: [NavigationHeading, Button, BusyButton, Heading, Text, AuthFeedback, CodeEntry, EmailEntry, ResendCode],
   providers: [Action, AuthHttp, Email, Logout],
   templateUrl: './verify.html',
 })

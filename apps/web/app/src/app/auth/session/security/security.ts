@@ -7,7 +7,7 @@ import { ExampleVaultDevices } from '../../../db/example-vault-devices/example-v
 import { exampleTargetSchema } from '../../../db/example-contracts';
 import { ExampleVaultProfile } from '../../../db/example-vault-profile';
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Heading, Text, Link, Card } from '../../../ui';
+import { Skeleton, Heading, Text, Link, Card } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -16,7 +16,7 @@ import { Session } from '../session';
 
 @Component({
   selector: 'app-security',
-  imports: [NavigationHeading, Heading, Text, Link, Card, RouterLink, AuthFeedback, ExampleVaultDevices],
+  imports: [Skeleton, NavigationHeading, Heading, Text, Link, Card, RouterLink, AuthFeedback, ExampleVaultDevices],
   providers: [Action, AuthHttp, Methods, ExampleVaultProfile],
   templateUrl: './security.html',
 })
@@ -29,6 +29,8 @@ export class Security {
   private readonly rendered = signal(false);
 
   private readonly vaultProfile = signal<Awaited<ReturnType<ExampleVaultProfile['load']>>>(undefined);
+
+  protected readonly loading = signal(true);
 
   protected readonly pairingBackedSample = computed(() => this.params().get('sample') === 'vault-backup');
   protected readonly pairingRelyingParty = computed(() => {
@@ -88,13 +90,15 @@ export class Security {
 
     untracked(
       () =>
-        void this.action.run(async () => {
-          const methods = await this.api.list();
+        void this.action
+          .load(async () => {
+            const methods = await this.api.list();
 
-          this.methods.set(methods);
+            this.methods.set(methods);
 
-          await this.session.loadProviders();
-        }),
+            await this.session.loadProviders();
+          })
+          .finally(() => this.loading.set(false)),
     );
   });
 }

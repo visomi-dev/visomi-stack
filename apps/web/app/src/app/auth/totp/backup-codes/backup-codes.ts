@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, Card } from '../../../ui';
+import { Button, BusyButton, Heading, Text, Link, Card } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -11,7 +11,7 @@ import { Totp } from '../totp';
 
 @Component({
   selector: 'app-backup-codes',
-  imports: [NavigationHeading, Button, Heading, Text, Link, RouterLink, AuthFeedback, BackupDisplay, Card],
+  imports: [NavigationHeading, Button, BusyButton, Heading, Text, Link, RouterLink, AuthFeedback, BackupDisplay, Card],
   providers: [Action, AuthHttp, Totp],
   templateUrl: './backup-codes.html',
 })

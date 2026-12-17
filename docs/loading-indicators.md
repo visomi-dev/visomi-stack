@@ -1,0 +1,19 @@
+# Loading indicators
+
+Use the loading pattern that matches what the person is waiting for.
+
+| Situation               | Pattern                                                                                                                                                                                                                                                                       | Example                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Button action           | Put the spinner in the pressed button and keep its label and dimensions. Import Angular's `Button` and `BusyButton` directives and bind `[busy]` on `button[appUI]`. It sets `aria-busy` and blocks activation while preserving focus. Disable the other buttons in the form. | Run example in Observability                                       |
+| Action without a button | Keep the indicator beside the control that started the action. Reserve its space before the action starts.                                                                                                                                                                    | An email verification code submits when all six digits are entered |
+| Page or section data    | Keep static headings and copy visible and size the skeletons to the pending content. Set `aria-busy` on the data region and place one polite live announcement outside that region. The skeleton shapes are hidden from assistive technology.                                 | Session cards and the observability charts and tables              |
+| Full-view wait          | Use the large centered loader when the layout or content has no usable shape yet. Explain each new use in the PR.                                                                                                                                                             | Google has returned a credential and the app is completing sign-in |
+| Route navigation        | Keep the thin progress bar at the top of the application.                                                                                                                                                                                                                     | Navigating from Home to Security uses `app-page-loader`            |
+
+Use one short `aria-live="polite"` message per action. Keep errors in the existing alert below the form. If a native disabled button loses focus, restore it when it becomes available unless the flow has moved focus intentionally, such as to an error alert or a new page.
+
+Delay the spinner by about 300 ms and give it a 400 ms minimum visible time while its control is mounted. The shared loader uses a static mark with reduced motion, and skeletons use a steady gray fill.
+
+`app-skeleton` supports `line`, `block`, `card`, `row` and `chart`. Match its size and placement to the loaded layout at each breakpoint. Keep static controls in the same position on either side of the load. Use a representative count when the number of data items is unknown. The visual recipe lives in `@visomi-stack/web-frontend-ui` and the feedback section of the UI catalog shows its shapes.
+
+The centered loader covers the Google credential return for sign-in, sign-up, linking and reauthentication. At this stage the provider's control and other sign-in choices are unavailable while the result is being verified. A first boot before the layout exists or initial vault preparation that blocks the whole view also qualifies when there is no content shape to preview.

@@ -1,12 +1,12 @@
 import { Component, input, output, signal } from '@angular/core';
 import { disabled, email, form, FormField, required, submit } from '@angular/forms/signals';
 
-import { Button, Field, Input } from '../../../ui';
+import { Button, BusyButton, Field, Input } from '../../../ui';
 import { emailMessage, requiredMessage, focusInvalid } from '../form-errors';
 
 @Component({
   selector: 'app-email-entry',
-  imports: [Button, Field, Input, FormField],
+  imports: [Button, BusyButton, Field, Input, FormField],
   host: { class: 'block min-w-0' },
   templateUrl: './email-entry.html',
 })

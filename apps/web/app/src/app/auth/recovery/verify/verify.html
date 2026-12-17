@@ -60,13 +60,13 @@
         class="w-full"
         [disabled]="action.busy()"
         i18n="@@authVerify"
-        [attr.aria-busy]="action.pending() === 'verify'"
+        [busy]="action.pending() === 'verify'"
       >
         Verify
       </button>
     </form>
 
-    <app-resend-code />
+    <app-resend-code [disabled]="action.busy()" />
   } @else {
     <div appUI="alert" tone="warning" role="status" i18n="@@authRestartChallenge">
       We couldn’t resume verification. Start again to request a new code.

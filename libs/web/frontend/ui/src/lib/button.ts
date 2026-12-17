@@ -54,7 +54,7 @@ export const button = {
         ? 'aria-pressed:border-blue-600 aria-pressed:font-semibold dark:aria-pressed:border-blue-400'
         : '',
       // Binding aria-busy reserves the trailing slot before loading can wrap the label.
-      "aria-busy:cursor-wait [&[aria-busy]]:after:content-[''] [&[aria-busy]]:after:size-4 [&[aria-busy]]:after:shrink-0 aria-[busy=false]:after:invisible aria-busy:after:ui-loader",
+      "aria-busy:cursor-wait [&[aria-busy]]:after:content-[''] [&[aria-busy]]:after:size-4 [&[aria-busy]]:after:shrink-0 aria-[busy=false]:after:invisible aria-busy:after:ui-loader data-[busy-spinner=false]:after:invisible",
     ]
       .filter(Boolean)
       .join(' ');

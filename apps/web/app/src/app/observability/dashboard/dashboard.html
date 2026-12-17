@@ -75,6 +75,12 @@
     </div>
   }
 
+  <span aria-live="polite" aria-atomic="true" class="sr-only">
+    @if (!snapshot()) {
+      <ng-container i18n="@@observabilityLoading">Loading telemetry…</ng-container>
+    }
+  </span>
+
   @if (snapshot(); as result) {
     @if (result.state === 'disabled') {
       <div appUI="alert" role="status" i18n="@@observabilityDisabled">Jaeger querying is disabled.</div>
@@ -199,11 +205,49 @@
       </section>
     }
   } @else {
-    <p appUI tone="muted" class="flex items-center gap-2" role="status">
-      <span appUI="loader" aria-hidden="true"></span>
+    <div class="min-w-0 space-y-6" aria-busy="true">
+      <section class="min-w-0 space-y-3">
+        <h2 appUI uiSize="sm" i18n="@@observabilityBackend">Backend debugging</h2>
 
-      <span i18n="@@observabilityLoading">Loading telemetry…</span>
-    </p>
+        <div appUI="card" padding="sm" layout="plain" class="space-y-3">
+          <app-skeleton class="h-6 w-40" />
+
+          <div class="grid gap-4 xl:grid-cols-3">
+            @for (chart of [1, 2, 3]; track chart) {
+              <div class="space-y-2">
+                <app-skeleton class="h-6 w-24" />
+
+                <app-skeleton shape="chart" class="h-[176px]" />
+              </div>
+            }
+          </div>
+
+          <app-skeleton class="h-6 w-48" />
+        </div>
+
+        <div appUI="card" padding="sm" layout="plain" class="space-y-2">
+          <h3 appUI uiSize="sm" i18n="@@observabilitySummary">Backend operations</h3>
+
+          @for (row of [1, 2, 3]; track row) {
+            <app-skeleton shape="row" class="max-sm:min-h-28" />
+          }
+        </div>
+
+        <div appUI="card" padding="sm" layout="plain" class="space-y-3">
+          <h3 appUI uiSize="sm" i18n="@@observabilityFailures">Recent failures</h3>
+
+          <app-skeleton class="w-4/5" />
+        </div>
+      </section>
+
+      <section appUI="card" padding="sm" layout="plain" class="space-y-3">
+        <h2 appUI uiSize="sm" i18n="@@observabilityUsage">Browser usage</h2>
+
+        <p appUI tone="muted" i18n="@@observabilityUsageConsent">Activity shared with browser diagnostics consent.</p>
+
+        <app-skeleton shape="row" />
+      </section>
+    </div>
   }
 
   @if (snapshot()?.state !== 'denied') {
@@ -219,16 +263,16 @@
         size="sm"
         type="button"
         variant="secondary"
-        [disabled]="example() === 'running'"
+        [busy]="example() === 'running'"
         (click)="runExample()"
         i18n="@@observabilityExampleRun"
       >
         Run example
       </button>
 
-      <div role="status">
+      <div aria-live="polite" aria-atomic="true">
         @if (example() === 'running') {
-          <p appUI tone="muted" i18n="@@observabilityExampleRunning">Running example…</p>
+          <span class="sr-only" i18n="@@observabilityExampleRunning">Running example…</span>
         } @else if (example() === 'done') {
           <p appUI i18n="@@observabilityExampleDone">Example completed.</p>
         } @else if (example() === 'error') {

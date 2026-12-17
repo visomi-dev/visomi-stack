@@ -8,7 +8,7 @@
 
     <app-code-entry [busy]="action.busy()" (confirmed)="verify($event)" [loading]="action.pending() === 'verify'" />
 
-    <app-resend-code />
+    <app-resend-code [disabled]="action.busy()" />
   } @else {
     <div appUI="alert" tone="warning" role="status" i18n="@@authRestartChallenge">
       We couldn’t resume verification. Start again to request a new code.

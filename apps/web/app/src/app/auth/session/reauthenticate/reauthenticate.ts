@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { form, FormField, required, disabled, submit } from '@angular/forms/signals';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, Field, Input, Disclosure } from '../../../ui';
+import { Skeleton, Button, BusyButton, Heading, Text, Link, Field, Input, Disclosure } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -26,8 +26,10 @@ type Reauthentication = (FactorPending & { method: 'password' }) | (Pending & { 
 @Component({
   selector: 'app-reauthenticate',
   imports: [
+    Skeleton,
     NavigationHeading,
     Button,
+    BusyButton,
     Heading,
     Text,
     Link,
@@ -52,9 +54,12 @@ export class Reauthenticate {
   private readonly googleApi = inject(Google);
   private readonly journey = inject(Journey);
 
+  protected readonly loading = signal(true);
+
   readonly session = inject(Session);
 
   readonly methods = signal<MethodsView | null>(null);
+
   protected readonly otherMethods = computed(
     () =>
       Boolean(this.methods()?.passkeys.length) ||
@@ -189,12 +194,14 @@ export class Reauthenticate {
 
   private readonly initialize = afterNextRender(
     () =>
-      void this.action.run(async () => {
-        const methods = await this.methodApi.list();
+      void this.action
+        .load(async () => {
+          const methods = await this.methodApi.list();
 
-        await this.session.loadProviders();
+          await this.session.loadProviders();
 
-        this.methods.set(methods);
-      }),
+          this.methods.set(methods);
+        })
+        .finally(() => this.loading.set(false)),
   );
 }

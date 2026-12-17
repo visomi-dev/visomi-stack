@@ -170,7 +170,7 @@
   </header>
 
   <div class="flex min-w-0 flex-col gap-6">
-    <app-auth-feedback [action]="action" />
+    <app-auth-feedback [action]="action" [announce]="action.pending() !== 'logout'" />
 
     @if (navigation.notificationFailed()) {
       <div appUI="alert" role="status" i18n="@@authNotificationFailed">
@@ -458,6 +458,7 @@
         size="sm"
         variant="ghost"
         class="w-full justify-start"
+        [disabled]="action.busy()"
         (click)="closeAccount(desktop); vault.lock()"
         i18n="@@vaultLockNow"
       >
@@ -472,8 +473,8 @@
       variant="ghost"
       class="w-full justify-start gap-3"
       [disabled]="action.busy()"
-      [attr.aria-busy]="action.pending() === 'logout'"
-      (click)="closeAccount(desktop); logout()"
+      [busy]="signingOutFromDesktop() === desktop && action.pending() === 'logout'"
+      (click)="logout(desktop)"
     >
       <svg
         data-slot="icon"
@@ -489,5 +490,11 @@
 
       <span>{{ signOutLabel }}</span>
     </button>
+
+    <span class="sr-only" aria-live="polite" aria-atomic="true">
+      @if (signingOutFromDesktop() === desktop && action.pending() === 'logout') {
+        <ng-container i18n="@@authWorking">Working…</ng-container>
+      }
+    </span>
   </div>
 </ng-template>

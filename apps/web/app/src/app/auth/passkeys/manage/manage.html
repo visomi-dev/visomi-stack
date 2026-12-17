@@ -9,18 +9,30 @@
 
   <button
     appUI
-    [disabled]="action.busy()"
+    [disabled]="loading() || action.busy()"
     (click)="add()"
     i18n="@@authAddPasskey"
     class="w-full sm:w-fit"
-    [attr.aria-busy]="action.pending() === 'add'"
+    [busy]="action.pending() === 'add'"
   >
     Add a passkey
   </button>
 
   <app-auth-feedback [action]="action" />
 
-  @if (!keys().length && !action.busy() && !action.error()) {
+  <span class="sr-only" aria-live="polite" aria-atomic="true">
+    @if (loading()) {
+      <ng-container i18n="@@authLoadingPasskeys">Loading passkeys…</ng-container>
+    }
+  </span>
+
+  @if (loading()) {
+    <div aria-busy="true">
+      <app-skeleton shape="card" class="min-h-52" />
+    </div>
+  }
+
+  @if (!loading() && !keys().length && !action.busy() && !action.error()) {
     <p appUI tone="muted" i18n="@@authNoPasskeys">
       You don’t have any passkeys. Add one to sign in with your device’s screen lock.
     </p>
@@ -90,12 +102,21 @@
               type="submit"
               [disabled]="action.busy()"
               i18n="@@authSave"
-              [attr.aria-busy]="action.pending() === 'rename:' + key.id"
+              [busy]="action.pending() === 'rename:' + key.id"
             >
               Save
             </button>
 
-            <button appUI type="button" variant="secondary" (click)="cancelRename()" i18n="@@authCancel">Cancel</button>
+            <button
+              appUI
+              type="button"
+              variant="secondary"
+              [disabled]="action.busy()"
+              (click)="cancelRename()"
+              i18n="@@authCancel"
+            >
+              Cancel
+            </button>
           </div>
         </form>
       } @else {
@@ -131,12 +152,20 @@
                 [disabled]="action.busy()"
                 (click)="remove(key.id)"
                 i18n="@@authConfirmRemove"
-                [attr.aria-busy]="action.pending() === 'remove:' + key.id"
+                [busy]="action.pending() === 'remove:' + key.id"
               >
                 Confirm removal
               </button>
 
-              <button appUI variant="secondary" (click)="cancelRemoval(removeKey)" i18n="@@authCancel">Cancel</button>
+              <button
+                appUI
+                variant="secondary"
+                [disabled]="action.busy()"
+                (click)="cancelRemoval(removeKey)"
+                i18n="@@authCancel"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         }

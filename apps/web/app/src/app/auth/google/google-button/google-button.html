@@ -9,18 +9,18 @@
     ></div>
 
     @if (loading()) {
-      <span [class]="skeleton + ' col-start-1 row-start-1 h-10 w-full'" aria-hidden="true" data-google-skeleton></span>
+      <app-skeleton class="col-start-1 row-start-1 h-10 w-full" data-google-skeleton />
     }
   </div>
 
-  <app-auth-feedback [action]="action" [indicator]="false" />
+  <app-auth-feedback [action]="action" />
 
   @if ((submitted() && !disabled()) || action.error() || action.pending() === 'retry') {
     <button
       appUI
       variant="secondary"
       [disabled]="action.busy()"
-      [attr.aria-busy]="action.pending() === 'retry'"
+      [busy]="action.pending() === 'retry'"
       (click)="render(true)"
       i18n="@@authGoogleRetry"
     >

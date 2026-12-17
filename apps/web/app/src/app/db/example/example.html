@@ -30,7 +30,13 @@
   }
 
   @if (workspace.backedSample && workspace.loading() && !workspace.canUnlockPin()) {
-    <p role="status" i18n="@@vaultLoading">Loading the vault…</p>
+    <span aria-live="polite" aria-atomic="true" class="sr-only">
+      <ng-container i18n="@@vaultLoading">Loading the vault…</ng-container>
+    </span>
+
+    <div aria-busy="true" class="grid gap-3">
+      <app-skeleton shape="card" class="min-h-52" />
+    </div>
   } @else if (!workspace.canUnlockPin()) {
     @if (workspace.backedSample) {
       <p role="status" i18n="@@vaultBackupUnavailable">The Vault backup service is unavailable right now.</p>
@@ -172,7 +178,13 @@
         Retry loading workspaces
       </button>
     } @else {
-      <p role="status" i18n="@@exampleLoadingWorkspaces">Loading workspaces…</p>
+      <span aria-live="polite" aria-atomic="true" class="sr-only">
+        <ng-container i18n="@@exampleLoadingWorkspaces">Loading workspaces…</ng-container>
+      </span>
+
+      <div aria-busy="true" class="grid gap-3">
+        <app-skeleton shape="card" class="min-h-36" />
+      </div>
     }
   } @else if (!workspace.target()) {
     <button
@@ -263,7 +275,13 @@
       </div>
     </section>
   } @else if (configuredVaultLocked) {
-    <p role="status" i18n="@@vaultLoading">Loading the vault…</p>
+    <span aria-live="polite" aria-atomic="true" class="sr-only">
+      <ng-container i18n="@@vaultLoading">Loading the vault…</ng-container>
+    </span>
+
+    <div aria-busy="true" class="grid gap-3">
+      <app-skeleton shape="card" class="min-h-52" />
+    </div>
   } @else if (workspace.backedSample && workspace.canInitialize()) {
     <section appUI="card" aria-labelledby="vault-setup-heading">
       <p appUI tone="muted" i18n="@@vaultSetupProgressMethod">Step 1 of 3</p>
@@ -426,7 +444,13 @@
           } @else if (workspace.privateResource.pending()) {
             <p appUI tone="muted" i18n="@@vaultBackupPending">Saved on this device. Waiting for backup.</p>
           } @else if (workspace.editorReadOnly() && !workspace.notice()) {
-            <p appUI tone="muted" i18n="@@vaultLoading">Loading the vault…</p>
+            <span aria-live="polite" aria-atomic="true" class="sr-only">
+              <ng-container i18n="@@vaultLoading">Loading the vault…</ng-container>
+            </span>
+
+            <div aria-busy="true" class="grid gap-3">
+              <app-skeleton class="w-2/3" />
+            </div>
           }
         </div>
 

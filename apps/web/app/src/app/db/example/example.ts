@@ -27,6 +27,7 @@ import {
   PinInput,
   Text,
   Textarea,
+  Skeleton,
 } from '../../ui';
 import { ExampleWorkspace } from '../example-workspace';
 import { exampleWorkspaceProviders } from '../example-workspace-providers';
@@ -35,6 +36,7 @@ import { exampleWorkspaceProviders } from '../example-workspace-providers';
   selector: 'app-database-example',
   host: { '(keydown.escape)': 'cancelAccess($event)' },
   imports: [
+    Skeleton,
     Alert,
     Card,
     Dialog,

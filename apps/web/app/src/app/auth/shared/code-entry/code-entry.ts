@@ -10,12 +10,13 @@ import {
 } from '@angular/core';
 import { disabled, form, FormField, pattern, required, submit } from '@angular/forms/signals';
 
-import { Button, Field, Input, Loader, PinInput } from '../../../ui';
+import { Button, BusyButton, Field, Input, Loader, PinInput } from '../../../ui';
+import { busyIndicator } from '../../../ui/feedback/busy-indicator';
 import { codeLength, codeMessage, requiredMessage, focusInvalid } from '../form-errors';
 
 @Component({
   selector: 'app-code-entry',
-  imports: [Button, Field, Input, Loader, PinInput, FormField],
+  imports: [Button, BusyButton, Field, Input, Loader, PinInput, FormField],
   host: { class: 'block min-w-0' },
   templateUrl: './code-entry.html',
 })
@@ -24,8 +25,12 @@ export class CodeEntry implements OnChanges {
   readonly autoSubmit = input(false, { alias: 'auto-submit', transform: booleanAttribute });
   protected readonly automatic = computed(() => this.autoSubmit() && !this.backup());
 
-  readonly busy = input(false);
   readonly loading = input<boolean>();
+  protected readonly verifying = computed(() => this.automatic() && this.loading() === true);
+
+  protected readonly indicator = busyIndicator(this.verifying);
+
+  readonly busy = input(false);
   readonly confirmed = output<string>();
 
   readonly model = signal({ code: '' });
@@ -34,7 +39,7 @@ export class CodeEntry implements OnChanges {
   readonly fields = form(this.model, (path) => {
     required(path.code, { message: requiredMessage });
     pattern(path.code, /^\d{6}$/, { when: () => !this.backup(), message: codeMessage });
-    disabled(path, { when: () => this.busy() });
+    disabled(path, { when: () => this.busy() || this.indicator() });
   });
 
   readonly codeLength = codeLength;

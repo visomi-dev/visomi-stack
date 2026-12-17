@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { form, FormField, required, pattern, disabled, submit } from '@angular/forms/signals';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, Field, PinInput } from '../../../ui';
+import { Skeleton, Button, BusyButton, Heading, Text, Link, Field, PinInput } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -17,7 +17,20 @@ function validRequestId(value: string | null): string | null {
 
 @Component({
   selector: 'app-device-review',
-  imports: [NavigationHeading, Button, Heading, Text, Link, Field, PinInput, FormField, RouterLink, AuthFeedback],
+  imports: [
+    Skeleton,
+    NavigationHeading,
+    Button,
+    BusyButton,
+    Heading,
+    Text,
+    Link,
+    Field,
+    PinInput,
+    FormField,
+    RouterLink,
+    AuthFeedback,
+  ],
   providers: [Action, AuthHttp, Devices],
   templateUrl: './review.html',
 })
@@ -29,6 +42,8 @@ export class DeviceReview {
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
 
   private review: { requestId: string | null; signal: AbortSignal } | undefined;
+
+  protected readonly loading = signal(Boolean(validRequestId(this.query().get('requestId'))));
 
   readonly action = inject(Action);
 
@@ -94,17 +109,22 @@ export class DeviceReview {
     this.attempted.set(false);
     this.action.reset();
 
+    this.loading.set(Boolean(requestId));
+
     if (requestId) {
-      void this.action.run(
-        async () => {
+      void this.action
+        .load(async () => {
           const review = await this.api.review(requestId, abortSignal);
 
           if (!abortSignal.aborted && this.requestId() === requestId) {
             this.status.set(review.status);
           }
-        },
-        { signal: abortSignal },
-      );
+        }, abortSignal)
+        .finally(() => {
+          if (!abortSignal.aborted) {
+            this.loading.set(false);
+          }
+        });
     }
   }
 

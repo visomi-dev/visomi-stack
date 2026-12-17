@@ -28,19 +28,47 @@
       <p appUI tone="muted" i18n="@@exampleDashboardDescription">
         These sample checks use fixed, synthetic data. They don’t reflect your account or site activity.
       </p>
-
-      <div role="status">
-        @if (sample.isLoading()) {
-          <p appUI tone="muted" class="flex items-center gap-2">
-            <span appUI="loader" aria-hidden="true"></span>
-
-            <span i18n="@@exampleChecksLoading">Loading sample checks…</span>
-          </p>
-        }
-      </div>
     </header>
 
-    @if (sample.error()) {
+    <span aria-live="polite" aria-atomic="true" class="sr-only">
+      @if (sample.isLoading()) {
+        <ng-container i18n="@@exampleChecksLoading">Loading sample checks…</ng-container>
+      }
+    </span>
+
+    @if (sample.isLoading()) {
+      <div class="grid min-w-0 gap-4" aria-busy="true">
+        <div class="grid gap-3 sm:grid-cols-3">
+          @for (label of checkLabels; track label) {
+            <div appUI="card" padding="sm" layout="plain" class="space-y-2">
+              <span appUI="badge">{{ label }}</span>
+
+              <app-skeleton class="h-8 w-16" />
+            </div>
+          }
+        </div>
+
+        <app-skeleton shape="block" class="h-[58px] max-sm:h-[82px]" />
+
+        <section appUI="card" padding="sm" layout="plain" class="space-y-3">
+          <h3 appUI uiSize="sm" i18n="@@exampleChecksByDay">Checks by day</h3>
+
+          <app-skeleton class="w-4/5" />
+
+          <app-skeleton shape="chart" class="h-[166px]" />
+        </section>
+
+        <app-skeleton shape="card" />
+
+        <section appUI="card" padding="sm" layout="plain" class="space-y-3">
+          <h3 appUI uiSize="sm" i18n="@@exampleDailyTotals">Daily totals</h3>
+
+          @for (row of placeholderRows; track $index) {
+            <app-skeleton shape="row" />
+          }
+        </section>
+      </div>
+    } @else if (sample.error()) {
       <div appUI="alert" tone="danger">
         <p role="alert" i18n="@@exampleChecksLoadError">The sample checks couldn’t be loaded.</p>
 

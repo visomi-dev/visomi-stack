@@ -2,7 +2,7 @@ import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, Card, Alert } from '../../../ui';
+import { Skeleton, Button, BusyButton, Heading, Text, Link, Card, Alert } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -18,8 +18,10 @@ import { Google } from '../google';
 @Component({
   selector: 'app-manage-google',
   imports: [
+    Skeleton,
     NavigationHeading,
     Button,
+    BusyButton,
     Heading,
     Text,
     Link,
@@ -38,6 +40,8 @@ export class ManageGoogle {
   private readonly google = inject(Google);
   private readonly api = inject(Methods);
   private readonly navigation = inject(AuthNavigation);
+
+  protected readonly loading = signal(true);
 
   readonly session = inject(Session);
   readonly action = inject(Action);
@@ -113,5 +117,7 @@ export class ManageGoogle {
     this.confirm.update((current) => (current === id ? null : id));
   }
 
-  private readonly initialize = afterNextRender(() => void this.action.run(() => this.reload()));
+  private readonly initialize = afterNextRender(
+    () => void this.action.load(() => this.reload()).finally(() => this.loading.set(false)),
+  );
 }

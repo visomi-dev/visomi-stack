@@ -13,7 +13,7 @@
     />
 
     @if (pending.factor === 'email') {
-      <app-resend-code />
+      <app-resend-code [disabled]="action.busy()" />
     } @else {
       <button appUI variant="secondary" class="w-full" [disabled]="action.busy()" (click)="switchVerificationMethod()">
         {{ backup() ? useAuthenticator : useBackup }}
@@ -25,7 +25,7 @@
     </div>
   }
 
-  <app-auth-feedback [action]="action" />
+  <app-auth-feedback [action]="action" [announce]="action.pending() !== 'verify' || pending()?.factor !== 'email'" />
 
   <a
     appUI

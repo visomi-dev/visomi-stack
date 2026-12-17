@@ -1,15 +1,18 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { Loader, Text } from '../../../ui';
+import { busyIndicator } from '../../../ui/feedback/busy-indicator';
+import { Loader } from '../../../ui';
 
 @Component({
   selector: 'app-google-progress',
-  imports: [Loader, Text],
+  imports: [Loader],
   templateUrl: './google-progress.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'absolute inset-x-0 top-0' },
+  host: { class: 'pointer-events-none absolute inset-0 grid place-items-center' },
 })
 export class GoogleProgress {
   readonly active = input.required<boolean>();
+  protected readonly spinner = busyIndicator(this.active);
+
   readonly intent = input<'login' | 'link' | 'reauth'>('login');
 }

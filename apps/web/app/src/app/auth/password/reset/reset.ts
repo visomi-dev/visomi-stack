@@ -3,7 +3,19 @@ import { RouterLink } from '@angular/router';
 import { form, FormField, required, pattern, disabled, submit } from '@angular/forms/signals';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, LinkButton, Alert, Field, Input, PinInput, Select } from '../../../ui';
+import {
+  Button,
+  BusyButton,
+  Heading,
+  Text,
+  Link,
+  LinkButton,
+  Alert,
+  Field,
+  Input,
+  PinInput,
+  Select,
+} from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -19,6 +31,7 @@ import { Passwords } from '../passwords';
   imports: [
     NavigationHeading,
     Button,
+    BusyButton,
     Heading,
     Text,
     Link,

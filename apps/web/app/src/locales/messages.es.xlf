@@ -1923,7 +1923,7 @@
         <target>Propietario</target>
       </trans-unit>
       <trans-unit id="cloudShareReadersLoading" datatype="html">
-        <source> Loading reader access… </source>
+        <source>Loading reader access…</source>
         <target>Cargando la lista de lectores con acceso…</target>
       </trans-unit>
       <trans-unit id="cloudShareReadersHelp" datatype="html">
@@ -2732,6 +2732,30 @@
       <trans-unit id="8821746490033479279" datatype="html">
         <source>{VAR_PLURAL, plural, =1 {1 occurrence} other {<x id="INTERPOLATION"/> occurrences}}</source>
         <target>{VAR_PLURAL, plural, =1 {1 ocurrencia} other {<x id="INTERPOLATION"/> ocurrencias}}</target>
+      </trans-unit>
+      <trans-unit id="authLoadingDeviceReview" datatype="html">
+        <source>Loading device request…</source>
+        <target>Cargando la solicitud del dispositivo…</target>
+      </trans-unit>
+      <trans-unit id="authLoadingMethods" datatype="html">
+        <source>Loading sign-in methods…</source>
+        <target>Cargando los métodos de inicio de sesión…</target>
+      </trans-unit>
+      <trans-unit id="authLoadingPasskeys" datatype="html">
+        <source>Loading passkeys…</source>
+        <target>Cargando las claves de acceso…</target>
+      </trans-unit>
+      <trans-unit id="authLoadingSessions" datatype="html">
+        <source>Loading sessions…</source>
+        <target>Cargando las sesiones…</target>
+      </trans-unit>
+      <trans-unit id="cloudJoinLoading" datatype="html">
+        <source>Loading the invitation…</source>
+        <target>Cargando la invitación…</target>
+      </trans-unit>
+      <trans-unit id="cloudJoining" datatype="html">
+        <source>Opening workspace…</source>
+        <target>Abriendo el espacio de trabajo…</target>
       </trans-unit>
     </body>
   </file>

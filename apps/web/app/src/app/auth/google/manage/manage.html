@@ -13,7 +13,19 @@
     <app-google-progress [active]="googlePending" intent="link" />
 
     <div class="flex min-w-0 flex-col gap-6" [class.invisible]="googlePending" [attr.inert]="googlePending ? '' : null">
-      @if (pending()) {
+      <span class="sr-only" aria-live="polite" aria-atomic="true">
+        @if (loading()) {
+          <ng-container i18n="@@authLoadingMethods">Loading sign-in methods…</ng-container>
+        }
+      </span>
+
+      @if (loading()) {
+        <div class="grid gap-3" aria-busy="true">
+          <app-skeleton shape="block" />
+
+          <app-skeleton shape="card" />
+        </div>
+      } @else if (pending()) {
         <app-code-entry [busy]="action.busy()" (confirmed)="verify($event)" [loading]="action.pending() === 'verify'" />
       } @else if (session.providers()?.google?.enabled) {
         <app-google-button
@@ -60,12 +72,18 @@
                   [disabled]="action.busy()"
                   (click)="unlink(provider.id)"
                   i18n="@@authConfirmRemove"
-                  [attr.aria-busy]="action.pending() === 'unlink:' + provider.id"
+                  [busy]="action.pending() === 'unlink:' + provider.id"
                 >
                   Confirm removal
                 </button>
 
-                <button appUI variant="secondary" (click)="cancelUnlink(unlinkGoogle)" i18n="@@authCancel">
+                <button
+                  appUI
+                  variant="secondary"
+                  [disabled]="action.busy()"
+                  (click)="cancelUnlink(unlinkGoogle)"
+                  i18n="@@authCancel"
+                >
                   Cancel
                 </button>
               </div>

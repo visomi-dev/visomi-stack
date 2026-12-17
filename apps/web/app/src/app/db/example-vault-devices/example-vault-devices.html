@@ -97,7 +97,15 @@
         @if (backed() && !pairing.reviewProof()) {
           @if (review()) {
             @if (!pairing.message()) {
-              <p appUI tone="muted" role="status" i18n="@@vaultPairingLoadingReview">Loading pairing request…</p>
+              <span aria-live="polite" aria-atomic="true" class="sr-only">
+                <ng-container i18n="@@vaultPairingLoadingReview">Loading pairing request…</ng-container>
+              </span>
+
+              <div aria-busy="true" class="grid gap-3">
+                <app-skeleton shape="block" class="h-20" />
+
+                <app-skeleton shape="block" class="w-full sm:w-48" />
+              </div>
             }
           } @else {
             <ol class="list-decimal space-y-2 pl-5 text-sm">

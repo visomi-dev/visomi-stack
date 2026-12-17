@@ -20,7 +20,7 @@
         [loading]="action.pending() === 'verify'"
       />
 
-      <app-resend-code />
+      <app-resend-code [disabled]="action.busy()" />
     } @else {
       <p appUI tone="muted" i18n="@@authEmailRestart">Request a new code to verify your email.</p>
 
@@ -30,14 +30,14 @@
         [disabled]="action.busy()"
         (click)="request()"
         i18n="@@authRequestCode"
-        [attr.aria-busy]="action.pending() === 'request'"
+        [busy]="action.pending() === 'request'"
       >
         Request a code
       </button>
     }
   }
 
-  <app-auth-feedback [action]="action" />
+  <app-auth-feedback [action]="action" [announce]="action.pending() !== 'verify'" />
 
   <button
     appUI
@@ -46,7 +46,7 @@
     [disabled]="action.busy()"
     (click)="logout()"
     i18n="@@authSignOut"
-    [attr.aria-busy]="action.pending() === 'logout'"
+    [busy]="action.pending() === 'logout'"
   >
     Sign out
   </button>

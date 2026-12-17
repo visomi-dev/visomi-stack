@@ -30,7 +30,7 @@
         [disabled]="action.busy()"
         (click)="consume()"
         i18n="@@authContinueRecovery"
-        [attr.aria-busy]="action.pending() === 'consume'"
+        [busy]="action.pending() === 'consume'"
       >
         Continue recovery
       </button>
@@ -44,7 +44,7 @@
         [disabled]="action.busy()"
         (click)="cancel()"
         i18n="@@authCancelRequest"
-        [attr.aria-busy]="action.pending() === 'cancel'"
+        [busy]="action.pending() === 'cancel'"
       >
         Cancel request
       </button>

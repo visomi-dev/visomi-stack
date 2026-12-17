@@ -20,6 +20,7 @@ import {
   RadioCard,
   Text,
   Textarea,
+  Skeleton,
 } from '../../../ui';
 
 import { CloudWorkspace } from './cloud-workspace';
@@ -27,6 +28,7 @@ import { CloudWorkspace } from './cloud-workspace';
 @Component({
   selector: 'app-cloud-example',
   imports: [
+    Skeleton,
     Alert,
     Badge,
     Button,

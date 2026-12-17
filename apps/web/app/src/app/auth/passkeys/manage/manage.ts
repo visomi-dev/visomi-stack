@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { form, FormField, required, maxLength, disabled, submit } from '@angular/forms/signals';
 
 import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, Heading, Text, Link, Field, Input, Card } from '../../../ui';
+import { Skeleton, Button, BusyButton, Heading, Text, Link, Field, Input, Card } from '../../../ui';
 import { AuthHttp } from '../../shared/http';
 import { Action } from '../../shared/action';
 import { AuthFeedback } from '../../shared/feedback/feedback';
@@ -16,8 +16,10 @@ import { Passkeys, type Passkey } from '../passkeys';
 @Component({
   selector: 'app-manage-passkeys',
   imports: [
+    Skeleton,
     NavigationHeading,
     Button,
+    BusyButton,
     Heading,
     Text,
     Link,
@@ -36,6 +38,8 @@ export class ManagePasskeys {
   private readonly api = inject(Passkeys);
   private readonly session = inject(Session);
   private readonly navigation = inject(AuthNavigation);
+
+  protected readonly loading = signal(true);
 
   readonly action = inject(Action);
 
@@ -149,5 +153,7 @@ export class ManagePasskeys {
     this.removing.update((current) => (current === id ? null : id));
   }
 
-  private readonly initialize = afterNextRender(() => void this.action.run(() => this.reload()));
+  private readonly initialize = afterNextRender(
+    () => void this.action.load(() => this.reload()).finally(() => this.loading.set(false)),
+  );
 }

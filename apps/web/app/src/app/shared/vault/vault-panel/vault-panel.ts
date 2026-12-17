@@ -1,14 +1,14 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { VaultError, type DataContext, type DataEnvelope, type WrappingContext } from '@visomi-stack/shared-db';
 
-import { Button, Field, PinInput, Heading, Text, Textarea } from '../../../ui';
+import { Button, BusyButton, Field, PinInput, Heading, Text, Textarea, Skeleton } from '../../../ui';
 import { VaultSession } from '../vault-session';
 import { vaultErrorCode, vaultMessage } from '../vault-messages';
 
 /** Consumers supply a configured scope and an explicit local unlock binding. */
 @Component({
   selector: 'app-vault-panel',
-  imports: [PinInput, Button, Field, Heading, Text, Textarea],
+  imports: [PinInput, Button, BusyButton, Field, Heading, Text, Textarea, Skeleton],
   providers: [VaultSession],
   templateUrl: './vault-panel.html',
 })
@@ -32,17 +32,19 @@ export class VaultPanel {
 
   private epoch = 0;
 
+  protected readonly pending = signal<'unlock' | 'initialize' | 'save' | 'read' | null>(null);
+
   readonly allowInitialize = input(false, { alias: 'allow-initialize' });
   readonly saved = output<DataEnvelope>();
   readonly initialized = output<void>();
   readonly sample = input<string>();
 
-  readonly busy = signal(false);
   readonly editor = signal('');
   readonly pinDraft = signal('');
   readonly pinConfirmation = signal('');
   readonly notice = signal('');
 
+  readonly busy = computed(() => this.pending() !== null);
   readonly status = computed(() => vaultMessage(this.selected() ? this.vault.state() : 'locked'));
   readonly ready = computed(() => this.selected() && this.vault.ready());
   readonly controlId = computed(() => `vault-${this.context().objectId}`);
@@ -52,7 +54,7 @@ export class VaultPanel {
       return;
     }
 
-    await this.run(async (current) => {
+    await this.run(initialize ? 'initialize' : 'unlock', async (current) => {
       const pin = this.binding().method === 'pin-argon2id' ? new TextEncoder().encode(this.pinDraft()) : undefined;
       const confirmation = this.pinConfirmation();
 
@@ -90,7 +92,7 @@ export class VaultPanel {
   }
 
   async save(): Promise<void> {
-    await this.run(async (current) => {
+    await this.run('save', async (current) => {
       this.requireReady();
       const latest = this.latest();
       const context = latest ? { ...latest, revision: latest.revision + 1 } : this.context();
@@ -108,7 +110,7 @@ export class VaultPanel {
   }
 
   async read(): Promise<void> {
-    await this.run(async (current) => {
+    await this.run('read', async (current) => {
       this.requireReady();
 
       await this.vault.read(this.latest() ?? this.context());
@@ -146,7 +148,7 @@ export class VaultPanel {
     this.pinDraft.set('');
     this.pinConfirmation.set('');
     this.notice.set('');
-    this.busy.set(false);
+    this.pending.set(null);
 
     if (clearRevision) {
       this.latest.set(null);
@@ -155,7 +157,10 @@ export class VaultPanel {
     this.vault.lock(broadcast);
   }
 
-  private async run(work: (current: () => void) => Promise<void>): Promise<void> {
+  private async run(
+    operation: NonNullable<ReturnType<typeof this.pending>>,
+    work: (current: () => void) => Promise<void>,
+  ): Promise<void> {
     if (this.busy()) {
       return;
     }
@@ -169,7 +174,7 @@ export class VaultPanel {
       }
     };
 
-    this.busy.set(true);
+    this.pending.set(operation);
     this.notice.set('');
 
     try {
@@ -184,7 +189,7 @@ export class VaultPanel {
       this.notice.set(vaultMessage(vaultErrorCode(error)));
     } finally {
       if (valid()) {
-        this.busy.set(false);
+        this.pending.set(null);
       }
     }
   }

@@ -128,7 +128,13 @@
         Retry loading workspaces
       </button>
     } @else {
-      <p appUI role="status" i18n="@@exampleLoadingWorkspaces">Loading workspaces…</p>
+      <span aria-live="polite" aria-atomic="true" class="sr-only">
+        <ng-container i18n="@@exampleLoadingWorkspaces">Loading workspaces…</ng-container>
+      </span>
+
+      <div aria-busy="true" class="grid gap-3">
+        <app-skeleton shape="card" class="min-h-36" />
+      </div>
     }
   } @else if (!workspace.target()) {
     <div appUI="alert" tone="danger" role="alert" i18n="@@cloudExampleInvalidLink">
@@ -309,7 +315,13 @@
         }
       </div>
     } @else if (!readError && !workspace.actionError()) {
-      <p appUI role="status" i18n="@@cloudNotesLoading">Loading notes…</p>
+      <span aria-live="polite" aria-atomic="true" class="sr-only">
+        <ng-container i18n="@@cloudNotesLoading">Loading notes…</ng-container>
+      </span>
+
+      <div aria-busy="true" class="grid gap-3">
+        <app-skeleton shape="card" class="min-h-48" />
+      </div>
     }
 
     @if (workspace.canWrite()) {
@@ -498,9 +510,13 @@
 
             @if (!sharing) {
               @if (mode && workspace.busy()) {
-                <p appUI tone="muted" uiSize="sm" role="status" i18n="@@cloudShareReadersLoading">
-                  Loading reader access…
-                </p>
+                <span aria-live="polite" aria-atomic="true" class="sr-only">
+                  <ng-container i18n="@@cloudShareReadersLoading">Loading reader access…</ng-container>
+                </span>
+
+                <div aria-busy="true" class="grid gap-3">
+                  <app-skeleton shape="row" />
+                </div>
               } @else {
                 <p appUI tone="muted" uiSize="sm" i18n="@@cloudShareReadersHelp">
                   Choose a sharing method to see which readers have access.
