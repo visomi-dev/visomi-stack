@@ -9,7 +9,7 @@ for (const locale of ['en', 'es']) {
 
     expect(response.status()).toBe(200);
     expect(html).toContain(`<html lang="${locale}"`);
-    expect(html.match(/data-component=/g)).toHaveLength(37);
+    expect(html.match(/data-component=/g)).toHaveLength(38);
     expect(html).toContain('aria-describedby="input-email-help input-email-error"');
     expect(html).not.toContain('astro-island');
     expect(html).not.toContain('ng-version');
@@ -36,7 +36,9 @@ for (const locale of ['en', 'es']) {
 
     await page.goto(`/${locale}/ui/`);
 
-    await expect(page.locator('[data-component]')).toHaveCount(37);
+    await expect(page.locator('[data-component]')).toHaveCount(38);
+
+    await expect(page.locator('[data-component="skeleton"]')).toBeVisible();
 
     await expect(page.locator('[data-ui-dialog-open]')).toBeEnabled();
 
@@ -210,7 +212,9 @@ for (const width of [360, 1280]) {
 
       expect(fits).toBe(true);
 
-      await expect(page.locator('#loader [aria-hidden]')).toHaveCSS('mask-image', /visomi-loader-smil/);
+      const centeredLoader = page.locator('#loader [data-preview] .ui-loader.justify-self-center');
+
+      await expect(centeredLoader).toHaveCSS('mask-image', /visomi-loader-smil/);
 
       const busyButtons = await page.locator('[data-busy-examples] button').all();
 
@@ -241,7 +245,7 @@ for (const width of [360, 1280]) {
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
 
-      await expect(page.locator('#loader [aria-hidden]')).toHaveCSS('mask-image', /isotype/);
+      await expect(centeredLoader).toHaveCSS('mask-image', /isotype/);
 
       for (const button of busyButtons) {
         const mask = await button.evaluate((element) => getComputedStyle(element, '::after').maskImage);
