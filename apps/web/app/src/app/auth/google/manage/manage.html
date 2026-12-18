@@ -13,6 +13,10 @@
     <app-google-progress [active]="googlePending" intent="link" />
 
     <div class="flex min-w-0 flex-col gap-6" [class.invisible]="googlePending" [attr.inert]="googlePending ? '' : null">
+      <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
+        Back to security
+      </a>
+
       <span class="sr-only" aria-live="polite" aria-atomic="true">
         @if (loading()) {
           <ng-container i18n="@@authLoadingMethods">Loading sign-in methods…</ng-container>
@@ -93,10 +97,6 @@
       }
 
       <app-auth-feedback [action]="action" />
-
-      <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
-        Back to security
-      </a>
     </div>
   </div>
 </section>

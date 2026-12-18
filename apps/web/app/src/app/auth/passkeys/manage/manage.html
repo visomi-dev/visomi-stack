@@ -18,6 +18,10 @@
     Add a passkey
   </button>
 
+  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
+    Back to security
+  </a>
+
   <app-auth-feedback [action]="action" />
 
   <span class="sr-only" aria-live="polite" aria-atomic="true">
@@ -172,8 +176,4 @@
       }
     </section>
   }
-
-  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
-    Back to security
-  </a>
 </section>
