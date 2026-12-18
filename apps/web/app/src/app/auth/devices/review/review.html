@@ -7,6 +7,10 @@
     </p>
   </header>
 
+  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
+    Back to security
+  </a>
+
   <span class="sr-only" aria-live="polite" aria-atomic="true">
     @if (loading()) {
       <ng-container i18n="@@authLoadingDeviceReview">Loading device request…</ng-container>
@@ -63,8 +67,4 @@
   }
 
   <app-auth-feedback [action]="action" />
-
-  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
-    Back to security
-  </a>
 </section>

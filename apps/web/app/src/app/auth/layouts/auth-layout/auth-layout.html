@@ -24,7 +24,12 @@
   </header>
 
   <main id="auth-main" class="mx-auto grid w-full max-w-7xl flex-1 justify-items-center px-5 py-8 sm:py-14 lg:px-8">
-    <section appUI="card" layout="plain" padding="lg" class="w-full max-w-md self-center shadow-sm">
+    <section
+      appUI="card"
+      layout="plain"
+      padding="lg"
+      class="w-full max-w-md self-center shadow-sm has-[app-reauthenticate]:self-start"
+    >
       <ng-content />
       <router-outlet class="hidden" />
 
