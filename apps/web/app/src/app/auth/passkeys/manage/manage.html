@@ -7,6 +7,10 @@
     </p>
   </header>
 
+  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
+    Back to security
+  </a>
+
   <button
     appUI
     [disabled]="loading() || action.busy()"
@@ -17,10 +21,6 @@
   >
     Add a passkey
   </button>
-
-  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
-    Back to security
-  </a>
 
   <app-auth-feedback [action]="action" />
 
