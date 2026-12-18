@@ -111,9 +111,21 @@ jobs:
           port=$(pnpm --silent ports browser)
           pnpm --silent ports --check browser
           version=$(node -p "require('@playwright/test/package.json').version")
-          container=$(docker run --detach --init --network host --ipc host --user pwuser \
+          image="mcr.microsoft.com/playwright:v$version-noble"
+          # Retry the image pull to recover from transient registry or network errors.
+          for attempt in 1 2 3; do
+            if docker pull "$image"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Failed to pull $image after $attempt attempts." >&2
+              exit 1
+            fi
+            sleep "$((attempt * 2))"
+          done
+          container=$(docker run --pull never --detach --init --network host --ipc host --user pwuser \
             --mount "type=bind,source=$GITHUB_WORKSPACE/node_modules,target=/work/node_modules,readonly" \
-            "mcr.microsoft.com/playwright:v$version-noble" \
+            "$image" \
             node /work/node_modules/@playwright/test/cli.js run-server --host 127.0.0.1 --port "$port")
           echo "container=$container" >> "$GITHUB_OUTPUT"
           echo "endpoint=ws://127.0.0.1:$port/" >> "$GITHUB_OUTPUT"
