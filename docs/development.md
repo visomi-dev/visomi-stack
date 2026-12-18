@@ -103,7 +103,8 @@ dependencies. `node dist/apps/web/gateway/main.js` owns the public listener.
 Importing either `app.js` only exposes a factory, without listening, connecting
 to PostgreSQL or initializing telemetry. The gateway uses the API's existing
 database/auth environment settings, with `AUTH_ORIGIN` matching its public origin.
-It installs one auth chain in the host and uses inherited mode for the mounted API.
+The gateway applies auth middleware to Angular SSR requests and supplies the same
+runtime to the API mount, which manages middleware for its own routes.
 Its shutdown uses the same three-second HTTP drain, one-second telemetry flush
 budget and five-second total deadline as the standalone API.
 
@@ -275,7 +276,7 @@ Check the development controller with `pnpm nx run web-gateway:development-check
 
 The Dockerfile has separate `database-init` and `runtime` targets. The former
 includes the migration entrypoint and shared database migrations; the latter runs
-the selected compiled API or gateway with production dependencies. Neither image runs
+the selected compiled application with production dependencies. Neither image runs
 migrations at build time. The API entrypoint does not run migrations or seeds.
 
 Provide a high-entropy `SESSION_SECRET` of at least 32 bytes in your environment,
@@ -289,9 +290,9 @@ pnpm dev:compose up --build app
 Compose starts PostgreSQL, waits for its health check, then runs the one-shot
 `database-init` service. It executes `node libs/backend/db/tools/migrate.mjs` and
 exits. `app` requires `service_completed_successfully`; a failed migration blocks
-its startup. Redis and MinIO remain available as separate services but are not
-dependencies of the current API. Use `up app` for this slice; starting every
-service also includes those legacy integrations.
+its startup. The gateway can use Redis for realtime or queued mail, and MinIO
+can serve local vault backups. See [background jobs](background-jobs.md) for
+the optional worker profile.
 
 Use a Compose provider with support for these dependency conditions. `podman-compose`
 providers, including 1.6.0, can fail to start the application after the one-shot
@@ -362,7 +363,10 @@ local Compose, with an independent project, volume, credentials and random
 loopback database port for each run. These disposable databases use asynchronous
 commit to avoid waiting on host disk flushes in every test transaction. Native
 PostgreSQL and Redis are unnecessary.
-The default suites skip Redis and the inherited MinIO service. The Vault object backup API and authenticated browser fixtures start a dedicated SeaweedFS service in their disposable Compose project.
+The gateway request suite starts Redis and the worker, whose SMTP fixture supplies
+authentication codes. The API request suite uses direct SMTP. The Vault object
+backup API and authenticated browser fixtures start a dedicated SeaweedFS service
+in their disposable Compose project.
 
 The auth Playwright fixture enables `E2E_TELEMETRY_ISOLATION` on its loopback
 gateway with `NODE_ENV=test`. It assigns a fresh synthetic telemetry scope to
@@ -428,7 +432,7 @@ runner-independent helpers from `@visomi-stack/dev-testing`; no production API s
 cluster and temporary files live under `tmp/api-e2e/gateway-*` and are removed
 afterward. These are Vitest process integration checks. Both projects also own
 Playwright request suites in their existing `e2e/` directories. The gateway suite
-runs the compiled gateway in Compose, mounts the compiled API, and verifies inherited
+runs the compiled gateway in Compose, mounts the compiled API, and verifies
 authentication/errors, Helmet, correlation and privacy through local file exports.
 Each project owns its Playwright fixture composition in `e2e/fixtures/http.ts`
 and its Compose app selection, authentication database access and minimal telemetry
@@ -446,7 +450,7 @@ Unit tests stay beside each helper and run through `dev-testing:test`, with the
 same 100% per-file coverage gate over `src/`. Nx detects the
 library dependencies for affected checks; production code cannot import it.
 No separate unit-test directory or additional Nx project is introduced.
-Neither suite certifies Angular SSR, queue delivery, external collectors or deployment.
+The gateway suite verifies queued authentication mail using synthetic SMTP. External collectors and deployment have separate checks.
 
 For Markdown-only changes, check the touched files and review the diff:
 

@@ -34,8 +34,12 @@ afterEach(() => {
 
 describe('test app build context', () => {
   it.each([
-    { app: 'web-api', directory: 'api', artifacts: ['api'] },
-    { app: 'web-gateway', directory: 'gateway', artifacts: ['gateway', 'api', 'app', 'site', 'realtime'] },
+    { app: 'web-api', directory: 'api', artifacts: ['web/api'] },
+    {
+      app: 'web-gateway',
+      directory: 'gateway',
+      artifacts: ['web/gateway', 'web/api', 'web/app', 'web/site', 'web/realtime', 'worker'],
+    },
   ] as const)('stages the host artifacts and preload for $app', async ({ app, directory, artifacts }) => {
     const context = await prepareTestAppBuild({ ...owner, app });
     const copyOptions = { recursive: true, preserveTimestamps: true };
@@ -46,7 +50,7 @@ describe('test app build context', () => {
     expect(context).toBe(`${owner.directory}/app-build`);
     expect(copiedArtifacts).toEqual(
       artifacts.map((artifact) => [
-        `${workspaceRoot}/dist/apps/web/${artifact}`,
+        `${workspaceRoot}/dist/apps/${artifact}`,
         `${context}/prebuilt/${artifact}`,
         copyOptions,
       ]),

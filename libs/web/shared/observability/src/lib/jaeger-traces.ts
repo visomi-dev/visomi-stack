@@ -14,6 +14,7 @@ export const traceService = 'web-gateway';
 export const traceOperations = [
   'http.request',
   'realtime.operation',
+  'job.execute',
   'frontend.flow',
   'frontend.usage',
   'frontend.vault.phase',
@@ -124,17 +125,21 @@ function attribute(attributes: unknown, name: string): string | number | undefin
   return typeof intValue === 'string' && /^\d+$/.test(intValue) ? Number(intValue) : undefined;
 }
 
-/** Jaeger v3 emits OTLP envelopes. Only the selected resource contributes spans. */
-function* gatewaySpans(envelopes: readonly unknown[]) {
+export function traceServiceForOperation(operation: string) {
+  return operation === 'job.execute' ? 'worker' : traceService;
+}
+
+/** Jaeger v3 emits OTLP envelopes that can include spans from multiple services. */
+function* serviceSpans(envelopes: readonly unknown[]) {
   for (const envelope of envelopes) {
     for (const item of items(record(record(envelope)['result'])['resourceSpans'])) {
       const resource = record(item);
 
-      if (attribute(record(resource['resource'])['attributes'], 'service.name') !== traceService) {
-        continue;
-      }
+      const service = attribute(record(resource['resource'])['attributes'], 'service.name');
 
-      yield* items(resource['scopeSpans']).flatMap((scope) => items(record(scope)['spans']).map(record));
+      const spans = items(resource['scopeSpans']).flatMap((scope) => items(record(scope)['spans']).map(record));
+
+      yield* spans.filter(({ name }) => typeof name === 'string' && service === traceServiceForOperation(name));
     }
   }
 }
@@ -163,7 +168,7 @@ export function limitedSearchStart(
 ): number | undefined {
   const latestByTrace = new Map<string, number>();
 
-  for (const span of gatewaySpans(traces)) {
+  for (const span of serviceSpans(traces)) {
     if (span['name'] !== spanName) {
       continue;
     }
@@ -286,7 +291,7 @@ export function aggregateTraces(
   const seen = new Set<string>();
   const duration = end - start;
 
-  for (const span of duration > 0 ? gatewaySpans(traces) : []) {
+  for (const span of duration > 0 ? serviceSpans(traces) : []) {
     const identity = spanIdentity(span);
 
     if (!identity || identity.at < start || identity.at > end || seen.has(identity.id)) {
@@ -352,7 +357,7 @@ function classify(
   startTime: string,
   operationsCatalog: OperationCatalog,
 ): Event | undefined {
-  if (span['name'] === 'http.request' || span['name'] === 'realtime.operation') {
+  if (span['name'] === 'http.request' || span['name'] === 'realtime.operation' || span['name'] === 'job.execute') {
     return classifyBackend(span, startTime, operationsCatalog);
   }
 
@@ -376,6 +381,7 @@ function classifyBackend(
     feature &&
     (recordedFeature === undefined || recordedFeature === feature) &&
     (name !== 'realtime.operation' || feature === 'realtime') &&
+    (name === 'job.execute' ? feature === 'mail' && operation === 'mail.deliver' : feature !== 'mail') &&
     includesValue(httpOutcomes, outcome) &&
     durationMs !== undefined
   ) {

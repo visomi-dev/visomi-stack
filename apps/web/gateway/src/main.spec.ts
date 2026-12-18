@@ -13,7 +13,7 @@ const boundary = vi.hoisted(() => ({
     close: vi.fn(),
     closeAllConnections: vi.fn(),
   },
-  observability: { event: vi.fn(), shutdown: vi.fn() },
+  observability: { event: vi.fn(), shutdown: vi.fn(), captureJobContext: vi.fn() },
   database: { db: {}, pool: { query: vi.fn() }, close: vi.fn() },
   api: { authConfig: vi.fn(), createAuthentication: vi.fn(), createApp: vi.fn() },
   auth: { middleware: [] },
@@ -21,6 +21,8 @@ const boundary = vi.hoisted(() => ({
   createDatabase: vi.fn(),
   smtpConfig: vi.fn(),
   createSmtp: vi.fn(),
+  createMailQueue: vi.fn(),
+  queue: { enqueue: vi.fn(), close: vi.fn() },
   smtp: { send: vi.fn(), close: vi.fn() },
   createServer: vi.fn(),
   createGatewayApp: vi.fn(),
@@ -64,6 +66,7 @@ vi.mock('@visomi-stack/backend-shared', async (original) => {
     createRedisRealtimeTransport: boundary.redisTransport,
     smtpConfig: boundary.smtpConfig,
     createSmtp: boundary.createSmtp,
+    createMailQueue: boundary.createMailQueue,
   };
 });
 vi.mock('./api-module', () => ({ loadApi: boundary.loadApi }));
@@ -81,6 +84,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv('DATABASE_URL', '');
   vi.stubEnv('REALTIME_REDIS_URL', '');
+  vi.stubEnv('QUEUE_REDIS_URL', '');
   vi.stubEnv('API_APP_PATH', '/synthetic/compiled/api/app.js');
   vi.stubEnv('SITE_APP_PATH', '/synthetic/compiled/site/server/entry.mjs');
   vi.stubEnv('APPLICATION_APP_PATH', '/synthetic/compiled/app/server/server.mjs');
@@ -104,7 +108,7 @@ beforeEach(() => {
   boundary.createDatabase.mockReturnValue(boundary.database);
   boundary.smtpConfig.mockReturnValue(undefined);
   boundary.createSmtp.mockReturnValue(boundary.smtp);
-  boundary.smtp.close.mockImplementation(() => undefined);
+  boundary.createMailQueue.mockReturnValue(boundary.queue);
   boundary.database.pool.query.mockResolvedValue({ rows: [] });
   boundary.database.close.mockResolvedValue(undefined);
   boundary.observability.shutdown.mockResolvedValue(true);
@@ -146,6 +150,12 @@ async function start() {
   await vi.advanceTimersByTimeAsync(0);
 }
 
+async function stop() {
+  boundary.signals.get('SIGTERM')!();
+
+  await vi.advanceTimersByTimeAsync(0);
+}
+
 describe('gateway executable ownership', () => {
   it('starts and closes the compiled test backup transport with the profile', async () => {
     vi.stubEnv('PERSISTENCE_EXAMPLE', 'true');
@@ -158,9 +168,8 @@ describe('gateway executable ownership', () => {
     await start();
 
     expect(boundary.createGatewayApp.mock.calls[0][0]).toMatchObject({ backupObjects, exampleHarness: true });
-    boundary.signals.get('SIGTERM')!();
 
-    await vi.advanceTimersByTimeAsync(0);
+    await stop();
 
     expect(backupObjects.close).toHaveBeenCalledOnce();
   });
@@ -182,9 +191,7 @@ describe('gateway executable ownership', () => {
         }),
       );
 
-      boundary.signals.get('SIGTERM')!();
-
-      await vi.advanceTimersByTimeAsync(0);
+      await stop();
 
       expect(process.exitCode).toBe(0);
     },
@@ -225,9 +232,8 @@ describe('gateway executable ownership', () => {
 
     reportFailure();
     expect(boundary.observability.event).toHaveBeenCalledWith('runtime.failed');
-    boundary.signals.get('SIGTERM')!();
 
-    await vi.advanceTimersByTimeAsync(0);
+    await stop();
 
     expect(transport.close).toHaveBeenCalledOnce();
   });
@@ -287,9 +293,8 @@ describe('gateway executable ownership', () => {
     expect(boundary.attachRealtime.mock.invocationCallOrder[0]).toBeLessThan(
       boundary.server.listen.mock.invocationCallOrder[0],
     );
-    boundary.signals.get('SIGTERM')!();
 
-    await vi.advanceTimersByTimeAsync(0);
+    await stop();
 
     expect(boundary.closeRealtime.mock.invocationCallOrder[0]).toBeLessThan(
       boundary.database.close.mock.invocationCallOrder[0],
@@ -338,9 +343,8 @@ describe('gateway executable ownership', () => {
           },
         }),
       );
-      boundary.signals.get('SIGTERM')!();
 
-      await vi.advanceTimersByTimeAsync(0);
+      await stop();
 
       expect(boundary.closeBrowserTelemetry).toHaveBeenCalledOnce();
     },
@@ -481,9 +485,8 @@ describe('gateway executable ownership', () => {
     expect(boundary.createGatewayApp).toHaveBeenCalledWith(
       expect.objectContaining({ auth: boundary.auth, database, trustProxy: ['127.0.0.1', '::1'] }),
     );
-    boundary.signals.get('SIGTERM')!();
 
-    await vi.advanceTimersByTimeAsync(0);
+    await stop();
 
     expect(boundary.database.close).toHaveBeenCalledOnce();
     expect(boundary.database.close.mock.invocationCallOrder[0]).toBeLessThan(
@@ -547,9 +550,8 @@ describe('gateway executable ownership', () => {
     await start();
 
     boundary.database.close.mockRejectedValue(new Error('SYNTHETIC_PRIVATE_DATABASE'));
-    boundary.signals.get('SIGTERM')!();
 
-    await vi.advanceTimersByTimeAsync(0);
+    await stop();
 
     expect(boundary.observability.shutdown).toHaveBeenCalledOnce();
     expect(boundary.observability.event).toHaveBeenCalledExactlyOnceWith('runtime.failed', 'shutdown_failed');
@@ -563,9 +565,7 @@ describe('gateway executable ownership', () => {
 
     await start();
 
-    boundary.signals.get('SIGTERM')!();
-
-    await vi.advanceTimersByTimeAsync(0);
+    await stop();
 
     resolve(boundary.api);
 
@@ -583,9 +583,7 @@ describe('gateway executable ownership', () => {
 
     await start();
 
-    boundary.signals.get('SIGTERM')!();
-
-    await vi.advanceTimersByTimeAsync(0);
+    await stop();
 
     resolve();
 
@@ -614,30 +612,33 @@ describe('gateway executable ownership', () => {
   });
 });
 
-it.each([false, true])(
-  'closes its owned SMTP transport and still closes PostgreSQL after SMTP failure: %s',
-  async (fails) => {
+const mailCloseCases = [false, true].flatMap((queued) => [false, true].map((fails) => ({ queued, fails })));
+
+it.each(mailCloseCases)(
+  'closes its mail resource and PostgreSQL: $queued queued, $fails failed',
+  async ({ queued, fails }) => {
     vi.stubEnv('DATABASE_URL', 'postgresql://synthetic/unused');
     vi.stubEnv('GOOGLE_AUTH_CLIENT_ID', 'synthetic-client');
     vi.stubEnv('AUTH_TOTP_ENCRYPTION_KEY', 'synthetic-key');
+    vi.stubEnv('QUEUE_REDIS_URL', queued ? 'redis://synthetic:6379' : '');
     boundary.smtpConfig.mockReturnValue({ host: 'smtp.example.test' });
+    const resource = queued ? boundary.queue : boundary.smtp;
 
     if (fails) {
-      boundary.smtp.close.mockImplementation(() => {
-        throw new Error('synthetic_smtp_close_failure');
+      resource.close.mockImplementation(() => {
+        throw new Error('synthetic_mail_close_failure');
       });
     }
 
-    await import('./main');
+    await start();
 
-    await vi.advanceTimersByTimeAsync(0);
+    boundary.createMailQueue.mock.calls[0]?.[2]();
 
-    boundary.signals.get('SIGTERM')!();
+    await stop();
 
-    await vi.advanceTimersByTimeAsync(0);
-
-    expect(boundary.createSmtp).toHaveBeenCalledOnce();
-    expect(boundary.smtp.close).toHaveBeenCalledOnce();
+    expect(boundary.createSmtp).toHaveBeenCalledTimes(queued ? 0 : 1);
+    expect(boundary.createMailQueue).toHaveBeenCalledTimes(queued ? 1 : 0);
+    expect(resource.close).toHaveBeenCalledOnce();
     expect(boundary.database.close).toHaveBeenCalledOnce();
     expect(boundary.observability.event).toHaveBeenCalledWith(
       fails ? 'runtime.failed' : 'runtime.stopped',

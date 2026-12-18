@@ -14,7 +14,7 @@ receiver settings fail startup. Browser consent and platform-managed telemetry
 have independent capture policies.
 Only the facade's allowlisted spans are exported, without global instrumentation
 or resource discovery. See the
-[telemetry guide](../../../../docs/deployment.md#observability-and-future-workers)
+[telemetry guide](../../../../docs/deployment.md#observability)
 for configuration, capture boundaries, receiver verification and rollback.
 
 `src/lib/http/` owns `HttpError`, `AuthHttpError`, `httpErrorHandler` and

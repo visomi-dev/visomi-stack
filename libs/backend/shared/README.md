@@ -15,8 +15,9 @@ public exports. Mail failures carry only a fixed message; HTTP translation stays
 in the calling application.
 
 The owning executable calls `smtpConfig()` and `createSmtp()` and closes the
-transport during shutdown. Importing the library does not connect to SMTP.
-`AuthMail` resolves the optional `MAIL_TRANSPORT` token without owning its lifecycle.
+transport during shutdown. `AuthMail` prefers an injected `MAIL_QUEUE` and falls back to
+`MAIL_TRANSPORT` when no producer is configured. The mail capability owns the
+validated job and handler. See [background jobs](../../../docs/background-jobs.md).
 
 Generate or check the committed resources from the workspace root:
 
@@ -26,8 +27,8 @@ pnpm nx run backend-shared:emails-check
 ```
 
 `tools/mail/build-templates.ts` compiles MJML in strict mode, without remote fonts
-or includes. Generated resources are bundled by the API; the compiled gateway
-continues consuming the compiled API exports. Tests use the isolated SMTP fixture
+or includes. The API and worker bundle the generated resources. The compiled
+gateway consumes the API exports. Tests use the isolated SMTP fixture
 in `tests/support/smtp.cjs`; production executables never load it.
 
 ## Dependency injection

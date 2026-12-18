@@ -21,7 +21,8 @@ describe('isolated SMTP mailbox reader', () => {
 
     try {
       const records = [
-        { to: 'synthetic@example.test', raw: 'Code 123456' },
+        { to: 'synthetic@example.test', raw: 'Subject: Verify your email\r\nCode 123456' },
+        { to: 'synthetic@example.test', raw: 'Subject: Confirm your sign-in\r\nCode 123457' },
         { to: 'other@example.test', raw: 'Code 654321' },
       ];
 
@@ -32,7 +33,9 @@ describe('isolated SMTP mailbox reader', () => {
 
       const code = await readMailCode('synthetic@example.test');
 
-      expect(code).toBe('123456');
+      expect(code).toBe('123457');
+
+      await expect(readMailCode('synthetic@example.test', 'Verify your email')).resolves.toBe('123456');
 
       await expect(readMailCode('missing@example.test')).rejects.toThrow('synthetic_mail_not_found');
 

@@ -57,6 +57,12 @@ export async function serveTestApplication(app: TestCompose['app']) {
     controller.signal.throwIfAborted();
 
     // Wait for container creation to settle before running down, even if shutdown arrives during up.
+    if (app === 'web-gateway') {
+      await runTestCompose(postgres.compose, ['up', '-d', '--wait', 'redis']);
+
+      await runTestCompose(postgres.compose, ['up', '-d', '--no-deps', '--no-build', 'worker']);
+    }
+
     await runTestCompose(postgres.compose, ['up', '-d', '--no-deps', '--no-build', 'app']);
 
     await stopped;

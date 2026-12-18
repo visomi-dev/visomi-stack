@@ -8,13 +8,14 @@ operational records rather than public documentation.
 ## Build and runtime
 
 The repository-root `Dockerfile` defaults to `APP_NAME=web-gateway`. Its Nx build
-also builds the API, Angular app and Astro site. Production dependencies are
-installed in a separate build stage. The final image preserves
-`dist/apps/web/{gateway,api,app,site}` together, runs as the unprivileged `node`
-user, and contains neither pnpm nor the root development tooling. The Node base
-is pinned by version and multi-platform image digest. Update the version and
-digest together and verify both images after updating. Compose explicitly
-selects `web-api` unless `APP_NAME` is supplied.
+also builds the API, Angular app, Astro site, and realtime application.
+Production dependencies are installed in a separate stage. The final image
+preserves those compiled sibling artifacts, runs as the unprivileged `node`
+user, and omits pnpm and root development tooling. The same Dockerfile can
+select `web-api`, `web-realtime`, or `worker`; the worker image uses
+`dist/apps/worker/main.js`. The Node base is pinned by version and multi-platform
+image digest. Compose defaults to the gateway and offers the `mail-worker`
+profile for queued mail.
 
 Application composition loads compiled sibling artifacts without starting extra
 listeners. The owning executable initializes and closes process-wide resources.
@@ -42,12 +43,12 @@ activation requirements.
 1. `nrwl/nx-set-shas` resolves the last successful CI commit on `main` and the
    current head. The verification job uses full Git history.
 2. `nx affected` selects lint, type checks, generated-email checks, builds, unit
-   tests, and isolated PostgreSQL integration tests from that shared range.
+   tests, and isolated PostgreSQL and Redis/SMTP integration tests from that shared range.
 3. The same range selects regular E2E coverage and the production-container
    check. Pull requests also stress directly changed auth specs using the
    [PR diff](development.md#affected-end-to-end-specs). Each selected E2E
    project builds its own required artifacts.
-4. The container task builds the complete gateway image, checks public routes
+4. The container task builds the worker and gateway images, checks public routes
    and CSS, runs it with a read-only filesystem and temporary `/tmp`, verifies
    its unprivileged user and absence of build tools, and checks SIGTERM exit.
 
@@ -156,7 +157,7 @@ service. Railway's gateway pre-deploy command runs `migrate.mjs` with the histor
 bundled in the production image. Local Compose uses the `database-init` service. See the
 [API guide](../apps/web/api/README.md) and
 [database initialization](development.md#container-database-initialization).
-Email verification additionally needs the repository's SMTP configuration.
+Email verification uses SMTP through the worker when `QUEUE_REDIS_URL` is set. See [background jobs](background-jobs.md).
 
 The Cloud RLS migration uses PostgreSQL 16 or later. Run it with the gateway's
 database login, which must own the persistence tables and be able to grant
@@ -166,7 +167,7 @@ cannot create the role or administer an existing one, have a database administra
 provision the restricted role and grant that login membership with
 `SET TRUE, INHERIT FALSE`. The migration owns the table grants and policies.
 
-## Observability and future workers
+## Observability
 
 The owning executable initializes its allowlisted JSON logger and OpenTelemetry
 providers. Span export starts when the private receiver configuration is complete.
@@ -325,7 +326,7 @@ Jaeger UI through the same tunnel and search `http.request`, `frontend.flow`,
 The authenticated app also offers a bounded dashboard and an instrumentation
 example. See [owner observability setup](observability-dashboard.md).
 
-### Disable export and plan future workers
+### Disable export
 
 In an authorized operational change, remove the three receiver settings together
 to disable export, then verify application readiness. An earlier executable may
@@ -333,10 +334,8 @@ also require its retired tracing toggle when rolling back. Review any IaC plan
 separately, including proposed variable deletions. Retain Jaeger storage for its
 configured retention interval.
 
-A future queue worker must own initialization and shutdown, drain active jobs
-before closing dependencies and telemetry, and fit within the environment's
-shutdown budget. Configure queue persistence, eviction policy and concurrency
-explicitly when introducing that capability.
+The worker uses the same private OTLP configuration as the gateway. See
+[background jobs](background-jobs.md) for draining, concurrency, and Redis settings.
 
 References: [Jaeger storage](https://www.jaegertracing.io/docs/2.22/storage/badger/),
 [Collector Docker images](https://opentelemetry.io/docs/collector/install/docker/),

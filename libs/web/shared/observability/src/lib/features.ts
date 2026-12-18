@@ -6,6 +6,7 @@ export const telemetryFeatures = [
   'cloud',
   'observability',
   'realtime',
+  'mail',
   'site',
   'vault',
 ] as const;

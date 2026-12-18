@@ -7,7 +7,7 @@ import {
   aggregateTraces,
   limitedSearchStart,
   traceOperations,
-  traceService,
+  traceServiceForOperation,
   telemetryWindowHours,
   type ObservabilitySnapshot,
   type TelemetrySelection,
@@ -115,7 +115,7 @@ async function fetchWindow(
   const url = new URL(endpoint);
 
   url.search = new URLSearchParams({
-    'query.serviceName': traceService,
+    'query.serviceName': traceServiceForOperation(operation),
     'query.operationName': operation,
     'query.startTimeMin': new Date(start).toISOString(),
     'query.startTimeMax': new Date(end).toISOString(),

@@ -154,14 +154,16 @@ describe('owner observability dashboard', () => {
         ],
       },
     });
-    expect(requests).toHaveLength(6);
+    expect(requests).toHaveLength(7);
 
     for (const request of requests) {
       expect(request.authorization).toBe(authorization);
       expect(request.url.pathname).toBe('/api/v3/traces');
       const params = request.url.searchParams;
 
-      expect(params.get('query.serviceName')).toBe('web-gateway');
+      expect(params.get('query.serviceName')).toBe(
+        params.get('query.operationName') === 'job.execute' ? 'worker' : 'web-gateway',
+      );
       expect(params.get('query.searchDepth')).toBe('100');
       expect(params.get('query.rawTraces')).toBe('true');
       expect(Date.parse(params.get('query.startTimeMax')!) - Date.parse(params.get('query.startTimeMin')!)).toBe(
@@ -183,7 +185,7 @@ describe('owner observability dashboard', () => {
       expect(invalid.status).toBe(400);
       expect(invalid.headers.get('cache-control')).toBe('private, no-store');
     }
-    expect(requests).toHaveLength(6);
+    expect(requests).toHaveLength(7);
 
     const example = await fetch(`${origin}${path}/example`, { headers });
 
@@ -194,7 +196,7 @@ describe('owner observability dashboard', () => {
     const revoked = await fetch(`${origin}${path}`, { headers });
 
     expect(revoked.status).toBe(403);
-    expect(requests).toHaveLength(6);
+    expect(requests).toHaveLength(7);
 
     const regular = await browser.call('GET', '/session');
 

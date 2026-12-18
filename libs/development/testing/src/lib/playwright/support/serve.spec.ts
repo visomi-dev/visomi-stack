@@ -60,7 +60,7 @@ describe('Compose E2E server lifecycle', () => {
   it.each(['SIGINT', 'SIGTERM'])('builds the selected app and cleans owned resources after %s', async (signal) => {
     const serving = serveTestApplication('web-gateway');
 
-    await vi.waitFor(() => expect(runTestCompose).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(runTestCompose).toHaveBeenCalledTimes(5));
 
     expect(testPostgres).toHaveBeenCalledExactlyOnceWith(
       '/synthetic/telemetry/postgres.json',
@@ -77,6 +77,8 @@ describe('Compose E2E server lifecycle', () => {
     expect(vi.mocked(runTestCompose).mock.calls).toEqual([
       [compose, ['build', 'database-init', 'app'], expect.any(AbortSignal)],
       [compose, ['run', '--rm', '--no-deps', 'database-init']],
+      [compose, ['up', '-d', '--wait', 'redis']],
+      [compose, ['up', '-d', '--no-deps', '--no-build', 'worker']],
       [compose, ['up', '-d', '--no-deps', '--no-build', 'app']],
     ]);
     handlers.get(signal)!();
