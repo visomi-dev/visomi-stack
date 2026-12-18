@@ -2645,6 +2645,10 @@
           <context context-type="linenumber">83</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="observabilityFeatureMail" datatype="html">
+        <source>Mail</source>
+        <target>Correo</target>
+      </trans-unit>
       <trans-unit id="observabilityFeatureRealtime" datatype="html">
         <source>Realtime</source>
         <target>Tiempo real</target>

@@ -137,6 +137,21 @@ describe('observability runtime', () => {
     expect(f.telemetry.correlation()).toBeUndefined();
   });
 
+  it('labels only allowlisted mail job operations', async () => {
+    const f = fixture();
+
+    await f.telemetry.runJob(undefined, async () => undefined, 'mail.deliver');
+
+    await f.telemetry.runJob(undefined, async () => undefined, marker as never);
+
+    const [mail, unknown] = f.spans.getFinishedSpans();
+
+    expect(mail.name).toBe('job.execute');
+    expect(mail.attributes).toEqual({ operation: 'mail.deliver', outcome: 'success' });
+    expect(unknown.attributes).toEqual({ operation: 'job.execute', outcome: 'success' });
+    expect(JSON.stringify(f.lines)).not.toContain(marker);
+  });
+
   it('runtime-checks event names, codes, outcomes, and HTTP status before emission', () => {
     const f = fixture();
     const request = f.telemetry.beginHttp();

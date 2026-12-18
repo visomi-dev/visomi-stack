@@ -1,29 +1,35 @@
 # Visomi Stack
 
-A reusable application foundation being rebuilt incrementally with Nx and TypeScript.
-It combines Screaming Architecture with Domain-Driven Design: business domains
-and capabilities determine feature organization, while cross-cutting infrastructure
-lives in shared libraries. The intended runtime direction is Angular SSR, Astro,
-Express, and explicit gateway, worker, and realtime boundaries.
+Visomi Stack is a reusable application foundation for web products. It gives
+recurring product decisions about identity, persistence, delivery, and operations
+a common home. Product rules stay with the product. Nx and TypeScript organize
+the workspace, with shared infrastructure and business capabilities kept in
+separate boundaries.
 
-## Current state
+## Capabilities
 
-The API project, `web-api` in `apps/web/api`, exports `createApp()` separately
-from its standalone server. `GET /` returns `{"message":"Hello API"}`.
-The `web-backend-shared` library contains the Pino/OpenTelemetry integration.
-The `web-gateway` application mounts the compiled API at `/api` and owns its
-HTTP listener, shared telemetry and optional PostgreSQL pool. Authentication
-runs once in the host; the embedded API uses inherited mode.
+| Capability                                                                                                       | Status      | Documentation                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Authentication with passkeys, password, Google, email codes, TOTP, backup codes, recovery, devices, and sessions | Built       | [API authentication](apps/web/api/README.md)                                                                        |
+| Authorization middleware and injected policies                                                                   | Built       | [API authorization](apps/web/api/README.md#authentication-and-authorization-middleware)                             |
+| Tenant, group, and resource authorization in persistence                                                         | Built       | [Persistence contracts](docs/architecture/contracts/persistence-server.md)                                          |
+| Gateway composition for Astro at `/en/` and `/es/`, Angular SSR under `/app`, and Express at `/api`              | Built       | [Runtime boundaries](docs/architecture.md#runtime-boundaries)                                                       |
+| Socket.IO session, device approval, and vault watch with optional Redis transport                                | Built       | [Runtime boundaries](docs/architecture.md#runtime-boundaries)                                                       |
+| BullMQ queue and worker for authentication mail                                                                  | Built       | [Background jobs](docs/background-jobs.md)                                                                          |
+| SaaS, zero-knowledge, and hybrid persistence policies                                                            | Provisional | [Persistence ADR](docs/architecture/adr/persistence-saas-zk-hybrid.md)                                              |
+| Browser vault and opaque sync                                                                                    | Provisional | [Vault and Cloud examples](docs/persistence-examples.md)                                                            |
+| S3-compatible encrypted backup                                                                                   | Provisional | [Vault and Cloud examples](docs/persistence-examples.md)                                                            |
+| Observability, Jaeger dashboard, and browser error reporting                                                     | Built       | [Dashboard](docs/observability-dashboard.md), [browser error reporting](docs/deployment.md#browser-error-reporting) |
+| MJML authentication email templates                                                                              | Built       | [Shared backend mail](libs/backend/shared/README.md#email)                                                          |
+| English and Spanish localization                                                                                 | Built       | [Web foundations](docs/web-foundations.md)                                                                          |
+| Shared UI and component catalog                                                                                  | Built       | [UI catalog](docs/frontend-ui-catalog.md)                                                                           |
+| Visit analytics with consent controls                                                                            | Built       | [Visit analytics](docs/visit-analytics.md)                                                                          |
+| Localized blog and RSS                                                                                           | Built       | [Blog publishing](docs/blog-publishing.md)                                                                          |
+| Affected E2E selection and coverage guard                                                                        | Built       | [Affected E2E specs](docs/development.md#affected-end-to-end-specs)                                                 |
+| Railway infrastructure definitions                                                                               | Built       | [Deployment](docs/deployment.md)                                                                                    |
+| Cloudflare malformed-path guard                                                                                  | Built       | [Edge guard](apps/web/edge/README.md)                                                                               |
 
-The Astro website (`web-site`) is mounted by the gateway at `/en/` and `/es/`.
-The Angular SSR application (`web-app`) is mounted by the gateway at `/app/en/` and
-`/app/es/`. Both use shared Tailwind foundations and light/dark/system themes.
-Worker and realtime applications remain unimplemented. The API now supports PostgreSQL-backed passkey authentication and durable sessions.
-Business domains remain future work; this slice does not demonstrate a complete DDD model.
-
-The agreed topology is documented in [Architecture](docs/architecture.md).
-Descriptions of the previous stack and Nive are reference material, not evidence
-that their features exist in this repository.
+Provisional means implemented and tested, pending [independent cryptographic review](docs/reviews/crypto-review-package.md).
 
 ## Local development
 
@@ -50,9 +56,10 @@ See [checkout ports](docs/development.md#checkout-ports) for the accepted values
 `NODE_ENV` selects a controlled telemetry environment
 label; logs are local JSON and no trace or metric exporter is configured by default.
 Authentication requires PostgreSQL and explicit configuration; without it, auth routes
-fail closed with 503 while the public greeting remains available. There is no Redis
-dependency or `.env` loader. See the [API guide](apps/web/api/README.md) for migration
-commands, authentication endpoints and middleware ownership.
+fail closed with 503 while the public greeting remains available. Set
+`QUEUE_REDIS_URL` to enable [queued mail](docs/background-jobs.md) and
+`REALTIME_REDIS_URL` to enable the Redis realtime transport. See the
+[API guide](apps/web/api/README.md) for authentication setup.
 
 For local containers, supply a high-entropy `SESSION_SECRET` of at least 32 bytes
 and run `pnpm dev:compose up --build app` to start the gateway with the website at
@@ -69,28 +76,24 @@ Both modes use the compiled gateway and full browser reload after successful
 builds. See [integrated live reload](docs/development.md#integrated-live-reload)
 for environment settings, dependencies, port ownership and switching modes.
 
-The serve command and HTTP response have been checked. A fresh worktree
-installation with `pnpm install --frozen-lockfile` has also been verified.
-
-## Build and remaining gaps
+## Build and verification
 
 - The API build emits `app.js`, `main.js`, shared chunks, and CommonJS package
   metadata under `dist/apps/web/api`. Preserve that complete output directory
   and provide its declared runtime dependencies when consuming it.
 - The gateway emits ESM `app.js` and `main.js` under `dist/apps/web/gateway`.
   Keep the API output as its sibling directory; the gateway imports `../api/app.js`.
-  Process integration tests verify that mount, inherited authentication, shared
+  Process integration tests verify that mount, authentication, shared
   telemetry and resource cleanup. It also imports `../site/server/entry.mjs` and
   serves its sibling `client` directory. Angular SSR is imported from
   `../app/server/server.mjs` and mounted under `/app`.
-- API and gateway Playwright request suites verify their HTTP contracts using
-  separate owned Compose projects with container PostgreSQL, the compiled
-  application, and local telemetry destinations. Run
-  `pnpm nx e2e web-api` and `pnpm nx e2e web-gateway`.
-- The container runtime defaults to the gateway and selects the standalone API or gateway with
-  `APP_NAME=web-api|web-gateway`, with a separate database initialization image. Redis and MinIO services remain in Compose from
-  the earlier infrastructure setup; the API authentication slice does not use
-  them. Containers do not establish worker or deployment readiness.
+- API and gateway Playwright request suites use separate Compose projects.
+  The gateway suite includes Redis, the worker, and an SMTP fixture for email codes.
+  Run `pnpm nx e2e web-api` and `pnpm nx e2e web-gateway`.
+- The container runtime selects `web-gateway` (default), `web-api`,
+  `web-realtime`, or `worker` through `APP_NAME`. Compose also has a separate
+  database initializer and optional Redis and MinIO services. MinIO can provide
+  S3-compatible storage for local [vault backups](docs/persistence-examples.md).
 
 ## Documentation
 

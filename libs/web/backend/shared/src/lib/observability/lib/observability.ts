@@ -26,7 +26,7 @@ import {
 } from './policy';
 import type { Correlation, Environment, ErrorCode, Operation, Outcome, RuntimeEvent, Service } from './policy';
 import { otlpSpanProcessors } from './otlp';
-import { featureForOperation, type HttpOperation } from './http-operations';
+import { featureForOperation, isHttpOperation, type JobOperation, type HttpOperation } from './http-operations';
 
 import {
   browserFlowFeature,
@@ -298,7 +298,7 @@ class ObservabilityRuntime implements Observability {
     });
   }
 
-  async runJob<T>(carrier: unknown, work: () => Promise<T>): Promise<T> {
+  async runJob<T>(carrier: unknown, work: () => Promise<T>, operation?: JobOperation): Promise<T> {
     const incoming = jobContext(carrier);
     const parent: Context = incoming
       ? trace.setSpanContext(ROOT_CONTEXT, {
@@ -314,11 +314,11 @@ class ObservabilityRuntime implements Observability {
       try {
         const result = await work();
 
-        job.finish('success');
+        job.finish('success', undefined, operation);
 
         return result;
       } catch (error) {
-        job.finish('job_failed');
+        job.finish('job_failed', undefined, operation);
 
         throw error;
       }
@@ -409,7 +409,9 @@ class ObservabilityRuntime implements Observability {
 
       completed = true;
       const feature =
-        operation === 'http.request' || operation === 'realtime.operation' ? featureForOperation(label) : undefined;
+        operation === 'job.execute'
+          ? label === 'mail.deliver' && featureForOperation(label)
+          : isHttpOperation(label) && featureForOperation(label);
       const approved = approvedOutcome(result);
       const outcome = feature ? httpOutcome[approved] : approved;
       const spanOutcome = operation === 'http.request' && outcome === 'aborted' ? httpOutcome.aborted : outcome;
@@ -451,7 +453,11 @@ class ObservabilityRuntime implements Observability {
         span?.setAttributes({
           ...attributes,
           outcome: spanOutcome,
-          ...(feature && { feature, 'error.category': operationErrorCategory(approved, status) }),
+          ...(feature &&
+            operation !== 'job.execute' && {
+              feature,
+              'error.category': operationErrorCategory(approved, status),
+            }),
         }),
       );
 
@@ -481,6 +487,6 @@ export type Observability = {
     finish: (outcome: Outcome, status?: number, label?: string) => void;
   };
   captureJobContext: () => (Correlation & { readonly version: 1 }) | undefined;
-  runJob: <T>(carrier: unknown, work: () => Promise<T>) => Promise<T>;
+  runJob: <T>(carrier: unknown, work: () => Promise<T>, operation?: JobOperation) => Promise<T>;
   shutdown: (timeoutMs?: number) => Promise<boolean>;
 };

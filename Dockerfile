@@ -44,6 +44,7 @@ ARG APP_NAME=web-gateway
 RUN case "$APP_NAME" in \
       web-api) printf '%s\n' 'dist/apps/web/api/main.js' > app-entrypoint ;; \
       web-gateway) printf '%s\n' 'dist/apps/web/gateway/main.js' > app-entrypoint ;; \
+      worker) printf '%s\n' 'dist/apps/worker/main.js' > app-entrypoint ;; \
       web-realtime) printf '%s\n' 'dist/apps/web/realtime/main.js' > app-entrypoint ;; \
       *) exit 1 ;; \
     esac \
@@ -59,7 +60,7 @@ ENV APP_NAME=${APP_NAME}
 COPY tsconfig.base.json ./
 COPY apps ./apps
 COPY libs ./libs
-COPY prebuilt ./dist/apps/web
+COPY prebuilt ./dist/apps
 
 CMD ["sh", "-c", "exec node \"dist/apps/web/${APP_NAME#web-}/main.js\""]
 
@@ -85,7 +86,7 @@ ENV APP_NAME=${APP_NAME}
 
 COPY --from=production-deps /app/node_modules ./node_modules
 COPY package.json ./
-COPY --from=build /workspace/dist/apps/web ./dist/apps/web
+COPY --from=build /workspace/dist/apps ./dist/apps
 COPY --from=build /workspace/app-entrypoint ./app-entrypoint
 COPY --from=build /workspace/libs/backend/db/tools/migrate.mjs ./libs/backend/db/tools/migrate.mjs
 COPY --from=build /workspace/libs/backend/db/src/lib/migrations ./libs/backend/db/src/lib/migrations
@@ -98,6 +99,6 @@ USER node
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["node", "-e", "const path = { 'web-gateway': '/api/', 'web-realtime': '/health' }; fetch('http://127.0.0.1:' + (process.env.PORT ?? '8080') + (path[process.env.APP_NAME] ?? '/')).then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["node", "-e", "if (process.env.APP_NAME === 'worker') process.exit(0); const path = { 'web-gateway': '/api/', 'web-realtime': '/health' }; fetch('http://127.0.0.1:' + (process.env.PORT ?? '8080') + (path[process.env.APP_NAME] ?? '/')).then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));"]
 
 CMD ["sh", "-c", "exec node \"$(cat app-entrypoint)\""]

@@ -46,7 +46,12 @@ test(
     await expect
       .poll(async () => {
         const exported = await telemetryFiles.read();
-        const latest = exported.metrics.at(-1) as
+        const latest = exported.metrics
+          .filter(
+            (metric) =>
+              (metric.resource as { attributes: Record<string, unknown> }).attributes['service.name'] === 'web-gateway',
+          )
+          .at(-1) as
           | {
               scopeMetrics: { metrics: { descriptor: { name: string }; dataPoints: { value: number }[] }[] }[];
             }
@@ -103,9 +108,10 @@ test(
     expect(serialized).not.toContain(marker);
     expect(serialized).not.toContain(state.csrfToken);
     expect(
-      telemetry.metrics.every(
-        (metric) =>
-          (metric.resource as { attributes: Record<string, unknown> }).attributes['service.name'] === 'web-gateway',
+      telemetry.metrics.every((metric) =>
+        ['web-gateway', 'worker'].includes(
+          String((metric.resource as { attributes: Record<string, unknown> }).attributes['service.name']),
+        ),
       ),
     ).toBe(true);
   },

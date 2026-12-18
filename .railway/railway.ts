@@ -18,6 +18,7 @@ export const jaegerImage =
 export const jaegerConfig = readFileSync(new URL('./jaeger.yaml', import.meta.url), 'utf8');
 
 export const watchPatterns = [
+  '/apps/worker/**',
   '/apps/web/gateway/**',
   '/apps/web/realtime/**',
   '/apps/web/api/**',
@@ -127,6 +128,7 @@ export default defineRailway(() => {
       // One sanitizing HTTP ingress; no raw TCP exposure and only trusted private callers.
       AUTH_TRUST_PROXY: '1-hop',
       REALTIME_REDIS_URL: broker.env.REDIS_URL,
+      QUEUE_REDIS_URL: broker.env.REDIS_URL,
       PRIVATE_S3_ENDPOINT: '${{private-files.ENDPOINT}}',
       PRIVATE_S3_BUCKET: '${{private-files.BUCKET}}',
       PRIVATE_S3_ACCESS_KEY: '${{private-files.ACCESS_KEY_ID}}',
@@ -147,7 +149,37 @@ export default defineRailway(() => {
     },
   });
 
+  const worker = service('worker', {
+    source: github('visomi-dev/visomi-stack', { branch: 'main', commitSha: null, checkSuites: true }),
+    root: '/',
+    tracing: { enabled: false, autoInstrumentation: false },
+    build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns },
+    deploy: {
+      startCommand: 'node dist/apps/worker/main.js',
+      restartPolicyType: 'ON_FAILURE',
+      restartPolicyMaxRetries: 3,
+      drainingSeconds: 18,
+      sleepApplication: false,
+    },
+    env: {
+      APP_NAME: 'worker',
+      NODE_ENV: 'production',
+      QUEUE_REDIS_URL: broker.env.REDIS_URL,
+      SMTP_HOST: '${{web-gateway.SMTP_HOST}}',
+      SMTP_PORT: '${{web-gateway.SMTP_PORT}}',
+      SMTP_SECURE: '${{web-gateway.SMTP_SECURE}}',
+      SMTP_FROM: '${{web-gateway.SMTP_FROM}}',
+      SMTP_USER: '${{web-gateway.SMTP_USER}}',
+      SMTP_PASSWORD: '${{web-gateway.SMTP_PASSWORD}}',
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://${{jaeger.RAILWAY_PRIVATE_DOMAIN}}:4318',
+      OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf',
+      OTEL_EXPORTER_OTLP_HEADERS: jaeger.env.OTLP_AUTH_HEADER,
+      OTEL_METRICS_EXPORTER: 'none',
+      OTEL_LOGS_EXPORTER: 'none',
+    },
+  });
+
   return project('visomi-stack', {
-    resources: [gateway, jaeger, broker, brokerData, appDatabase, databaseVolume, privateFiles],
+    resources: [gateway, worker, jaeger, broker, brokerData, appDatabase, databaseVolume, privateFiles],
   });
 });

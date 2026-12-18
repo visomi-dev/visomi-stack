@@ -10,9 +10,11 @@ import {
   createRealtimePublisher,
   createRedisRealtimeTransport,
   createSmtp,
+  createMailQueue,
   smtpConfig,
   subscribeRealtime,
   type MailTransport,
+  type MailQueueResource,
   type RealtimeRuntime,
 } from '@visomi-stack/backend-shared';
 import {
@@ -44,6 +46,7 @@ const observability = initializeObservability({
 let database: DatabaseResource | undefined;
 let backupObjects: BackupObjects | undefined;
 let mail: MailTransport | undefined;
+let mailQueue: MailQueueResource | undefined;
 let auth: EmbeddedAuthentication | undefined;
 let realtime: RealtimeRuntime | undefined;
 let realtimeTransport = createMemoryRealtimeTransport();
@@ -83,6 +86,12 @@ async function stop(exitCode: number): Promise<void> {
 
   clearTimeout(drain);
   let databaseClosed = closeAdapters();
+
+  try {
+    await mailQueue?.close();
+  } catch {
+    databaseClosed = false;
+  }
 
   try {
     await database?.close();
@@ -144,15 +153,23 @@ async function configureAuthentication(api: ApiModule, databaseUrl: string): Pro
     totpKey: totpKey?.length ? totpKey : undefined,
   });
 
-  const smtp = smtpConfig(process.env);
+  if (process.env.QUEUE_REDIS_URL) {
+    mailQueue = createMailQueue(process.env.QUEUE_REDIS_URL, observability.captureJobContext, () =>
+      observability.event('runtime.failed'),
+    );
+  } else {
+    const smtp = smtpConfig(process.env);
 
-  mail = smtp ? createSmtp(smtp) : undefined;
+    mail = smtp ? createSmtp(smtp) : undefined;
+  }
+
   database = createDatabase(databaseUrl, () => observability.event('runtime.failed'));
   auth = api.createAuthentication({
     database: database.db,
     pool: database.pool,
     config,
     mail,
+    mailQueue,
     realtimePublisher: createRealtimePublisher(realtimeTransport),
   });
 

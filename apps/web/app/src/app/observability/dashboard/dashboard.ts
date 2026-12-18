@@ -85,6 +85,7 @@ export class ObservabilityDashboard {
     blog: $localize`:@@observabilityFeatureBlog:Blog`,
     cloud: $localize`:@@observabilityFeatureCloud:Cloud example`,
     observability: $localize`:@@observabilityFeatureObservability:Observability`,
+    mail: $localize`:@@observabilityFeatureMail:Mail`,
     realtime: $localize`:@@observabilityFeatureRealtime:Realtime`,
     site: $localize`:@@observabilityFeatureSite:Website`,
     vault: $localize`:@@observabilityFeatureVault:Vault`,

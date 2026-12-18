@@ -1,6 +1,15 @@
 # Local development only. Supply a unique SESSION_SECRET through the environment.
 name: ${COMPOSE_PROJECT_NAME:?Use pnpm dev:compose to select a checkout project}
 
+x-smtp: &smtp
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  SMTP_FROM: ${SMTP_FROM:-}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_ALLOW_INSECURE_LOCAL: ${SMTP_ALLOW_INSECURE_LOCAL:-false}
+
 services:
   postgres:
     image: docker.io/library/postgres:16-alpine
@@ -90,22 +99,17 @@ services:
         APP_NAME: ${APP_NAME:-web-gateway}
     # Public browser URLs stay on localhost; service connections use container DNS.
     environment:
-      - HOST=0.0.0.0
-      - PORT=8080
-      - AUTH_ORIGIN=${AUTH_ORIGIN:?Set AUTH_ORIGIN to the published app origin}
-      - AUTH_RP_ID=${AUTH_RP_ID:-localhost}
-      - SESSION_SECRET=${SESSION_SECRET:?Set a high-entropy SESSION_SECRET of at least 32 bytes}
-      - SMTP_HOST=${SMTP_HOST:-}
-      - SMTP_PORT=${SMTP_PORT:-587}
-      - SMTP_SECURE=${SMTP_SECURE:-false}
-      - SMTP_FROM=${SMTP_FROM:-}
-      - SMTP_USER=${SMTP_USER:-}
-      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_ALLOW_INSECURE_LOCAL=${SMTP_ALLOW_INSECURE_LOCAL:-false}
-      - GOOGLE_AUTH_CLIENT_ID=${GOOGLE_AUTH_CLIENT_ID:-}
-      - AUTH_TOTP_ENCRYPTION_KEY=${AUTH_TOTP_ENCRYPTION_KEY:-}
+      <<: *smtp
+      HOST: 0.0.0.0
+      PORT: '8080'
+      AUTH_ORIGIN: ${AUTH_ORIGIN:?Set AUTH_ORIGIN to the published app origin}
+      AUTH_RP_ID: ${AUTH_RP_ID:-localhost}
+      SESSION_SECRET: ${SESSION_SECRET:?Set a high-entropy SESSION_SECRET of at least 32 bytes}
+      QUEUE_REDIS_URL: ${QUEUE_REDIS_URL:-}
+      GOOGLE_AUTH_CLIENT_ID: ${GOOGLE_AUTH_CLIENT_ID:-}
+      AUTH_TOTP_ENCRYPTION_KEY: ${AUTH_TOTP_ENCRYPTION_KEY:-}
       # Set APP_DATABASE_URL for URL-encoded credentials; use postgres:5432 as the host.
-      - DATABASE_URL=${APP_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-local-development-only}@postgres:5432/${POSTGRES_DB:-visomi}}
+      DATABASE_URL: ${APP_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-local-development-only}@postgres:5432/${POSTGRES_DB:-visomi}}
     ports:
       - '127.0.0.1:${APP_PORT:?Set the app host port}:8080'
     depends_on:
@@ -113,6 +117,25 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
+
+  worker:
+    profiles: ['mail-worker']
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+      args:
+        APP_NAME: worker
+    environment:
+      <<: *smtp
+      QUEUE_REDIS_URL: ${QUEUE_REDIS_URL:-redis://redis:6379}
+      MAIL_WORKER_CONCURRENCY: ${MAIL_WORKER_CONCURRENCY:-2}
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    stop_grace_period: 18s
 
 volumes:
   postgres-data:

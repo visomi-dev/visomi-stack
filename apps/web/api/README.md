@@ -2,39 +2,40 @@
 
 Authentication uses Express 5, Passport, PostgreSQL-backed sessions, Drizzle and
 SimpleWebAuthn. The application factory is import-safe. The standalone executable
-and gateway each own their database pool, SMTP transport, listener and shutdown.
+and gateway each own their database pool, mail producer or SMTP transport, listener and shutdown.
 
 ## Configuration and ownership
 
 Supply configuration to the owning executable; imports do not load environment
 files, connect resources, migrate schemas or create seeds.
 
-| Variable                     | Purpose                                                                                         |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | PostgreSQL connection. Without it, public routes remain available and `/auth` returns 503.      |
-| `AUTH_ORIGIN`                | Exact browser origin, without a trailing slash; HTTPS except loopback development.              |
-| `AUTH_RP_ID`                 | WebAuthn relying party host or permitted parent domain.                                         |
-| `SESSION_SECRET`             | Shared high-entropy session/HMAC secret, at least 32 bytes.                                     |
-| `AUTH_TRUST_PROXY`           | Verified proxy CIDRs/addresses or explicit reviewed `1-hop`; unset/blank disables trust.        |
-| `SMTP_HOST`, `SMTP_PORT`     | SMTP server; port defaults to 587.                                                              |
-| `SMTP_SECURE`                | `true` for implicit TLS, usually port 465; otherwise STARTTLS is required.                      |
-| `SMTP_FROM`                  | Sender address.                                                                                 |
-| `SMTP_USER`, `SMTP_PASSWORD` | Optional paired SMTP credentials.                                                               |
-| `SMTP_ALLOW_INSECURE_LOCAL`  | Test/development exception for loopback hosts only.                                             |
-| `GOOGLE_AUTH_CLIENT_ID`      | Optional Google Identity Services client ID.                                                    |
-| `AUTH_TOTP_ENCRYPTION_KEY`   | Optional dedicated 32-byte key encoded as 43 base64url characters. Required to enroll/use TOTP. |
+| Variable                     | Purpose                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | PostgreSQL connection. Without it, public routes remain available and `/auth` returns 503.                  |
+| `AUTH_ORIGIN`                | Exact browser origin, without a trailing slash; HTTPS except loopback development.                          |
+| `AUTH_RP_ID`                 | WebAuthn relying party host or permitted parent domain.                                                     |
+| `SESSION_SECRET`             | Shared high-entropy session/HMAC secret, at least 32 bytes.                                                 |
+| `AUTH_TRUST_PROXY`           | Verified proxy CIDRs/addresses or explicit reviewed `1-hop`; unset/blank disables trust.                    |
+| `QUEUE_REDIS_URL`            | Optional Redis URL for queued authentication mail. See [background jobs](../../../docs/background-jobs.md). |
+| `SMTP_HOST`, `SMTP_PORT`     | SMTP server; port defaults to 587.                                                                          |
+| `SMTP_SECURE`                | `true` for implicit TLS, usually port 465; otherwise STARTTLS is required.                                  |
+| `SMTP_FROM`                  | Sender address.                                                                                             |
+| `SMTP_USER`, `SMTP_PASSWORD` | Optional paired SMTP credentials.                                                                           |
+| `SMTP_ALLOW_INSECURE_LOCAL`  | Test/development exception for loopback hosts only.                                                         |
+| `GOOGLE_AUTH_CLIENT_ID`      | Optional Google Identity Services client ID.                                                                |
+| `AUTH_TOTP_ENCRYPTION_KEY`   | Optional dedicated 32-byte key encoded as 43 base64url characters. Required to enroll/use TOTP.             |
 
 Keep the TOTP key stable while enrollments exist. It is independent of the session
 secret; replacing it requires an explicit re-enrollment/key migration procedure.
 Changing the session secret also changes challenge, backup-code and rate-limit HMAC
 verifiers and invalidates existing sessions/proofs. Do not rotate either casually.
 
-SMTP construction does not connect. The owning executable closes its transport
-and database after draining HTTP work, then flushes telemetry. Missing mail
-configuration never substitutes an in-memory production transport. Email-dependent
-operations fail closed; public recovery responses intentionally hide delivery and
-account-existence differences. Security changes report `notificationSent` when
-notification delivery is attempted after the committed change.
+The executable closes its mail resource and database after draining HTTP work,
+then flushes telemetry. Email-dependent operations fail closed when enqueueing
+or direct delivery fails. Public recovery responses intentionally hide delivery
+and account-existence differences. For security changes, `notificationSent`
+means the job was accepted when queued mail is enabled. Direct mode reports
+successful SMTP submission. Both happen after the committed change.
 
 Production cookies are secure, HttpOnly, host-only `__Host-visomi.sid`, with
 `SameSite=Lax` and path `/`. Lax lets SSR read the existing session on top-level
@@ -48,7 +49,7 @@ Only configured proxy addresses may influence forwarded-protocol handling.
 private database reference, authentication origin, relying party, ingress proxy
 allowlist and pre-deploy migration command. `preserve()` retains the session secret
 and SMTP configuration already held by Railway. Redis provides the private
-realtime transport; authentication sessions remain in PostgreSQL. Revalidate the proxy allowlist when ingress networking
+realtime transport and the separate worker’s mail queue. Authentication sessions remain in PostgreSQL. Revalidate the proxy allowlist when ingress networking
 changes; it is a deployment setting rather than a platform-wide guarantee.
 
 Provision PostgreSQL in the same project and environment as `web-gateway` and
@@ -218,7 +219,7 @@ session metadata. Password/Google removal may end the current session.
 ## Service composition
 
 `createAuthentication()` creates a separate `injection-js` graph per runtime using
-only the DI exports from `backend-shared`. PostgreSQL, the pool, optional SMTP and
+only the DI exports from `backend-shared`. PostgreSQL, the pool, the optional mail queue or SMTP transport, and
 `AUTH_CONFIG` are explicit value providers. Passwords, email identity, sessions,
 method discovery, passkeys, flows, factors, Google, recovery and devices resolve dependencies with
 `inject()` during construction, sharing instances only within that graph.
@@ -258,7 +259,7 @@ contains only runtime and router composition and their tests.
 
 SMTP, typed message content, rendering and MJML resources remain in
 `backend-shared`. Auth's shared notification adapter chooses a security notice and
-reports delivery success without owning the transport or duplicating mail content.
+reports successful enqueueing or SMTP submission through the injected resource.
 
 ## Authentication and authorization middleware
 
@@ -378,8 +379,9 @@ unification. Challenges and grants are scoped to a purpose, browser session and
 security version. Six-digit codes expire in ten minutes, allow five attempts and
 have a sixty-second resend cooldown, including replacement requests through the
 email verification/change routes. Replacements retain the original attempt budget
-and expiry; failed SMTP delivery permits immediate retry. Shared PostgreSQL limits supplement those
-budgets. WebAuthn ceremonies expire after three minutes. Sessions have an absolute
+and expiry. Auth handles enqueue and direct SMTP failures at the request boundary.
+The worker retries delivery after a successful enqueue. Shared PostgreSQL limits
+supplement the auth budgets. WebAuthn ceremonies expire after three minutes. Sessions have an absolute
 30-day lifetime from creation and do not roll forward with activity. Revoked SID
 tombstones remain immutable and are not pruned.
 
@@ -402,16 +404,17 @@ pnpm nx run backend-shared:emails-check
 Use an explicitly provisioned development database for migrations; tests never
 use developer `DATABASE_URL`. `backend-shared` owns the SMTP adapter, authentication email content, MJML
 templates, rendering and generation tooling. Auth selects typed message purposes
-and translates delivery failures into controlled HTTP responses. MJML is a
+and translates enqueue or direct delivery failures into controlled HTTP responses. MJML is a
 development-only dependency. Its strict compiler embeds HTML in generated
 TypeScript; runtime rendering escapes values and adds a plain-text alternative.
 Templates contain no tracking pixels or remote fonts. Regenerate resources after
 editing templates. The API build depends on the library's generation target.
 
 Managed mode installs session and Passport middleware in the API. Inherited mode
-installs the same runtime once on the real parent, before mounting the API, with
-`authMode`, `helmetMode` and `errorMode` set to `inherited`. The runtime is exported
-from compiled `app.js`. The gateway never imports API TypeScript or `main.js`.
+is available to hosts that apply the runtime's middleware before mounting the API.
+The gateway uses managed mode for `/api` and applies the same runtime's middleware
+to `/app` for SSR. The API inherits Helmet and error handling from the gateway.
+The gateway loads the compiled API application exports from `app.js`.
 Generated runtime manifests include external dependencies; retain complete output
 directories and chunks when deploying the CommonJS API beside the ESM gateway.
 
@@ -426,9 +429,9 @@ pnpm nx run-many -t build e2e -p web-api web-gateway
 Integration uses isolated Compose PostgreSQL and loopback SMTP, real Argon2id,
 real ES256 assertions and Google tokens signed with synthetic RSA keys. Only the
 Google certificate retrieval boundary is replaced; token verification is real.
-Container E2E uses a test-only loopback SMTP mailbox loaded by its preload; it is
-absent from production startup. All identities, messages and credentials are
-synthetic. These checks are not physical-authenticator or email-client certification.
+Container E2E uses a test-only loopback SMTP mailbox. The gateway suite runs it
+in the worker and sends mail through Redis. All identities, messages and credentials
+are synthetic. These checks are not physical-authenticator or email-client certification.
 
 The shared observability path remains the only operational telemetry. It excludes
 bodies, email addresses, customer identifiers, credential material, codes, tokens,

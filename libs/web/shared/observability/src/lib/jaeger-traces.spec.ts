@@ -10,6 +10,7 @@ const operationFeatures = new Map([
   ['auth.session.read', 'auth'],
   ['site.page', 'site'],
   ['api.unmatched', 'api'],
+  ['mail.deliver', 'mail'],
 ] as const);
 const catalog = {
   featureForOperation: (value: unknown) => [...operationFeatures].find(([name]) => name === value)?.[1],
@@ -40,6 +41,26 @@ const categorizedRequest = (id: number, name: string, outcome: string, category:
   ]);
 
 describe('Jaeger v3 trace aggregation', () => {
+  it('accepts only allowlisted mail operations from worker job spans', () => {
+    const attributes = [attribute('operation', 'mail.deliver'), attribute('outcome', 'success')];
+    const result = aggregateTraces(
+      [
+        envelope([span(1, 'job.execute', 5, attributes), span(2, 'http.request', 5, attributes)]),
+        envelope(
+          [
+            span(3, 'job.execute', 5, attributes),
+            span(4, 'job.execute', 5, [attribute('operation', 'auth.session.read'), attribute('outcome', 'error')]),
+          ],
+          'worker',
+        ),
+      ],
+      catalog,
+      { start: 0, end: 10_000 },
+    );
+
+    expect(result.backend.groups).toMatchObject([{ name: 'mail.deliver', feature: 'mail', count: 1 }]);
+  });
+
   it('uses nearest rank, excludes cancellations from failed counts, and deduplicates spans', () => {
     const durations = Array.from({ length: 20 }, (_, index) => index + 1);
     const outcomes = new Map([

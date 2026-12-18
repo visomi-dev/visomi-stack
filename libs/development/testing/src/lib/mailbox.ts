@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export async function readMailCode(email: string) {
+export async function readMailCode(email: string, subject?: string) {
   const directory = process.env['E2E_TELEMETRY_DIR'];
 
   if (!directory) {
@@ -14,7 +14,9 @@ export async function readMailCode(email: string) {
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line) as { to: string; raw: string });
-  const message = messages.filter((entry) => entry.to === email).at(-1);
+  const message = messages
+    .filter((entry) => entry.to === email && (!subject || entry.raw.split('\r\n').includes(`Subject: ${subject}`)))
+    .at(-1);
   const code = message?.raw.match(/\b\d{6}\b/)?.[0];
 
   if (!code) {

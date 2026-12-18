@@ -12,7 +12,7 @@ const boundary = vi.hoisted(() => ({
     close: vi.fn(),
     closeAllConnections: vi.fn(),
   },
-  observability: { event: vi.fn(), shutdown: vi.fn() },
+  observability: { event: vi.fn(), shutdown: vi.fn(), captureJobContext: vi.fn() },
   createApp: vi.fn(() => 'synthetic-app'),
   createBackupObjects: vi.fn(),
   createServer: vi.fn(),
@@ -20,6 +20,8 @@ const boundary = vi.hoisted(() => ({
   createDatabase: vi.fn(),
   smtpConfig: vi.fn(),
   createSmtp: vi.fn(),
+  createMailQueue: vi.fn(),
+  queue: { enqueue: vi.fn(), close: vi.fn() },
   smtp: { send: vi.fn(), close: vi.fn() },
   database: { db: {}, pool: { query: vi.fn() }, close: vi.fn() },
   authConfig: vi.fn(),
@@ -46,6 +48,7 @@ vi.mock('@visomi-stack/backend-shared', async (original) => {
     createRedisRealtimeTransport: boundary.redisTransport,
     smtpConfig: boundary.smtpConfig,
     createSmtp: boundary.createSmtp,
+    createMailQueue: boundary.createMailQueue,
   };
 });
 vi.mock('./app', () => ({
@@ -63,6 +66,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv('DATABASE_URL', '');
   vi.stubEnv('REALTIME_REDIS_URL', '');
+  vi.stubEnv('QUEUE_REDIS_URL', '');
   vi.stubEnv('AUTH_TRUST_PROXY', '');
   vi.stubEnv('PERSISTENCE_EXAMPLE', undefined);
   vi.stubEnv('PERSISTENCE_DEMOS', undefined);
@@ -70,6 +74,8 @@ beforeEach(() => {
   boundary.createDatabase.mockReturnValue(boundary.database);
   boundary.smtpConfig.mockReturnValue(undefined);
   boundary.createSmtp.mockReturnValue(boundary.smtp);
+  boundary.createMailQueue.mockReturnValue(boundary.queue);
+  boundary.queue.close.mockResolvedValue(undefined);
   boundary.smtp.close.mockImplementation(() => undefined);
   boundary.database.close.mockResolvedValue(undefined);
   boundary.database.pool.query.mockResolvedValue({ rows: [] });
@@ -102,6 +108,46 @@ afterEach(() => {
 });
 
 describe('API executable lifecycle', () => {
+  it.each([false, true])(
+    'uses the mail producer and still closes PostgreSQL if closing it fails: %s',
+    async (fails) => {
+      const url = 'redis://synthetic:6379';
+
+      vi.stubEnv('DATABASE_URL', 'postgresql://synthetic/unused');
+      vi.stubEnv('QUEUE_REDIS_URL', url);
+
+      if (fails) {
+        boundary.queue.close.mockRejectedValueOnce(new Error('synthetic queue close failure'));
+      }
+
+      await import('./main');
+
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(boundary.createSmtp).not.toHaveBeenCalled();
+      expect(boundary.createAuthentication).toHaveBeenCalledWith(
+        expect.objectContaining({ mailQueue: boundary.queue }),
+      );
+      expect(boundary.createMailQueue).toHaveBeenCalledWith(
+        url,
+        boundary.observability.captureJobContext,
+        expect.any(Function),
+      );
+      boundary.createMailQueue.mock.calls[0][2]();
+      expect(boundary.observability.event).toHaveBeenCalledWith('runtime.failed');
+      boundary.signals.get('SIGTERM')!();
+
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(boundary.queue.close).toHaveBeenCalledOnce();
+      expect(boundary.database.close).toHaveBeenCalledOnce();
+      expect(boundary.observability.event).toHaveBeenCalledWith(
+        fails ? 'runtime.failed' : 'runtime.stopped',
+        fails ? 'shutdown_failed' : 'none',
+      );
+    },
+  );
+
   it('passes both explicit demo opt-ins to the application in a test profile', async () => {
     vi.stubEnv('PERSISTENCE_EXAMPLE', 'true');
     vi.stubEnv('PERSISTENCE_DEMOS', 'true');
