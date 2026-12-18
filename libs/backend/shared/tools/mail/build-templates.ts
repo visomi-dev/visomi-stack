@@ -1,4 +1,5 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 
 import mjml2html from 'mjml';
 import { format, resolveConfig } from 'prettier';
@@ -25,14 +26,30 @@ async function build() {
   const config = await resolveConfig(target);
   const output = await format(sourceOutput, { ...config, filepath: target });
 
-  if (process.argv.includes('--check')) {
-    const current = await readFile(target, 'utf8');
-
-    if (current !== output) {
-      throw new Error('email_templates_stale');
+  const check = process.argv.includes('--check');
+  const current = await readFile(target, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (check || error.code !== 'ENOENT') {
+      throw error;
     }
-  } else {
-    await writeFile(target, output);
+  });
+
+  if (current === output) {
+    return;
+  }
+
+  if (check) {
+    throw new Error('email_templates_stale');
+  }
+
+  const temporary = `${target}.${randomUUID()}.tmp`;
+
+  try {
+    await writeFile(temporary, output);
+
+    // Rename atomically so concurrent builds always read a complete file.
+    await rename(temporary, target);
+  } finally {
+    await rm(temporary, { force: true });
   }
 }
 void build();
