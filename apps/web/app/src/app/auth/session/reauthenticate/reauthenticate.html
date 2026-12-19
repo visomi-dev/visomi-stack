@@ -11,6 +11,28 @@
     <app-google-progress [active]="googlePending" intent="reauth" />
 
     <div class="flex min-w-0 flex-col gap-6" [class.invisible]="googlePending" [attr.inert]="googlePending ? '' : null">
+      @if (embedded()) {
+        <button
+          appUI
+          variant="secondary"
+          class="self-start"
+          [disabled]="action.busy()"
+          (click)="cancel()"
+          i18n="@@authCancel"
+        >
+          Cancel
+        </button>
+      } @else {
+        <a
+          appUI
+          [routerLink]="navigation.returnLink()"
+          i18n="@@authCancel"
+          class="inline-flex min-h-11 items-center self-start"
+        >
+          Cancel
+        </a>
+      }
+
       <span class="sr-only" aria-live="polite" aria-atomic="true">
         @if (loading()) {
           <ng-container i18n="@@authLoadingMethods">Loading sign-in methods…</ng-container>
@@ -137,16 +159,6 @@
       }
 
       <app-auth-feedback [action]="action" />
-
-      @if (embedded()) {
-        <button appUI variant="secondary" [disabled]="action.busy()" (click)="cancel()" i18n="@@authCancel">
-          Cancel
-        </button>
-      } @else {
-        <a appUI [routerLink]="navigation.returnLink()" i18n="@@authCancel" class="inline-flex min-h-11 items-center">
-          Cancel
-        </a>
-      }
     </div>
   </div>
 </section>

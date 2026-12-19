@@ -166,8 +166,8 @@ test(
 
       await reviewSizes(page, () =>
         separated(
-          page.getByRole('button', { name: action, exact: true }),
           page.getByRole('link', { name: 'Back to security', exact: true }),
+          page.getByRole('button', { name: action, exact: true }),
         ),
       );
     }
@@ -193,7 +193,7 @@ test(
 
       await separated(confirm, cancel, page.viewportSize()!.width >= 640);
 
-      await separated(cancel, page.getByRole('link', { name: 'Back to security', exact: true }));
+      await separated(page.getByRole('link', { name: 'Back to security', exact: true }), cancel);
 
       await cancel.focus();
 

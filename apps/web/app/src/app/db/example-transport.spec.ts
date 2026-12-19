@@ -16,12 +16,7 @@ import { exampleLocalKey } from './example-contracts';
 import type { ExampleRoster, VerifiedMembership } from './example-membership';
 import { exampleReplica } from './example-transport';
 
-async function fixture(
-  objectBackup?: true,
-  ready = true,
-  keyScope: 'resource' | 'tenant' = 'resource',
-  signedState = false,
-) {
+async function fixture(objectBackup?: true, keyScope: 'resource' | 'tenant' = 'resource', signedState = false) {
   const tenantId = crypto.randomUUID();
   const scopeId = crypto.randomUUID();
   const key = exampleLocalKey({ tenantId, scopeId });
@@ -74,6 +69,7 @@ async function fixture(
   const reconcile = vi.fn();
   const vault = vi.fn<DatabaseHttp['vault']>();
   const sign = vi.fn<DeviceCustody['sign']>(async (action) => ({ ...action, signature }));
+  const custody = { ready: true, sign };
   const storage = {
     pin: vi.fn<ReplicaStorage['pin']>(async () => ({ ...head, generation: 1, epoch: 1 })),
     commit: vi.fn<ReplicaStorage['commit']>(),
@@ -110,7 +106,7 @@ async function fixture(
     session: { token: async () => 'synthetic-csrf' },
     path: '/fixture',
     crypto,
-    custody: { ready, sign },
+    custody,
     binding,
     target: envelope.context.target,
     registry: () => registry,
@@ -141,6 +137,7 @@ async function fixture(
     storage,
     vault,
     sign,
+    custody,
     readEnvelope,
     reconcile,
     pending,
@@ -152,7 +149,7 @@ async function fixture(
 }
 
 it.each([undefined, true] as const)('signs the pull offer and target (object backup: %s)', async (backed) => {
-  const f = await fixture(backed, true, 'tenant');
+  const f = await fixture(backed, 'tenant');
   const limit = backed ? 100 : 25;
 
   f.vault.mockResolvedValue(f.page);
@@ -191,7 +188,7 @@ it.each([undefined, 0, 2])('rejects a pull with selected protocol %s before usin
 });
 
 it('publishes a requested signed checkpoint and reconciles the object-backed writer', async () => {
-  const f = await fixture(true, true, 'resource', true);
+  const f = await fixture(true, 'resource', true);
 
   f.vault.mockResolvedValueOnce({ ...f.page, checkpointRequested: true }).mockResolvedValueOnce(f.page.head);
   f.storage.snapshot.mockResolvedValue([syncStateUnit(f.pending.envelope)]);
@@ -259,11 +256,19 @@ it('retries the stored v1 outbox as signed and checks the receipt before pulling
   expect(f.storage.acknowledged).toHaveBeenCalledExactlyOnceWith(expect.any(String), f.pending.operationId);
 });
 
-it('reports an enrollment requirement before attempting an unsigned pull', async () => {
-  const f = await fixture(undefined, false);
+it('reports a local lock when custody locks while a pull is preparing', async () => {
+  const f = await fixture();
+  const pin = await f.storage.pin('fixture');
 
-  await expect(f.replica.pull()).rejects.toMatchObject({ code: 'device-approval-required' });
+  f.storage.pin.mockImplementationOnce(async () => {
+    f.custody.ready = false;
 
+    return pin;
+  });
+
+  await expect(f.replica.pull()).rejects.toMatchObject({ code: 'locked' });
+
+  expect(f.sign).not.toHaveBeenCalled();
   expect(f.vault).not.toHaveBeenCalled();
 });
 
