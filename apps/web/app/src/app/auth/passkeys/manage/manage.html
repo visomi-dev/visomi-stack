@@ -7,6 +7,10 @@
     </p>
   </header>
 
+  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
+    Back to security
+  </a>
+
   <button
     appUI
     [disabled]="loading() || action.busy()"
@@ -172,8 +176,4 @@
       }
     </section>
   }
-
-  <a appUI routerLink="/security" i18n="@@authBackSecurity" class="inline-flex min-h-11 items-center">
-    Back to security
-  </a>
 </section>

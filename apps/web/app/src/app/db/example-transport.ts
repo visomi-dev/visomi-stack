@@ -315,8 +315,11 @@ async function signedSyncAction(
   body: (csrf: string) => unknown,
   signal: AbortSignal,
 ) {
+  signal.throwIfAborted();
+
+  // A vault lock can clear the signer while the replica is preparing a pull.
   if (!custody.ready) {
-    throw new VaultError('device-approval-required');
+    throw new VaultError('locked');
   }
 
   if (registry.key.generation !== binding.key.generation) {
