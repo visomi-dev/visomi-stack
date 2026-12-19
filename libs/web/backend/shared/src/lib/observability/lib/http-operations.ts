@@ -143,7 +143,13 @@ export function isPublicPageOperation(operation: string): boolean {
   return publicPageOperations.has(operation);
 }
 
+export type JobOperation = 'mail.deliver';
+
 export function featureForOperation(operation: unknown): TelemetryFeature | undefined {
+  if (operation === 'mail.deliver') {
+    return 'mail';
+  }
+
   if (isHttpOperation(operation)) {
     // The registry checks every operation prefix against FeatureOperation.
     return operation.split('.', 1)[0] as TelemetryFeature;

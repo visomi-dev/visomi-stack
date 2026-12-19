@@ -5,6 +5,7 @@ engine=${CONTAINER_ENGINE:-docker}
 image=visomi-stack:ci
 container=visomi-stack-ci-$$
 
+"$engine" build --target runtime --build-arg APP_NAME=worker --tag visomi-stack-worker:ci .
 "$engine" build --target runtime --tag "$image" .
 test "$("$engine" image inspect --format '{{.Config.User}}' "$image")" = node
 "$engine" run --detach --read-only --tmpfs /tmp --name "$container" --publish 127.0.0.1::8080 "$image"

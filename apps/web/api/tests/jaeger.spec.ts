@@ -56,6 +56,40 @@ describe('private Jaeger query', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('finds the mail delivery operation under the worker service', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(end);
+    const trace = syntheticJaegerTrace('job.execute', end - 1_000);
+    const [resource] = trace.result.resourceSpans;
+
+    resource.resource.attributes[0].value.stringValue = 'worker';
+    for (const span of resource.scopeSpans[0].spans) {
+      span.attributes.push({ key: 'operation', value: { stringValue: 'mail.deliver' } });
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      (endpoint: URL) =>
+        new Response(
+          JSON.stringify(
+            endpoint.searchParams.get('query.operationName') === 'job.execute' &&
+              endpoint.searchParams.get('query.serviceName') === 'worker'
+              ? trace
+              : { result: {} },
+          ),
+        ),
+    );
+
+    await expect(
+      createObservabilityQuery(configured)({ window: '1h', feature: 'mail', operation: 'mail.deliver' }),
+    ).resolves.toMatchObject({
+      state: 'ready',
+      backend: {
+        groups: [{ feature: 'mail', name: 'mail.deliver', count: 2, failed: 1 }],
+        operations: ['mail.deliver'],
+      },
+    });
+  });
+
   it('covers the common range of limited searches and discards cutoff ties from totals and buckets', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(end);
     const http = fullSearch('http.request', end - 3 * hour);
@@ -198,7 +232,7 @@ describe('private Jaeger query', () => {
     const pending = createObservabilityQuery(configured)({ window: '24h' });
 
     expect(timeout).toHaveBeenCalledWith(5_000);
-    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(fetch).toHaveBeenCalledTimes(7);
     expect(fetch).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({ redirect: 'error' }));
 
     deadline.abort();

@@ -38,6 +38,7 @@ export {
   telemetryFailureCategories,
   traceOperations,
   traceService,
+  traceServiceForOperation,
   telemetryWindows,
   telemetryWindowHours,
 } from './lib/jaeger-traces';

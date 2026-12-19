@@ -22,7 +22,9 @@ Browser usage shows product events, measured flows, vault phases, and
 session loss grouped by feature. The two sections use independent activity
 counts. A single operation can produce both a server span and browser activity.
 
-Jaeger searches for up to 100 traces per span name. For each search that
+Jaeger searches for up to 100 traces per span name. Mail delivery attempts use
+`job.execute` from the `worker` service and appear under **Mail** as
+`mail.deliver`. Retries count as separate attempts within the original API trace. For each search that
 reaches that depth, the API finds the oldest cutoff among the traces' latest
 matching span starts. The common range begins at the next millisecond after
 the latest search cutoff, excluding potential ties. The dashboard warns about
@@ -53,15 +55,16 @@ configuration, timeouts, malformed responses and partial responses show
 | `auth`          | Session, password, passkey, Google, email, TOTP, recovery and device approval  | `auth_opened`, `signup`, `email_verify`, `signin_passkey`, `signin_password`, `signin_google`, `recovery`, and session loss                                           |
 | `blog`          | Index and paginated listings, articles and RSS feed                            | `blog_opened`                                                                                                                                                         |
 | `cloud`         | Cloud workspace, records, access and sharing                                   | `cloud_opened`                                                                                                                                                        |
+| `mail`          | Authentication mail delivery attempts                                          |                                                                                                                                                                       |
 | `observability` | Private snapshot and synthetic example, browser intake and visit endpoints     | `observability_opened`, `telemetry_example`                                                                                                                           |
 | `realtime`      | Handshakes, session checks, subscriptions, notifications and standalone health | `realtime_connected` for session connections                                                                                                                          |
 | `site`          | Website pages, assets and unmatched gateway requests                           | `site_opened` for home, architecture, docs or UI                                                                                                                      |
 | `vault`         | Workspaces, keys and devices, pairing, sync, maintenance and access            | `vault_opened`, `vault_pairing`, `vault_unlock`, and the phases `click_to_webauthn`, `webauthn_result`, `code_exchange`, `approval_to_install`, `first_verified_sync` |
 
-Backend capture works with browser diagnostics off. Each registered route or
-realtime capability records its reviewed operation, derived feature, elapsed
-span duration, controlled outcome, and allowlisted error category. HTTP status
-is bounded. Error categories are `none`, `cancelled`, `invalid_request`,
+Backend capture works with browser diagnostics off. Mail attempts record the
+reviewed operation, duration, and controlled outcome. HTTP routes and realtime
+operations also record a derived feature and an allowlisted error category.
+HTTP status is bounded. Error categories are `none`, `cancelled`, `invalid_request`,
 `unauthenticated`, `forbidden`, `not_found`, `conflict`, `rate_limited`,
 `rejected`, `unavailable`, and `internal`. The capture policy excludes account
 and resource identifiers, hashes of identifiers, network metadata, raw URLs,

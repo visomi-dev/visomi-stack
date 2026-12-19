@@ -3,6 +3,8 @@ import {
   AuthMail,
   createInjector,
   MAIL_TRANSPORT,
+  MAIL_QUEUE,
+  type MailQueue,
   MAIL_ORIGIN,
   REALTIME_PUBLISHER,
   type MailTransport,
@@ -60,6 +62,7 @@ export function createAuthentication(options: {
   pool: Pool;
   config: AuthConfig;
   mail?: MailTransport;
+  mailQueue?: MailQueue;
   authorize?: AuthorizationPolicy;
   realtimePublisher?: RealtimePublisher;
 }) {
@@ -69,6 +72,7 @@ export function createAuthentication(options: {
     { provide: DATABASE, useValue: database },
     { provide: DATABASE_POOL, useValue: pool },
     { provide: AUTH_CONFIG, useValue: config },
+    { provide: MAIL_QUEUE, useValue: options.mailQueue },
     { provide: MAIL_TRANSPORT, useValue: options.mail },
     { provide: MAIL_ORIGIN, useValue: config.origin },
     { provide: REALTIME_PUBLISHER, useValue: options.realtimePublisher },

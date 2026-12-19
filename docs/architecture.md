@@ -9,15 +9,23 @@ for the previous stack.
 
 ```text
 apps/
+  worker/         # worker: BullMQ consumer and SMTP startup
   web/
-    api/          # web-api: application factory and standalone startup
-    gateway/      # web-gateway: ESM host for compiled API, Angular and Astro
-    app/          # web-app: import-safe Angular SSR factory and independent executable
+    api/          # web-api: Express factory and standalone startup
+    gateway/      # web-gateway: compiled application host
+    app/          # web-app: Angular SSR application
+    site/         # web-site: Astro public website
+    realtime/     # web-realtime: Socket.IO composition and standalone startup
+    edge/         # web-edge: Cloudflare malformed-path guard
 libs/
-  backend/
-    shared/       # backend-shared: HTTP-independent database and email capabilities
-  web/backend/
-    shared/       # web-backend-shared: shared infrastructure and observability
+  backend/db/            # PostgreSQL, Drizzle schemas, and migrations
+  backend/shared/        # dependency injection, mail, and realtime transport
+  shared/db/             # persistence policy and shared contracts
+  web/backend/shared/    # HTTP infrastructure and observability
+  web/frontend/db/       # browser vault, custody, and sync
+  web/frontend/ui/       # shared UI and framework adapters
+  web/shared/observability/ # browser policy and Jaeger aggregation
+  development/testing/   # isolated test fixtures and support
 ```
 
 `apps/web/api/src/app.ts` exports `createApp()`. Calling it configures and returns
@@ -33,8 +41,8 @@ Sessions expire 30 days after creation. The `SameSite=Lax` cookie lets SSR
 recognize an existing session on a cross-site top-level GET. API mutations
 require the configured origin and a session-bound CSRF token.
 
-`backend-shared` exposes the pinned `injection-js` DI surface and database/SMTP
-resource tokens. Auth composes a graph per runtime, with property-injected services
+`backend-shared` exposes the pinned `injection-js` DI surface and mail resource
+tokens. Auth composes a graph per runtime, with property-injected services
 and explicit value providers. Observability uses the same DI surface only when its
 owner initializes it. Backend projects disable decorators and metadata emission;
 DI does not load a metadata polyfill. The HTTP factories retain explicit arguments,
@@ -80,9 +88,10 @@ processes share PostgreSQL state, not JavaScript resources.
 
 `libs/backend/shared/src/lib/mail/` owns SMTP delivery, typed authentication mail
 content, MJML templates, escaped HTML/plain-text rendering and generated resources.
-Its `emails-build` target runs before the API build. Auth decides when to send
-messages and translates mail failures to HTTP; the executables create and close
-the injected transport.
+Its `emails-build` target runs before the API and worker builds. Auth decides when
+to send. API and gateway startup inject a BullMQ producer when configured, or
+SMTP for direct delivery. The worker owns consumer and SMTP lifecycles and
+registers the mail handler. See [background jobs](background-jobs.md).
 
 The API's Rolldown build preserves named `app` and `main` entries with stable
 `app.js` and `main.js` filenames, CommonJS output, external runtime dependencies,
@@ -97,24 +106,22 @@ exports without changing that API contract. Preserve both complete sibling outpu
 directories and their declared runtime dependencies.
 
 `createGatewayApp()` composes Express without starting resources. Gateway
-`main.ts` owns the listener, telemetry, optional SMTP transport and database pool; it creates the
-API's auth runtime and installs its middleware before mounting at `/api` with
-`authMode: inherited`. Helmet policy and HTTP error classes/handling live in
+`main.ts` owns the listener, telemetry, optional mail producer or SMTP transport,
+and optional database pool. It creates one auth runtime. The gateway applies its
+middleware on `/app` requests for SSR and passes the runtime to the compiled
+`/api` mount with `authMode: managed`. Helmet policy and HTTP error classes/handling live in
 `web-backend-shared/src/lib/http/`. The API also delegates headers and error
 responses through explicit `helmetMode: inherited` and `errorMode: inherited`;
 standalone defaults manage both. The host installs Helmet before authentication
 and routes, then installs the shared error handler last. Domain-specific failure
 translation stays with auth. The same observability instance crosses both bundles,
-with one completion record per request. Shutdown drains HTTP work, closes the
-owned pool, and flushes telemetry. Auth routes fail closed without a configured
+with one completion record per request. Shutdown drains HTTP work, closes owned
+resources, and flushes telemetry. Auth routes fail closed without a configured
 database. The gateway also serves compiled Astro public pages at `/en/` and `/es/`,
-with `/` redirecting to English. `/app` remains reserved until Angular integration. Process integration tests
-exercise the actual compiled gateway and API, including real PostgreSQL and
-cryptographically valid WebAuthn; the API's own import harness remains separate.
-Angular SSR now runs independently. Background workers and realtime delivery remain unimplemented.
-The container runtime starts the standalone API. Compose applies versioned
-migrations through a separate one-shot database initializer before starting it;
-the API does not own schema migration or seed execution.
+with `/` redirecting to English. It mounts Angular SSR at `/app` and attaches
+Socket.IO to the same HTTP listener when authentication is configured. Compiled
+gateway tests exercise real PostgreSQL, valid WebAuthn, and queued email verification.
+Compose runs the database initializer before starting the gateway.
 
 ## Screaming Architecture and Domain-Driven Design
 
@@ -171,10 +178,11 @@ Telemetry uses explicit field and value allowlists:
 - Logs contain fixed event/message names, outcomes or controlled codes, optional
   HTTP status and duration, and generated request/trace/span IDs. Pino host/PID
   bindings are disabled.
-- HTTP/job span names are fixed `http.request` or `job.execute`. Their attributes contain
-  only operation, outcome, and optional HTTP status. The browser error boundary below
-  defines the separate `frontend.error` allowlist. Raw exceptions, events, links,
-  arbitrary attributes, and data-bearing resource detectors are not exposed by the facade.
+- Mail spans use the fixed name `job.execute` with a reviewed operation and outcome.
+  HTTP spans use `http.request` and can add HTTP status, feature, and error category.
+  The browser error boundary below defines the separate `frontend.error` allowlist.
+  The facade excludes raw exceptions, events, links, arbitrary attributes, and
+  data-bearing resource detectors.
 - Metric labels contain operation, outcome, and optional HTTP status. Identifiers
   are never labels. Each counter or duration histogram has a single implementation.
 
@@ -188,60 +196,51 @@ technical carrier separately from domain payloads in a trusted queue boundary;
 `runJob(carrier, work)` rebuilds context from the allowlisted fields and preserves
 the application's result or error. It accepts no baggage or trace-state fields.
 The carrier is correlation metadata, never authentication or authorization. Do not
-populate it from public request bodies. Cross-process tests cover serialization
-and restoration; no queue or worker application has been integrated yet.
+populate it from public request bodies. The mail worker restores the API trace
+for each delivery attempt with a `job.execute` span labeled `mail.deliver`.
+The [Jaeger dashboard](observability-dashboard.md) queries that span under
+the `worker` service.
 
 Logs default to local JSON output. Trusted startup options allow local test sinks.
 An explicitly opted-in OTLP/HTTP protobuf exporter uses the same private
 provider and capture policy, with bounded batching and transport timeouts. It
 ignores environment-driven resource attributes and never registers instrumentations.
 Optional span export uses an authenticated private OTLP receiver. Platform-managed
-telemetry must independently satisfy the [capture policy](deployment.md#observability-and-future-workers).
+telemetry must independently satisfy the [capture policy](deployment.md#observability).
 Shutdown is idempotent and bounded (one second by default, at most
 five seconds); failures cannot rewrite application results or expose raw errors.
 
-## Intended direction
+## Runtime boundaries
 
-Angular SSR, Astro, Express, and separate gateway, worker, and realtime
-responsibilities are the agreed direction for the reboot. The following paths
-and public mounts describe the intended organization. The API and gateway
-directories exist, and the gateway composes the API and Astro site. Angular runs
-independently; its gateway mount, worker and realtime composition remain future work.
-Future Nx project names must be checked when projects are created.
+| Boundary    | Nx project     | Location            | Responsibility                                                                                 |
+| ----------- | -------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
+| Public site | `web-site`     | `apps/web/site`     | Astro public pages and blog at `/en/` and `/es/`.                                              |
+| Application | `web-app`      | `apps/web/app`      | Angular SSR and authenticated app at `/app/en/` and `/app/es/`.                                |
+| API         | `web-api`      | `apps/web/api`      | Express endpoints at `/` standalone and `/api` through the gateway.                            |
+| Gateway     | `web-gateway`  | `apps/web/gateway`  | Common public origin for the site, app, API, and realtime.                                     |
+| Worker      | `worker`       | `apps/worker`       | Separate executable for background delivery. Each domain owns its job contracts and handlers.  |
+| Realtime    | `web-realtime` | `apps/web/realtime` | Socket.IO at `/socket.io`, with authorized session, device approval, and vault watch channels. |
 
-| Boundary    | Intended location   | Responsibility                                                                        |
-| ----------- | ------------------- | ------------------------------------------------------------------------------------- |
-| Public site | `apps/web/site`     | Astro public pages, served at `/`.                                                    |
-| Application | `apps/web/app`      | Angular application with server-side rendering, served at `/app`.                     |
-| API         | `apps/web/api`      | Express HTTP endpoints, mounted at `/api` by the gateway.                             |
-| Gateway     | `apps/web/gateway`  | Public HTTP entry point composing the site, application, API, and realtime transport. |
-| Worker      | `apps/worker`       | Background processing, with feature handlers owned by their domains.                  |
-| Realtime    | `apps/web/realtime` | Connection authorization, subscriptions, and delivery of authorized events.           |
+## Infrastructure decisions
 
-The gateway provides a common public origin while keeping feature logic in its
-own boundary. The standalone API serves `/`; the gateway mounts it at `/api`. Realtime protocol and path, worker startup, process management,
-and scaling remain implementation decisions for later steps.
-
-As shared code is introduced, keep browser utilities free of backend dependencies
-and browser-only operations out of SSR execution. Platform-neutral contracts
-should be usable without starting a server, opening a database, or importing a
-frontend framework. Shared libraries should have clear owners and public entry
-points; their names and layout can be decided when needed.
+PostgreSQL and Drizzle own durable authentication and persistence. Realtime
+notifications use an in-process transport by default. `REALTIME_REDIS_URL`
+selects Redis publish/subscribe. BullMQ uses the same Redis service where
+configured, through its own `QUEUE_REDIS_URL` and connections. The current queue
+handles authentication mail. The Vault example uses an optional S3-compatible
+object store, including MinIO in local Compose. See
+[Vault and Cloud examples](persistence-examples.md).
 
 ## Decisions still open
 
-The topology does not select:
-
-- Authentication beyond the implemented passkey/session slice, recovery, and domain authorization policy.
-- Tenant boundaries, domain database isolation, and storage beyond the implemented PostgreSQL/Drizzle authentication slice.
-- Queue and realtime libraries, delivery guarantees, or event contracts.
-- UI components and PWA behavior beyond the shared Tailwind foundations and English/Spanish localization.
-- Encryption, browser vaults, local-agent integration, or synchronization protocols.
-- Hosting, ingress, deployment composition, external telemetry exporters/providers, or release controls.
-
-PostgreSQL now backs authentication through explicit Drizzle migrations. Redis and
-MinIO still only appear in inherited container configuration; their presence does
-not establish working integrations or settle these decisions.
+- Product-specific authentication rules, authorization policies, and tenant boundaries.
+- Adapter and protocol choices beyond the implemented persistence and sync profiles.
+  The [SaaS, zero-knowledge, and hybrid ADR](architecture/adr/persistence-saas-zk-hybrid.md) is provisional.
+- Queue and realtime contracts and delivery guarantees for additional capabilities,
+  plus worker scaling and operations as workload grows.
+- Product UI composition, PWA behavior, and local-agent integration.
+- Hosting, ingress, deployment, and telemetry requirements beyond the current
+  Railway, Cloudflare, and private Jaeger configuration.
 
 ## Reference boundaries
 

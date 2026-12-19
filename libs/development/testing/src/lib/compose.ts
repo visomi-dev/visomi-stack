@@ -92,7 +92,11 @@ export async function prepareTestAppBuild(owner: TestCompose) {
 
     const [app] = entrypoint.split('/');
 
-    await cp(join(workspaceRoot, 'dist/apps/web', app), join(context, 'prebuilt', app), copyOptions);
+    await cp(join(workspaceRoot, 'dist/apps/web', app), join(context, 'prebuilt/web', app), copyOptions);
+  }
+
+  if (owner.app === 'web-gateway') {
+    await cp(join(workspaceRoot, 'dist/apps/worker'), join(context, 'prebuilt/worker'), copyOptions);
   }
 
   // Keep just the package inputs and the sources loaded by the test-only telemetry preload.
@@ -167,6 +171,7 @@ export function runTestCompose(
         POSTGRES_PASSWORD: 'synthetic-test-password',
         POSTGRES_PORT: '',
         REDIS_PORT: '',
+        QUEUE_REDIS_URL: owner.app === 'web-gateway' ? 'redis://redis:6379' : '',
         MINIO_PORT: '',
         MINIO_CONSOLE_PORT: '',
         TEST_S3_HOST_PORT: '',

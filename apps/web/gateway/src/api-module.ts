@@ -1,5 +1,5 @@
 import type { BackupObjects, Database } from '@visomi-stack/backend-db';
-import type { MailTransport, RealtimePublisher, VaultWatchTarget } from '@visomi-stack/backend-shared';
+import type { MailQueue, MailTransport, RealtimePublisher, VaultWatchTarget } from '@visomi-stack/backend-shared';
 import type { Observability } from '@visomi-stack/web-backend-shared';
 import type { Request, RequestHandler } from 'express';
 import type { Pool } from 'pg';
@@ -44,6 +44,7 @@ export type ApiModule = {
     pool: Pool;
     config: unknown;
     mail?: MailTransport;
+    mailQueue?: MailQueue;
     realtimePublisher?: RealtimePublisher;
   }) => EmbeddedAuthentication;
 };

@@ -73,7 +73,7 @@ export class Flows {
 
   async deliver(flow: Flow, code: string) {
     try {
-      await this.mail.code(flow.email!, flow.purpose, code);
+      await this.mail.code(flow.email!, flow.purpose, code, flow.expiresAt.getTime());
     } catch {
       await this.database.update(flows).set({ consumedAt: new Date() }).where(eq(flows.id, flow.id));
 
@@ -183,7 +183,7 @@ export class Flows {
     }
 
     try {
-      await this.mail.code(flow.email!, flow.purpose, code);
+      await this.mail.code(flow.email!, flow.purpose, code, flow.expiresAt.getTime());
     } catch {
       await this.database.update(flows).set({ consumedAt: new Date() }).where(eq(flows.id, flow.id));
 

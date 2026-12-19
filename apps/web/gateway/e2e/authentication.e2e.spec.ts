@@ -7,6 +7,36 @@ import { expect, authTest as test } from './fixtures/http';
 
 const origin = `http://127.0.0.1:${resolvePorts().ports.e2eGateway}`;
 
+async function waitForCode(email: string, subject: string) {
+  let code: string | undefined;
+
+  await expect
+    .poll(
+      async () => {
+        try {
+          const received = await readMailCode(email, subject);
+
+          code = received;
+
+          return true;
+        } catch (error) {
+          if (
+            (error as NodeJS.ErrnoException).code === 'ENOENT' ||
+            (error as Error).message === 'synthetic_mail_not_found'
+          ) {
+            return false;
+          }
+
+          throw error;
+        }
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+
+  return code!;
+}
+
 test(
   'uses inherited sessions for valid passkey signup, logout and sign-in through /api',
   { tag: ['@gateway', '@session', '@passkeys'] },
@@ -27,7 +57,7 @@ test(
       },
     });
     let identity = await registered.json();
-    const code = await readMailCode(email);
+    const code = await waitForCode(email, 'Verify your email');
     const verified = await request.post('/api/auth/email/verify', {
       headers: { origin, 'x-csrf-token': identity.csrfToken },
       data: { flowId: identity.flowId, code },
@@ -128,7 +158,7 @@ test(
     const denied = await request.get('/api/auth/methods');
 
     expect(denied.status()).toBe(403);
-    const signupCode = await readMailCode(email);
+    const signupCode = await waitForCode(email, 'Verify your email');
     const verification = await request.post('/api/auth/email/verify', {
       headers: { origin, 'x-csrf-token': pending.csrfToken },
       data: { flowId: pending.flowId, code: signupCode },
@@ -153,7 +183,7 @@ test(
     const stillDenied = await request.get('/api/auth/methods');
 
     expect(stillDenied.status()).toBe(401);
-    const loginCode = await readMailCode(email);
+    const loginCode = await waitForCode(email, 'Confirm your sign-in');
     const login = await request.post('/api/auth/password/verify', {
       headers,
       data: { flowId: challenge.flowId, factor: { kind: 'email', code: loginCode } },
@@ -162,6 +192,32 @@ test(
 
     expect(login.status()).toBe(200);
     expect(signedIn).toMatchObject({ access: 'full', method: 'password', user: { id: verified.user.id } });
+    const requestId = signup.headers()['x-request-id'];
+
+    await expect
+      .poll(async () => {
+        const { logs, spans } = await telemetryFiles.read();
+        const requestSpan = logs.find((log) => log.event === 'http.request' && log.requestId === requestId);
+
+        return Boolean(
+          requestSpan &&
+          spans.some((span) => {
+            const context = span.context as { traceId: string };
+            const parent = span.parent as { spanId: string } | undefined;
+            const attributes = span.attributes as Record<string, unknown>;
+
+            return (
+              span.name === 'job.execute' &&
+              attributes.operation === 'mail.deliver' &&
+              attributes.outcome === 'success' &&
+              context.traceId === requestSpan.traceId &&
+              parent?.spanId === requestSpan.spanId
+            );
+          }),
+        );
+      })
+      .toBe(true);
+
     const telemetry = await telemetryFiles.read();
     const exported = JSON.stringify(telemetry);
 

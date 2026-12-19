@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { inject, InjectionToken } from '../injection';
 
 import { MAIL_TRANSPORT, type MailTransport } from './smtp';
@@ -33,6 +35,36 @@ const notices = {
 export type SecurityNotice = keyof typeof notices;
 
 export type CodePurpose = keyof typeof copy;
+const addressFields = {
+  to: z
+    .string()
+    .max(254)
+    .regex(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/)
+    .refine((value) =>
+      [...value].every((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127),
+    ),
+  origin: z.url({ protocol: /^https?$/ }).refine((value) => URL.parse(value)?.origin === value),
+};
+
+export const mailPayload = z.discriminatedUnion('kind', [
+  z.strictObject({
+    ...addressFields,
+    kind: z.literal('code'),
+    purpose: z.enum(Object.keys(copy) as CodePurpose[]),
+    code: z.string().regex(/^\d{6}$/),
+    expiresAt: z.int().positive(),
+  }),
+  z.strictObject({
+    ...addressFields,
+    kind: z.literal('notice'),
+    notice: z.enum(Object.keys(notices) as SecurityNotice[]),
+  }),
+]);
+
+export type MailPayload = z.infer<typeof mailPayload>;
+export type MailQueue = { enqueue: (payload: MailPayload) => Promise<void> };
+export const MAIL_QUEUE = new InjectionToken<MailQueue>('mail queue');
+
 const escape = (value: string) =>
   value
     .replaceAll('&', '&amp;')
@@ -61,34 +93,52 @@ export function renderMessage(
   };
 }
 
+export async function deliverMail(transport: MailTransport, payload: MailPayload) {
+  const { to, origin } = payload;
+
+  if (payload.kind === 'code') {
+    const [title, description] = copy[payload.purpose];
+
+    await transport.send({ to, ...renderMessage(origin, 'verification', title, description, payload.code) });
+  } else {
+    await transport.send({
+      to,
+      ...renderMessage(origin, 'security', 'Account security update', notices[payload.notice]),
+    });
+  }
+}
+
 export class AuthMail {
   private readonly transport = inject<MailTransport>(MAIL_TRANSPORT, { optional: true });
+  private readonly queue = inject(MAIL_QUEUE, { optional: true });
   private readonly origin = inject(MAIL_ORIGIN, { optional: true });
 
-  async code(to: string, purpose: CodePurpose, code: string) {
-    if (!this.transport || !this.origin) {
-      throw new Error('mail_unavailable');
-    }
-
-    const [title, description] = copy[purpose];
-
-    try {
-      await this.transport.send({ to, ...renderMessage(this.origin, 'verification', title, description, code) });
-    } catch {
-      throw new Error('mail_unavailable');
-    }
+  async code(to: string, purpose: CodePurpose, code: string, expiresAt = Date.now() + 10 * 60_000) {
+    await this.send({ kind: 'code', to, purpose, code, expiresAt });
   }
 
   async notice(to: string, notice: SecurityNotice) {
-    if (!this.transport || !this.origin) {
-      throw new Error('mail_unavailable');
-    }
+    await this.send({ kind: 'notice', to, notice });
+  }
 
+  private async send(
+    message:
+      Omit<Extract<MailPayload, { kind: 'code' }>, 'origin'> | Omit<Extract<MailPayload, { kind: 'notice' }>, 'origin'>,
+  ) {
     try {
-      await this.transport.send({
-        to,
-        ...renderMessage(this.origin, 'security', 'Account security update', notices[notice]),
-      });
+      if (!this.origin) {
+        throw new Error('mail_origin_missing');
+      }
+
+      const payload = { ...message, origin: new URL(this.origin).origin };
+
+      if (this.queue) {
+        await this.queue.enqueue(payload);
+      } else if (this.transport) {
+        await deliverMail(this.transport, payload);
+      } else {
+        throw new Error('mail_transport_missing');
+      }
     } catch {
       throw new Error('mail_unavailable');
     }

@@ -7,7 +7,9 @@ const { startTestSmtp } = require('../../../../../libs/backend/shared/tests/supp
 const entry = process.argv[1]?.replaceAll('\\', '/');
 const directory = process.env.E2E_TELEMETRY_DIR;
 
-if (directory && /\/gateway\/(src\/)?main\.(ts|js)$/.test(entry ?? '')) {
+const worker = /\/worker\/(src\/)?main\.(ts|js)$/.test(entry ?? '');
+
+if (directory && (worker || /\/gateway\/(src\/)?main\.(ts|js)$/.test(entry ?? ''))) {
   process.env.TSX_TSCONFIG_PATH = join(__dirname, '../../tsconfig.spec.json');
   require('tsx/cjs');
   const { initializeObservability } = require('@visomi-stack/web-backend-shared');
@@ -17,12 +19,12 @@ if (directory && /\/gateway\/(src\/)?main\.(ts|js)$/.test(entry ?? '')) {
     writeFileSync(join(directory, 'owner.json'), JSON.stringify({ pid: process.pid, parentPid: process.ppid }));
   }
 
-  if (process.env.E2E_CONTAINER === 'true') {
+  if (process.env.E2E_CONTAINER === 'true' && (worker || !process.env.QUEUE_REDIS_URL)) {
     startTestSmtp();
   }
 
   initializeObservability(
-    createTelemetryOptions(directory, 'web-gateway', {
+    createTelemetryOptions(directory, worker ? 'worker' : 'web-gateway', {
       holdSpans: process.env.E2E_HOLD_SPANS === 'true',
     }),
   );

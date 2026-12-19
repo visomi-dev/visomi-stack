@@ -7,8 +7,10 @@ import {
   createRealtimePublisher,
   createRedisRealtimeTransport,
   createSmtp,
+  createMailQueue,
   smtpConfig,
   type MailTransport,
+  type MailQueueResource,
   type RealtimeTransport,
 } from '@visomi-stack/backend-shared';
 import { httpConnectionDrainer, initializeObservability, proxyConfiguration } from '@visomi-stack/web-backend-shared';
@@ -27,6 +29,7 @@ const observability = initializeObservability({
 });
 let database: DatabaseResource | undefined;
 let mail: MailTransport | undefined;
+let mailQueue: MailQueueResource | undefined;
 let auth: AuthRuntime | undefined;
 let realtimeTransport: RealtimeTransport | undefined;
 let startupFailed = false;
@@ -44,9 +47,16 @@ try {
       totpKey: totpKey?.length ? totpKey : undefined,
     });
 
-    const smtp = smtpConfig(process.env);
+    if (process.env.QUEUE_REDIS_URL) {
+      mailQueue = createMailQueue(process.env.QUEUE_REDIS_URL, observability.captureJobContext, () =>
+        observability.event('runtime.failed'),
+      );
+    } else {
+      const smtp = smtpConfig(process.env);
 
-    mail = smtp ? createSmtp(smtp) : undefined;
+      mail = smtp ? createSmtp(smtp) : undefined;
+    }
+
     database = createDatabase(process.env.DATABASE_URL, () => observability.event('runtime.failed'));
 
     if (process.env.REALTIME_REDIS_URL) {
@@ -60,6 +70,7 @@ try {
       pool: database.pool,
       config,
       mail,
+      mailQueue,
       ...(realtimeTransport ? { realtimePublisher: createRealtimePublisher(realtimeTransport) } : {}),
     });
   }
@@ -106,6 +117,12 @@ async function stop(exitCode: number): Promise<void> {
   try {
     mail?.close();
     backupObjects?.close();
+  } catch {
+    databaseClosed = false;
+  }
+
+  try {
+    await mailQueue?.close();
   } catch {
     databaseClosed = false;
   }
