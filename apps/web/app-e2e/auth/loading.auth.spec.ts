@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test, password, openAccount, setAccountRole, signup } from './support/fixtures';
+import { authPage, expect, test, password, openAccount, setAccountRole, signup } from './support/fixtures';
 
 for (const locale of ['en', 'es'] as const) {
   for (const method of ['passkey', 'password'] as const) {
@@ -41,7 +41,7 @@ for (const locale of ['en', 'es'] as const) {
 
         await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-        await page.goto(`/app/${locale}/auth/sign-in${suffix}`);
+        await page.goto(authPage(`/${locale}/sign-in${suffix}`));
 
         await prepare?.(page);
 
@@ -159,7 +159,7 @@ for (const screen of [
   {
     title: 'Sessions',
     area: { tag: '@session' },
-    path: '/app/en/security/sessions',
+    path: '/en/security/sessions',
     url: /\/api\/auth\/sessions$/,
     loading: 'Loading sessions…',
     loaded: 'Current session',
@@ -171,7 +171,7 @@ for (const screen of [
   {
     title: 'Observability',
     area: { tag: '@observability' },
-    path: '/app/en/admin/observability',
+    path: '/en/admin/observability',
     url: /\/api\/admin\/observability\?/,
     loading: 'Loading telemetry…',
     loaded: 'Backend debugging',

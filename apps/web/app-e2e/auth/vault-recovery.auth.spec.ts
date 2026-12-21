@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
+  vaultPage,
   authClientHeaders,
   expect,
   passwordStart,
@@ -15,7 +16,7 @@ import {
   vaultUnlockUrl,
 } from './support/fixtures';
 
-const directory = '/app/en/db-example/vault';
+const directory = vaultPage('/en/');
 const pin = '048261';
 const localPin = (page: Page) => page.getByLabel('Local unlock PIN', { exact: true });
 const confirmPin = (page: Page) => page.getByLabel('Confirm your new PIN', { exact: true });
@@ -691,7 +692,7 @@ test(
 
       await peer.route('**/example/cloud/policy', (route) => route.abort());
 
-      await peer.goto(security!);
+      await peer.goto(new URL(security!, peer.url()).href);
 
       await peer.getByText('Recover with a saved key', { exact: true }).click();
 

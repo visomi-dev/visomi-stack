@@ -19,7 +19,7 @@ export function sitePath(locale: SiteLocale, page: SitePage): string {
 }
 
 export function applicationPath(locale: SiteLocale): string {
-  return `/app/${locale}/`;
+  return `/${locale}/`;
 }
 
 export function isSiteLocale(value: string | undefined): value is SiteLocale {

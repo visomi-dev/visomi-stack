@@ -114,7 +114,7 @@ export class ExampleVaultWorkspaces {
     }
 
     if (backed) {
-      await this.router.navigate(['/db-example/vault'], { queryParams: { ...target, objectId: target.scopeId } });
+      await this.router.navigate(['/'], { queryParams: { ...target, objectId: target.scopeId } });
     } else {
       const objectId = crypto.randomUUID();
 
@@ -185,7 +185,7 @@ export class ExampleVaultWorkspaces {
 
     current();
 
-    await this.router.navigate(['/db-example/vault'], { queryParams: target });
+    await this.router.navigate(['/'], { queryParams: target });
   }
 
   async target({ tenantId, scopeId, objectId }: ExampleWorkspacePage['items'][number], abortSignal: AbortSignal) {

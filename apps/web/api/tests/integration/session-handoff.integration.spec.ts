@@ -12,7 +12,7 @@ const f = authenticationFixture();
 const authOrigin = 'https://auth.example.test';
 const appOrigin = 'https://app.example.test';
 const vaultOrigin = 'https://vault.example.test';
-const target = '/app/en/db-example/vault';
+const target = '/en/';
 const config = authConfig({
   origin: authOrigin,
   rpId: 'auth.example.test',

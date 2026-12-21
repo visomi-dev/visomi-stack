@@ -22,11 +22,11 @@ for (const locale of ['en', 'es']) {
 
       const link = header.getByRole('link', { name: label, exact: true }).filter({ visible: true });
 
-      await expect(link).toHaveAttribute('href', `${siteHosts.APP_ORIGIN}/app/${locale}/`);
+      await expect(link).toHaveAttribute('href', `${siteHosts.APP_ORIGIN}/${locale}/`);
 
       await link.click();
 
-      await expect(page).toHaveURL(`${siteHosts.AUTH_ORIGIN}/app/${locale}/auth/sign-in?returnTo=%2Fhome`);
+      await expect(page).toHaveURL(`${siteHosts.AUTH_ORIGIN}/${locale}/sign-in?returnTo=%2Fhome`);
 
       await expect(page.locator('html')).toHaveAttribute('lang', locale === 'en' ? 'en-US' : 'es');
 

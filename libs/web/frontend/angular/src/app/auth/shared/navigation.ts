@@ -62,7 +62,7 @@ export class AuthNavigation {
     this.failedNotification.set(result?.notificationSent === false);
 
     if (this.session.status() !== 'ready') {
-      return this.router.navigateByUrl('/auth/sign-in');
+      return this.router.navigateByUrl('/sign-in');
     }
 
     if (this.session.full() && this.hosts.isCurrent('auth') && this.telemetry) {
@@ -92,7 +92,7 @@ export class AuthNavigation {
       navigation = this.complete();
     } else {
       journey.start('google', result);
-      navigation = this.router.navigate(['/auth/google/verify-email'], { queryParams: this.returnQuery() });
+      navigation = this.router.navigate(['/google/verify-email'], { queryParams: this.returnQuery() });
     }
 
     const navigated = await navigation;
@@ -105,7 +105,8 @@ export class AuthNavigation {
   private destinationLink(path: string, handoff = false): string {
     const { pathname, searchParams } = new URL(path, 'https://internal.invalid');
     const surface =
-      /^\/(?:db-example(?!\/cloud(?:\/|$))|vault\/unlock)(?:\/|$)/.test(pathname) ||
+      pathname === '/' ||
+      /^\/(?:db-example(?!\/cloud(?:\/|$))|unlock)(?:\/|$)/.test(pathname) ||
       (pathname === '/security' && searchParams.has('tenantId'))
         ? 'vault'
         : 'app';

@@ -127,7 +127,7 @@ export async function saveRecoveryKey(page: Page) {
 export function vaultUnlockUrl(workspace: string | URL): string {
   const url = new URL(workspace);
 
-  url.pathname = url.pathname.replace(/\/db-example\/vault$/, '/vault/unlock');
+  url.pathname = `${url.pathname}unlock`;
 
   return url.href;
 }
@@ -148,7 +148,7 @@ export async function expireSession(email: string): Promise<void> {
 }
 
 export async function passkeySignup(page: Page, email = address()): Promise<string> {
-  await page.goto('/app/en/auth/sign-up');
+  await page.goto(authPage('/en/sign-up'));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 
@@ -210,7 +210,7 @@ export function vaultPage(path: string): string {
 export async function signup(page: Page, email = address(), returnTo?: string): Promise<string> {
   const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : '';
 
-  await page.goto(authPage(`/app/en/auth/sign-up/password${query}`));
+  await page.goto(authPage(`/en/sign-up/password${query}`));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 
@@ -230,9 +230,9 @@ export async function signup(page: Page, email = address(), returnTo?: string): 
   await page.getByLabel('Verification code', { exact: true }).fill(code);
 
   const origins = localWebOrigins(resolvePorts().ports.e2eAuth);
-  const landing = returnTo === '/db-example/vault' ? origins.VAULT_ORIGIN : origins.APP_ORIGIN;
+  const landing = returnTo === '/' ? origins.VAULT_ORIGIN : origins.APP_ORIGIN;
 
-  await expect(page).toHaveURL(`${landing}/app/en${returnTo ?? '/home'}`);
+  await expect(page).toHaveURL(`${landing}/en${returnTo ?? '/home'}`);
 
   await expect(page.getByRole('heading', { name: returnTo ? 'Vault example' : 'Home', exact: true })).toBeVisible();
 
@@ -293,7 +293,7 @@ export async function requestRecoveryCode(
   const reset = flow === 'reset';
   const endpoint = `/api/auth/${reset ? 'password/reset/request' : 'recovery/request'}`;
 
-  await page.goto(`/app/${locale}/auth/${reset ? 'forgot-password' : 'recovery'}`);
+  await page.goto(authPage(`/${locale}/${reset ? 'forgot-password' : 'recovery'}`));
 
   const [response] = await Promise.all([
     page.waitForResponse((result) => result.url().endsWith(endpoint) && result.request().method() === 'POST'),
@@ -316,7 +316,7 @@ export async function submitEmailEntry(page: Page, email: string): Promise<void>
 }
 
 export async function passwordStart(page: Page, email: string, value = password): Promise<void> {
-  await page.goto('/app/en/auth/sign-in/password');
+  await page.goto(authPage('/en/sign-in/password'));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 

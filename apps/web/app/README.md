@@ -2,8 +2,8 @@
 
 `web-app` is an Angular 22.2 standalone, zoneless application with SSR, hydration,
 native compile-time localization and cookie-backed authentication through the
-Express gateway. The gateway serves the compiled application at `/app/en/` and
-`/app/es/`. The root directs the current session to sign-in, email verification,
+Express gateway. The gateway serves the compiled application at `/en/` and
+`/es/`. The root directs the current session to sign-in, email verification,
 restricted recovery enrollment or the private home page.
 
 ## Run and verify
@@ -22,7 +22,7 @@ pnpm nx e2e web-app-e2e --configuration=auth
 ```
 
 The Angular development server and standalone preview do not own an auth runtime.
-They keep the public `/app/en/foundations` and `/app/es/foundations` demonstrations
+They keep the public `/en/foundations` and `/es/foundations` demonstrations
 available; sign-in shows an unavailable state. Use the configured gateway for
 complete authentication. No frontend server opens another database or SMTP pool.
 
@@ -141,21 +141,23 @@ it only to the same-origin API. Sensitive mutations are never retried automatica
 
 ## Routes and recovery behavior
 
-- `auth/sign-in`, `auth/sign-in/password`, `auth/sign-in/verify`: direct passkey or
+Routes start with `/en/` or `/es/`. Sign-in, recovery and step-up run on the auth host.
+
+- `sign-in`, `sign-in/password`, `sign-in/verify`: direct passkey or
   Google entry, password entry and its mandatory second factor.
-- `auth/sign-up`, `auth/sign-up/password`, `auth/verify-email`: registration and
+- `sign-up`, `sign-up/password`, `verify-email`: registration and
   pending email verification, including older identities without an email.
-- `auth/forgot-password`, `auth/reset-password`: uniform reset request and completion
+- `forgot-password`, `reset-password`: uniform reset request and completion
   without automatically signing in.
-- `auth/google/verify-email`, `auth/reauthenticate`: provider verification and recent
+- `google/verify-email`, `reauthenticate`: provider verification and recent
   proof before sensitive changes. Google reauthentication also accepts an email
   challenge, verifies it on the same page and returns to the requested task.
-- `auth/recovery`, `auth/recovery/verify`, `auth/recovery/enroll`: recovery proof and
+- `recovery`, `recovery/verify`, `recovery/enroll`: recovery proof and
   restricted replacement enrollment. A replacement passkey must authenticate;
   a replacement password must prove its required second factor. Enrollment codes
   cannot use generic resend; restarting password preparation requests a new code
   without losing a valid restricted session and clears the previous password.
-- `auth/device-approval`: browser-bound pairing request. `security/devices/review`
+- `device-approval`: browser-bound pairing request. `security/devices/review`
   lets a different full session approve or deny it with recent authentication.
   Approval grants enrollment, not application access. Pairing codes stay out of links.
   Changing the review request within the same route clears the pairing field and
@@ -209,7 +211,7 @@ See [Web foundations](../../../docs/web-foundations.md) for the shared UI contra
 
 ## Reference vault
 
-The authenticated Vault example at `/app/{en,es}/db-example/vault` starts setup only
+The authenticated Vault example at `/{en,es}/` starts setup only
 when the visitor chooses **Set up my vault**. It asks the browser for an existing
 passkey for the current site and checks the credential's actual PRF result.
 Finishing setup verifies that same credential against the vault binding. If the

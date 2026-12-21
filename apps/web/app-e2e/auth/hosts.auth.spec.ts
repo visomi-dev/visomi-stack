@@ -1,6 +1,6 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { test, expect, password, signup } from './support/fixtures';
+import { test, expect, authPage, sitePage, password, signup } from './support/fixtures';
 
 function hostOf(url: string, surface: string): string {
   const origin = new URL(url);
@@ -11,6 +11,25 @@ function hostOf(url: string, surface: string): string {
 }
 
 test(
+  'follows a legacy sign-in link from the site and keeps its legacy return target',
+  { tag: ['@gateway', '@sign-in', '@session'] },
+  async ({ page }) => {
+    const query = new URLSearchParams({ returnTo: '/app/en/home' });
+    const legacy = sitePage(`/app/en/auth/sign-in?${query}`);
+    const redirect = await page.request.head(legacy, { maxRedirects: 0 });
+
+    expect(redirect.status()).toBe(301);
+    expect(redirect.headers()['location']).toBe(authPage(`/en/sign-in?${query}`));
+
+    await page.goto(legacy);
+
+    await page.getByRole('link', { name: 'Use a password', exact: true }).click();
+
+    await expect(page).toHaveURL(authPage('/en/sign-in/password?returnTo=%2Fhome'));
+  },
+);
+
+test(
   'opens the isolated vault from an authenticated app session',
   { tag: ['@gateway', '@sign-in'] },
   async ({ page }) => {
@@ -19,11 +38,11 @@ test(
     const app = hostOf(page.url(), 'app');
     const auth = hostOf(page.url(), 'auth');
     const vault = hostOf(page.url(), 'vault');
-    const authDocument = await page.request.get(`${auth}/app/en/auth/sign-up`, { maxRedirects: 0 });
+    const authDocument = await page.request.get(`${auth}/en/sign-up`, { maxRedirects: 0 });
 
     expect(authDocument.status()).toBe(302);
 
-    const appDocument = await page.request.get(`${app}/app/en/home`);
+    const appDocument = await page.request.get(`${app}/en/home`);
     const appPolicy = appDocument.headers()['content-security-policy'];
 
     expect(appPolicy).toContain("default-src 'none'");
@@ -33,12 +52,12 @@ test(
 
     const link = page.getByRole('link', { name: 'Vault example', exact: true }).first();
 
-    await expect(link).toHaveAttribute('href', `${vault}/app/en/db-example/vault`);
+    await expect(link).toHaveAttribute('href', `${vault}/en/`);
 
     const [vaultDocument] = await Promise.all([
       page.waitForResponse(
         (response) =>
-          response.url() === `${vault}/app/en/db-example/vault` &&
+          response.url() === `${vault}/en/` &&
           response.request().isNavigationRequest() &&
           !response.headers()['location'],
       ),
@@ -60,7 +79,7 @@ test(
     expect(nonce).toBeTruthy();
     expect(vaultPolicy).toContain(`'nonce-${nonce}'`);
 
-    await expect(page).toHaveURL(`${vault}/app/en/db-example/vault`);
+    await expect(page).toHaveURL(`${vault}/en/`);
 
     await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 
@@ -121,7 +140,7 @@ test(
 
     expect(connected).toBe(true);
 
-    const rawTemplate = await page.request.get(`${vault}/app/en/index.csr.html`, {
+    const rawTemplate = await page.request.get(`${vault}/en/index.csr.html`, {
       headers: { 'sec-fetch-dest': 'empty' },
     });
 
@@ -129,7 +148,7 @@ test(
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
-    await expect(page).toHaveURL(`${auth}/app/en/auth/sign-in?signedOut=1`);
+    await expect(page).toHaveURL(`${auth}/en/sign-in?signedOut=1`);
 
     await expect(page.getByRole('heading', { name: 'Sign-in options', exact: true })).toBeVisible();
 
@@ -147,15 +166,15 @@ test(
   'returns sign-up and sign-in to the vault and revokes all three host sessions from the app',
   { tag: ['@sign-in', '@sign-up', '@session'] },
   async ({ page }) => {
-    const vaultPath = '/db-example/vault';
+    const vaultPath = '/';
     const email = await signup(page, undefined, vaultPath);
     const vault = hostOf(page.url(), 'vault');
     const auth = hostOf(page.url(), 'auth');
     const app = hostOf(page.url(), 'app');
 
-    await expect(page).toHaveURL(`${vault}/app/en${vaultPath}`);
+    await expect(page).toHaveURL(`${vault}/en${vaultPath}`);
 
-    await page.goto(`${app}/app/en/security/sessions`);
+    await page.goto(`${app}/en/security/sessions`);
 
     const snapshot = await page.request.get(`${app}/api/auth/session`);
     const { csrfToken } = await snapshot.json();
@@ -182,11 +201,11 @@ test(
     // A separate tab shares the revoked cookies without racing the app tab’s session refresh.
     const returning = await page.context().newPage();
 
-    await returning.goto(`${vault}/app/en${vaultPath}`);
+    await returning.goto(`${vault}/en${vaultPath}`);
 
     const query = new URLSearchParams({ returnTo: vaultPath });
 
-    await expect(returning).toHaveURL(`${auth}/app/en/auth/sign-in?${query}`);
+    await expect(returning).toHaveURL(`${auth}/en/sign-in?${query}`);
 
     await returning.getByRole('link', { name: 'Use a password', exact: true }).click();
 
@@ -202,6 +221,6 @@ test(
 
     await returning.getByLabel('Verification code', { exact: true }).fill(verification);
 
-    await expect(returning).toHaveURL(`${vault}/app/en${vaultPath}`);
+    await expect(returning).toHaveURL(`${vault}/en${vaultPath}`);
   },
 );

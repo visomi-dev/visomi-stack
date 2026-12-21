@@ -60,8 +60,8 @@ it.each([
           component: VaultExample,
           data: { backedSample: true },
           children: [
-            { path: 'db-example/vault', component: TestVaultContent },
-            { path: 'vault/unlock', component: VaultUnlock, data: { vaultUnlock: true } },
+            { path: '', component: TestVaultContent },
+            { path: 'unlock', component: VaultUnlock, data: { vaultUnlock: true } },
           ],
         },
       ]),
@@ -123,14 +123,14 @@ it.each([
   const query = `?${new URLSearchParams(target)}`;
   const router = TestBed.inject(Router);
 
-  await harness.navigateByUrl(`/db-example/vault${query}`, VaultExample);
+  await harness.navigateByUrl(`/${query}`, VaultExample);
 
   const workspace = harness.routeDebugElement!.injector.get(ExampleWorkspace);
   const input = () => harness.routeNativeElement?.querySelector<HTMLInputElement>('input');
 
   await vi.waitFor(() => expect(input()?.disabled).toBe(false));
 
-  expect(router.url).toBe(`/vault/unlock${query}`);
+  expect(router.url).toBe(`/unlock${query}`);
   expect(request).toHaveBeenCalledExactlyOnceWith('/policy', undefined, expect.any(AbortSignal));
   expect(workspace.available()).toBe(false);
 
@@ -146,7 +146,7 @@ it.each([
 
   await workspace.unlockWithPin();
 
-  await vi.waitFor(() => expect(router.url).toBe(`/db-example/vault${query}`));
+  await vi.waitFor(() => expect(router.url).toBe(`/${query}`));
 
   expect(unlock).toHaveBeenCalledExactlyOnceWith(target, '', false, expect.objectContaining({ byteLength: 6 }), {
     mode: 'local',

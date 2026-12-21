@@ -1,7 +1,7 @@
 import type { Request } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { authClientHeaders, expect, test, signup, logout, passwordStart } from './support/fixtures';
+import { vaultPage, authClientHeaders, expect, test, signup, logout, passwordStart } from './support/fixtures';
 
 test(
   'hybrid persistence keeps private content out of transport and reopens locked',
@@ -35,11 +35,11 @@ test(
       }
     });
 
-    await page.goto('/app/en/db-example');
+    await page.goto(vaultPage('/en/db-example'));
 
     await page.getByRole('button', { name: 'Create a test workspace', exact: true }).click();
 
-    await expect(page).toHaveURL(/\/app\/en\/db-example(?:\/[a-f0-9-]{36}){3}$/);
+    await expect(page).toHaveURL(/\/en\/db-example(?:\/[a-f0-9-]{36}){3}$/);
 
     await expect(page.getByRole('heading', { name: 'Operational note · service-readable', exact: true })).toBeVisible();
 
@@ -110,7 +110,7 @@ test(
 
     await page.setViewportSize({ width: 390, height: 844 });
 
-    await page.goto(workspace.replace('/app/en/', '/app/es/'));
+    await page.goto(workspace.replace('/en/', '/es/'));
 
     await expect(page.getByRole('heading', { name: 'Ejemplo de persistencia híbrida', exact: true })).toBeVisible();
 
@@ -189,7 +189,7 @@ test(
     await signup(page);
 
     async function workspace(body: string) {
-      await page.goto('/app/en/db-example');
+      await page.goto(vaultPage('/en/db-example'));
 
       await page.getByRole('button', { name: 'Create a test workspace', exact: true }).click();
 
@@ -338,7 +338,7 @@ test(
     page.on('request', observe);
     const email = await signup(page);
 
-    await page.goto('/app/en/db-example');
+    await page.goto(vaultPage('/en/db-example'));
 
     await page.getByRole('button', { name: 'Create a test workspace', exact: true }).click();
 
@@ -431,7 +431,7 @@ test(
 
       await recipient.unroute('**/api/example/vault/policy');
 
-      await recipient.goto(pairingPage.replace('/app/en/', '/app/es/'));
+      await recipient.goto(pairingPage.replace('/en/', '/es/'));
 
       await expect(recipient.getByRole('heading', { name: 'Dispositivos de la bóveda', exact: true })).toBeVisible();
 

@@ -61,7 +61,7 @@ describe('Angular browser error handler', () => {
     fetch.mockResolvedValueOnce(Response.json({ token: 'synthetic-token', assets: [] }));
     const browser = Object.assign(new EventTarget(), {
       fetch,
-      location: new URL('https://frontend.example.test/app/en/'),
+      location: new URL('https://frontend.example.test/en/'),
     });
     const add = vi.spyOn(browser, 'addEventListener');
     const remove = vi.spyOn(browser, 'removeEventListener');

@@ -50,7 +50,7 @@ async function start(): Promise<void> {
     throw new Error('app_configuration_invalid');
   }
 
-  const assets = await browserAssets(clientDirectory, '/app');
+  const assets = await browserAssets(clientDirectory);
 
   if (stopping) {
     return;

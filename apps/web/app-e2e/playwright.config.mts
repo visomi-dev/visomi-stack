@@ -20,7 +20,7 @@ const foundations = defineConfig({
     playwrightPortCheck('e2eApp', 'e2eAppGateway'),
     {
       command: 'node dist/apps/web/app/server/standalone.mjs',
-      url: `${appOrigin}/app/en/foundations`,
+      url: `${appOrigin}/en/foundations`,
       cwd: workspaceRoot,
       env: {
         HOST: '127.0.0.1',

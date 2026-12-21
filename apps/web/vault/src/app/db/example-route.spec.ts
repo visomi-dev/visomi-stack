@@ -159,7 +159,7 @@ function fixture(
           canActivateChild: [...(parent.canActivateChild ?? []), guard],
           component: TestLayout,
           children: backed
-            ? [{ path: 'db-example/vault', component: DatabaseExample, data: { backedSample: true } }]
+            ? [{ path: '', component: DatabaseExample, data: { backedSample: true } }]
             : secured.children!.filter((route) => route.path?.startsWith('db-example')),
         },
       ]),
@@ -243,7 +243,7 @@ function deferred<T>() {
 }
 
 async function navigateBacked(harness: RouterTestingHarness) {
-  await harness.navigateByUrl(`/db-example/vault?${new URLSearchParams(a)}`);
+  await harness.navigateByUrl(`/?${new URLSearchParams(a)}`);
 
   const page = workspace(harness);
 

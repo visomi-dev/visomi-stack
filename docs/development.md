@@ -85,11 +85,10 @@ pnpm nx build web-gateway
 ```
 
 Serving watches the gateway source and builds its application dependencies first.
-The gateway mounts the compiled API at `/api`, the Angular SSR application under
-`/app`, and the Astro website at `/`. The website root redirects to `/en/`; localized
-pages are available at `/en/` and `/es/`. Angular entry routes are `/app/en/` and
-`/app/es/`. Rebuild a mounted application after changing its source, then restart
-the gateway to load the new artifact.
+The gateway mounts the compiled API at `/api` and serves Astro, Angular auth,
+Angular app and Angular vault at their respective host roots. Localized pages
+start with `/en/` or `/es/`. Rebuild a mounted application after changing its
+source, then restart the gateway to load the new artifact.
 
 The gateway consumes compiled modules; the override variables are
 `API_APP_PATH`, `SITE_APP_PATH`, `AUTH_APP_PATH`, `APPLICATION_APP_PATH` and
@@ -98,7 +97,8 @@ realtime outputs as siblings of the gateway under `dist/apps/web`.
 
 On the public gateway port, use `site.stack.localhost` for Astro and
 `auth.stack.localhost`, `app.stack.localhost` and `vault.stack.localhost` for
-the Angular surfaces. The Angular entry paths are `/app/en/` and `/app/es/`.
+the Angular surfaces. Their English entry paths are `/en/sign-in`, `/en/home`
+and `/en/`, respectively.
 The gateway chooses its local origins from the configured port; override them
 with `SITE_ORIGIN`, `AUTH_ORIGIN`, `APP_ORIGIN` and `VAULT_ORIGIN` for an
 isolated environment. Auth and vault use their exact hostnames as RP IDs.
@@ -549,7 +549,7 @@ Astro development server, compiled Astro/Express composition, themes and UI chec
 
 ## Authentication frontend
 
-The gateway selects the auth, app or vault Angular build by host. Use `/app/en/foundations` or `/app/es/foundations` on the app host for the UI examples.
+The gateway selects the auth, app or vault Angular build by host. Use `/en/foundations` or `/es/foundations` on the app host for the UI examples.
 Full auth runs through the gateway with its existing PostgreSQL, SMTP, origin and
 session configuration; the standalone Angular executable does not own those resources.
 

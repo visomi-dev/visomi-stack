@@ -97,7 +97,7 @@ export class AuthenticatedLayout {
   protected readonly navbarItems: readonly { path: string; label: string; icon: string; external?: boolean }[] = [
     { path: '/home', label: $localize`:@@authHome:Home`, icon: 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z' },
     {
-      path: '/db-example/vault',
+      path: '/',
       external: true,
       label: $localize`:@@vaultDemoTitle:Vault example`,
       icon: 'M4 5h16v14H4zM8 5v14m8-7h.01M12 12h.01',

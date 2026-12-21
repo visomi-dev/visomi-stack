@@ -199,7 +199,7 @@ export function registerCloudSharing(router: Router, access: Access, auth: AuthR
 
         hint(notification.userId);
         const url = new URL(
-          `/app/${body.locale}/db-example/cloud/${params.tenantId}/${params.scopeId}`,
+          `/${body.locale}/db-example/cloud/${params.tenantId}/${params.scopeId}`,
           response.locals['requestOrigin'] ?? auth.config.origin,
         );
         const subject =

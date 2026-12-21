@@ -25,7 +25,7 @@ test(
       }
     });
 
-    await page.goto('/app/en/db-example');
+    await page.goto(vaultPage('/en/db-example'));
 
     await page.getByRole('button', { name: 'Create a test workspace', exact: true }).click();
 
@@ -235,7 +235,7 @@ test(
 
     await expect(page.locator('pre')).toHaveText(marker);
 
-    await page.goto('/app/en/home');
+    await page.goto('/en/home');
 
     const homeAccount = await openAccount(page);
 

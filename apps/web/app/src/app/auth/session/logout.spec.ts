@@ -40,7 +40,7 @@ async function openFlow({ path, access }: (typeof flows)[number]) {
 
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([...flows, { path: 'auth/sign-in', component: SignInTarget }]),
+      provideRouter([...flows, { path: 'sign-in', component: SignInTarget }]),
       provideHttpClient(),
       provideHttpClientTesting(),
       Journey,
@@ -79,7 +79,7 @@ it.each(flows)('signs out from $path and only clears its own flow state', async 
   expect(session.clear).not.toHaveBeenCalled();
   request.flush(null, { status: 204, statusText: 'No Content' });
 
-  await vi.waitFor(() => expect(router.url).toBe('/auth/sign-in'));
+  await vi.waitFor(() => expect(router.url).toBe('/sign-in'));
 
   expect(session.clear).toHaveBeenCalledOnce();
   expect(journey.challenge()).not.toBeNull();
@@ -97,7 +97,7 @@ it('continues from the authenticated layout if a failed request already ended th
 
   http.expectOne('/api/auth/logout').flush({ error: 'csrf_invalid' }, { status: 403, statusText: 'Forbidden' });
 
-  await vi.waitFor(() => expect(router.url).toBe('/auth/sign-in'));
+  await vi.waitFor(() => expect(router.url).toBe('/sign-in'));
 
   expect(session.load).toHaveBeenCalledExactlyOnceWith(true);
   expect(session.clear).not.toHaveBeenCalled();

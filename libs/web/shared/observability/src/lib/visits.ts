@@ -10,7 +10,7 @@ export type VisitSummary =
 export const stackVisitPages = ['home', 'architecture', 'docs', 'ui', 'app-foundations', 'app-dashboard'] as const;
 
 export function appVisitPage(path: string): VisitPage | undefined {
-  const match = /^\/app\/(en|es)\/(foundations|home)\/?$/.exec(path);
+  const match = /^\/(en|es)\/(foundations|home)\/?$/.exec(path);
 
   if (match) {
     return { locale: match[1] === 'es' ? 'es' : 'en', page: match[2] === 'home' ? 'app-dashboard' : 'app-foundations' };

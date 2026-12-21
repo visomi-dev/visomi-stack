@@ -97,9 +97,9 @@ test(
 
     await page.emulateMedia({ colorScheme: 'light' });
 
-    await page.goto('/app/en/home');
+    await page.goto('/en/home');
 
-    await expect(page).toHaveURL(/\/auth\/sign-in/);
+    await expect(page).toHaveURL(/\/sign-in/);
 
     await signup(page);
 
@@ -237,7 +237,7 @@ test(
 
     expect(docsResponse.status()).toBe(204);
 
-    await page.goto(appPage('/app/en/privacy/settings'));
+    await page.goto(appPage('/en/privacy/settings'));
 
     await expect.poll(() => storedChoice(page)).toBeNull();
 
@@ -245,7 +245,7 @@ test(
 
     const dashboard = endpoint(page, '/telemetry/visits');
 
-    await page.goto(`/app/en/home?private=${marker}#${marker}`);
+    await page.goto(`/en/home?private=${marker}#${marker}`);
 
     const visit = await dashboard;
     const visitHeaders = await visit.request().allHeaders();
@@ -272,7 +272,7 @@ test(
 
     await page.locator('app-sidebar').getByRole('link', { name: site.copy.privacy }).click();
 
-    await expect(page).toHaveURL(appPage('/app/en/privacy/settings'));
+    await expect(page).toHaveURL(appPage('/en/privacy/settings'));
 
     await site.reject.click();
 
@@ -284,7 +284,7 @@ test(
 
     const beforeReload = observed.length;
 
-    await page.goto('/app/es/home');
+    await page.goto('/es/home');
 
     const localized = controls(page, 'es');
 
@@ -333,7 +333,7 @@ test(
 
 for (const [application, path, settingsPath] of [
   ['web-site', sitePage('/en/'), sitePage('/en/privacy/')],
-  ['web-app', appPage('/app/en/foundations'), appPage('/app/en/privacy/settings')],
+  ['web-app', appPage('/en/foundations'), appPage('/en/privacy/settings')],
 ] as const) {
   test(
     `${application} measures only a new opted-in document and stops after revocation`,
@@ -449,7 +449,7 @@ test(
     const observed = requests(page);
     const app = controls(page, 'es');
 
-    await page.goto('/app/es/foundations');
+    await page.goto('/es/foundations');
 
     await expect(app.notice).toBeVisible();
 
@@ -504,7 +504,7 @@ for (const signal of ['globalPrivacyControl', 'doNotTrack'] as const) {
 
     await expect(localized.dialog.getByRole('button', { name: localized.copy.send })).toBeVisible();
 
-    await page.goto('/app/es/foundations');
+    await page.goto('/es/foundations');
 
     await throwError(page, 'TypeError');
 
@@ -523,11 +523,11 @@ for (const [origin, destination] of [
   test(`keeps the ${origin} decision scoped to tabs on the same origin`, area, async ({ page, context }) => {
     const paths = {
       'web-site': sitePage('/en/'),
-      'web-app': appPage('/app/en/foundations'),
+      'web-app': appPage('/en/foundations'),
     };
     const settingsPaths = {
       'web-site': sitePage('/en/privacy/'),
-      'web-app': appPage('/app/en/privacy/settings'),
+      'web-app': appPage('/en/privacy/settings'),
     };
     const sameOrigin = await context.newPage();
     const otherOrigin = await context.newPage();

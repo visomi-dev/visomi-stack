@@ -97,13 +97,13 @@ export function createAngularApp(
     next();
   });
 
-  app.get(['/app', '/app/'], (_request, response) => response.redirect(302, '/app/en/'));
+  app.get('/', (_request, response) => response.redirect(302, '/en/'));
 
   const serveAssets = serveStatic(clientDirectory, { index: false, redirect: false });
 
   app.use('/brand', serveStatic(resolve(clientDirectory, 'en/brand'), { index: false, redirect: false }));
 
-  app.use('/app', (request, response, next) => {
+  app.use((request, response, next) => {
     // The preceding guard validates encoding; HTML must pass through Angular and nonce substitution.
     if (decodeURIComponent(request.path).toLowerCase().endsWith('.html')) {
       next();
@@ -125,7 +125,7 @@ export function createAngularApp(
   const documents = Router();
 
   documents.use((request, response, next) => {
-    if (!/^\/app\/(?:en|es)(?:\/|$)/.test(request.path)) {
+    if (!/^\/(?:en|es)(?:\/|$)/.test(request.path)) {
       next('router');
 
       return;
@@ -200,7 +200,7 @@ export function createAngularApp(
           const headers = new Headers(rendered.headers);
 
           headers.delete('content-length');
-          const base = /^\/app\/(?:en|es)\//.exec(request.path)?.[0] ?? '/app/en/';
+          const base = /^\/(?:en|es)\//.exec(request.path)?.[0] ?? '/en/';
           // Resolve CLI assets without a base element, which the document policy forbids.
           const document = html
             .replace(/<base\b[^>]*>/i, '')

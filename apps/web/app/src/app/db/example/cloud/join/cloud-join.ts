@@ -45,8 +45,8 @@ export class CloudJoin {
 
     const returnTo = '/db-example/cloud/join';
 
-    if (!this.navigation.openAuth('/auth/sign-in', returnTo)) {
-      void this.router.navigate(['/auth/sign-in'], { queryParams: { returnTo } });
+    if (!this.navigation.openAuth('/sign-in', returnTo)) {
+      void this.router.navigate(['/sign-in'], { queryParams: { returnTo } });
     }
   }
 

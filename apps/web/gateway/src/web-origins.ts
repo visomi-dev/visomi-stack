@@ -84,13 +84,13 @@ export function rejectForeignOrigin(origin: string): RequestHandler {
 export function localizedDocument(request: Request): boolean {
   return (
     ['GET', 'HEAD'].includes(request.method) &&
-    /^\/app\/(?:en|es)(?:\/|$)/.test(request.path) &&
+    /^\/(?:en|es)(?:\/|$)/.test(request.path) &&
     !/\.[a-z0-9]+$/i.test(request.path) &&
     Boolean(request.accepts('html'))
   );
 }
 
-export function documentOwner(path: string, query?: Request['query']): Surface {
+function documentOwner(path: string, query: Request['query']): Surface {
   if (/^\/auth(?:\/|$)/.test(path)) {
     return 'auth';
   }
@@ -104,6 +104,49 @@ export function documentOwner(path: string, query?: Request['query']): Surface {
     : 'app';
 }
 
+export function legacyRedirect(origins: WebOrigins, surface: keyof WebOrigins): RequestHandler {
+  return (request, response, next) => {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return next();
+    }
+
+    const legacy = legacyDocument(request.path);
+
+    if (!legacy) {
+      return next();
+    }
+
+    const { locale, path } = legacy;
+    const owner = surface === 'site' ? documentOwner(path, request.query) : surface;
+    const origin = surface === 'site' ? origins[owner] : '';
+    const query = request.originalUrl.slice(request.path.length);
+
+    return response.redirect(301, `${origin}/${locale}${currentPath(owner, path)}${query}`);
+  };
+}
+
+function legacyDocument(value: string) {
+  const match = /^\/app\/(en|es)(\/.*)?$/.exec(value);
+
+  return match ? { locale: match[1], path: match[2] ?? '/' } : undefined;
+}
+
+function currentPath(surface: Surface, path: string): string {
+  if (surface === 'auth') {
+    return path.replace(/^\/auth(?=\/|$)/, '') || '/';
+  }
+
+  if (surface === 'vault') {
+    if (/^\/db-example\/vault\/?$/.test(path)) {
+      return '/';
+    }
+
+    return path.replace(/^\/(?:vault(?=\/unlock\/?$)|auth(?=\/sign-in\/?$))/, '');
+  }
+
+  return path.replace(/^\/auth(?=\/sign-in\/?$)/, '');
+}
+
 export function continuationPath(value: unknown): string | undefined {
   if (
     typeof value !== 'string' ||
@@ -114,22 +157,37 @@ export function continuationPath(value: unknown): string | undefined {
     return undefined;
   }
 
-  const [path] = value.split('?', 1);
+  const [requested] = value.split('?', 1);
+  const legacy = legacyDocument(requested);
+  const path = legacy ? `/${legacy.locale}${currentPath('vault', legacy.path)}` : requested;
 
   if (
-    /^\/app\/(?:en|es)\/(?:home|account|security(?:\/(?:passkeys|password|totp|recovery-codes|sessions|devices\/review))?|admin\/observability|db-example(?:\/vault|\/cloud(?:\/(?:join|[\da-f-]{36}\/[\da-f-]{36}))?|(?:\/[\da-f-]{36}){3})?|vault\/unlock)\/?$/.test(
+    /^\/(?:en|es)\/(?:$|(?:home|account|security(?:\/(?:passkeys|password|totp|recovery-codes|sessions|devices\/review))?|admin\/observability|db-example(?:\/cloud(?:\/(?:join|[\da-f-]{36}\/[\da-f-]{36}))?|(?:\/[\da-f-]{36}){3})?|unlock)\/?$)/.test(
       path,
     )
   ) {
-    return safeReturnQuery(path, value);
+    return safeReturnQuery(path, path + value.slice(requested.length));
   }
 
   return undefined;
 }
 
+export function continuationSurface(target: string): 'app' | 'vault' {
+  const [path, query] = target.split('?', 2);
+  const route = path.slice(3);
+
+  if (route === '/' || /^\/unlock\/?$/.test(route)) {
+    return 'vault';
+  }
+
+  return documentOwner(route.replace(/\/$/, ''), Object.fromEntries(new URLSearchParams(query))) === 'vault'
+    ? 'vault'
+    : 'app';
+}
+
 function safeReturnQuery(path: string, value: string): string {
   const { searchParams } = new URL(value, 'https://internal.invalid');
-  const route = path.slice(7).replace(/\/$/, '');
+  const route = path.slice(3).replace(/\/$/, '');
   const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
   let keys: string[];
   let backup = false;
@@ -138,8 +196,8 @@ function safeReturnQuery(path: string, value: string): string {
     case '/security/devices/review':
       keys = ['requestId'];
       break;
-    case '/db-example/vault':
-    case '/vault/unlock':
+    case '':
+    case '/unlock':
       keys = ['tenantId', 'scopeId', 'objectId'];
       break;
     case '/security':

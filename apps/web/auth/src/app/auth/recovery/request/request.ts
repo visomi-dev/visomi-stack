@@ -31,7 +31,7 @@ export class RecoveryRequest {
 
         this.journey.start('recovery', pending);
 
-        await this.router.navigate(['/auth/recovery/verify']);
+        await this.router.navigate(['/recovery/verify']);
       },
       { name: 'request' },
     );

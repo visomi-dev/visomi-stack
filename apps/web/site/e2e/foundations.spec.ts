@@ -80,7 +80,7 @@ for (const locale of ['en', 'es']) {
     const missing0 = await request.get('/api/missing');
 
     expect(missing0.status()).toBe(404);
-    const missing1 = await request.get('/app/es/missing');
+    const missing1 = await request.get('/es/missing');
 
     expect(missing1.status()).toBe(404);
     const missing2 = await request.get('/missing/');

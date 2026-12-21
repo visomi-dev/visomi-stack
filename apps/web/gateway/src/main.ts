@@ -198,9 +198,9 @@ async function configureApplication(
   origins?: WebOrigins,
 ) {
   const [applicationAssets, siteAssets, authAssets] = await Promise.all([
-    browserAssets(angular.clientDirectory, '/app'),
+    browserAssets(angular.clientDirectory),
     site ? browserAssets(site.clientDirectory) : undefined,
-    authApplication ? browserAssets(authApplication.clientDirectory, '/app') : undefined,
+    authApplication ? browserAssets(authApplication.clientDirectory) : undefined,
   ]);
 
   if (stopping) {

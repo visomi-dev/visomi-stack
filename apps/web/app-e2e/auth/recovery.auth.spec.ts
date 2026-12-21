@@ -125,7 +125,7 @@ test(
     await page.route('**/api/auth/device-approval/cancel', (route) => route.fulfill({ status: 204 }));
 
     try {
-      await page.goto('/app/en/auth/device-approval');
+      await page.goto(authPage('/en/device-approval'));
 
       await submitEmailEntry(page, 'demo@example.test');
 
@@ -164,7 +164,7 @@ test(
     const requester = await requesterContext.newPage();
 
     try {
-      await requester.goto('/app/en/auth/device-approval');
+      await requester.goto(authPage('/en/device-approval'));
 
       await submitEmailEntry(requester, email);
 
@@ -209,7 +209,7 @@ test('cancels and denies device requests without granting access', { tag: '@devi
   const requester = await context.newPage();
 
   try {
-    await requester.goto('/app/en/auth/device-approval');
+    await requester.goto(authPage('/en/device-approval'));
 
     await submitEmailEntry(requester, email);
 

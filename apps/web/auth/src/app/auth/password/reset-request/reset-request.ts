@@ -30,7 +30,7 @@ export class ResetRequest {
 
         this.journey.start('reset', pending);
 
-        await this.router.navigate(['/auth/reset-password']);
+        await this.router.navigate(['/reset-password']);
       },
       { name: 'request' },
     );

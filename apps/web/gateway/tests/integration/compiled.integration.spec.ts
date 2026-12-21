@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { request as nodeRequest } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
 import { join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -54,12 +55,13 @@ afterAll(async () => {
   }
 }, 120000);
 
-async function launch(databaseUrl?: string, trustProxy?: string, secure = false) {
+async function launch(databaseUrl?: string, trustProxy?: string, secure = false, appOrigin?: string) {
   const authOrigin = secure ? 'https://127.0.0.1' : 'http://127.0.0.1';
   const gateway = await startHttpChild([join(output, 'main.js')], {
     cwd: directory,
     env: {
       NODE_ENV: 'test',
+      ...(appOrigin ? { APP_ORIGIN: appOrigin } : {}),
       ...(trustProxy ? { AUTH_TRUST_PROXY: trustProxy } : {}),
       ...(databaseUrl
         ? {
@@ -173,73 +175,80 @@ describe('compiled ESM gateway and embedded API', () => {
     }
   });
   it('limits Angular rendering by client and globally while continuing to serve its static assets', async () => {
-    const gateway = await launch(undefined, '127.0.0.1');
+    const gateway = await launch(undefined, '127.0.0.1', false, 'http://app.stack.localhost');
+
+    // Fetch uses the loopback URL for Host, so send the exact configured app authority with node:http.
+    function appRequest(path: string, client = 1, method = 'GET', accept = '*/*') {
+      return new Promise<{ status?: number; headers: IncomingHttpHeaders; body: string }>((resolve, reject) => {
+        const request = nodeRequest(
+          new URL(path, gateway.url),
+          {
+            method,
+            signal: AbortSignal.timeout(5000),
+            headers: { host: 'app.stack.localhost', 'x-forwarded-for': `192.0.2.${client}`, accept },
+          },
+          (incoming) => {
+            incoming.setEncoding('utf8');
+            let body = '';
+
+            incoming.on('data', (chunk: string) => {
+              body += chunk;
+            });
+            incoming.on('error', reject);
+            incoming.on('end', () => resolve({ status: incoming.statusCode, headers: incoming.headers, body }));
+          },
+        );
+
+        request.on('error', reject);
+        request.end();
+      });
+    }
 
     try {
-      const headers = { 'x-forwarded-for': '192.0.2.1' };
-      const document = await fetch(`${gateway.url}/app/en/foundations`, { headers });
-      const html = await document.text();
-      const stylesheet = html.match(/href="([^"]+\.css)"/)?.[1];
+      const document = await appRequest('/en/foundations');
+      const stylesheet = document.body.match(/href="([^"]+\.css)"/)?.[1];
 
       expect(document.status).toBe(200);
       expect(stylesheet).toBeTruthy();
 
       for (let count = 0; count < 60; count++) {
-        const response = await fetch(`${gateway.url}/app/en/ssr-limit-probe`, { headers, method: 'OPTIONS' });
-
-        await response.arrayBuffer();
+        const response = await appRequest('/en/ssr-limit-probe', 1, 'OPTIONS');
 
         expect(response.status).toBe(405);
-        expect(response.headers.get('allow')).toBe('GET, HEAD');
+        expect(response.headers.allow).toBe('GET, HEAD');
       }
 
-      const unsupported = await fetch(`${gateway.url}/app/unsupported/ssr-limit-probe`, { headers });
+      const unsupported = await appRequest('/unsupported/ssr-limit-probe');
 
       expect(unsupported.status).toBe(404);
-      expect(unsupported.headers.has('ratelimit')).toBe(false);
-
-      await unsupported.arrayBuffer();
+      expect(unsupported.headers['ratelimit']).toBeUndefined();
 
       for (let client = 1; client <= 10; client++) {
         for (let count = client === 1 ? 1 : 0; count < 60; count++) {
-          const response = await fetch(`${gateway.url}/app/en/ssr-limit-probe`, {
-            headers: { 'x-forwarded-for': `192.0.2.${client}` },
-            redirect: 'manual',
-          });
-
-          await response.arrayBuffer();
+          const response = await appRequest('/en/ssr-limit-probe', client);
 
           expect(response.status).not.toBe(429);
         }
 
         if (client === 1) {
-          const limited = await fetch(`${gateway.url}/app/en/foundations`, {
-            headers: { ...headers, accept: 'text/html' },
-          });
+          const limited = await appRequest('/en/foundations', client, 'GET', 'text/html');
 
           expect(limited.status).toBe(429);
-          expect(limited.headers.get('retry-after')).toBeTruthy();
-
-          await expect(limited.text()).resolves.toContain('Too many requests');
+          expect(limited.headers['retry-after']).toBeTruthy();
+          expect(limited.body).toContain('Too many requests');
         }
       }
 
-      const rejected = await fetch(`${gateway.url}/app/en/foundations`, {
-        headers: { 'x-forwarded-for': '192.0.2.11' },
-        redirect: 'manual',
-      });
+      const rejected = await appRequest('/en/foundations', 11);
 
       expect(rejected.status).toBe(429);
-      expect(rejected.headers.get('retry-after')).toBeTruthy();
+      expect(rejected.headers['retry-after']).toBeTruthy();
+      expect(JSON.parse(rejected.body)).toEqual({ error: 'rate_limited' });
 
-      await expect(rejected.json()).resolves.toEqual({ error: 'rate_limited' });
-
-      const asset = await fetch(new URL(stylesheet!, `${gateway.url}/app/en/`), { headers });
+      const asset = await appRequest(stylesheet!);
 
       expect(asset.status).toBe(200);
-      expect(asset.headers.get('content-type')).toContain('text/css');
-
-      await asset.arrayBuffer();
+      expect(asset.headers['content-type']).toContain('text/css');
     } finally {
       await gateway.cleanup();
     }

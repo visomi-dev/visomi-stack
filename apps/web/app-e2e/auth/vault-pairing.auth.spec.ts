@@ -2,6 +2,7 @@ import type { Page, Request } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
+  vaultPage,
   authClientHeaders,
   expect,
   test,
@@ -67,7 +68,7 @@ test(
     page.on('request', observe);
     const email = await signup(page);
 
-    await page.goto('/app/en/db-example/vault');
+    await page.goto(vaultPage('/en/'));
 
     await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
 
@@ -212,7 +213,7 @@ test(
 
     const email = await signup(page);
 
-    await page.goto('/app/en/db-example/vault');
+    await page.goto(vaultPage('/en/'));
 
     await page.getByRole('button', { name: 'Set up my vault' }).click();
 
@@ -458,7 +459,7 @@ for (const firstOutputOnly of [false, true]) {
 
       const email = await signup(page);
 
-      await page.goto('/app/en/db-example/vault');
+      await page.goto(vaultPage('/en/'));
 
       await page.getByRole('button', { name: 'Set up my vault' }).click();
 
@@ -502,7 +503,7 @@ for (const firstOutputOnly of [false, true]) {
 
         await expect(peer.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-        await peer.goto('/app/en/db-example');
+        await peer.goto(vaultPage('/en/db-example'));
 
         await peer.getByRole('button', { name: 'Create a test workspace', exact: true }).click();
 

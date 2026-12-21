@@ -1,8 +1,8 @@
 # Owner observability dashboard
 
 Open **Observability** from the authenticated workspace sidebar or mobile menu.
-The route is `/app/en/admin/observability` in English and
-`/app/es/admin/observability` in Spanish.
+The route is `/en/admin/observability` in English and
+`/es/admin/observability` in Spanish.
 
 Choose **1 h**, **6 h**, **24 h** (the default), or **48 h**. The feature
 filter scopes both sections. Selecting a feature enables the backend

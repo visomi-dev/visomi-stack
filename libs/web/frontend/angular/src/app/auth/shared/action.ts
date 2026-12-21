@@ -104,11 +104,11 @@ export class Action {
         if (this.session.full()) {
           const returnTo = safeReturnTo(this.router.url, this.location.prepareExternalUrl('/'));
 
-          const path = this.location.prepareExternalUrl('/auth/reauthenticate');
+          const path = this.location.prepareExternalUrl('/reauthenticate');
           const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : '';
 
           if (!this.hosts.navigate((this.hosts.origins?.auth ?? '') + path + query)) {
-            await this.router.navigate(['/auth/reauthenticate'], { queryParams: returnTo ? { returnTo } : {} });
+            await this.router.navigate(['/reauthenticate'], { queryParams: returnTo ? { returnTo } : {} });
           }
         } else {
           this.errorState.set(

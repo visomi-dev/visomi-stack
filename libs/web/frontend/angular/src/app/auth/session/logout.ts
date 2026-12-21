@@ -46,8 +46,8 @@ export class Logout {
 
         this.telemetry?.explicitLogout();
 
-        if (!this.navigation.openAuth('/auth/sign-in?signedOut=1')) {
-          await this.router.navigate(['/auth/sign-in']);
+        if (!this.navigation.openAuth('/sign-in?signedOut=1')) {
+          await this.router.navigate(['/sign-in']);
         }
       },
       { name: 'logout' },

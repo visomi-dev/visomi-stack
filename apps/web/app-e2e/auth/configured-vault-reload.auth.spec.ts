@@ -21,7 +21,7 @@ import {
 } from './support/session-reload';
 
 const note = 'Synthetic note already opened before reload';
-const vaultPath = '/app/en/db-example/vault';
+const vaultPath = '/en/';
 const vaultApi = '/api/example/vault/';
 
 async function hardReload(page: Page, url: string) {
@@ -59,7 +59,7 @@ async function reloadHomeFromOpenVault(page: Page, info: TestInfo, label: string
 }
 
 async function setupVault(page: Page) {
-  await page.goto(vaultPath);
+  await page.goto(vaultPage(vaultPath));
 
   await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
 }
@@ -111,7 +111,7 @@ function trackSignInVaultRequests(page: Page) {
   let signInReceived = false;
   let vaultRequests = 0;
   const markSignIn = (response: Response) => {
-    if (response.request().isNavigationRequest() && new URL(response.url()).pathname === '/app/en/auth/sign-in') {
+    if (response.request().isNavigationRequest() && new URL(response.url()).pathname === '/en/sign-in') {
       signInReceived = true;
     }
   };
@@ -287,7 +287,7 @@ test(
 
     const beforeHome = assertions.length;
 
-    await page.goto('/app/en/home');
+    await page.goto('/en/home');
 
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
@@ -368,7 +368,7 @@ test(
 
     await saveNote(page);
 
-    const url = page.url().replace('/app/en/', '/app/es/');
+    const url = page.url().replace('/en/', '/es/');
     const unlockUrl = vaultUnlockUrl(url);
     const pin = page.getByLabel('PIN de desbloqueo local', { exact: true });
     const editor = page.getByLabel('Tu nota', { exact: true });
@@ -406,7 +406,7 @@ test(
 
     await saveNote(page);
 
-    const url = page.url().replace('/app/en/', '/app/es/');
+    const url = page.url().replace('/en/', '/es/');
     const unlockUrl = vaultUnlockUrl(url);
     const locked = page.getByRole('region', { name: 'Abre tu bóveda', exact: true });
     const pin = locked.getByLabel('PIN de desbloqueo local', { exact: true });
@@ -488,7 +488,7 @@ test(
   async ({ page }, info) => {
     await setupPinVault(page);
 
-    const url = page.url().replace('/app/en/', '/app/es/');
+    const url = page.url().replace('/en/', '/es/');
     const target = new URL(url).searchParams;
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -569,7 +569,7 @@ test(
 
     await expect(page.getByRole('button', { name: 'Set up my vault', exact: true })).toBeVisible();
 
-    await page.goto('/app/en/home');
+    await page.goto('/en/home');
 
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 

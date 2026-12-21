@@ -11,8 +11,8 @@ const mobile = { width: 390, height: 844 };
 
 const surfaces = [
   { name: 'website', path: (locale: string) => sitePage(`/${locale}/`) },
-  { name: 'app', path: (locale: string) => `/app/${locale}/home`, prepare: signup },
-  { name: 'sign-in', path: (locale: string) => authPage(`/app/${locale}/auth/sign-in/password`) },
+  { name: 'app', path: (locale: string) => `/${locale}/home`, prepare: signup },
+  { name: 'sign-in', path: (locale: string) => authPage(`/${locale}/sign-in/password`) },
 ];
 
 const appearances = [
@@ -166,7 +166,7 @@ test('closes workspace rejection feedback with the keyboard and keeps the choice
 
   await page.emulateMedia({ colorScheme: 'dark' });
 
-  await page.goto('/app/es/home');
+  await page.goto('/es/home');
 
   const copy = browserPrivacyCopy.es;
   const main = page.getByRole('main');
@@ -230,7 +230,7 @@ test(
 
     await page.emulateMedia({ colorScheme: 'dark' });
 
-    await page.goto('/app/es/auth/sign-in/password');
+    await page.goto(authPage('/es/sign-in/password'));
 
     const copy = browserPrivacyCopy.es;
     const card = page.getByRole('region', { name: copy.title });
@@ -337,7 +337,7 @@ for (const surface of surfaces.slice(0, 2)) {
     const settings =
       surface.name === 'website'
         ? sitePage(`/${appearance.locale}/privacy/`)
-        : appPage(`/app/${appearance.locale}/privacy/settings`);
+        : appPage(`/${appearance.locale}/privacy/settings`);
 
     test(
       `confirms a fresh share for ten seconds on ${surface.name} ${appearance.name}`,
@@ -460,7 +460,7 @@ test('dismisses the confirmation immediately on navigation within the Angular au
   const copy = browserPrivacyCopy.en;
   const confirmation = page.locator('[data-consent-confirmation]');
 
-  await page.goto('/app/en/auth/sign-in');
+  await page.goto(authPage('/en/sign-in'));
 
   await page.getByRole('region', { name: copy.title }).getByRole('button', { name: copy.accept, exact: true }).click();
 
@@ -468,13 +468,13 @@ test('dismisses the confirmation immediately on navigation within the Angular au
 
   await page.getByRole('link', { name: 'Use a password', exact: true }).click();
 
-  await expect(page).toHaveURL(authPage('/app/en/auth/sign-in/password'));
+  await expect(page).toHaveURL(authPage('/en/sign-in/password'));
 
   await expect(confirmation).toBeHidden();
 
   await page.goBack();
 
-  await expect(page).toHaveURL(authPage('/app/en/auth/sign-in'));
+  await expect(page).toHaveURL(authPage('/en/sign-in'));
 
   await expect(confirmation).toBeHidden();
 
@@ -482,7 +482,7 @@ test('dismisses the confirmation immediately on navigation within the Angular au
 
   await page.getByRole('link', { name: copy.privacy, exact: true }).click();
 
-  await expect(page).toHaveURL(authPage('/app/en/auth/privacy/settings'));
+  await expect(page).toHaveURL(authPage('/en/privacy/settings'));
 
   await expect(page.getByRole('region', { name: copy.title }).getByText(copy.on)).toBeVisible();
 });

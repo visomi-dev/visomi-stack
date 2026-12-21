@@ -46,13 +46,10 @@ function fixture(configuration: unknown = config, automatic = true, application:
 afterEach(() => vi.restoreAllMocks());
 
 describe('browser error capture policy', () => {
-  it.each(['/en/', '/es', '/app/en/', '/app/en/foundations', '/app/es/foundations/'])(
-    'uses fixed home names for %s',
-    (path) => {
-      expect(browserScreen(path)).toBe('home');
-    },
-  );
-  it.each(['/en/ui/', '/app/es/ui', '/es/ui/'])('uses fixed UI names for %s', (path) => {
+  it.each(['/en/', '/es', '/en/foundations', '/es/foundations/'])('uses fixed home names for %s', (path) => {
+    expect(browserScreen(path)).toBe('home');
+  });
+  it.each(['/en/ui/', '/es/ui', '/es/ui/'])('uses fixed UI names for %s', (path) => {
     expect(browserScreen(path)).toBe('ui');
   });
   it('drops dynamic paths, arbitrary names, raw stacks, and URLs', () => {
@@ -171,7 +168,7 @@ describe('browser error capture policy', () => {
   it('lets frameworks own global listeners and shares in-flight reports of the same error', async () => {
     const browser = Object.assign(new EventTarget(), {
       fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response(undefined, { status: 202 })),
-      location: new URL('https://frontend.example.test/app/en/'),
+      location: new URL('https://frontend.example.test/en/'),
     });
     let resolveConfiguration!: (response: Response) => void;
 

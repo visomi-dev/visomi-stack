@@ -115,6 +115,11 @@ After a release passes its health checks, verify the four public origins.
 node tools/deployment/smoke.mjs https://stack.visomi.dev https://auth-stack.visomi.dev https://app-stack.visomi.dev https://vault-stack.visomi.dev
 ```
 
+The smoke check covers localized Angular documents and assets at each host root
+and 301 redirects from legacy `/app/{en,es}/…` links with their queries intact.
+On the site host, legacy links redirect to the configured origin that owns the
+old path.
+
 The smoke check uses only public requests. Avoid publishing raw HTTP logs,
 headers, exceptions, traces or credentials when diagnosing a deployment.
 

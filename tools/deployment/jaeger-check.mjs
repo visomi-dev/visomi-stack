@@ -230,7 +230,7 @@ try {
   assert.ok(correlation, 'The gateway must issue its own signed correlation context');
   for (const [application, prefix] of [
     ['web-site', '/_astro/'],
-    ['web-app', '/app/'],
+    ['web-app', '/en/'],
   ]) {
     const asset = browserConfiguration.assets.find((entry) => entry.path.startsWith(prefix));
 

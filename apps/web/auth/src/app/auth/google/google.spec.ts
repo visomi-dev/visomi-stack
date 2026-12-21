@@ -129,7 +129,7 @@ describe.each([
 ] as const)('%s Google completion', (_name, page) => {
   it.each([
     ['home', session],
-    ['auth/google/verify-email', emailChallenge],
+    ['google/verify-email', emailChallenge],
   ] as const)('keeps progress visible while navigating to %s', async (path, result) => {
     const router = TestBed.inject(Router);
     const guard = deferred<boolean>();
@@ -178,7 +178,7 @@ describe.each([
 
   it('restores retry and error feedback when the verification navigation is canceled', async () => {
     TestBed.inject(Router).resetConfig([
-      { path: 'auth/google/verify-email', canActivate: [() => false], component: Destination },
+      { path: 'google/verify-email', canActivate: [() => false], component: Destination },
     ]);
 
     const { root, complete, status } = await startSignIn(page);

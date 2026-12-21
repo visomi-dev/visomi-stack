@@ -10,7 +10,7 @@
     <a
       appUI
       class="inline-flex min-h-11 items-center text-sm break-all"
-      [routerLink]="reviewRoute()"
+      [href]="reviewLink()"
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -62,7 +62,7 @@
 
   <app-auth-feedback [action]="action" />
 
-  <a appUI routerLink="/auth/recovery" i18n="@@authBackRecovery" class="inline-flex min-h-11 items-center">
+  <a appUI routerLink="/recovery" i18n="@@authBackRecovery" class="inline-flex min-h-11 items-center">
     Back to recovery
   </a>
 </section>

@@ -35,9 +35,7 @@ export class PrivacyLink {
   private readonly hosts = inject(Hosts);
 
   protected readonly label = browserPrivacyCopy[this.locale].privacy;
-  protected readonly url = this.hosts.origins
-    ? `/app/${this.locale}${this.hosts.isCurrent('auth') ? '/auth' : ''}/privacy/settings`
-    : `/${this.locale}/privacy/`;
+  protected readonly url = this.hosts.origins ? `/${this.locale}/privacy/settings` : `/${this.locale}/privacy/`;
 
   readonly placement = input<'inline' | 'sidebar'>('inline');
   readonly compact = input(false, { transform: booleanAttribute });

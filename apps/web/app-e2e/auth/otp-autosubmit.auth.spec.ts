@@ -1,12 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { address, expect, logout, password, passwordStart, signup, test } from './support/fixtures';
+import { authPage, address, expect, logout, password, passwordStart, signup, test } from './support/fixtures';
 
 async function startAccount(page: Page): Promise<string> {
   const email = address();
 
-  await page.goto('/app/en/auth/sign-up/password');
+  await page.goto(authPage('/en/sign-up/password'));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 

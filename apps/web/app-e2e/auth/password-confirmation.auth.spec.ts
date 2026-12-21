@@ -15,7 +15,7 @@ for (const locale of ['en', 'es']) {
 
       await page.setViewportSize({ width: 390, height: 844 });
 
-      await page.goto(`/app/${locale}/security/password`);
+      await page.goto(`/${locale}/security/password`);
 
       const spanish = locale === 'es';
       const password = page.getByLabel(spanish ? 'Nueva contraseña' : 'New password', { exact: true });
@@ -34,7 +34,7 @@ for (const locale of ['en', 'es']) {
 
       await expect(heading).toBeFocused();
 
-      await expect(page).toHaveURL(`/app/${locale}/security/password`);
+      await expect(page).toHaveURL(`/${locale}/security/password`);
 
       await expect(password).toHaveCount(0);
 
@@ -115,7 +115,7 @@ for (const locale of ['en', 'es']) {
         await route.continue();
       });
 
-      await page.goto(`/app/${locale}/security/password`);
+      await page.goto(`/${locale}/security/password`);
 
       const copy = passwordCopy(locale);
       const newPassword = page.getByLabel(copy.newPassword, { exact: true });
@@ -130,7 +130,7 @@ for (const locale of ['en', 'es']) {
 
       await page.getByRole('link', { name: copy.reauthenticate, exact: true }).click();
 
-      await expect(page).toHaveURL(authPage(`/app/${locale}/auth/reauthenticate?returnTo=%2Fsecurity%2Fpassword`));
+      await expect(page).toHaveURL(authPage(`/${locale}/reauthenticate?returnTo=%2Fsecurity%2Fpassword`));
 
       await expect(currentPassword).toBeHidden();
 
@@ -164,7 +164,7 @@ for (const locale of ['en', 'es']) {
 
       await page.getByRole('button', { name: copy.verify, exact: true }).click();
 
-      await expect(page).toHaveURL(`/app/${locale}/security/password`);
+      await expect(page).toHaveURL(`/${locale}/security/password`);
 
       await expect(newPassword).toHaveValue('');
 
@@ -199,7 +199,7 @@ for (const locale of ['en', 'es']) {
 
       const back = page.getByRole('link', { name: copy.back, exact: true });
 
-      await expect(back).toHaveAttribute('href', `/app/${locale}/security`);
+      await expect(back).toHaveAttribute('href', `/${locale}/security`);
 
       const target = await back.boundingBox();
 

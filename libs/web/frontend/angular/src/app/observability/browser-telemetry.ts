@@ -16,10 +16,10 @@ import {
 import { trackVisits } from '@visomi-stack/web-shared-observability/visits';
 
 const verificationPaths = {
-  email_verify: ['/auth/verify-email'],
-  signin_password: ['/auth/sign-in/verify'],
-  signin_google: ['/auth/google/verify-email'],
-  recovery: ['/auth/recovery/verify', '/auth/recovery/enroll', '/auth/reset-password'],
+  email_verify: ['/verify-email'],
+  signin_password: ['/sign-in/verify'],
+  signin_google: ['/google/verify-email'],
+  recovery: ['/recovery/verify', '/recovery/enroll', '/reset-password'],
 } satisfies Partial<Record<BrowserFlow, string[]>>;
 
 const usageRoutes = [
@@ -122,7 +122,7 @@ export class BrowserTelemetry {
 
     const path = event.urlAfterRedirects.split(/[;?#]/, 1)[0].replace(/\/$/, '');
 
-    if (path === '/auth/sign-in') {
+    if (path === '/sign-in') {
       this.recordSignInNavigation(event.urlAfterRedirects);
     }
 

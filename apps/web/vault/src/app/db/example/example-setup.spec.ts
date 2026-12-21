@@ -36,7 +36,7 @@ async function setup() {
     providers: [
       provideRouter([
         {
-          path: 'db-example/vault',
+          path: '',
           component: DatabaseExample,
           data: { backedSample: true },
         },
@@ -84,10 +84,7 @@ async function setup() {
   });
 
   const harness = await RouterTestingHarness.create();
-  const { workspace } = await harness.navigateByUrl(
-    `/db-example/vault?${new URLSearchParams(target)}`,
-    DatabaseExample,
-  );
+  const { workspace } = await harness.navigateByUrl(`/?${new URLSearchParams(target)}`, DatabaseExample);
   const host = harness.routeNativeElement!;
 
   await vi.waitFor(() => expect(workspace.canInitialize() && !workspace.busy()).toBe(true));

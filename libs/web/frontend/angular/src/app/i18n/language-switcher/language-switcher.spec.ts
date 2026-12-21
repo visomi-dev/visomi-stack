@@ -2,6 +2,7 @@ import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { Hosts } from '../../hosts';
 import { Session } from '../../auth/session/session';
 
 import { LanguageSwitcher } from './language-switcher';
@@ -20,11 +21,11 @@ for (const locale of ['en-US', 'es']) {
 
     for (const [current, destination] of [
       ['/foundations?view=buttons#actions', '/foundations?view=buttons#actions'],
-      ['/auth/sign-in/verify?flowId=private#code', '/auth/sign-in/password'],
-      ['/auth/reset-password?flowId=private', '/auth/forgot-password'],
-      ['/auth/recovery/verify?code=private', '/auth/recovery'],
-      ['/auth/google/verify-email', '/auth/sign-in'],
-      ['/auth/sign-in/verify?returnTo=%2Faccount', '/auth/sign-in/password?returnTo=%2Faccount'],
+      ['/sign-in/verify?flowId=private#code', '/sign-in/password'],
+      ['/reset-password?flowId=private', '/forgot-password'],
+      ['/recovery/verify?code=private', '/recovery'],
+      ['/google/verify-email', '/sign-in'],
+      ['/sign-in/verify?returnTo=%2Faccount', '/sign-in/password?returnTo=%2Faccount'],
       [
         '/security/devices/review?requestId=11111111-1111-4111-8111-111111111111&code=private',
         '/security/devices/review?requestId=11111111-1111-4111-8111-111111111111',
@@ -32,6 +33,7 @@ for (const locale of ['en-US', 'es']) {
       ['/security/devices/review?requestId=invalid&code=private', '/security/devices/review'],
     ]) {
       it(`links to the safe equivalent of ${current.split('?')[0]}`, async () => {
+        TestBed.overrideProvider(Hosts, { useValue: { isCurrent: () => !current.startsWith('/foundations') } });
         const router = TestBed.inject(Router);
 
         await router.navigateByUrl(current);
@@ -44,7 +46,7 @@ for (const locale of ['en-US', 'es']) {
         const target = locale === 'es' ? 'en' : 'es';
 
         expect(links.length).toBe(1);
-        expect(links[0].getAttribute('href')).toBe(`/app/${target}${destination}`);
+        expect(links[0].getAttribute('href')).toBe(`/${target}${destination}`);
         expect(links[0].getAttribute('lang')).toBe(target);
         expect(links[0].getAttribute('hreflang')).toBe(target);
         expect(links[0].getAttribute('rel')).toBe('alternate');
