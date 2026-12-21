@@ -266,6 +266,8 @@ export default [
             mts: 'always',
             cts: 'always',
           },
+          // The dots are part of this TypeScript module's basename.
+          pathGroupOverrides: [{ pattern: '@visomi-stack/web-angular/app/app.routes.server', action: 'ignore' }],
           fix: true,
         },
       ],

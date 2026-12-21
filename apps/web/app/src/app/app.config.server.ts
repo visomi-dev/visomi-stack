@@ -5,7 +5,7 @@ import { provideServerRendering, withRoutes } from '@angular/ssr';
 
 import { appConfig } from './app.config';
 
-import { serverRoutes } from '@visomi-stack/web-angular/app/app';
+import { serverRoutes } from '@visomi-stack/web-angular/app/app.routes.server';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 import { ServerSession } from '@visomi-stack/web-angular/app/auth/session/server-session';
 import { authInterceptor } from '@visomi-stack/web-angular/app/auth/session/interceptor';

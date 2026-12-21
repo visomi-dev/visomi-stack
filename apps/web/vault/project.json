@@ -111,6 +111,7 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
+      "inputs": ["default", "^default"],
       "options": {
         "command": "pnpm exec tsc -p apps/web/vault/tsconfig.app.json --noEmit"
       }
