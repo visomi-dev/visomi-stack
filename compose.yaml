@@ -100,13 +100,15 @@ services:
     # Browser origins use checkout-specific loopback hosts; services use container DNS.
     environment:
       <<: *smtp
+      NODE_ENV: development
       HOST: 0.0.0.0
       PORT: '8080'
-      AUTH_ORIGIN: ${AUTH_ORIGIN:?Set AUTH_ORIGIN to the published app origin}
+      AUTH_ORIGIN: ${AUTH_ORIGIN:?Set AUTH_ORIGIN to the published auth origin}
       SITE_ORIGIN: ${SITE_ORIGIN:-}
       APP_ORIGIN: ${APP_ORIGIN:-}
       VAULT_ORIGIN: ${VAULT_ORIGIN:-}
-      AUTH_RP_ID: ${AUTH_RP_ID:-localhost}
+      AUTH_RP_ID: ${AUTH_RP_ID:-}
+      VAULT_RP_ID: ${VAULT_RP_ID:-}
       SESSION_SECRET: ${SESSION_SECRET:?Set a high-entropy SESSION_SECRET of at least 32 bytes}
       QUEUE_REDIS_URL: ${QUEUE_REDIS_URL:-}
       GOOGLE_AUTH_CLIENT_ID: ${GOOGLE_AUTH_CLIENT_ID:-}

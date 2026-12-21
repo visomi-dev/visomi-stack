@@ -1,9 +1,8 @@
-import type { Database } from '@visomi-stack/backend-db';
+import { DATABASE, type Database } from '@visomi-stack/backend-db';
+import { createInjector } from '@visomi-stack/backend-shared';
 import { AuthHttpError, HttpError } from '@visomi-stack/web-backend-shared';
 import type { Request, RequestHandler, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-
-import { authService } from '../../../tests/support/injection';
 
 import { authConfig } from './config';
 import { RequestLimitStore } from './request-limit-store';
@@ -15,8 +14,14 @@ const config = authConfig({
   secret: 'synthetic-session-secret-with-32-bytes',
 });
 
+function requestLimitStore(execute: Database['execute']) {
+  return createInjector([{ provide: DATABASE, useValue: { execute } }, RequestLimitStore]).get<RequestLimitStore>(
+    RequestLimitStore,
+  );
+}
+
 function limits(execute: Database['execute']) {
-  return rateLimit(authService(RequestLimitStore, { execute } as Database, config), config);
+  return rateLimit(requestLimitStore(execute), config);
 }
 
 function invoke(middleware: RequestHandler, request: Partial<Request>, response = {} as Response) {
@@ -44,7 +49,7 @@ describe('authentication request protections', () => {
 
   it('keeps vault data outside the authentication address budget and within the shared service budget', async () => {
     const execute = vi.fn().mockResolvedValue({ rows: [{ attempts: 1 }] });
-    const store = authService(RequestLimitStore, { execute } as Database, config);
+    const store = requestLimitStore(execute);
     const increments = vi.spyOn(store, 'increment');
     const request = { method: 'POST', ip: 'synthetic-address' };
 
@@ -111,7 +116,7 @@ describe('authentication request protections', () => {
   });
 
   it('rejects counter rollback and reset instead of exposing ways to bypass shared limits', () => {
-    const store = authService(RequestLimitStore, {} as Database, config);
+    const store = requestLimitStore(vi.fn());
 
     expect(() => store.decrement()).toThrow('rate_limit_decrement_disabled');
     expect(() => store.resetKey()).toThrow('rate_limit_reset_disabled');

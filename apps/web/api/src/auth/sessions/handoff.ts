@@ -64,7 +64,7 @@ export function sessionHandoff(pool: Pool, database: Database, config: AuthConfi
       // Match express-session's signed cookie format using this destination's signing key.
       const signature = createHmac('sha256', secret).update(record.sid).digest('base64').replace(/=+$/, '');
 
-      response.cookie(name, `s:${record.sid}.${signature}`, sessionCookieOptions(config));
+      response.cookie(name, `s:${record.sid}.${signature}`, sessionCookieOptions(config, origin));
 
       return record.target;
     },

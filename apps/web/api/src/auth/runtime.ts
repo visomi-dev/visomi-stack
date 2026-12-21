@@ -110,14 +110,17 @@ export function createAuthentication(options: {
   const owner = {};
 
   passport.serializeUser<Express.User>((user, done) => done(null, serializeSessionUser(user)));
-  const sessionFor = (origin: string) =>
-    session({
+  const sessionFor = (origin: string) => {
+    const { secure, ...cookieOptions } = sessionCookieOptions(config, origin);
+
+    return session({
       store,
       ...cookieScope(config, origin),
       resave: false,
       saveUninitialized: false,
-      cookie: sessionCookieOptions(config),
+      cookie: { ...cookieOptions, secure },
     });
+  };
   const readSession = sessionFor(config.origin);
   const restore: RequestHandler = async (request: InitializedRequest, _response, next) => {
     try {

@@ -31,7 +31,7 @@ starting `app`, avoiding Podman provider issues with one-shot dependencies.
 For regular local containers, `APP_NAME` selects the same build and executable:
 
 ```sh
-APP_NAME=web-api pnpm dev:compose up --build app
+APP_NAME=web-api AUTH_RP_ID=auth.stack.localhost pnpm dev:compose up --build app
 APP_NAME=web-gateway pnpm dev:compose up --build app
 ```
 

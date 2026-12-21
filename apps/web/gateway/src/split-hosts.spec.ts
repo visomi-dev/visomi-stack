@@ -7,9 +7,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { dispatch } from '../tests/support/dispatch';
 
-import type { ApiModule, AuthSnapshot, EmbeddedAuthentication } from './api-module';
+import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import { createGatewayApp } from './app';
-import type { ApplicationModule } from './application-module';
+import type { ApplicationModule, AuthSnapshot } from './application-module';
 import type { WebOrigins } from './web-origins';
 
 const origins = {

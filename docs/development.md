@@ -110,9 +110,10 @@ app and vault cookies. App and vault CSP allow same-origin assets, and vault
 alone allows WebAssembly. Production uses the explicit HTTPS origins and
 secure `__Host-` cookies described in the [deployment guide](deployment.md#host-and-authentication-configuration).
 
-The container defaults to `web-gateway`. Set `APP_NAME=web-api` for the
-standalone API greeting and API contract at its own origin. Its single-origin
-configuration is useful for API integration without the Angular surfaces.
+The container defaults to `web-gateway`. Set `APP_NAME=web-api` and an
+`AUTH_RP_ID` matching the `AUTH_ORIGIN` hostname to run the standalone API at
+its own origin. Its single-origin configuration is useful for API integration
+without the Angular surfaces.
 
 ## Template formatting and editor linting
 
@@ -135,8 +136,8 @@ verify this ordering from both the workspace root and the application directory.
 Run `pnpm ports` from this checkout to print the resolved base, service ports and
 Compose project name. Use `pnpm --silent ports <service>` to print a single port.
 For example, the integrated dev server is at
-`http://localhost:$(pnpm --silent ports dev)` and the auth E2E gateway uses
-`http://localhost:$(pnpm --silent ports e2eAuth)`.
+`http://site.stack.localhost:$(pnpm --silent ports dev)` and the auth E2E
+sign-in origin is `http://auth.stack.localhost:$(pnpm --silent ports e2eAuth)`.
 
 The resolver hashes the real workspace root into one of 560 blocks of 32 ports.
 Automatic bases run from 12000 through 29888. The offsets are:
@@ -328,9 +329,10 @@ Ensure `~/.local/bin` precedes `/usr/bin` in `PATH`. This updates the Compose
 provider independently of the Podman engine; it does not upgrade the engine or
 restart unrelated containers.
 
-The Compose launcher defaults `AUTH_ORIGIN` to `http://auth.stack.localhost` with the
-resolved `dev` port and `AUTH_RP_ID` defaults to `localhost`. Compose passes the
-declared settings to the API.
+The Compose launcher defaults all four origins to their `*.stack.localhost`
+hosts on the resolved `dev` port. The local container runs in development
+mode. The gateway derives the auth and vault RP IDs from their origin hostnames.
+Optional `AUTH_RP_ID` and `VAULT_RP_ID` overrides must match those hostnames.
 
 Migration generation stays a development action through `backend-db:db-generate`;
 the initializer only applies the versioned SQL already in the image. There are no

@@ -58,7 +58,7 @@ export function webOrigins(environment: NodeJS.ProcessEnv, port: number): WebOri
   return origins;
 }
 
-export function hasHost(request: IncomingMessage, origin: string): boolean {
+export function hasHost(request: Pick<IncomingMessage, 'headers' | 'rawHeaders'>, origin: string): boolean {
   const host = new URL(origin).host;
 
   return (

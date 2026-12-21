@@ -34,9 +34,10 @@ try {
     stdio: 'inherit',
     env: {
       ...process.env,
+      ...((service === 'api' || service === 'gateway') && { NODE_ENV: process.env.NODE_ENV ?? 'development' }),
       HOST: host,
       PORT: String(port),
-      AUTH_ORIGIN: process.env.AUTH_ORIGIN || `http://localhost:${port}`,
+      ...(service === 'api' && { AUTH_ORIGIN: process.env.AUTH_ORIGIN || `http://localhost:${port}` }),
     },
   });
 

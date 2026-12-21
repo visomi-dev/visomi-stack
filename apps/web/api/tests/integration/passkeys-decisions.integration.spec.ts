@@ -23,6 +23,15 @@ vi.mock('@simplewebauthn/server', async (original) => {
   };
 });
 
+function rejectNextAuthentication() {
+  vi.mocked(verifyAuthenticationResponse).mockImplementationOnce(async (options) => {
+    const actual = await vi.importActual<typeof WebAuthnServer>('@simplewebauthn/server');
+    const verified = await actual.verifyAuthenticationResponse(options);
+
+    return { ...verified, verified: false };
+  });
+}
+
 const { credentials, challenges } = authSchema;
 const config = authConfig({
   origin: 'http://localhost',
@@ -279,7 +288,7 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
     const valid = await setup.vaultAuthenticationOptions(owner.sid, user);
     const proof = vaultDevice.authenticate(valid.options.challenge, vaultOrigin, vaultRpId);
 
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValueOnce({ verified: false });
+    rejectNextAuthentication();
 
     await expect(setup.verifyVaultAuthentication(owner.sid, user, valid.challengeId, proof)).rejects.toMatchObject({
       code: 'passkey_invalid',
@@ -360,7 +369,6 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
     ).rejects.toMatchObject({ code: 'passkey_invalid' });
   });
 
-  // Only these two verifier outcomes are mocked; transaction and challenge consumption remain real.
   it('fails closed when the registration verifier returns an explicit negative result', async () => {
     const sid = await session();
     const pending = await passkeys.registrationOptions(sid);
@@ -386,7 +394,7 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
     const f = await registered();
     const pending = await passkeys.authenticationOptions(f.sid);
 
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValueOnce({ verified: false } as never);
+    rejectNextAuthentication();
 
     await expect(
       passkeys.authenticate(

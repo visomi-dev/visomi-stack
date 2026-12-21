@@ -38,10 +38,12 @@ export function authConfig(input: {
     throw new Error('auth_configuration_invalid');
   }
 
+  const secure = requiresSecureSessionCookie(origin);
+
   return Object.freeze({
     ...input,
-    secure: origin.protocol === 'https:',
-    cookieName: origin.protocol === 'https:' ? '__Host-visomi.sid' : 'visomi.sid',
+    secure,
+    cookieName: secure ? '__Host-visomi.sid' : 'visomi.sid',
     flowMaxAge: 10 * 60_000,
     sessionMaxAge: 30 * 24 * 60 * 60_000,
     challengeMaxAge: 3 * 60_000,
@@ -49,9 +51,22 @@ export function authConfig(input: {
   });
 }
 
-function validOrigin(origin: URL, configured: string, rpId: string): boolean {
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname) || origin.hostname.endsWith('.localhost');
+function requiresSecureSessionCookie(origin: URL): boolean {
+  const environment = process.env['NODE_ENV'];
 
+  return !(
+    (environment === 'development' || environment === 'test') &&
+    origin.protocol === 'http:' &&
+    isLocalAuthHost(origin.hostname)
+  );
+}
+
+function isLocalAuthHost(hostname: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.localhost');
+}
+
+function validOrigin(origin: URL, configured: string, rpId: string): boolean {
+  const local = isLocalAuthHost(origin.hostname);
   const protocolAllowed = origin.protocol === 'https:' || (local && origin.protocol === 'http:');
 
   return (
@@ -74,18 +89,25 @@ export function cookieScope(config: AuthConfig, origin = config.origin) {
   const name = origin === config.destinations.app ? 'app' : surface;
 
   return {
-    name: `${config.secure ? '__Host-' : ''}visomi.${name}`,
+    name: `${requiresSecureSessionCookie(new URL(origin)) ? '__Host-' : ''}visomi.${name}`,
     secret: createHmac('sha256', config.secret).update('session-cookie\0').update(origin).digest('base64url'),
   };
 }
 
-export function sessionCookieOptions(config: AuthConfig) {
-  return { httpOnly: true, secure: config.secure, sameSite: 'lax', path: '/', maxAge: config.sessionMaxAge } as const;
+export function sessionCookieOptions(config: AuthConfig, origin = config.origin) {
+  return {
+    httpOnly: true,
+    secure: requiresSecureSessionCookie(new URL(origin)),
+    sameSite: 'lax',
+    path: '/',
+    maxAge: config.sessionMaxAge,
+  } as const;
 }
 
 export function clearSessionCookie(config: AuthConfig, response: Response) {
-  const { name } = cookieScope(config, response.locals?.['requestOrigin']);
-  const { httpOnly, secure, sameSite, path } = sessionCookieOptions(config);
+  const origin = response.locals?.['requestOrigin'] ?? config.origin;
+  const { name } = cookieScope(config, origin);
+  const { httpOnly, secure, sameSite, path } = sessionCookieOptions(config, origin);
 
   response.clearCookie(name, { httpOnly, secure, sameSite, path });
 }

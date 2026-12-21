@@ -1,19 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { authConfig, cookieScope } from './config';
+import { authConfig, cookieScope, sessionCookieOptions } from './config';
 
 const secret = 'synthetic-session-key-32-bytes-minimum';
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('trusted authentication configuration', () => {
-  it('permits insecure cookies only on explicit loopback development origins', () => {
-    expect(authConfig({ origin: 'http://localhost:3307', rpId: 'localhost', secret })).toMatchObject({
-      secure: false,
-      cookieName: 'visomi.sid',
-    });
-    expect(authConfig({ origin: 'https://app.example.test', rpId: 'example.test', secret })).toMatchObject({
-      secure: true,
-      cookieName: '__Host-visomi.sid',
-    });
+  it.each([
+    ['development', 'http://auth.stack.localhost:3307', false],
+    ['test', 'http://localhost:3307', false],
+    ['production', 'http://auth.stack.localhost:3307', true],
+    ['development', 'http://127.0.0.1:3307', false],
+    ['test', 'http://127.0.0.1:3307', false],
+    ['production', 'http://127.0.0.1:3307', true],
+    ['development', 'http://[::1]:3307', false],
+    ['test', 'http://[::1]:3307', false],
+    ['production', 'http://[::1]:3307', true],
+    ['test', 'https://[::1]:3307', true],
+    ['development', 'https://auth.example.test', true],
+  ])('sets secure cookies for %s at %s to %s', (environment, origin, secure) => {
+    vi.stubEnv('NODE_ENV', environment);
+    const config = authConfig({ origin, rpId: new URL(origin).hostname, secret });
+
+    expect(config.cookieName).toBe(secure ? '__Host-visomi.sid' : 'visomi.sid');
+    expect(sessionCookieOptions(config)).toMatchObject({ secure, httpOnly: true, sameSite: 'lax', path: '/' });
   });
 
   it.each([

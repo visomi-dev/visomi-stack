@@ -1,5 +1,3 @@
-import type { IncomingMessage } from 'node:http';
-
 import type { RequestHandler } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -74,7 +72,7 @@ describe('web origins', () => {
     const request = {
       headers: { host, 'x-forwarded-host': host },
       rawHeaders: ['Host', host, 'X-Forwarded-Host', host],
-    } as IncomingMessage;
+    };
 
     expect(hasHost(request, origin)).toBe(true);
     expect(hasHost(request, 'http://vault.stack.localhost:47801')).toBe(false);
