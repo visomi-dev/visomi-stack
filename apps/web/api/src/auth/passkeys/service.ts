@@ -18,7 +18,7 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 
 import { completeEnrollment } from '../recovery/service';
 import { AUTH_CONFIG, type AuthConfig } from '../shared/config';
-import { lastMethod, lockIdentity, principal } from '../shared/identity';
+import { lastMethod, lockIdentity, principal, requireFull, type Principal } from '../shared/identity';
 import { requireFresh } from '../shared/security';
 
 import { passkeyProviderName } from './provider-name';
@@ -27,49 +27,68 @@ const { challenges, credentials, sessions, users } = authSchema;
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Purpose = typeof challenges.$inferSelect.purpose;
+type CredentialPurpose = typeof credentials.$inferSelect.purpose;
 const hash = (challenge: string) => createHash('sha256').update(challenge).digest('hex');
 
-function activeCredentials(userId: string) {
-  return and(eq(credentials.userId, userId), isNull(credentials.revokedAt), isNull(credentials.pendingGrantId));
+function activeCredentials(userId: string, purpose: CredentialPurpose, rpId: string) {
+  return and(
+    eq(credentials.userId, userId),
+    eq(credentials.purpose, purpose),
+    eq(credentials.rpId, rpId),
+    isNull(credentials.revokedAt),
+    isNull(credentials.pendingGrantId),
+  );
 }
 
 export class Passkeys {
   private readonly database = inject<Database>(DATABASE);
   private readonly config = inject<AuthConfig>(AUTH_CONFIG);
 
-  async registrationOptions(sid: string, user?: Express.User, email?: string) {
-    if (user) {
-      requireFresh(user, this.config);
-    }
+  async registrationOptions(sid: string, user?: Express.User, email?: string, purpose: CredentialPurpose = 'sign-in') {
+    this.requireEnrollment(user, purpose);
+    const { rpId } = this.scope(purpose);
 
     const subjectId = user?.id ?? randomUUID();
     let existing: (typeof credentials.$inferSelect)[] = [];
 
-    if (user) {
+    if (user && purpose === 'sign-in') {
       const owned = await this.database
         .select()
         .from(credentials)
-        .where(and(eq(credentials.userId, user.id), isNull(credentials.revokedAt)));
+        .where(
+          and(
+            eq(credentials.userId, user.id),
+            eq(credentials.purpose, purpose),
+            eq(credentials.rpId, rpId),
+            isNull(credentials.revokedAt),
+          ),
+        );
 
       existing = owned;
     }
 
     const options = await generateRegistrationOptions({
-      rpName: 'Visomi Stack',
-      rpID: this.config.rpId,
-      userID: Buffer.from(subjectId),
+      rpName: purpose === 'vault-unlock' ? 'Visomi Stack Vault' : 'Visomi Stack',
+      rpID: rpId,
+      // Vault passkeys can coexist on one authenticator without replacing existing custody.
+      userID: Buffer.from(purpose === 'vault-unlock' ? randomUUID() : subjectId),
       userName: user?.email ?? email ?? 'Visomi Stack account',
       userDisplayName: user?.email ?? email ?? 'Visomi Stack account',
       attestationType: 'none',
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-      // Some authenticators must opt in at registration. Vault evaluates PRF locally on a later gesture.
-      extensions: { prf: {} },
+      ...(purpose === 'vault-unlock' && { extensions: { prf: {} } }),
       excludeCredentials: existing.map((item) => ({
         id: item.credentialId,
         transports: item.transports as AuthenticatorTransport[],
       })),
     });
-    const challengeId = await this.challenge(sid, user ? 'enrollment' : 'signup', options.challenge, subjectId, email);
+    const challengeId = await this.challenge(
+      sid,
+      this.registrationPurpose(purpose, user),
+      options.challenge,
+      subjectId,
+      email,
+    );
 
     return { challengeId, options };
   }
@@ -80,15 +99,32 @@ export class Passkeys {
     response: RegistrationResponseJSON,
     label: string | undefined,
     user?: Express.User,
-  ) {
-    const pending = await this.consume(sid, challengeId, user ? 'enrollment' : 'signup');
+  ): Promise<Principal & { credentialId: string }>;
+  async register(
+    sid: string,
+    challengeId: string,
+    response: RegistrationResponseJSON,
+    registration: { vaultOwner: Express.User },
+  ): Promise<void>;
+  async register(
+    sid: string,
+    challengeId: string,
+    response: RegistrationResponseJSON,
+    registration: string | undefined | { vaultOwner: Express.User },
+    initiatingUser?: Express.User,
+  ): Promise<(Principal & { credentialId: string }) | void> {
+    const vault = typeof registration === 'object';
+    const purpose = vault ? 'vault-unlock' : 'sign-in';
+    const label = vault ? undefined : registration;
 
-    if (user) {
-      requireFresh(user, this.config);
+    const user = vault ? registration.vaultOwner : initiatingUser;
+    const { origin, rpId } = this.scope(purpose);
+    const pending = await this.consume(sid, challengeId, this.registrationPurpose(purpose, user));
 
-      if (pending.subjectId !== user.id) {
-        throw new HttpError(400, 'challenge_invalid');
-      }
+    this.requireEnrollment(user, purpose);
+
+    if (user && pending.subjectId !== user.id) {
+      throw new HttpError(400, 'challenge_invalid');
     }
 
     let verified;
@@ -97,8 +133,8 @@ export class Passkeys {
       const result = await verifyRegistrationResponse({
         response,
         expectedChallenge: (value) => hash(value) === pending.challengeHash,
-        expectedOrigin: this.config.origin,
-        expectedRPID: this.config.rpId,
+        expectedOrigin: origin,
+        expectedRPID: rpId,
         requireUserPresence: true,
         requireUserVerification: true,
       });
@@ -136,11 +172,16 @@ export class Passkeys {
         aaguid: info.aaguid,
         backupEligible: info.credentialDeviceType === 'multiDevice',
         backupState: info.credentialBackedUp,
-        rpId: this.config.rpId,
+        rpId,
+        purpose,
         label: label ?? 'Passkey',
         labelIsCustom: label !== undefined,
         pendingGrantId: user?.grantId,
       });
+
+      if (purpose === 'vault-unlock') {
+        return;
+      }
 
       const [identity] = await tx.select().from(users).where(eq(users.id, pending.subjectId!));
 
@@ -169,7 +210,7 @@ export class Passkeys {
 
     const [candidate] = await this.database.select().from(credentials).where(eq(credentials.credentialId, response.id));
 
-    if (!candidate) {
+    if (candidate?.purpose !== 'sign-in') {
       throw new HttpError(400, 'passkey_invalid');
     }
 
@@ -189,7 +230,13 @@ export class Passkeys {
       const [credential] = await tx
         .select()
         .from(credentials)
-        .where(and(eq(credentials.credentialId, response.id), isNull(credentials.revokedAt)))
+        .where(
+          and(
+            eq(credentials.credentialId, response.id),
+            eq(credentials.purpose, 'sign-in'),
+            isNull(credentials.revokedAt),
+          ),
+        )
         .for('update');
 
       if (
@@ -277,7 +324,7 @@ export class Passkeys {
         backupState: credentials.backupState,
       })
       .from(credentials)
-      .where(activeCredentials(user.id));
+      .where(activeCredentials(user.id, 'sign-in', this.config.rpId));
 
     return result.map(({ aaguid, ...credential }) => ({
       ...credential,
@@ -286,10 +333,11 @@ export class Passkeys {
   }
 
   async vaultCredentialIds(user: Express.User): Promise<string[]> {
+    const { rpId } = this.scope('vault-unlock');
     const result = await this.database
       .select({ credentialId: credentials.credentialId })
       .from(credentials)
-      .where(activeCredentials(user.id));
+      .where(activeCredentials(user.id, 'vault-unlock', rpId));
 
     return result.map(({ credentialId }) => credentialId);
   }
@@ -305,7 +353,7 @@ export class Passkeys {
       const updated = await tx
         .update(credentials)
         .set({ label, labelIsCustom: true, updatedAt: new Date() })
-        .where(and(eq(credentials.id, id), eq(credentials.userId, user.id), isNull(credentials.revokedAt)))
+        .where(and(eq(credentials.id, id), activeCredentials(user.id, 'sign-in', this.config.rpId)))
         .returning({ id: credentials.id });
 
       if (!updated.length) {
@@ -325,7 +373,7 @@ export class Passkeys {
       const owned = await tx
         .select()
         .from(credentials)
-        .where(and(eq(credentials.userId, user.id), isNull(credentials.revokedAt)));
+        .where(activeCredentials(user.id, 'sign-in', this.config.rpId));
 
       if (owned.every((credential) => !(credential.id === id))) {
         throw new HttpError(404, 'credential_not_found');
@@ -348,6 +396,110 @@ export class Passkeys {
           ),
         );
     });
+  }
+
+  async vaultAuthenticationOptions(sid: string, user: Express.User) {
+    const { rpId } = this.scope('vault-unlock');
+    const credentialIds = await this.vaultCredentialIds(user);
+    const options = await generateAuthenticationOptions({
+      rpID: rpId,
+      userVerification: 'required',
+      allowCredentials: credentialIds.map((id) => ({ id })),
+    });
+    const challengeId = await this.challenge(sid, 'vault-authentication', options.challenge, user.id);
+
+    return { challengeId, options };
+  }
+
+  async verifyVaultAuthentication(
+    sid: string,
+    user: Express.User,
+    challengeId: string,
+    response: AuthenticationResponseJSON,
+  ): Promise<void> {
+    const { origin, rpId } = this.scope('vault-unlock');
+    const pending = await this.consume(sid, challengeId, 'vault-authentication');
+
+    if (pending.subjectId !== user.id) {
+      throw new HttpError(400, 'challenge_invalid');
+    }
+
+    await this.database.transaction(async (tx) => {
+      await this.lockUser(tx, user, sid);
+
+      const [credential] = await tx
+        .select()
+        .from(credentials)
+        .where(and(eq(credentials.credentialId, response.id), activeCredentials(user.id, 'vault-unlock', rpId)))
+        .for('update');
+
+      if (!credential) {
+        throw new HttpError(400, 'passkey_invalid');
+      }
+
+      const verified = await verifyAuthenticationResponse({
+        response,
+        credential: {
+          id: credential.credentialId,
+          publicKey: Buffer.from(credential.publicKey, 'base64url'),
+          counter: credential.counter,
+          transports: credential.transports,
+        },
+        expectedChallenge: (value) => hash(value) === pending.challengeHash,
+        expectedOrigin: origin,
+        expectedRPID: rpId,
+        requireUserVerification: true,
+      }).catch(() => {
+        throw new HttpError(400, 'passkey_invalid');
+      });
+
+      if (
+        !verified.verified ||
+        (verified.authenticationInfo.credentialDeviceType === 'multiDevice') !== credential.backupEligible
+      ) {
+        throw new HttpError(400, 'passkey_invalid');
+      }
+
+      await tx
+        .update(credentials)
+        .set({
+          counter: verified.authenticationInfo.newCounter,
+          backupState: verified.authenticationInfo.credentialBackedUp,
+          lastUsedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(credentials.id, credential.id));
+    });
+  }
+
+  private scope(purpose: CredentialPurpose) {
+    if (purpose === 'sign-in') {
+      return { origin: this.config.origin, rpId: this.config.rpId };
+    }
+
+    const origin = this.config.destinations?.vault;
+
+    if (!origin) {
+      throw new HttpError(404, 'not_found');
+    }
+
+    return { origin, rpId: new URL(origin).hostname };
+  }
+
+  private requireEnrollment(user: Express.User | undefined, purpose: CredentialPurpose): void {
+    if (purpose === 'vault-unlock') {
+      requireFull(user);
+    } else if (user) {
+      requireFresh(user, this.config);
+    }
+  }
+
+  private registrationPurpose(purpose: CredentialPurpose, user?: Express.User): Purpose {
+    if (purpose === 'vault-unlock') {
+      return 'vault-enrollment';
+    }
+
+    return user ? 'enrollment' : 'signup';
   }
 
   private async lockUser(tx: Transaction, user: Express.User, sid: string) {

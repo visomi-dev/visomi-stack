@@ -1,4 +1,4 @@
-import { expect, test, signup, openAccount } from './support/fixtures';
+import { expect, test, signup, openAccount, vaultPage } from './support/fixtures';
 import { expectCenteredDigits } from './support/pin-layout';
 
 test(
@@ -126,6 +126,10 @@ test(
 
     await expect(page).toHaveURL(new RegExp(`${workspace}$`));
 
+    await expect(page.locator('pre')).toHaveCount(0);
+
+    await pin.fill('048261');
+
     await expect(page.locator('pre')).toHaveText(marker);
 
     await expect(page.getByLabel('Local unlock PIN', { exact: true })).toHaveCount(0);
@@ -243,10 +247,7 @@ test(
 
     await expect(pin).toHaveCount(0);
 
-    await page.evaluate((path) => {
-      history.pushState(null, '', path);
-      dispatchEvent(new PopStateEvent('popstate', { state: null }));
-    }, workspace);
+    await page.goto(vaultPage(workspace));
 
     await expect(pin).toBeEnabled();
 

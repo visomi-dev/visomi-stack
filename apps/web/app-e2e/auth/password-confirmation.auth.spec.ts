@@ -1,6 +1,6 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { expect, test, signup, expireAuthentication, password as existingPassword } from './support/fixtures';
+import { expect, test, signup, expireAuthentication, password as existingPassword, authPage } from './support/fixtures';
 
 const area = { tag: '@pwd-auth' };
 
@@ -39,8 +39,8 @@ for (const locale of ['en', 'es']) {
       await expect(password).toHaveCount(0);
 
       await expect(
-        page.getByRole('button', {
-          name: spanish ? 'Continuar' : 'Continue',
+        page.getByRole('link', {
+          name: spanish ? 'Confirma que eres tú' : 'Confirm it’s you',
           exact: true,
         }),
       ).toBeVisible();
@@ -128,6 +128,10 @@ for (const locale of ['en', 'es']) {
 
       await expect(page.getByRole('heading', { name: copy.confirmIdentity, exact: true })).toBeFocused();
 
+      await page.getByRole('link', { name: copy.reauthenticate, exact: true }).click();
+
+      await expect(page).toHaveURL(authPage(`/app/${locale}/auth/reauthenticate?returnTo=%2Fsecurity%2Fpassword`));
+
       await expect(currentPassword).toBeHidden();
 
       const choice = page.locator('app-reauthenticate summary');
@@ -159,6 +163,14 @@ for (const locale of ['en', 'es']) {
       await verification.fill(code);
 
       await page.getByRole('button', { name: copy.verify, exact: true }).click();
+
+      await expect(page).toHaveURL(`/app/${locale}/security/password`);
+
+      await expect(newPassword).toHaveValue('');
+
+      await newPassword.fill('Synthetic updated password 42!');
+
+      await page.getByRole('button', { name: copy.save, exact: true }).click();
 
       try {
         await expect(page.getByRole('heading', { name: copy.saving, exact: true })).toBeVisible();
@@ -215,6 +227,7 @@ function passwordCopy(locale: string) {
         save: 'Guardar contraseña',
         currentPassword: 'Contraseña actual',
         confirmIdentity: 'Confirma tu identidad',
+        reauthenticate: 'Confirma que eres tú',
         useCurrentPassword: 'Usar tu contraseña actual',
         continue: 'Continuar',
         verificationCode: 'Código de verificación',
@@ -231,6 +244,7 @@ function passwordCopy(locale: string) {
         save: 'Save password',
         currentPassword: 'Current password',
         confirmIdentity: 'Confirm your identity',
+        reauthenticate: 'Confirm it’s you',
         useCurrentPassword: 'Use your current password',
         continue: 'Continue',
         verificationCode: 'Verification code',

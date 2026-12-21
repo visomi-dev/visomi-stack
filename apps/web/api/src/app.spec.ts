@@ -99,6 +99,15 @@ describe('API composition', () => {
     expect(currentObservability).not.toHaveBeenCalled();
   });
 
+  it('keeps vault API requests outside the shared observability runtime', async () => {
+    vi.mocked(currentObservability).mockReturnValue({} as Observability);
+
+    await expect(dispatch(createApp({ observability: false }), '/')).resolves.toMatchObject({ status: 200 });
+
+    expect(currentObservability).not.toHaveBeenCalled();
+    expect(httpObservability).not.toHaveBeenCalled();
+  });
+
   it('composes with an existing process runtime when none is supplied', () => {
     const current = {} as Observability;
 
@@ -126,6 +135,29 @@ describe('API composition', () => {
       expect(installed).toHaveBeenCalledTimes(authMode === 'inherited' ? 0 : 1);
     },
   );
+
+  it('uses destination middleware and rejects a split surface with no scoped authentication', async () => {
+    const scoped = vi.fn((_request, _response, next) => next());
+    const legacy = vi.fn((_request, _response, next) => next());
+    const auth = {
+      middleware: [legacy],
+      surfaces: { vault: [scoped] },
+      requireVerifiedSession: legacy,
+      config: {},
+      passkeys: {},
+      database: {},
+    } as unknown as AuthRuntime;
+
+    await expect(dispatch(createApp({ auth, surface: 'vault' }), '/')).resolves.toMatchObject({ status: 200 });
+
+    await expect(dispatch(createApp({ auth, surface: 'app' }), '/')).resolves.toMatchObject({
+      status: 503,
+      body: { error: 'authentication_unavailable' },
+    });
+
+    expect(scoped).toHaveBeenCalledOnce();
+    expect(legacy).not.toHaveBeenCalled();
+  });
 
   it('fails closed for unconfigured authentication without constructing a database', async () => {
     const result = await dispatch(createApp(), '/auth/session');

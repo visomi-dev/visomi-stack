@@ -2,12 +2,13 @@ import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, afterNextRender, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { Session } from '../../../../auth/session/session';
-import { DatabaseHttp } from '../../../../shared/db/http';
-import { NavigationHeading } from '../../../../shared/navigation-heading';
-import { Skeleton, Alert, Button, BusyButton, Heading, Text } from '../../../../ui';
-
 import { CloudJoinRequest } from './cloud-join-request';
+
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import { Skeleton, Alert, Button, BusyButton, Heading, Text } from '@visomi-stack/web-angular/app/ui';
 
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const pendingLink = 'visomi-cloud-share-link';
@@ -22,6 +23,7 @@ export class CloudJoin {
   private readonly document = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly navigation = inject(AuthNavigation);
   private readonly request = inject(CloudJoinRequest);
 
   private readonly lifetime = new AbortController();
@@ -41,7 +43,11 @@ export class CloudJoin {
       // Signing in still works when a storage policy requires reopening the original link.
     }
 
-    void this.router.navigate(['/auth/sign-in'], { queryParams: { returnTo: '/db-example/cloud/join' } });
+    const returnTo = '/db-example/cloud/join';
+
+    if (!this.navigation.openAuth('/auth/sign-in', returnTo)) {
+      void this.router.navigate(['/auth/sign-in'], { queryParams: { returnTo } });
+    }
   }
 
   protected async join(): Promise<void> {

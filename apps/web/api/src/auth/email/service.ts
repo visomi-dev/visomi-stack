@@ -130,7 +130,9 @@ export class EmailIdentity {
       const updated = await invalidate(tx, user.id, sid);
 
       return {
-        user: change ? updatedPrincipal(updated, current) : principal(updated, current.method!, current.methodId),
+        user: change
+          ? updatedPrincipal(updated, current)
+          : { ...principal(updated, current.method!, current.methodId), secondFactor: 'email' as const },
         previousEmail: change ? user.email : null,
       };
     });

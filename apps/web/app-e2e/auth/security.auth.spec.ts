@@ -2,6 +2,8 @@ import { generate } from 'otplib';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
+  appPage,
+  authPage,
   authClientHeaders,
   expect,
   test,
@@ -30,7 +32,7 @@ test(
 
     const cancel = page.getByRole('link', { name: 'Cancel', exact: true });
 
-    await expect(cancel).toHaveAttribute('href', `/app/en${destination}`);
+    await expect(cancel).toHaveAttribute('href', appPage(`/app/en${destination}`));
 
     await cancel.click();
 
@@ -131,7 +133,7 @@ test(
 );
 
 test(
-  'confirms a pending password change and saves it without another entry or submit',
+  'confirms identity on auth before submitting the password change again on app',
   { tag: '@pwd-auth' },
   async ({ page }) => {
     const email = await signup(page);
@@ -150,7 +152,16 @@ test(
 
     await page.getByLabel('New password', { exact: true }).fill('Do not retain this synthetic password!');
 
-    await page.getByRole('button', { name: 'Save password', exact: true }).click();
+    const [rejected] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.url() === appPage('/api/auth/password/change') && response.request().method() === 'POST',
+      ),
+      page.getByRole('button', { name: 'Save password', exact: true }).click(),
+    ]);
+    const rejection = await rejected.json();
+
+    expect(rejected.status()).toBe(401);
+    expect(rejection).toEqual({ error: 'reauthentication_required' });
 
     const heading = page.getByRole('heading', { name: 'Confirm your identity', exact: true });
 
@@ -161,6 +172,10 @@ test(
     await expect(page).toHaveURL('/app/en/security/password');
 
     await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
+
+    await page.getByRole('link', { name: 'Confirm it’s you', exact: true }).click();
+
+    await expect(page).toHaveURL(authPage('/app/en/auth/reauthenticate?returnTo=%2Fsecurity%2Fpassword'));
 
     await page.getByLabel('Current password', { exact: true }).fill(password);
 
@@ -173,6 +188,16 @@ test(
     await page.getByLabel('Verification code', { exact: true }).fill(code);
 
     await page.getByRole('button', { name: 'Verify', exact: true }).click();
+
+    await expect(page).toHaveURL(appPage('/app/en/security/password'));
+
+    const newPassword = page.getByLabel('New password', { exact: true });
+
+    await expect(newPassword).toHaveValue('');
+
+    await newPassword.fill('Do not retain this synthetic password!');
+
+    await page.getByRole('button', { name: 'Save password', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: 'Password saved', exact: true })).toBeFocused();
 
@@ -215,21 +240,6 @@ test(
       baseURL: test.info().project.use.baseURL,
     });
     const other = await otherContext.newPage();
-    let subscribed = false;
-    let disconnected = false;
-
-    other.on('websocket', (socket) => {
-      if (new URL(socket.url()).pathname === '/socket.io/') {
-        socket.on('framereceived', ({ payload }) => {
-          if (!(typeof payload === 'string')) {
-            return;
-          }
-
-          subscribed ||= payload.startsWith('40/session,{');
-          disconnected ||= payload === '41/session,';
-        });
-      }
-    });
 
     try {
       await passwordStart(other, replacement);
@@ -240,8 +250,6 @@ test(
 
       await expect(other.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-      await expect.poll(() => subscribed).toBe(true);
-
       await page.goto('/app/en/security/sessions');
 
       await expect(page.getByRole('heading', { name: 'Other session', exact: true })).toBeVisible();
@@ -251,8 +259,6 @@ test(
       await page.getByRole('button', { name: 'Confirm', exact: true }).click();
 
       await expect(page.getByRole('heading', { name: 'Other session', exact: true })).toHaveCount(0);
-
-      await expect.poll(() => disconnected).toBe(true);
 
       await other.reload();
 
@@ -269,7 +275,7 @@ test(
   async ({ page }) => {
     await page.goto('/app/en/account?code=synthetic-proof');
 
-    await expect(page).toHaveURL('/app/en/auth/sign-in');
+    await expect(page).toHaveURL(authPage('/app/en/auth/sign-in?returnTo=%2Faccount'));
 
     await signup(page);
 
@@ -283,8 +289,11 @@ test(
 
     await page.getByRole('button', { name: 'Change email', exact: true }).click();
 
-    await expect(page).toHaveURL('/app/en/auth/reauthenticate');
+    await expect(page).toHaveURL(authPage('/app/en/auth/reauthenticate'));
 
-    await expect(page.getByRole('link', { name: 'Cancel', exact: true })).toHaveAttribute('href', '/app/en/security');
+    await expect(page.getByRole('link', { name: 'Cancel', exact: true })).toHaveAttribute(
+      'href',
+      appPage('/app/en/security'),
+    );
   },
 );

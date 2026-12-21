@@ -1,17 +1,17 @@
 import { Component, DestroyRef, afterNextRender, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Skeleton, Button, BusyButton, Heading, Text, Link, Card, Code } from '../../../ui';
-import { AuthHttp } from '../../shared/http';
-import { Action } from '../../shared/action';
-import { AuthFeedback } from '../../shared/feedback/feedback';
-import { CodeEntry } from '../../shared/code-entry/code-entry';
-import { Session } from '../../session/session';
-import { Methods } from '../../session/methods';
-import { QrCode } from '../qr-code/qr-code';
-import { BackupDisplay } from '../backup-display/backup-display';
-import { Totp, type TotpSetup } from '../totp';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import { Skeleton, Button, BusyButton, Heading, Text, Link, Card, Code } from '@visomi-stack/web-angular/app/ui';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import { CodeEntry } from '@visomi-stack/web-angular/app/auth/shared/code-entry/code-entry';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { Methods } from '@visomi-stack/web-angular/app/auth/session/methods';
+import { QrCode } from '@visomi-stack/web-angular/app/auth/totp/qr-code/qr-code';
+import { BackupDisplay } from '@visomi-stack/web-angular/app/auth/totp/backup-display/backup-display';
+import { Totp, type TotpSetup } from '@visomi-stack/web-angular/app/auth/totp/totp';
 
 @Component({
   selector: 'app-manage-totp',

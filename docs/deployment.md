@@ -109,40 +109,55 @@ SDK or merging code does not authorize applying a plan or enabling telemetry.
 Keep environment-specific selections and credentials in operator-controlled
 configuration, outside the public documentation.
 
-After a release passes its health checks, verify its public origin:
+After a release passes its health checks, verify the four public origins.
 
 ```sh
-node tools/deployment/smoke.mjs https://stack.visomi.dev
+node tools/deployment/smoke.mjs https://stack.visomi.dev https://auth-stack.visomi.dev https://app-stack.visomi.dev https://vault-stack.visomi.dev
 ```
 
 The smoke check uses only public requests. Avoid publishing raw HTTP logs,
 headers, exceptions, traces or credentials when diagnosing a deployment.
 
-## Enabling authentication later
+## Host and authentication configuration
+
+The gateway requires these exact HTTPS origins in production.
+
+| Environment variable | Production origin                |
+| -------------------- | -------------------------------- |
+| `SITE_ORIGIN`        | `https://stack.visomi.dev`       |
+| `AUTH_ORIGIN`        | `https://auth-stack.visomi.dev`  |
+| `APP_ORIGIN`         | `https://app-stack.visomi.dev`   |
+| `VAULT_ORIGIN`       | `https://vault-stack.visomi.dev` |
+
+The Railway definition lists all four custom domains on the gateway and their
+hostnames in `NG_ALLOWED_HOSTS`. An operator must provision and verify the
+corresponding DNS records. The gateway derives the relying-party IDs from the
+auth and vault origins. Railway declares the same values as `AUTH_RP_ID`
+(`auth-stack.visomi.dev`) and `VAULT_RP_ID` (`vault-stack.visomi.dev`).
+Account sign-in, passkey enrollment and step-up run on auth. Vault passkeys run
+on vault and can evaluate PRF to open local custody. An existing vault needs
+re-enrollment on the vault host using a recovery file or pairing. There is no
+automatic custody migration.
 
 Provision a private PostgreSQL service and supply its connection through
-`DATABASE_URL`. Supply a random session secret
-of at least 32 bytes, the HTTPS `AUTH_ORIGIN`, its hostname as `AUTH_RP_ID`, and
-a reviewed proxy policy in `AUTH_TRUST_PROXY`. The checked-in Railway profile
-and environment example select `1-hop`. That policy requires one sanitizing HTTP
-ingress, no raw TCP exposure of the Node port, and only trusted private-network
-callers. It trusts the nearest forwarded address, not the entire address chain.
-Verified comma-separated Express proxy addresses/ranges are still supported.
-Unset/blank values disable proxy trust; bare numeric strings are not hop modes.
-Revalidate the boundary when public networking or private callers change.
+`DATABASE_URL`. Supply a random `SESSION_SECRET` of at least 32 bytes. Auth
+creates one server session. The app and vault hosts redeem single-use,
+60-second handoffs bound to a browser proof and destination. Their distinct
+host-only `__Host-` cookies share the same server revocation state.
+`/healthz` is the gateway health probe.
 
-Do not set `1-hop` on a running image that predates support for that mode: the
-older address-only parser cannot start with it. Release the compatible image
-before applying the new environment value. When rolling back to an older image,
-restore its compatible address/CIDR setting as part of that operation.
+The Railway profile and environment example select `AUTH_TRUST_PROXY=1-hop`.
+That policy requires one sanitizing HTTP ingress, restricted private-network
+callers, and no raw TCP exposure of the Node port. The nearest forwarded
+address is trusted. Verified comma-separated proxy addresses or ranges are also
+supported. For HTTPS SSR on each Angular host, requests must carry one matching
+`Host`, `X-Forwarded-Host` and HTTPS `X-Forwarded-Proto`. The gateway rejects
+unknown hosts and foreign browser origins.
 
-Angular SSR has a separate origin policy. In production with an HTTPS
-`AUTH_ORIGIN`, document requests must carry exactly one matching `Host`,
-`X-Forwarded-Host` and HTTPS `X-Forwarded-Proto`. Duplicates, comma lists, foreign
-hosts/ports and insecure protocols are rejected before rendering. Development,
-standalone rendering without a public origin and local HTTP test origins do not
-enable forwarded-URL trust. This canonical-origin check limits rendering URLs;
-it does not establish the network identity of private callers.
+The three Angular surfaces use isolated, nonce-based CSP. App and vault allow
+only their own origin, and only vault allows WebAssembly compilation. If Google
+sign-in is configured, its sources are confined to auth. The site keeps its
+separate Astro policy. See [Public and vault origins](architecture.md#public-and-vault-origins).
 
 The official Angular Node adapter creates a separate Web Request. Network
 identity headers, including `Forwarded`, `X-Forwarded-For` and the listed
@@ -166,6 +181,24 @@ create `visomi_cloud_example_records` when it is absent. If the migration login
 cannot create the role or administer an existing one, have a database administrator
 provision the restricted role and grant that login membership with
 `SET TRUE, INHERIT FALSE`. The migration owns the table grants and policies.
+
+### Rolling out the host split
+
+1. Before shipping the new gateway image, provision the DNS records and Railway
+   domains. Set `SITE_ORIGIN`, `AUTH_ORIGIN`, `APP_ORIGIN`, `VAULT_ORIGIN`,
+   `AUTH_RP_ID`, `VAULT_RP_ID` and `NG_ALLOWED_HOSTS` as above. Change the Railway
+   health check from `/api/` to `/healthz`. If production is missing any of the
+   four origins, the gateway refuses to start and the deployment fails its health check.
+2. Sign-in passkeys registered for the old RP ID stop working after the cutover.
+   Sign in with Google if available, or with a password and an email code. If
+   TOTP is enabled, password sign-in requires an authenticator or backup code
+   instead of the email code. Then add a passkey on the auth host. If needed,
+   use account recovery with an emailed code and any required second factor to
+   enroll a replacement passkey.
+3. Everyone signs in again. The split hosts use new host-only cookie names, so
+   the old `__Host-visomi.sid` cookie cannot restore a session after the move.
+4. Re-enroll existing vaults on the vault host using a recovery file or by pairing
+   with a device that can already approve on the vault host.
 
 ## Observability
 
@@ -257,7 +290,7 @@ logs. Do not publish collector access details, raw captures or credentials.
 
 ### Auth and vault health report
 
-The Angular app sends these events through the same-origin browser telemetry
+The auth and app surfaces send allowed events through their same-origin browser telemetry
 intake with automatic reporting consent. A timing starts and ends under the same
 grant. GPC or DNT disables capture. Intake uses the existing signed report token,
 origin, payload-size and rate checks and rejects extra fields or unapproved values.
@@ -279,14 +312,8 @@ installation. Vault unlock completes after the selected local open and its
 required checks. Browser delivery is best effort during page exits and browser
 dialogs that close without an SDK callback produce no event.
 
-Vault phase names are `click_to_webauthn`, `webauthn_result`, `code_exchange`,
-`approval_to_install` and `first_verified_sync`. The first two time the click
-that releases the WebAuthn prompt and the subsequent browser call. Code exchange
-times the authenticated pairing-code relay. Approval timing starts when the device
-observes approval and ends after verified key installation. The sync timer runs
-from a vault open or warm resume until its first verified replica sync. Warm describes
-reusable preparation or open custody at the measured stage. PRF output labels
-describe presence only. The browser never sends credential or PRF material.
+The vault host does not mount browser telemetry. Historical vault phase events
+may still appear in reports built from events recorded before the host split.
 
 From an authorized workstation, create an OpenSSH alias for the private Jaeger
 service and keep a loopback-only tunnel running. The Railway CLI supports alias
@@ -344,7 +371,7 @@ and [BullMQ production guidance](https://docs.bullmq.io/guide/going-to-productio
 ### Browser error reporting
 
 The gateway and standalone Angular executable mount the browser error and
-performance intake by default. The gateway uses its canonical `AUTH_ORIGIN`.
+performance intake by default on the surfaces that enable telemetry. Intake uses each surface’s configured origin.
 For the independent Angular executable, set `BROWSER_TELEMETRY_ORIGIN` to its
 public origin. Automatic client capture and delivery require an active browser
 opt-in. The privacy dialog lets a visitor send one selected sanitized report

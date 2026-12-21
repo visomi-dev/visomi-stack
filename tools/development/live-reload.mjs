@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, readdirSync, watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { createServer, request as forwardRequest } from 'node:http';
+import { createServer, get as getHttp, request as forwardRequest } from 'node:http';
 import { resolve, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { portInUseMessage, resolvePorts } from '../../libs/development/testing/src/lib/ports.cjs';
+import { localWebOrigins } from '../../libs/development/testing/src/loopback-origins.cjs';
 
 import { createLoadingPage, loadingPrefix as prefix } from './loading-page.mjs';
 
@@ -19,6 +20,9 @@ const projectRoots = [
   'apps/web/realtime',
   'apps/web/site',
   'apps/web/app',
+  'apps/web/auth',
+  'apps/web/vault',
+  'libs/web/frontend/angular',
   'libs/backend/shared',
   'libs/backend/db',
   'libs/shared/db',
@@ -130,11 +134,10 @@ export function runtimeEnvironment(env) {
   database.pathname = `/${encodeURIComponent(env.POSTGRES_DB || 'visomi')}`;
 
   return {
+    ...localWebOrigins(port),
     ...env,
     PORT: String(port),
     NODE_ENV: 'development',
-    AUTH_ORIGIN: env.AUTH_ORIGIN || `http://localhost:${port}`,
-    AUTH_RP_ID: env.AUTH_RP_ID || 'localhost',
     DATABASE_URL: env.DATABASE_URL ?? database.href,
     // Nx is a short-lived build runner here; framework watch servers are not started.
     NX_DAEMON: 'false',
@@ -179,6 +182,7 @@ export async function startDevelopment({ cwd = root, env = process.env } = {}) {
   const loading = await createLoadingPage();
   const port = Number(runtime.PORT);
   const host = env.HOST || '127.0.0.1';
+  const hosts = ['SITE_ORIGIN', 'AUTH_ORIGIN', 'APP_ORIGIN', 'VAULT_ORIGIN'].map((key) => new URL(runtime[key]).host);
   const clients = new Set();
   const watchers = [];
   let revision = randomUUID();
@@ -196,6 +200,12 @@ export async function startDevelopment({ cwd = root, env = process.env } = {}) {
     }
   };
   const server = createServer((request, response) => {
+    if (!hosts.includes(request.headers.host)) {
+      response.writeHead(404).end();
+
+      return;
+    }
+
     const path = request.url?.split('?')[0];
 
     if (path === `${prefix}/events`) {
@@ -401,11 +411,23 @@ export async function startDevelopment({ cwd = root, env = process.env } = {}) {
         }
 
         try {
-          const result = await fetch(`http://127.0.0.1:${upstreamPort}/api/`, { signal: AbortSignal.timeout(500) });
+          const healthy = await new Promise((completeProbe, reject) => {
+            getHttp(
+              {
+                host: '127.0.0.1',
+                port: upstreamPort,
+                path: '/healthz',
+                headers: { host: new URL(runtime.SITE_ORIGIN).host },
+                signal: AbortSignal.timeout(500),
+              },
+              (response) => {
+                response.resume();
+                completeProbe(response.statusCode === 200);
+              },
+            ).on('error', reject);
+          });
 
-          await result.body?.cancel();
-
-          if (result.ok) {
+          if (healthy) {
             ready = true;
             revision = randomUUID();
             publish();

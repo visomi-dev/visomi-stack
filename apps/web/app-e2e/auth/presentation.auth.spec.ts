@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { expect, test, address, password, signup } from './support/fixtures';
+import { authPage, expect, test, address, password, signup } from './support/fixtures';
 
 async function separated(first: Locator, second: Locator, horizontal = false): Promise<void> {
   await expect
@@ -162,17 +162,16 @@ test(
     ]) {
       await page.goto(`/app/en/security/${path}`);
 
-      await expect(page.getByRole('button', { name: action, exact: true })).toBeEnabled();
+      const control = page.getByRole(path === 'passkeys' ? 'link' : 'button', { name: action, exact: true });
+
+      await expect(control).toBeEnabled();
 
       await reviewSizes(page, () =>
-        separated(
-          page.getByRole('link', { name: 'Back to security', exact: true }),
-          page.getByRole('button', { name: action, exact: true }),
-        ),
+        separated(page.getByRole('link', { name: 'Back to security', exact: true }), control),
       );
     }
 
-    await page.goto('/app/en/security/google');
+    await page.goto(authPage('/app/en/auth/google/manage'));
 
     await expect(
       page.getByRole('status').filter({ hasText: 'You can’t sign in with Google right now.' }),

@@ -12,9 +12,10 @@ export default [
       'src/blog/blog-{database,posts}.ts',
       'src/blog/*.integration.spec.ts',
       'e2e/support/blog.ts',
+      'e2e/support/origins.ts',
     ],
     rules: {
-      // The Astro server queries PostgreSQL. Browser modules still use the frontend boundary.
+      // The Astro server and E2E fixtures use server and development libraries.
       '@nx/enforce-module-boundaries': [
         'error',
         {

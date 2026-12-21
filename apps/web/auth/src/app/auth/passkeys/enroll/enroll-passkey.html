@@ -1,0 +1,9 @@
+<section class="space-y-4">
+  <h1 appUI appNavigationHeading i18n="@@authAddPasskey">Add a passkey</h1>
+
+  <app-auth-feedback [action]="action" />
+
+  <button appUI type="button" [busy]="action.busy()" (click)="add()" i18n="@@authAddPasskey">Add a passkey</button>
+
+  <a appUI [href]="navigation.link('app', '/security/passkeys')" i18n="@@authCancel">Cancel</a>
+</section>

@@ -2,11 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
-import { Session } from '../../auth/session/session';
-
 import { ObservabilityDashboard } from './dashboard';
 import { ObservabilityDashboardApi } from './dashboard-api';
 
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 import type { ObservabilitySnapshot } from '@visomi-stack/web-shared-observability';
 
 const start = Date.UTC(2026, 11, 16, 19, 45);

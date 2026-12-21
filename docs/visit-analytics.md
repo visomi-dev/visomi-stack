@@ -11,13 +11,11 @@ dashboard's existing session checks govern access.
 
 Automatic sharing starts off. The in-flow notice offers equivalent buttons for
 the two choices. The public Privacy page explains the choice in English and
-Spanish and lets visitors change it. The website and app link to it from their
-footers. The
-decision is shared across Angular and Astro pages on the same origin. It survives
-reload and responds to changes in other tabs. The browser keeps the decision in
-local storage and never transmits its local grant value. Unavailable storage
-fails closed. Global Privacy Control and Do Not Track take precedence over a
-saved acceptance while either signal is active.
+Spanish. The site, app and auth each provide privacy settings for their own
+origin. A decision survives reload and is shared with other tabs on that origin.
+The browser keeps the decision in local storage and never transmits its local
+grant value. Unavailable storage fails closed. Global Privacy Control and Do Not
+Track take precedence over a saved acceptance while either signal is active.
 
 A view is an observation of a visible allowlisted page. Repeated lifecycle hooks
 for the same page are suppressed. Acceptance itself creates no view. A later
@@ -45,9 +43,10 @@ of the browser choice.
 
 ## Storage and configuration
 
-The gateway uses the existing PostgreSQL connection and the same canonical
-`AUTH_ORIGIN` as its public app. Intake remains unavailable when PostgreSQL
-is unconfigured or unreachable. Visit analytics has its own endpoint and
+The gateway uses one PostgreSQL connection. Its visit endpoints check the exact
+`SITE_ORIGIN` or `APP_ORIGIN` and record that host’s allowlisted page categories.
+Both contribute to the same visit summary. Intake remains unavailable when
+PostgreSQL is unconfigured or unreachable. Visit analytics has its own endpoint and
 operates independently of the browser-error, browser-performance, private
 metrics and server export settings.
 
@@ -80,8 +79,8 @@ The browser choice governs automatic capture and delivery.
    present. Then verify visits, errors and performance with those flags absent,
    including canonical and foreign origins. Verify that an authenticated private
    receiver can get backend traces while automatic browser sharing is off.
-2. For a future authorized release, verify that `AUTH_ORIGIN` matches the
-   actual public origin and the previously intended browser intake origin.
+2. For a future authorized release, verify that `SITE_ORIGIN` and `APP_ORIGIN`
+   match the public site and application intake origins.
    Confirm the private OTLP receiver configuration is complete if server export
    is intended. Leave retired variables in provider configuration until a
    separate approved cleanup, and review any future IaC plan for removals.

@@ -12,6 +12,8 @@ import {
 } from '@playwright/test';
 import { Pool } from 'pg';
 import { readMailCode } from '@visomi-stack/dev-testing';
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
+import { localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
 
 import { browserConsentKey, type BrowserActivity } from '@visomi-stack/web-shared-observability';
 
@@ -189,8 +191,26 @@ export async function virtualPasskey(page: Page, hasPrf = true) {
   return { cdp, credentialIds };
 }
 
-export async function signup(page: Page, email = address()): Promise<string> {
-  await page.goto('/app/en/auth/sign-up/password');
+export function authPage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).AUTH_ORIGIN + path;
+}
+
+export function appPage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).APP_ORIGIN + path;
+}
+
+export function sitePage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).SITE_ORIGIN + path;
+}
+
+export function vaultPage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).VAULT_ORIGIN + path;
+}
+
+export async function signup(page: Page, email = address(), returnTo?: string): Promise<string> {
+  const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : '';
+
+  await page.goto(authPage(`/app/en/auth/sign-up/password${query}`));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 
@@ -209,7 +229,12 @@ export async function signup(page: Page, email = address()): Promise<string> {
 
   await page.getByLabel('Verification code', { exact: true }).fill(code);
 
-  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  const origins = localWebOrigins(resolvePorts().ports.e2eAuth);
+  const landing = returnTo === '/db-example/vault' ? origins.VAULT_ORIGIN : origins.APP_ORIGIN;
+
+  await expect(page).toHaveURL(`${landing}/app/en${returnTo ?? '/home'}`);
+
+  await expect(page.getByRole('heading', { name: returnTo ? 'Vault example' : 'Home', exact: true })).toBeVisible();
 
   return email;
 }
@@ -244,7 +269,15 @@ export async function openAccount(page: Page): Promise<Locator> {
 }
 
 export async function logout(page: Page): Promise<void> {
-  const account = await openAccount(page);
+  const vault = page.locator('app-vault-layout');
+  const isVault = await vault.isVisible();
+  let account = vault;
+
+  if (!isVault) {
+    const appAccount = await openAccount(page);
+
+    account = appAccount;
+  }
 
   await account.getByRole('button', { name: 'Sign out', exact: true }).click();
 

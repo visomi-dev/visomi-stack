@@ -2,8 +2,7 @@ import type * as PlatformBrowser from '@angular/platform-browser';
 import { type ApplicationConfig, type ValueProvider } from '@angular/core';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { BROWSER_ERROR_REPORTER } from './app/observability/browser-telemetry';
-
+import { BROWSER_ERROR_REPORTER } from '@visomi-stack/web-angular/app/observability/browser-telemetry';
 import { browserConsentKey, type createBrowserReporter } from '@visomi-stack/web-shared-observability';
 
 const { bootstrap } = vi.hoisted(() => ({ bootstrap: vi.fn() }));

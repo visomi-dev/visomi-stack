@@ -2,12 +2,14 @@ import type { Page, Request, Response, TestInfo } from '@playwright/test';
 
 import {
   authClientHeaders,
+  authPage,
   saveRecoveryKey,
   expect,
   expireSession,
   passkeySignup,
   signup,
   test,
+  vaultPage,
   vaultUnlockUrl,
   virtualPasskey,
 } from './support/fixtures';
@@ -99,12 +101,10 @@ function expectSignInRedirect(status: number, location: string | undefined, prot
   const target = new URL(protectedUrl);
   const redirect = new URL(location ?? '', target);
 
-  expect(status).toBe(302);
-  expect(redirect.origin).toBe(target.origin);
-  expect(redirect.pathname).toBe('/app/en/auth/sign-in');
-  expect(redirect.searchParams.get('returnTo')).toBe(
-    target.pathname.endsWith('/home') ? '/home' : `/db-example/vault${target.search}`,
-  );
+  expect(status).toBe(303);
+  expect(redirect.origin + redirect.pathname).toBe(authPage('/api/auth/handoff/issue'));
+  expect(redirect.searchParams.get('target')).toBe(target.pathname + target.search);
+  expect(redirect.searchParams.get('challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
 }
 
 function trackSignInVaultRequests(page: Page) {
@@ -141,7 +141,7 @@ test(
     );
     const { cdp, credentialIds } = await virtualPasskey(page);
     const email = await passkeySignup(page);
-    const registered = await credentialIds();
+    const accountKeys = await credentialIds();
     const assertions: string[] = [];
 
     cdp.on('WebAuthn.credentialAsserted', ({ credential }) => assertions.push(credential.credentialId));
@@ -162,6 +162,10 @@ test(
 
     await expect(editor).toHaveValue(note);
 
+    const enrolled = await credentialIds();
+    const registered = enrolled.filter((id) => !accountKeys.includes(id));
+
+    expect(registered).toHaveLength(1);
     expect(assertions).toEqual(registered);
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -189,7 +193,9 @@ test(
 
     await expect(locked.getByText('Use your passkey to view your data.', { exact: true })).toBeVisible();
 
-    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Home', exact: true }),
+    ).toBeVisible();
 
     await expect(page.locator('app-pin-input')).toHaveCount(0);
 
@@ -227,14 +233,14 @@ test(
     expect(assertions).toEqual([...beforeReload, ...registered]);
     const afterUnlock = await credentialIds();
 
-    expect(afterUnlock).toEqual(registered);
+    expect(afterUnlock).toEqual(enrolled);
 
     const anonymous = await browser.newContext({ extraHTTPHeaders: authClientHeaders() });
 
     try {
       const response = await anonymous.request.get(unlockUrl, { maxRedirects: 0 });
 
-      expectSignInRedirect(response.status(), response.headers()['location'], url);
+      expectSignInRedirect(response.status(), response.headers()['location'], unlockUrl);
     } finally {
       await anonymous.close();
     }
@@ -441,7 +447,9 @@ test(
 
     await expect(pin).toHaveAttribute('maxlength', '6');
 
-    await expect(page.getByRole('button', { name: 'Menú', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Inicio', exact: true }),
+    ).toBeVisible();
 
     await pin.focus();
 
@@ -524,13 +532,25 @@ test(
   async ({ page }, info) => {
     await signup(page);
 
-    const url = new URL(vaultPath, page.url()).href;
+    const url = vaultPage(vaultPath);
 
-    await expectAuthenticatedDocument(page, info, url, note, () => page.goto(url));
+    await page.goto(url);
 
     await expect(page).toHaveURL(url);
 
-    await expect(page.getByRole('button', { name: 'Set up my vault', exact: true })).toBeVisible();
+    const initialSession = await hydrationSession(page);
+
+    expect(initialSession).toEqual({ status: 200, access: 'full' });
+
+    const setup = page.getByRole('button', { name: 'Set up my vault', exact: true });
+
+    await expect(setup).toBeEnabled();
+
+    await expectAuthenticatedDocument(page, info, url, note, () => page.reload());
+
+    await expect(page).toHaveURL(url);
+
+    await expect(setup).toBeVisible();
 
     await expect(page.getByRole('region', { name: 'Unlock your vault', exact: true })).toHaveCount(0);
 

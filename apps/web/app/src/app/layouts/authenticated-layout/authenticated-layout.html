@@ -17,7 +17,7 @@
       [class.justify-center]="sidebarCompact()"
     >
       <img
-        [src]="sidebarCompact() ? 'brand/isotype.svg' : 'brand/logotype-stack.svg'"
+        [src]="sidebarCompact() ? '/brand/isotype.svg' : '/brand/logotype-stack.svg'"
         alt="Visomi Stack"
         [attr.width]="sidebarCompact() ? 36 : 175"
         height="36"
@@ -146,10 +146,10 @@
       class="mobile-brand inline-flex min-h-11 items-center rounded-lg ui-focus-ring lg:hidden"
     >
       <picture>
-        <source media="(min-width: 640px)" srcset="brand/logotype-stack.svg" />
+        <source media="(min-width: 640px)" srcset="/brand/logotype-stack.svg" />
 
         <img
-          src="brand/isotype.svg"
+          src="/brand/isotype.svg"
           alt="Visomi Stack"
           width="175"
           height="36"
@@ -159,8 +159,6 @@
     </a>
 
     <div data-slot="actions" class="flex flex-wrap items-center gap-2 sm:gap-4">
-      <app-vault-sync-indicator />
-
       <app-browser-privacy />
 
       <app-language-switcher />
@@ -178,23 +176,9 @@
       </div>
     }
 
-    <app-consent-notice
-      placement="inline"
-      class="contents lg:mx-auto lg:w-full lg:max-w-xl"
-      [class.vault-consent-column]="vaultExampleActive()"
-    />
+    <app-consent-notice placement="inline" class="contents lg:mx-auto lg:w-full lg:max-w-xl" />
 
     @if (session.full()) {
-      @for (request of vaultPairings.pending(); track request.requestId) {
-        <div appUI="alert" class="flex flex-wrap items-center justify-between gap-2">
-          <span role="status" i18n="@@vaultPairingNotice">A device is waiting to link to your vault.</span>
-
-          <a appUI routerLink="/security" [queryParams]="vaultReviewParams(request)" i18n="@@vaultPairingReview">
-            Review request
-          </a>
-        </div>
-      }
-
       @for (user of [session.user()]; track user?.id) {
         <router-outlet class="hidden" />
       }
@@ -203,32 +187,49 @@
         Your session changed or we couldn’t verify it. Sign in again to continue.
       </p>
 
-      <a appUI routerLink="/auth/sign-in" i18n="@@authBackSignIn">Back to sign in</a>
+      <a appUI [href]="navigation.authLink('/auth/sign-in')" i18n="@@authBackSignIn">Back to sign in</a>
     }
   </div>
 
   <nav appUI="navbar" aria-label="Primary navigation" i18n-aria-label="@@shellPrimary">
     @for (item of navbarItems; track item.path) {
-      <a
-        appUI="nav-item"
-        placement="navbar"
-        [routerLink]="item.path"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-      >
-        <svg
-          data-slot="icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          aria-hidden="true"
-        >
-          <path [attr.d]="item.icon" />
-        </svg>
+      @if (item.external) {
+        <a appUI="nav-item" placement="navbar" [href]="navigation.link('vault', item.path)">
+          <svg
+            data-slot="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path [attr.d]="item.icon" />
+          </svg>
 
-        <span>{{ item.label }}</span>
-      </a>
+          <span>{{ item.label }}</span>
+        </a>
+      } @else {
+        <a
+          appUI="nav-item"
+          placement="navbar"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+        >
+          <svg
+            data-slot="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path [attr.d]="item.icon" />
+          </svg>
+
+          <span>{{ item.label }}</span>
+        </a>
+      }
     }
 
     <button
@@ -278,7 +279,7 @@
       class="inline-flex min-h-11 items-center rounded-lg ui-focus-ring"
     >
       <img
-        src="brand/logotype-stack.svg"
+        src="/brand/logotype-stack.svg"
         alt="Visomi Stack"
         width="175"
         height="36"
@@ -289,26 +290,43 @@
 
   <nav class="space-y-2" aria-label="Primary navigation" i18n-aria-label="@@shellPrimary">
     @for (item of primaryItems(); track item.path) {
-      <a
-        appUI="nav-item"
-        [routerLink]="item.path"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        (click)="mobileMenu.close()"
-      >
-        <svg
-          data-slot="icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          aria-hidden="true"
-        >
-          <path [attr.d]="item.icon" />
-        </svg>
+      @if (item.external) {
+        <a appUI="nav-item" [href]="navigation.link('vault', item.path)" (click)="mobileMenu.close()">
+          <svg
+            data-slot="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path [attr.d]="item.icon" />
+          </svg>
 
-        <span>{{ item.label }}</span>
-      </a>
+          <span>{{ item.label }}</span>
+        </a>
+      } @else {
+        <a
+          appUI="nav-item"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="mobileMenu.close()"
+        >
+          <svg
+            data-slot="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path [attr.d]="item.icon" />
+          </svg>
+
+          <span>{{ item.label }}</span>
+        </a>
+      }
     }
   </nav>
 
@@ -345,20 +363,35 @@
 </dialog>
 
 <ng-template #workspaceLink let-item="item" let-compact="compact">
-  <a
-    appUI="nav-item"
-    [routerLink]="item.path"
-    routerLinkActive="active"
-    ariaCurrentWhenActive="page"
-    [compact]="compact"
-    [attr.title]="compact ? item.label : null"
-  >
-    <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-      <path [attr.d]="item.icon" />
-    </svg>
+  @if (item.external) {
+    <a
+      appUI="nav-item"
+      [href]="navigation.link('vault', item.path)"
+      [compact]="compact"
+      [attr.title]="compact ? item.label : null"
+    >
+      <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path [attr.d]="item.icon" />
+      </svg>
 
-    <span data-slot="label" class="min-w-0 truncate">{{ item.label }}</span>
-  </a>
+      <span data-slot="label" class="min-w-0 truncate">{{ item.label }}</span>
+    </a>
+  } @else {
+    <a
+      appUI="nav-item"
+      [routerLink]="item.path"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      [compact]="compact"
+      [attr.title]="compact ? item.label : null"
+    >
+      <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path [attr.d]="item.icon" />
+      </svg>
+
+      <span data-slot="label" class="min-w-0 truncate">{{ item.label }}</span>
+    </a>
+  }
 </ng-template>
 
 <ng-template #accountAvatar>
@@ -451,21 +484,6 @@
   </nav>
 
   <div class="mt-2 border-t border-zinc-200 pt-2 dark:border-zinc-700">
-    @if (canLockVault()) {
-      <button
-        appUI
-        type="button"
-        size="sm"
-        variant="ghost"
-        class="w-full justify-start"
-        [disabled]="action.busy()"
-        (click)="closeAccount(desktop); vault.lock()"
-        i18n="@@vaultLockNow"
-      >
-        Lock vault now
-      </button>
-    }
-
     <button
       appUI
       type="button"

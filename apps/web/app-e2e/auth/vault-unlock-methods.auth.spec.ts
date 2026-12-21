@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import {
   authClientHeaders,
   expect,
-  openAccount,
   passkeySignup,
   saveRecoveryKey,
   signup,
@@ -38,9 +37,7 @@ async function publish(page: Page, note: string) {
 }
 
 async function lockAndReload(page: Page) {
-  const account = await openAccount(page);
-
-  await account.getByRole('button', { name: 'Lock vault now', exact: true }).click();
+  await page.getByRole('button', { name: 'Lock vault now', exact: true }).click();
 
   const locked = page.getByRole('region', { name: 'Unlock your vault', exact: true });
 

@@ -1,5 +1,6 @@
 import { expect, test, type Response } from '@playwright/test';
 
+import { siteHosts } from './support/origins';
 import { initialScriptBudget } from './support/performance';
 import { selectTheme } from './support/theme';
 
@@ -7,7 +8,7 @@ const area = { tag: ['@site-pages', '@i18n', '@gateway'] };
 
 for (const locale of ['en', 'es']) {
   for (const width of [360, 1024, 1440]) {
-    test(`the ${locale} website opens the mounted app at ${width}px`, area, async ({ page }) => {
+    test(`the ${locale} website opens the app at ${width}px`, area, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
 
       await page.goto(`/${locale}/`);
@@ -21,11 +22,11 @@ for (const locale of ['en', 'es']) {
 
       const link = header.getByRole('link', { name: label, exact: true }).filter({ visible: true });
 
-      await expect(link).toHaveAttribute('href', `/app/${locale}/`);
+      await expect(link).toHaveAttribute('href', `${siteHosts.APP_ORIGIN}/app/${locale}/`);
 
       await link.click();
 
-      await expect(page).toHaveURL(new RegExp(`/app/${locale}/auth/sign-in$`));
+      await expect(page).toHaveURL(`${siteHosts.AUTH_ORIGIN}/app/${locale}/auth/sign-in?returnTo=%2Fhome`);
 
       await expect(page.locator('html')).toHaveAttribute('lang', locale === 'en' ? 'en-US' : 'es');
 

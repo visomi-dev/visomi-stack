@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { email, form, FormField, required, type SchemaPathTree } from '@angular/forms/signals';
 
-import { NavigationHeading } from '../shared/navigation-heading';
-import { LanguageSwitcher } from '../i18n/language-switcher/language-switcher';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import { LanguageSwitcher } from '@visomi-stack/web-angular/app/i18n/language-switcher/language-switcher';
 import {
   Button,
   Field,
@@ -20,10 +20,10 @@ import {
   Text,
   Card,
   Link,
-} from '../ui';
-import { BrowserPrivacy } from '../observability/browser-privacy/browser-privacy';
-import { ConsentNotice } from '../observability/consent-notice/consent-notice';
-import { PrivacyLink } from '../observability/privacy-link/privacy-link';
+} from '@visomi-stack/web-angular/app/ui';
+import { BrowserPrivacy } from '@visomi-stack/web-angular/app/observability/browser-privacy/browser-privacy';
+import { ConsentNotice } from '@visomi-stack/web-angular/app/observability/consent-notice/consent-notice';
+import { PrivacyLink } from '@visomi-stack/web-angular/app/observability/privacy-link/privacy-link';
 
 function validateEmail(path: SchemaPathTree<{ email: string }>): void {
   required(path.email);

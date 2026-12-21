@@ -99,6 +99,6 @@ USER node
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["node", "-e", "if (process.env.APP_NAME === 'worker') process.exit(0); const path = { 'web-gateway': '/api/', 'web-realtime': '/health' }; fetch('http://127.0.0.1:' + (process.env.PORT ?? '8080') + (path[process.env.APP_NAME] ?? '/')).then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["node", "-e", "if (process.env.APP_NAME === 'worker') process.exit(0); const gateway = process.env.APP_NAME === 'web-gateway'; const path = gateway ? '/healthz' : process.env.APP_NAME === 'web-realtime' ? '/health' : '/'; const headers = gateway ? { host: 'healthcheck.railway.app' } : {}; require('node:http').get({ hostname: '127.0.0.1', port: process.env.PORT ?? '8080', path, headers }, (response) => { if (response.statusCode !== 200) process.exitCode = 1; response.resume(); }).on('error', () => { process.exitCode = 1; });"]
 
 CMD ["sh", "-c", "exec node \"$(cat app-entrypoint)\""]

@@ -1,0 +1,60 @@
+<header
+  class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800"
+>
+  <nav class="flex flex-wrap items-center gap-4" aria-label="Primary navigation" i18n-aria-label="@@shellPrimary">
+    <a appUI [href]="navigation.link('app', '/home')" i18n="@@authHome">Home</a>
+
+    <a appUI routerLink="/db-example/vault" i18n="@@vaultDemoTitle">Vault example</a>
+
+    <a appUI [href]="navigation.link('app', '/security')" i18n="@@authSecurity">Security</a>
+  </nav>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <app-vault-sync-indicator />
+
+    <app-language-switcher />
+
+    <button app-theme-switcher aria-label="Dark theme" i18n-aria-label="@@themeToggle"></button>
+
+    @if (canLockVault()) {
+      <button appUI type="button" variant="ghost" (click)="vault.lock()" i18n="@@vaultLockNow">Lock vault now</button>
+    }
+
+    <button
+      appUI
+      type="button"
+      variant="ghost"
+      [busy]="action.pending() === 'logout'"
+      (click)="signOut.run()"
+      i18n="@@authSignOut"
+    >
+      Sign out
+    </button>
+  </div>
+</header>
+
+<main id="workspace-main" class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-5 py-6">
+  <app-auth-feedback [action]="action" />
+
+  @if (session.full()) {
+    @for (request of pairings.pending(); track request.requestId) {
+      <div appUI="alert" class="flex flex-wrap items-center justify-between gap-2">
+        <span role="status" i18n="@@vaultPairingNotice">A device is waiting to link to your vault.</span>
+
+        <a appUI routerLink="/security" [queryParams]="reviewParams(request)" i18n="@@vaultPairingReview">
+          Review request
+        </a>
+      </div>
+    }
+
+    @for (user of [session.user()]; track user?.id) {
+      <router-outlet class="hidden" />
+    }
+  } @else {
+    <p role="status" i18n="@@authSessionUnavailable">
+      Your session changed or we couldn’t verify it. Sign in again to continue.
+    </p>
+
+    <a appUI [href]="navigation.authLink('/auth/sign-in')" i18n="@@authBackSignIn">Back to sign in</a>
+  }
+</main>

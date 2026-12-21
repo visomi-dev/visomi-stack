@@ -7,7 +7,7 @@ type SiteHandler = (
   request: Request,
   response: Response,
   next: NextFunction,
-  locals: { database?: Database; cspNonce?: string },
+  locals: { database?: Database; cspNonce?: string; appOrigin?: string; authOrigin?: string },
 ) => ReturnType<RequestHandler>;
 
 export type SiteModule = { handler: SiteHandler; clientDirectory: string };

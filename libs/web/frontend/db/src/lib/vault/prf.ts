@@ -30,10 +30,11 @@ function requirePrfOrigin(origin: string, rpId: string): void {
     throw new VaultError('origin-mismatch');
   }
 
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.hostname.endsWith('.localhost');
+
   if (
     url.origin !== origin ||
-    (url.protocol !== 'https:' &&
-      !(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && url.protocol === 'http:')) ||
+    (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
     !(url.hostname === rpId || url.hostname.endsWith(`.${rpId}`))
   ) {
     throw new VaultError('origin-mismatch');
@@ -164,7 +165,7 @@ function requirePrfResult(prf: Uint8Array | undefined, second: Uint8Array | unde
   }
 }
 
-/** Local WebAuthn ceremony only: PRF output/assertions are never sent to the cloud. */
+/** PRF output stays local even when the caller verifies the WebAuthn assertion with its server. */
 export class PrfUnlock implements VaultUnlock {
   private pending: AbortController | undefined;
 
@@ -175,6 +176,14 @@ export class PrfUnlock implements VaultUnlock {
       credentials: CredentialsContainer | undefined;
       crypto: Crypto;
       cancellation?: AbortSignal;
+      verification?: (signal: AbortSignal) => Promise<
+        | {
+            challenge: string;
+            credentialIds: readonly string[];
+            verify: (credential: PublicKeyCredential) => Promise<void>;
+          }
+        | undefined
+      >;
       beforeAssertion?: (signal: AbortSignal, continuation: boolean) => void | Promise<void>;
     },
   ) {}
@@ -316,6 +325,32 @@ export class PrfUnlock implements VaultUnlock {
     }
   }
 
+  private async prepareAssertion(
+    signal: AbortSignal,
+    bindings: readonly WrappingContext[] | undefined,
+    request: { device?: boolean; continuation?: boolean },
+  ) {
+    const { crypto } = this.environment;
+    const verification = await this.environment.verification?.(signal);
+    const configured = verification
+      ? bindings?.filter(({ methodId }) => verification.credentialIds.includes(methodId))
+      : bindings;
+
+    if (verification && !configured?.length) {
+      throw new VaultError('passkey-not-registered');
+    }
+
+    const challenge = verification
+      ? decodeBytes(verification.challenge, Math.floor((verification.challenge.length * 6) / 8))
+      : crypto.getRandomValues(new Uint8Array(32));
+    const encoder = new TextEncoder();
+    const prfInput = await prfEvaluations(crypto, encoder, configured, request.device);
+
+    await this.environment.beforeAssertion?.(signal, request.continuation === true);
+
+    return { verification, configured, challenge, encoder, prfInput };
+  }
+
   private async assertion(request: {
     contexts?: readonly WrappingContext[];
     device?: boolean;
@@ -328,7 +363,7 @@ export class PrfUnlock implements VaultUnlock {
 
     requirePrfOrigin(origin, rpId);
 
-    const configured = request.contexts?.map((context) => registeredBinding(context, origin));
+    const bindings = request.contexts?.map((context) => registeredBinding(context, origin));
 
     requirePrfSupport(credentials, crypto);
     const controller = new AbortController();
@@ -343,16 +378,11 @@ export class PrfUnlock implements VaultUnlock {
     let second: Uint8Array | undefined;
 
     try {
-      const challenge = crypto.getRandomValues(new Uint8Array(32));
-      const encoder = new TextEncoder();
-      const prfInput = await prfEvaluations(crypto, encoder, configured, request.device);
-
-      const gesture = this.environment.beforeAssertion?.(signal, request.continuation === true);
-
-      if (gesture) {
-        await gesture;
-      }
-
+      const { verification, configured, challenge, encoder, prfInput } = await this.prepareAssertion(
+        signal,
+        bindings,
+        request,
+      );
       const credential = await credentials.get(prfRequest(challenge, rpId, signal, prfInput, configured));
 
       const assertion = publicKeyAssertion(credential);
@@ -370,6 +400,10 @@ export class PrfUnlock implements VaultUnlock {
       requireAllowedCredential(assertion.id, configured, request.registered);
 
       requirePrfResult(prf, second);
+
+      await verification?.verify(assertion);
+
+      this.requireCurrentAssertion(signal, controller);
 
       return {
         credentialId: assertion.id,

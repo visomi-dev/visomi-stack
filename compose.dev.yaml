@@ -22,7 +22,7 @@ services:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:8080/api/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        - "require('node:http').get({host:'127.0.0.1',port:8080,path:'/healthz',headers:{host:new URL(process.env.SITE_ORIGIN).host}},r=>{r.resume();process.exit(r.statusCode===200?0:1)}).on('error',()=>process.exit(1))"
       interval: 5s
       timeout: 5s
       start_period: 30s

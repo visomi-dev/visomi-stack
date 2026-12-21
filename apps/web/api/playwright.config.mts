@@ -16,6 +16,7 @@ mkdirSync(temporaryRoot, { recursive: true });
 const telemetryDirectory = process.env.E2E_TELEMETRY_DIR ?? mkdtempSync(join(temporaryRoot, 'run-'));
 
 process.env.E2E_TELEMETRY_DIR = telemetryDirectory;
+process.env.NODE_ENV = 'test';
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './e2e' }),

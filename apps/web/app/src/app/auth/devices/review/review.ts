@@ -3,13 +3,18 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { form, FormField, required, pattern, disabled, submit } from '@angular/forms/signals';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Skeleton, Button, BusyButton, Heading, Text, Link, Field, PinInput } from '../../../ui';
-import { AuthHttp } from '../../shared/http';
-import { Action } from '../../shared/action';
-import { AuthFeedback } from '../../shared/feedback/feedback';
-import { codeLength, codeMessage, requiredMessage, focusInvalid } from '../../shared/form-errors';
-import { Devices, type DeviceStatus } from '../devices';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import { Skeleton, Button, BusyButton, Heading, Text, Link, Field, PinInput } from '@visomi-stack/web-angular/app/ui';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import {
+  codeLength,
+  codeMessage,
+  requiredMessage,
+  focusInvalid,
+} from '@visomi-stack/web-angular/app/auth/shared/form-errors';
+import { Devices, type DeviceStatus } from '@visomi-stack/web-angular/app/auth/devices/devices';
 
 function validRequestId(value: string | null): string | null {
   return value && /^[a-f0-9-]{36}$/.test(value) ? value : null;

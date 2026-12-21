@@ -9,7 +9,7 @@ import type { AuthConfig } from './config';
 import type { RequestLimitStore } from './request-limit-store';
 
 export function csrf(config: AuthConfig): RequestHandler {
-  return (request, _response, next) => {
+  return (request, response, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       next();
 
@@ -20,7 +20,7 @@ export function csrf(config: AuthConfig): RequestHandler {
     const expected = request.session?.csrf;
 
     if (
-      request.get('origin') !== config.origin ||
+      request.get('origin') !== (response.locals?.['requestOrigin'] ?? config.origin) ||
       !supplied ||
       !expected ||
       Buffer.byteLength(supplied) !== Buffer.byteLength(expected) ||
@@ -35,7 +35,7 @@ export function csrf(config: AuthConfig): RequestHandler {
   };
 }
 
-export function rateLimit(store: RequestLimitStore, config: AuthConfig): Router {
+export function rateLimit(store: RequestLimitStore, config: AuthConfig, scope?: 'vault-data'): Router {
   const router = Router();
   const options = {
     windowMs: 60_000,
@@ -59,6 +59,7 @@ export function rateLimit(store: RequestLimitStore, config: AuthConfig): Router 
       limit: 60,
       keyGenerator: (request: Request) =>
         createHmac('sha256', config.secret)
+          .update(scope ? `${scope}\0` : '')
           .update(request.ip ?? 'unknown')
           .digest('hex'),
     }),
@@ -91,4 +92,12 @@ export function requireFresh(user: Express.User | undefined, config: AuthConfig)
   }
 
   return user;
+}
+
+export function requireDeviceApprovalProof(user: Express.User, config: AuthConfig): void {
+  requireFresh(user, config);
+
+  if (user.method !== 'passkey' && !((user.method === 'password' || user.method === 'google') && user.secondFactor)) {
+    throw new AuthHttpError(401, 'reauthentication_required');
+  }
 }

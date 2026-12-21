@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Exercise the entire auth router against the same injectable runtime. */
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 
@@ -108,7 +109,7 @@ const response = {
   },
 };
 
-function routerFixture() {
+function routerFixture(csrf: string | null = 'synthetic_csrf') {
   const config = authConfig({
     origin: 'http://localhost',
     rpId: 'localhost',
@@ -121,6 +122,8 @@ function routerFixture() {
     authenticate: vi.fn().mockResolvedValue(user),
     list: vi.fn().mockResolvedValue([{ id: credentialId, label: 'Synthetic' }]),
     vaultCredentialIds: vi.fn().mockResolvedValue([response.id]),
+    vaultAuthenticationOptions: vi.fn().mockResolvedValue({ challengeId, options: { challenge: 'synthetic' } }),
+    verifyVaultAuthentication: vi.fn().mockResolvedValue(undefined),
     rename: vi.fn().mockResolvedValue(undefined),
     revoke: vi.fn().mockResolvedValue(undefined),
   };
@@ -187,7 +190,7 @@ function routerFixture() {
 
     Object.assign(request, {
       sessionID: 'synthetic-session',
-      session: { csrf: 'synthetic_csrf', save, destroy },
+      session: { csrf: csrf ?? undefined, save, destroy },
       user: options.user,
       isAuthenticated: () => Boolean(request.user),
       logIn: (principal: Express.User, callback: (error?: Error) => void) => {
@@ -222,6 +225,15 @@ function routerFixture() {
 }
 
 describe('authentication router decisions and delegation', () => {
+  it('persists the CSRF token for a new session', async () => {
+    const fixture = routerFixture(null);
+    const result = await fixture.dispatch('GET', '/session');
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ access: 'anonymous', csrfToken: expect.stringMatching(/^[\w-]{43}$/) });
+    expect(fixture.save).toHaveBeenCalledOnce();
+  });
+
   it('keeps separately composed runtimes isolated when their routes run concurrently', async () => {
     const first = routerFixture();
     const second = routerFixture();
@@ -337,7 +349,7 @@ describe('authentication router decisions and delegation', () => {
     );
   });
 
-  it('allows an initialized anonymous session and returns only public session fields', async () => {
+  it('reads initialized sessions without persisting them and returns public fields', async () => {
     const fixture = routerFixture();
     const anonymous = await fixture.dispatch('GET', '/session');
     const authenticated = await fixture.dispatch('GET', '/session', undefined, { user });
@@ -349,7 +361,7 @@ describe('authentication router decisions and delegation', () => {
       csrfToken: 'synthetic_csrf',
     });
     expect(anonymous.headers['cache-control']).toBe('no-store');
-    expect(fixture.save).toHaveBeenCalledTimes(2);
+    expect(fixture.save).not.toHaveBeenCalled();
   });
 
   it('requires inherited initialization before session persistence or passkey work', async () => {
@@ -489,6 +501,66 @@ describe('authentication router decisions and delegation', () => {
     expect(result.body).toEqual({ credentialIds: [response.id] });
     expect(fixture.passkeys.vaultCredentialIds).toHaveBeenCalledExactlyOnceWith(user);
     expect(fixture.passkeys.list).not.toHaveBeenCalled();
+  });
+
+  it('serves vault ceremonies only to full users and preserves their session', async () => {
+    const fixture = routerFixture();
+    const { attestationObject, signature, ...core } = response.response;
+    const registration = { ...response, response: { ...core, attestationObject } };
+    const assertion = { ...response, response: { ...core, signature } };
+    const prefix = '/passkeys/vault';
+
+    await expect(fixture.dispatch('POST', `${prefix}/registration/options`, {})).resolves.toMatchObject({
+      status: 401,
+    });
+
+    await expect(fixture.dispatch('POST', `${prefix}/registration/options`, {}, { user })).resolves.toMatchObject({
+      status: 200,
+    });
+
+    await expect(
+      fixture.dispatch('POST', `${prefix}/registration/verify`, { challengeId, response: registration }, { user }),
+    ).resolves.toMatchObject({ status: 201 });
+
+    await expect(fixture.dispatch('POST', `${prefix}/authentication/options`, {}, { user })).resolves.toMatchObject({
+      status: 200,
+    });
+
+    await expect(
+      fixture.dispatch('POST', `${prefix}/authentication/verify`, { challengeId, response: assertion }, { user }),
+    ).resolves.toMatchObject({ status: 204 });
+
+    expect(fixture.passkeys.registrationOptions).toHaveBeenCalledWith(
+      'synthetic-session',
+      user,
+      undefined,
+      'vault-unlock',
+    );
+    expect(fixture.passkeys.register).toHaveBeenCalledWith('synthetic-session', challengeId, registration, {
+      vaultOwner: user,
+    });
+    expect(fixture.passkeys.vaultAuthenticationOptions).toHaveBeenCalledWith('synthetic-session', user);
+    expect(fixture.passkeys.verifyVaultAuthentication).toHaveBeenCalledWith(
+      'synthetic-session',
+      user,
+      challengeId,
+      assertion,
+    );
+    expect(fixture.logIn).not.toHaveBeenCalled();
+
+    await expect(
+      fixture.dispatch(
+        'POST',
+        `${prefix}/authentication/verify`,
+        {
+          challengeId,
+          response: { ...assertion, clientExtensionResults: { prf: { results: { first: 'synthetic_private' } } } },
+        },
+        { user },
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+
+    expect(fixture.passkeys.verifyVaultAuthentication).toHaveBeenCalledOnce();
   });
 
   it('rejects switching the authenticated subject during a passkey reauthentication', async () => {

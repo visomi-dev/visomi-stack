@@ -74,7 +74,7 @@ describe('device approval revocation and races', () => {
       await expect(
         authService(Devices, f.db, config, [{ provide: Flows, useValue: { limit: vi.fn() } }]).decide(
           'approver',
-          current,
+          { ...current, secondFactor: 'email' },
           flow.id,
           true,
           '123456',
@@ -86,7 +86,7 @@ describe('device approval revocation and races', () => {
     await expect(
       authService(Devices, mismatch.db, config, [{ provide: Flows, useValue: { limit: vi.fn() } }]).decide(
         'approver',
-        current,
+        { ...current, secondFactor: 'email' },
         flow.id,
         true,
         '123456',
@@ -98,7 +98,7 @@ describe('device approval revocation and races', () => {
     await expect(
       authService(Devices, raced.db, config, [{ provide: Flows, useValue: { limit: vi.fn() } }]).decide(
         'approver',
-        current,
+        { ...current, secondFactor: 'email' },
         flow.id,
         true,
         '123456',

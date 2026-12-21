@@ -1,7 +1,7 @@
 import type { BackupObjects, Database } from '@visomi-stack/backend-db';
 import type { MailQueue, MailTransport, RealtimePublisher, VaultWatchTarget } from '@visomi-stack/backend-shared';
 import type { Observability } from '@visomi-stack/web-backend-shared';
-import type { Request, RequestHandler } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import type { Pool } from 'pg';
 
 import type { AuthSnapshot } from './application-module';
@@ -11,6 +11,11 @@ export type EmbeddedAuthentication = {
   middleware: RequestHandler[];
   snapshot?: (request: Request) => AuthSnapshot;
   googleEnabled?: boolean;
+  surfaces?: Record<'auth' | 'app' | 'vault', RequestHandler[]>;
+  handoff?: {
+    issue: (request: Request, challenge: string, origin: string, target: string) => Promise<string>;
+    exchange: (request: Request, response: Response, code: string, verifier: string, origin: string) => Promise<string>;
+  };
   realtime?: {
     origin: string;
     readSession: RequestHandler;
@@ -23,9 +28,11 @@ export type ApiModule = {
   exampleApiVersion?: 1;
   createBackupObjects?: (environment: NodeJS.ProcessEnv) => BackupObjects | undefined;
   createApp: (options: {
-    observability?: Observability;
+    observability?: Observability | false;
+    trustProxy?: string[] | 1;
     basePath?: string;
     auth?: EmbeddedAuthentication;
+    surface?: 'auth' | 'app' | 'vault';
     authMode: 'managed';
     errorMode: 'inherited';
     helmetMode: 'inherited';
@@ -35,6 +42,7 @@ export type ApiModule = {
   authConfig: (input: {
     origin: string;
     rpId: string;
+    destinations?: { app: string; vault: string };
     secret: string;
     googleClientId?: string;
     totpKey?: string;

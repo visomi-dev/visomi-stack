@@ -31,7 +31,11 @@ export MINIO_CONSOLE_PORT="$(pnpm --silent ports minioConsole)"
 export POSTGRES_DB=blog_example POSTGRES_USER=blog_example
 export POSTGRES_PASSWORD=synthetic-blog-password
 export APP_PORT="$(pnpm --silent ports gateway)"
-export AUTH_ORIGIN="http://127.0.0.1:${APP_PORT}" AUTH_RP_ID=127.0.0.1
+export SITE_ORIGIN="http://site.stack.localhost:${APP_PORT}"
+export AUTH_ORIGIN="http://auth.stack.localhost:${APP_PORT}"
+export APP_ORIGIN="http://app.stack.localhost:${APP_PORT}"
+export VAULT_ORIGIN="http://vault.stack.localhost:${APP_PORT}"
+export AUTH_RP_ID=auth.stack.localhost VAULT_RP_ID=vault.stack.localhost
 export SESSION_SECRET=synthetic-local-blog-session-secret-32-bytes
 export DATABASE_URL="postgresql://blog_example:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT}/blog_example"
 
@@ -39,10 +43,10 @@ podman compose --env-file /dev/null -p "$COMPOSE_PROJECT_NAME" up -d --wait post
 pnpm nx run backend-db:db-migrate
 pnpm nx run web-site:blog-sync
 pnpm nx build web-gateway
-HOST=127.0.0.1 PORT="$APP_PORT" node dist/apps/web/gateway/main.js
+NODE_ENV=development HOST=127.0.0.1 PORT="$APP_PORT" node dist/apps/web/gateway/main.js
 ```
 
-Visit `/en/blog/` and `/es/blog/` on the gateway. Check each post's language link and its edition's `rss.xml`, then check `/sitemap.xml` for the published URLs. The gateway supplies the database connection to Astro. A standalone Astro dev server provides the blog's unavailable state. When the trial is over, stop the gateway and remove the disposable project with `podman compose --env-file /dev/null -p "$COMPOSE_PROJECT_NAME" down --volumes`.
+Visit `/en/blog/` and `/es/blog/` on `http://site.stack.localhost:<gateway-port>`. Check each post's language link and its edition's `rss.xml`, then check `/sitemap.xml` for the published URLs. The gateway supplies the database connection to Astro. A standalone Astro dev server provides the blog's unavailable state. When the trial is over, stop the gateway and remove the disposable project with `podman compose --env-file /dev/null -p "$COMPOSE_PROJECT_NAME" down --volumes`.
 
 ## Publish to production
 

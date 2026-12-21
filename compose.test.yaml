@@ -65,6 +65,24 @@ services:
     volumes:
       - '${TEST_TELEMETRY_DIR}:/workspace/tmp/container-telemetry:z'
 
+  auth-ui-fixtures:
+    profiles: ['auth-ui']
+    image: docker.io/library/node:24.15.0-bookworm-slim@sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d
+    labels: *test-owner
+    working_dir: /workspace
+    command: ['node', '--import', 'tsx', 'apps/web/app-e2e/auth/support/fixture-server.ts']
+    environment:
+      TSX_TSCONFIG_PATH: /workspace/tsconfig.base.json
+    ports:
+      - '127.0.0.1::2525'
+      - '127.0.0.1::4318'
+    volumes:
+      - './node_modules:/workspace/node_modules:ro'
+      - './tsconfig.base.json:/workspace/tsconfig.base.json:ro'
+      - './apps/web/app-e2e/auth/support/fixture-server.ts:/workspace/apps/web/app-e2e/auth/support/fixture-server.ts:ro'
+      - './libs/development/testing/src/lib/jaeger.ts:/workspace/libs/development/testing/src/lib/jaeger.ts:ro'
+      - '${TEST_TELEMETRY_DIR}:/fixture:z'
+
   smtp-fixture:
     profiles: ['mail-integration']
     image: docker.io/library/node:24.15.0-bookworm-slim@sha256:4e6b70dd6cbfc88c8157ba19aa3d9f9cce6ba4703576d55459e45efcbc9c5f5d

@@ -1,14 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-
-import { Action } from '../../shared/action';
-import { Session } from '../../session/session';
-import { Methods } from '../../session/methods';
-import { Passwords } from '../passwords';
+import { provideRouter } from '@angular/router';
 
 import { ManagePassword } from './manage';
+
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { Methods } from '@visomi-stack/web-angular/app/auth/session/methods';
+import { Passwords } from '@visomi-stack/web-angular/app/auth/password/passwords';
 
 const secret = 'Synthetic pending password 42!';
 const save = vi.fn();
@@ -53,40 +53,18 @@ async function pending() {
   return { fixture, page };
 }
 
-it('retains the submitted password in its owner and saves it once proof succeeds without navigating', async () => {
-  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-  const { fixture, page } = await pending();
+it('discards the draft before navigating to identity confirmation', async () => {
+  const { page } = await pending();
 
   expect(page.phase()).toBe('verify');
-  expect(page.model().password).toBe(secret);
-  expect(navigate).not.toHaveBeenCalled();
-  page.verified();
-  expect(page.phase()).toBe('saving');
-  page.verified();
-
-  await fixture.whenStable();
-
-  expect(save.mock.calls).toEqual([
-    [secret, false],
-    [secret, false],
-  ]);
-
   expect(page.model().password).toBe('');
-  expect(page.phase()).toBe('saved');
-  expect(page.exists()).toBe(true);
-  expect(page.action.notice()).toBe('');
-  page.verified();
-
-  await fixture.whenStable();
-
-  expect(save).toHaveBeenCalledTimes(2);
+  expect(save).toHaveBeenCalledExactlyOnceWith(secret, false);
 });
 
-it('discards a cancelled password change and ignores late verification', async () => {
+it('returns to a blank form after cancelling identity confirmation', async () => {
   const { fixture, page } = await pending();
 
   page.cancelVerification();
-  page.verified();
 
   await fixture.whenStable();
 
@@ -120,6 +98,7 @@ it('discards a draft when operations are cancelled or the page is destroyed', as
 
   const { fixture, page } = await pending();
 
+  page.model.set({ password: secret });
   controller.abort();
 
   expect(page.model().password).toBe('');
@@ -146,25 +125,15 @@ it('keeps the draft available after an ordinary save failure', async () => {
   expect(page.action.error()).not.toBe('');
 });
 
-it('returns to editing with the draft after the verified save fails', async () => {
-  const { fixture, page } = await pending();
-
-  save.mockRejectedValueOnce(new HttpErrorResponse({ status: 503 }));
-  page.verified();
+it('requires an explicit new edit after success and keeps notification failure separate from saving', async () => {
+  const fixture = TestBed.createComponent(ManagePassword);
+  const page = fixture.componentInstance;
 
   await fixture.whenStable();
 
-  expect(page.phase()).toBe('edit');
-  expect(page.model().password).toBe(secret);
-
-  await vi.waitFor(() => expect(page.action.error()).toContain('temporarily unavailable'));
-});
-
-it('requires an explicit new edit after success and keeps notification failure separate from saving', async () => {
-  const { fixture, page } = await pending();
-
   save.mockResolvedValueOnce({ notificationSent: false });
-  page.verified();
+  page.model.set({ password: secret });
+  page.save(new Event('submit'));
 
   await fixture.whenStable();
 
@@ -175,7 +144,7 @@ it('requires an explicit new edit after success and keeps notification failure s
 
   await fixture.whenStable();
 
-  expect(save).toHaveBeenCalledTimes(2);
+  expect(save).toHaveBeenCalledOnce();
   page.editAgain();
   expect(page.phase()).toBe('edit');
   expect(page.model().password).toBe('');

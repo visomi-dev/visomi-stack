@@ -1,4 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
+
+test.use({ baseURL: localWebOrigins(resolvePorts().ports.e2eAppGateway).AUTH_ORIGIN });
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/telemetry/config', (route) => route.fulfill({ json: {} }));

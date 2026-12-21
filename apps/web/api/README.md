@@ -9,21 +9,23 @@ and gateway each own their database pool, mail producer or SMTP transport, liste
 Supply configuration to the owning executable; imports do not load environment
 files, connect resources, migrate schemas or create seeds.
 
-| Variable                     | Purpose                                                                                                     |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | PostgreSQL connection. Without it, public routes remain available and `/auth` returns 503.                  |
-| `AUTH_ORIGIN`                | Exact browser origin, without a trailing slash; HTTPS except loopback development.                          |
-| `AUTH_RP_ID`                 | WebAuthn relying party host or permitted parent domain.                                                     |
-| `SESSION_SECRET`             | Shared high-entropy session/HMAC secret, at least 32 bytes.                                                 |
-| `AUTH_TRUST_PROXY`           | Verified proxy CIDRs/addresses or explicit reviewed `1-hop`; unset/blank disables trust.                    |
-| `QUEUE_REDIS_URL`            | Optional Redis URL for queued authentication mail. See [background jobs](../../../docs/background-jobs.md). |
-| `SMTP_HOST`, `SMTP_PORT`     | SMTP server; port defaults to 587.                                                                          |
-| `SMTP_SECURE`                | `true` for implicit TLS, usually port 465; otherwise STARTTLS is required.                                  |
-| `SMTP_FROM`                  | Sender address.                                                                                             |
-| `SMTP_USER`, `SMTP_PASSWORD` | Optional paired SMTP credentials.                                                                           |
-| `SMTP_ALLOW_INSECURE_LOCAL`  | Test/development exception for loopback hosts only.                                                         |
-| `GOOGLE_AUTH_CLIENT_ID`      | Optional Google Identity Services client ID.                                                                |
-| `AUTH_TOTP_ENCRYPTION_KEY`   | Optional dedicated 32-byte key encoded as 43 base64url characters. Required to enroll/use TOTP.             |
+| Variable                                    | Purpose                                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                              | PostgreSQL connection. Without it, public routes remain available and `/auth` returns 503.                  |
+| `AUTH_ORIGIN`                               | Exact browser origin, without a trailing slash; HTTPS except loopback development.                          |
+| `AUTH_RP_ID`                                | Sign-in relying party. The gateway defaults to the auth hostname and requires an exact match.               |
+| `SITE_ORIGIN`, `APP_ORIGIN`, `VAULT_ORIGIN` | Other exact gateway origins. Production requires these and `AUTH_ORIGIN`.                                   |
+| `VAULT_RP_ID`                               | Vault relying party. The gateway defaults to the vault hostname and requires an exact match.                |
+| `SESSION_SECRET`                            | Shared high-entropy session/HMAC secret, at least 32 bytes.                                                 |
+| `AUTH_TRUST_PROXY`                          | Verified proxy CIDRs/addresses or explicit reviewed `1-hop`; unset/blank disables trust.                    |
+| `QUEUE_REDIS_URL`                           | Optional Redis URL for queued authentication mail. See [background jobs](../../../docs/background-jobs.md). |
+| `SMTP_HOST`, `SMTP_PORT`                    | SMTP server; port defaults to 587.                                                                          |
+| `SMTP_SECURE`                               | `true` for implicit TLS, usually port 465; otherwise STARTTLS is required.                                  |
+| `SMTP_FROM`                                 | Sender address.                                                                                             |
+| `SMTP_USER`, `SMTP_PASSWORD`                | Optional paired SMTP credentials.                                                                           |
+| `SMTP_ALLOW_INSECURE_LOCAL`                 | Test/development exception for loopback hosts only.                                                         |
+| `GOOGLE_AUTH_CLIENT_ID`                     | Optional Google Identity Services client ID.                                                                |
+| `AUTH_TOTP_ENCRYPTION_KEY`                  | Optional dedicated 32-byte key encoded as 43 base64url characters. Required to enroll/use TOTP.             |
 
 Keep the TOTP key stable while enrollments exist. It is independent of the session
 secret; replacing it requires an explicit re-enrollment/key migration procedure.
@@ -37,25 +39,32 @@ and account-existence differences. For security changes, `notificationSent`
 means the job was accepted when queued mail is enabled. Direct mode reports
 successful SMTP submission. Both happen after the committed change.
 
-Production cookies are secure, HttpOnly, host-only `__Host-visomi.sid`, with
-`SameSite=Lax` and path `/`. Lax lets SSR read the existing session on top-level
-GET navigations from other sites. API mutations require the configured origin
-and a CSRF token matched against the session. Loopback HTTP uses `visomi.sid`.
-Only configured proxy addresses may influence forwarded-protocol handling.
+The gateway uses separate secure, HttpOnly, host-only `__Host-visomi.auth`,
+`__Host-visomi.app` and `__Host-visomi.vault` cookies with `SameSite=Lax` and
+`Path=/`. Each has a distinct signing key. Auth creates the shared session;
+the app and vault exchange a browser-bound, destination-bound handoff from
+PostgreSQL within 60 seconds. Logout or revocation invalidates the shared session.
+API mutations require the owning origin and its session-bound CSRF token.
+Standalone mode uses its legacy single-origin session cookie.
+
+The app and vault allow only same-origin network sources in CSP, with WebAssembly allowed
+on vault. Google SDK sources are restricted to auth when configured.
+See [the host and API map](../../../docs/architecture.md#public-and-vault-origins).
 
 ### Railway deployment
 
 `.railway/railway.ts` declares PostgreSQL and Redis with their volumes, the gateway's
-private database reference, authentication origin, relying party, ingress proxy
+private database reference, four origins, two relying parties, ingress proxy
 allowlist and pre-deploy migration command. `preserve()` retains the session secret
 and SMTP configuration already held by Railway. Redis provides the private
 realtime transport and the separate worker’s mail queue. Authentication sessions remain in PostgreSQL. Revalidate the proxy allowlist when ingress networking
 changes; it is a deployment setting rather than a platform-wide guarantee.
 
 Provision PostgreSQL in the same project and environment as `web-gateway` and
-reference its private `DATABASE_URL`. Set `AUTH_ORIGIN` to the public HTTPS origin,
-`AUTH_RP_ID` to its hostname, and generate a high-entropy `SESSION_SECRET` directly
-through a secure variable workflow. Keep SMTP, Google and TOTP configuration
+reference its private `DATABASE_URL`. Set all four HTTPS origins and generate
+a high-entropy `SESSION_SECRET` through a secure variable workflow. The
+[deployment guide](../../../docs/deployment.md#host-and-authentication-configuration)
+lists the production origins and relying parties. DNS provisioning is an operator step. Keep SMTP, Google and TOTP configuration
 independent; do not enable optional providers to work around missing persistence.
 
 The production image includes the existing SQL migrations and a separate command
@@ -89,10 +98,9 @@ cannot start with it. Update the application image and configuration together;
 do not independently activate this value on an incompatible release.
 
 Do not infer a stable allowlist from one request or trust arbitrary forwarded
-headers. Check `/api/auth/session` and
-`/api/auth/providers` on the public origin, verify that the host-only secure cookie
-persists across requests, and verify SSR session state. A successful health check
-on `/api/` alone does not establish that authentication works.
+headers. Check `/api/auth/session` on auth, app and vault after the browser handoffs,
+and verify that revocation works across the three hosts. The gateway health check
+is `/healthz`.
 
 Email verification, password second-factor email and recovery still require an
 SMTP provider. Verify production delivery only with an authorized test recipient;
@@ -211,6 +219,23 @@ to 32 KiB and rejects unexpected fields.
 | POST           | `/device-approval/cancel`                                                       | `{requestId}` from the requester.                                                    |
 | GET / DELETE   | `/sessions`, `/sessions/:id`                                                    | Minimal sessions with opaque public handles / revoke selected session.               |
 | POST           | `/sessions/revoke-others`, `/logout`                                            | `{}`.                                                                                |
+
+The following paths are available only on the vault host with a verified vault
+session. The options endpoints accept an empty object. Verification accepts
+`{challengeId,response}` with WebAuthn authenticator data and empty client
+extension results.
+
+| Method | Path                                     | Result                                                              |
+| ------ | ---------------------------------------- | ------------------------------------------------------------------- |
+| GET    | `/passkeys/vault-credentials`            | Active account credential IDs for vault unlock                      |
+| POST   | `/passkeys/vault/registration/options`   | Vault-origin registration challenge                                 |
+| POST   | `/passkeys/vault/registration/verify`    | Stores the public credential as `vault-unlock` with its vault RP ID |
+| POST   | `/passkeys/vault/authentication/options` | Assertion challenge and active vault credential allowlist           |
+| POST   | `/passkeys/vault/authentication/verify`  | Verifies the vault assertion without creating a sign-in session     |
+
+Only sign-in credentials can authenticate an account. Vault passkey PRF bytes,
+PINs and clear vault keys stay in the browser. Existing vaults re-enroll via
+recovery file or pairing when moved to the vault hostname.
 
 Factor kinds are `email`, `totp`, and `recovery_code`. Public session handles are
 not SIDs and cannot be used as cookies. No IP address or user agent is retained as
@@ -386,8 +411,10 @@ supplement the auth budgets. WebAuthn ceremonies expire after three minutes. Ses
 tombstones remain immutable and are not pruned.
 
 The auth router uses `express-rate-limit` with an injected PostgreSQL store for
-60 requests per exact address and 1,000 requests globally per minute. Addresses
-are HMACed before reaching storage. Expiration resets counters during an atomic
+60 requests per exact address and 1,000 requests globally per minute. On the split
+gateway, authenticated vault data requests have their own 60-request per-address
+budget and share the global limit. Addresses are HMACed before reaching storage.
+Expiration resets counters during an atomic
 upsert; no memory store, maintenance timer or database connection is created by
 the middleware. Storage failures stop the request. Rate-limit diagnostics are
 discarded because they can include client/database values; controlled failures

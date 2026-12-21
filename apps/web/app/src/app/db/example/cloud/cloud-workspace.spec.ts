@@ -3,13 +3,17 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import type { exampleWorkspacePageSchema } from '@visomi-stack/shared-db';
+import type { z } from 'zod';
 
-import { BrowserRealtimeSession } from '../../../auth/session/browser-realtime-session';
-import { DatabaseHttp } from '../../../shared/db/http';
 import { ExampleAvailability } from '../../example-availability';
-import type { ExampleWorkspacePage } from '../../example-contracts';
+
+type ExampleWorkspacePage = z.infer<typeof exampleWorkspacePageSchema>;
 
 import { CloudWorkspace } from './cloud-workspace';
+
+import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
+import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 
 const workspace = (position: number) => ({
   tenantId: '11111111-1111-4111-8111-111111111111',

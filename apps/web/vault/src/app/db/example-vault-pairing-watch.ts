@@ -1,0 +1,10 @@
+import { watchReconciliation } from '@visomi-stack/web-angular/app/shared/realtime/watch-reconciliation';
+
+export function watchVaultPairing(view: Window, refresh: () => Promise<void>, connected: () => boolean) {
+  const watch = watchReconciliation(view, refresh, connected);
+
+  // A newly opened view needs a snapshot even if the change predates its subscription.
+  watch.wake();
+
+  return watch;
+}

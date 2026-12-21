@@ -1,16 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, BusyButton, Heading, Text, Link } from '../../../ui';
-import { Session } from '../../session/session';
-import { AuthHttp } from '../../shared/http';
-import { Action } from '../../shared/action';
-import { AuthFeedback } from '../../shared/feedback/feedback';
-import { EmailEntry } from '../../shared/email-entry/email-entry';
-import { CodeEntry } from '../../shared/code-entry/code-entry';
-import type { Pending } from '../../session/models';
-import { Email } from '../email';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import { Button, BusyButton, Heading, Text, Link } from '@visomi-stack/web-angular/app/ui';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import { EmailEntry } from '@visomi-stack/web-angular/app/auth/shared/email-entry/email-entry';
+import { CodeEntry } from '@visomi-stack/web-angular/app/auth/shared/code-entry/code-entry';
+import type { Pending } from '@visomi-stack/web-angular/app/auth/session/models';
+import { Email } from '@visomi-stack/web-angular/app/auth/email/email';
 
 @Component({
   selector: 'app-account',

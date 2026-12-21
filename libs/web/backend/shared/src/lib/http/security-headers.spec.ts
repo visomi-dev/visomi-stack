@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { securityHeaders } from './security-headers';
 
-function headers(production?: boolean, nonce = false, google = false, wasm = false) {
+function headers(production?: boolean, nonce = false, google = false, wasm = false, isolated = false) {
   const values = new Map<string, string>();
   const response = {
     locals: {} as Record<string, string>,
@@ -12,9 +12,22 @@ function headers(production?: boolean, nonce = false, google = false, wasm = fal
   };
   const next = vi.fn();
 
-  securityHeaders({ production, nonce, google, wasm })({} as Request, response as unknown as Response, next);
+  securityHeaders({ production, nonce, google, wasm, isolated })({} as Request, response as unknown as Response, next);
 
   return { values, next, response };
+}
+
+function cspDirectives(values: Map<string, string>) {
+  return new Map(
+    values
+      .get('content-security-policy')!
+      .split(';')
+      .map((directive) => {
+        const [name, ...sources] = directive.trim().split(/\s+/);
+
+        return [name, sources] as const;
+      }),
+  );
 }
 
 afterEach(() => vi.unstubAllEnvs());
@@ -22,15 +35,15 @@ afterEach(() => vi.unstubAllEnvs());
 describe('shared Helmet policy', () => {
   it('permits the configured Google integration while retaining nonce and attribute protections', () => {
     const { values, response } = headers(false, true, true);
-    const csp = values.get('content-security-policy');
+    const csp = cspDirectives(values);
+    const nonce = `'nonce-${response.locals['cspNonce']}'`;
 
-    expect(csp).toContain('https://accounts.google.com/gsi/client');
-    expect(csp).toContain('https://accounts.google.com/gsi/style');
-    expect(csp).toContain("connect-src 'self' https://accounts.google.com/gsi/");
-    expect(csp).toContain("frame-src 'self' https://accounts.google.com/gsi/");
-    expect(csp).toContain(`'nonce-${response.locals['cspNonce']}'`);
-    expect(csp).toContain("script-src-attr 'none'");
-    expect(csp).not.toContain('unsafe-inline');
+    expect(csp.get('script-src')).toEqual(["'self'", nonce, 'https://accounts.google.com/gsi/client']);
+    expect(csp.get('style-src')).toEqual(["'self'", nonce, 'https://accounts.google.com/gsi/style']);
+    expect(csp.get('connect-src')).toEqual(["'self'", 'https://accounts.google.com/gsi/']);
+    expect(csp.get('frame-src')).toEqual(["'self'", 'https://accounts.google.com/gsi/']);
+    expect(csp.get('script-src-attr')).toEqual(["'none'"]);
+    expect([...csp.values()].flat()).not.toContain("'unsafe-inline'");
     expect(values.get('cross-origin-opener-policy')).toBe('same-origin-allow-popups');
     expect(values.get('referrer-policy')).toBe('strict-origin');
   });
@@ -46,7 +59,7 @@ describe('shared Helmet policy', () => {
     expect(csp).toContain("style-src 'self'");
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).not.toContain('unsafe-eval');
-    expect(csp).not.toContain('accounts.google.com');
+    expect(cspDirectives(values).get('script-src')).toEqual(["'self'"]);
     expect(response.removeHeader).toHaveBeenCalledWith('X-Powered-By');
     expect(next).toHaveBeenCalledExactlyOnceWith();
   });
@@ -96,4 +109,29 @@ it('permits WebAssembly only for the opted-in application while still rejecting 
   expect(enabled).not.toContain("'unsafe-inline'");
   expect(enabled).toContain("script-src-attr 'none'");
   expect(defaults).not.toContain('wasm-unsafe-eval');
+});
+
+it.each([
+  { google: true, wasm: false },
+  { google: false, wasm: false },
+  { google: false, wasm: true },
+])('uses a closed document policy for $google $wasm', ({ google, wasm }) => {
+  const { values, response } = headers(false, true, google, wasm, true);
+  const csp = cspDirectives(values);
+  const nonce = `'nonce-${response.locals['cspNonce']}'`;
+
+  for (const name of ['default-src', 'base-uri', 'frame-ancestors', 'object-src']) {
+    expect(csp.get(name)).toEqual(["'none'"]);
+  }
+
+  expect(csp.get('script-src')).toEqual([
+    "'self'",
+    nonce,
+    ...(wasm ? ["'wasm-unsafe-eval'"] : []),
+    ...(google ? ['https://accounts.google.com/gsi/client'] : []),
+  ]);
+  expect(csp.get('style-src')).toEqual(["'self'", nonce, ...(google ? ['https://accounts.google.com/gsi/style'] : [])]);
+  expect(csp.get('connect-src')).toEqual(["'self'", ...(google ? ['https://accounts.google.com/gsi/'] : [])]);
+  expect(csp.get('frame-src')).toEqual(google ? ["'self'", 'https://accounts.google.com/gsi/'] : ["'none'"]);
+  expect([...csp.values()].flat()).not.toContain("'unsafe-inline'");
 });

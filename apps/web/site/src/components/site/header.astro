@@ -45,7 +45,7 @@ const alternatePath = languagePath ?? Astro.url.pathname.replace(/^\/(en|es)(?=\
 
     <div class="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-3 xl:flex-nowrap">
       <div class="hidden xl:mr-3 xl:block">
-        <LinkButton href={applicationPath(locale)} size="sm" class="whitespace-nowrap">
+        <LinkButton href={(Astro.locals.appOrigin ?? '') + applicationPath(locale)} size="sm" class="whitespace-nowrap">
           {copy.openApp}
         </LinkButton>
       </div>
@@ -116,7 +116,7 @@ const alternatePath = languagePath ?? Astro.url.pathname.replace(/^\/(en|es)(?=\
             </Link>
           ))}
 
-          <LinkButton href={applicationPath(locale)} size="sm" class="mt-1">
+          <LinkButton href={(Astro.locals.appOrigin ?? '') + applicationPath(locale)} size="sm" class="mt-1">
             {copy.openApp}
           </LinkButton>
         </nav>

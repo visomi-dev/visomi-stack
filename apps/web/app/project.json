@@ -4,7 +4,7 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/web/app/src",
-  "tags": ["scope:web-frontend", "type:app"],
+  "tags": ["scope:web-frontend", "type:app", "surface:app"],
   "targets": {
     "build": {
       "executor": "@angular/build:application",
@@ -21,14 +21,24 @@
             "output": "brand"
           }
         ],
-        "styles": ["apps/web/app/src/styles.css"],
+        "styles": ["libs/web/frontend/angular/src/styles.css"],
         "server": "apps/web/app/src/main.server.ts",
         "ssr": {
           "entry": "apps/web/app/src/server.ts"
         },
         "outputMode": "server",
         "security": {
-          "allowedHosts": ["localhost", "127.0.0.1", "stack.visomi.dev"]
+          "allowedHosts": [
+            "localhost",
+            "127.0.0.1",
+            "stack.visomi.dev",
+            "app.stack.localhost",
+            "auth.stack.localhost",
+            "vault.stack.localhost",
+            "app-stack.visomi.dev",
+            "auth-stack.visomi.dev",
+            "vault-stack.visomi.dev"
+          ]
         },
         "baseHref": "/app/",
         "polyfills": ["@angular/localize/init"],
@@ -56,7 +66,12 @@
           ],
           "outputHashing": "all",
           "localize": true,
-          "i18nMissingTranslation": "error"
+          "i18nMissingTranslation": "error",
+          "optimization": {
+            "styles": {
+              "inlineCritical": false
+            }
+          }
         },
         "development": {
           "optimization": false,
@@ -79,7 +94,12 @@
         "{workspaceRoot}/styles.base.css",
         "{workspaceRoot}/package.json",
         "{workspaceRoot}/pnpm-lock.yaml",
-        "{workspaceRoot}/.postcssrc.json"
+        "{workspaceRoot}/.postcssrc.json",
+        "{workspaceRoot}/apps/web/auth/src/**/*.html",
+        "{workspaceRoot}/apps/web/vault/src/**/*.html",
+        "{workspaceRoot}/apps/web/app/src/**/*.{ts,html}",
+        "{workspaceRoot}/apps/web/auth/src/**/*.{ts,html}",
+        "{workspaceRoot}/apps/web/vault/src/**/*.{ts,html}"
       ],
       "dependsOn": ["^build"]
     },
@@ -122,7 +142,8 @@
     "test": {
       "executor": "@angular/build:unit-test",
       "options": {
-        "watch": false
+        "watch": false,
+        "include": ["**/*.spec.ts", "../../../../libs/web/frontend/angular/src/**/*.spec.ts"]
       }
     },
     "preview": {
@@ -138,12 +159,13 @@
       "options": {
         "buildTarget": "web-app:build",
         "format": "xlf",
-        "outputPath": "apps/web/app/src/locales",
+        "outputPath": "libs/web/frontend/angular/src/locales",
         "outFile": "messages.xlf"
       }
     },
     "typecheck": {
       "executor": "nx:run-commands",
+      "inputs": ["default", "^default"],
       "options": {
         "command": "pnpm exec tsc -p apps/web/app/tsconfig.app.json --noEmit"
       }
@@ -177,7 +199,7 @@
     },
     "locales": {
       "es": {
-        "translation": "apps/web/app/src/locales/messages.es.xlf",
+        "translation": "libs/web/frontend/angular/src/locales/messages.es.xlf",
         "subPath": "es"
       }
     }

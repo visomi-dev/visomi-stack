@@ -16,20 +16,6 @@ import {
   virtualPasskey,
 } from './support/fixtures';
 
-async function legacyPasskeySignup(page: Page) {
-  // Recreate the registration options shipped in 463ab0b on a PRF-capable authenticator.
-  await page.route('**/api/auth/passkeys/registration/options', async (route) => {
-    const response = await route.fetch();
-    const registration: { options: { extensions?: { prf?: unknown } } } = await response.json();
-
-    delete registration.options.extensions?.prf;
-
-    await route.fulfill({ response, json: registration });
-  });
-
-  return passkeySignup(page);
-}
-
 async function expectCenteredCard(card: Locator): Promise<void> {
   await expect(card).toBeVisible();
 
@@ -185,7 +171,7 @@ test(
 
     await expectCenteredCard(locked);
 
-    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Security', exact: true })).toBeVisible();
 
     await expect(page.getByText('You’re signed in. Unlock this vault to open your note.')).toHaveCount(0);
 
@@ -231,13 +217,17 @@ test(
 
     const primary = page.locator('app-sidebar').getByRole('navigation', { name: 'Primary navigation' });
 
-    await primary.getByRole('link', { name: 'Home', exact: true }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Home', exact: true }).click();
 
     await primary.getByRole('link', { name: 'Vault example', exact: true }).click();
 
     await page.getByRole('button', { name: /Open vault/ }).click();
 
-    await expect(page).toHaveURL(workspace);
+    await expect(page).toHaveURL(vaultUnlockUrl(workspace));
+
+    await pin.fill('048261');
+
+    await expect(page.getByLabel('Your note', { exact: true })).toHaveValue(note);
 
     await expect(setup).toHaveCount(0);
 
@@ -286,7 +276,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await passkeySignup(page);
 
-    const registered = await credentialIds();
+    const signInKeys = await credentialIds();
     const directory = '/app/en/db-example/vault';
     const resume = page.getByRole('button', { name: 'Continue vault setup', exact: true });
     const open = page.getByRole('button', { name: /^Open vault/ });
@@ -378,7 +368,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     const afterSetup = await credentialIds();
 
-    expect(afterSetup).toEqual(registered);
+    expect(afterSetup).toHaveLength(signInKeys.length + 1);
 
     await page.context().setExtraHTTPHeaders(authClientHeaders());
 
@@ -441,7 +431,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
         const response = await reloadVault();
         const html = await response.text();
 
-        expect(cookies.some(({ name }) => name === 'visomi.sid')).toBe(true);
+        expect(cookies.some(({ name }) => name === 'visomi.vault')).toBe(true);
 
         expect(response.status()).toBe(200);
         expect(html).toMatch(/"auth-initial-session":\{"available":true,"session":\{[^<]+?"access":"full"/);
@@ -452,7 +442,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
         await expect(page.getByRole('heading', { name: 'Unlock your vault', exact: true })).toHaveCount(0);
 
-        const session = await page.request.get('/api/auth/session');
+        const session = await page.request.get(new URL('/api/auth/session', url).href);
         const state: unknown = await session.json();
 
         expect(state).toMatchObject({ access: 'full', user: { emailVerified: true }, method: 'passkey' });
@@ -478,7 +468,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
       const afterCancellation = await credentialIds();
 
-      expect(afterCancellation).toEqual(registered);
+      expect(afterCancellation).toHaveLength(registered.length + 1);
 
       await expect(passkey).toBeEnabled();
 
@@ -493,10 +483,10 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
       const anonymous = await browser.newContext({ extraHTTPHeaders: authClientHeaders() });
 
       try {
-        const response = await anonymous.request.get(workspace.href, { maxRedirects: 0 });
-        const redirect = new URL(response.headers()['location'], workspace);
+        const response = await anonymous.request.get(workspace.href);
+        const redirect = new URL(response.url());
 
-        expect(response.status()).toBe(302);
+        expect(response.status()).toBe(200);
         expect(redirect.pathname).toBe('/app/en/auth/sign-in');
         expect(redirect.searchParams.get('returnTo')).toBe(returnTo);
       } finally {
@@ -507,7 +497,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
       const response = await reloadVault();
 
-      expect(response.status()).toBe(302);
+      expect(response.status()).toBe(303);
 
       await expect(page).toHaveURL(
         (url) => url.pathname === '/app/en/auth/sign-in' && url.searchParams.get('returnTo') === returnTo,
@@ -527,139 +517,44 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
     },
   );
 
-  test('rejects another account’s passkey even when it can assert for the same RP', async ({ page }) => {
-    const { cdp, credentialIds } = await virtualPasskey(page);
+  test('offers PIN after a vault registration on an authenticator without PRF', async ({ page }) => {
+    const { credentialIds } = await virtualPasskey(page, false);
 
     await passkeySignup(page);
-
-    const [foreign] = await credentialIds();
-
-    await logout(page);
-
-    await passkeySignup(page);
-
-    const registered = await credentialIds();
-    const owned = registered.find((id) => id !== foreign)!;
-    const ownedId = Buffer.from(owned, 'base64').toString('base64url');
-    const list = await page.request.get('/api/auth/passkeys/vault-credentials');
-
-    const passkeys: unknown = await list.json();
-
-    expect(list.headers()['cache-control']).toBe('no-store');
-    expect(passkeys).toEqual({ credentialIds: [ownedId] });
-    expect(registered).toHaveLength(2);
 
     await page.goto('/app/en/db-example/vault');
 
     await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
 
-    await page.evaluate(
-      (bytes) => {
-        const get = navigator.credentials.get.bind(navigator.credentials);
+    await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
 
-        Object.defineProperty(navigator.credentials, 'get', {
-          value: (options: CredentialRequestOptions) =>
-            get({
-              ...options,
-              publicKey: {
-                ...options.publicKey!,
-                allowCredentials: [{ type: 'public-key', id: Uint8Array.from(bytes) }],
-              },
-            }),
-        });
-      },
-      [...Buffer.from(foreign, 'base64')],
-    );
+    const pinOption = page.getByRole('button', { name: 'Use a PIN on this device', exact: true });
 
-    const asserted: string[] = [];
+    await expect(pinOption).toBeVisible();
 
-    cdp.on('WebAuthn.credentialAsserted', ({ credential }) => asserted.push(credential.credentialId));
+    const endpoint = new URL('/api/auth/passkeys/vault-credentials', page.url());
+    const response = await page.request.get(endpoint.href);
+    const inventory: unknown = await response.json();
 
-    const passkey = page.getByRole('button', { name: 'Set up with a passkey', exact: true });
+    expect(inventory).toEqual({ credentialIds: [] });
+    const beforePin = await credentialIds();
 
-    await passkey.click();
+    await pinOption.click();
 
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Use a passkey registered to this account.' }),
-    ).toBeVisible();
+    await page.getByLabel('Local unlock PIN', { exact: true }).fill('048261');
 
-    expect(asserted).toEqual([foreign]);
-    const afterRejection = await credentialIds();
+    await page.getByLabel('Confirm your new PIN', { exact: true }).fill('048261');
 
-    expect(afterRejection).toEqual(registered);
-
-    await expect(page.getByRole('button', { name: 'Use a PIN on this device', exact: true })).toHaveCount(0);
-
-    await page.reload();
-
-    await expect(passkey).toBeEnabled();
-
-    await passkey.click();
+    await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
     await saveRecoveryKey(page);
 
     await expect(page.getByLabel('Your note', { exact: true })).toBeEditable();
 
-    expect(asserted).toEqual([foreign, owned]);
-    const afterRetry = await credentialIds();
-
-    expect(afterRetry).toEqual(registered);
+    await expect(credentialIds()).resolves.toEqual(beforePin);
   });
 
-  for (const { hasPrf, register, caseName } of [
-    { hasPrf: true, register: legacyPasskeySignup, caseName: 'legacy registration on a PRF-capable authenticator' },
-    { hasPrf: false, register: passkeySignup, caseName: 'new registration on an authenticator without PRF' },
-  ]) {
-    test(`offers a local PIN after a valid assertion without PRF (${caseName})`, async ({ page }) => {
-      const { cdp, credentialIds } = await virtualPasskey(page, hasPrf);
-
-      await register(page);
-
-      const registered = await credentialIds();
-      const asserted: string[] = [];
-
-      cdp.on('WebAuthn.credentialAsserted', ({ credential }) => asserted.push(credential.credentialId));
-
-      await page.goto('/app/en/db-example/vault');
-
-      await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
-
-      const pinOption = page.getByRole('button', { name: 'Use a PIN on this device', exact: true });
-
-      await expect(pinOption).toHaveCount(0);
-
-      await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
-
-      await expect(pinOption).toBeVisible();
-
-      expect(asserted).toEqual(registered);
-      const afterUnsupported = await credentialIds();
-
-      expect(afterUnsupported).toEqual(registered);
-
-      await expect(page.locator('app-pin-input')).toHaveCount(0);
-
-      await expect(page.getByLabel('Your note', { exact: true })).toHaveCount(0);
-
-      await pinOption.click();
-
-      await page.getByLabel('Local unlock PIN', { exact: true }).fill('048261');
-
-      await page.getByLabel('Confirm your new PIN', { exact: true }).fill('048261');
-
-      await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
-
-      await saveRecoveryKey(page);
-
-      await expect(page.getByLabel('Your note', { exact: true })).toBeEditable();
-
-      const afterPin = await credentialIds();
-
-      expect(afterPin).toEqual(registered);
-    });
-  }
-
-  test('sets up the synchronized Vault with verified PRF and no PIN', async ({ page }, info) => {
+  test('sets up the synchronized Vault with verified PRF and no PIN', async ({ page, browser }, info) => {
     const { cdp, credentialIds } = await virtualPasskey(page);
     const assertions: string[] = [];
     let prfSent = false;
@@ -723,10 +618,33 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await expect(page.getByLabel('Your note', { exact: true })).toBeEditable();
 
-    expect(assertions).toEqual(registered);
     const afterSetup = await credentialIds();
+    const unlockId = afterSetup.find((id) => !registered.includes(id))!;
 
-    expect(afterSetup).toEqual(registered);
+    expect(afterSetup).toHaveLength(2);
+    expect(assertions).toEqual([unlockId]);
+
+    const vault = new URL(page.url()).origin;
+    const list = await page.request.get(`${vault}/api/auth/passkeys/vault-credentials`);
+    const ids: unknown = await list.json();
+
+    expect(list.headers()['cache-control']).toBe('no-store');
+    expect(ids).toEqual({ credentialIds: [Buffer.from(unlockId, 'base64').toString('base64url')] });
+
+    await expectWrongPurpose(page, vault, '/passkeys/vault/authentication', registered[0]);
+
+    const context = await browser.newContext({ extraHTTPHeaders: authClientHeaders() });
+
+    try {
+      const signedOut = await context.newPage();
+      const auth = new URL(vault);
+
+      auth.hostname = auth.hostname.replace(/^vault\./, 'auth.');
+
+      await expectWrongPurpose(signedOut, auth.origin, '/passkeys/authentication', unlockId);
+    } finally {
+      await context.close();
+    }
 
     await expect(page.locator('app-pin-input')).toHaveCount(0);
 
@@ -741,13 +659,13 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await expectCenteredCard(locked);
 
-    await expect(page.locator('app-sidebar').getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Home', exact: true })).toBeVisible();
 
     await expect(locked.getByLabel('Local unlock PIN', { exact: true })).toHaveCount(0);
 
     await expect(usePasskey).toBeEnabled();
 
-    expect(assertions).toEqual(registered);
+    expect(assertions).toEqual([unlockId]);
 
     await usePasskey.focus();
 
@@ -759,34 +677,55 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await expect(page.getByLabel('Your note', { exact: true })).toBeEditable();
 
-    expect(assertions).toEqual([...registered, ...registered]);
+    expect(assertions).toEqual([unlockId, unlockId]);
     const afterUnlock = await credentialIds();
 
-    expect(afterUnlock).toEqual(registered);
-
-    await expect
-      .poll(() => activities)
-      .toEqual(
-        expect.arrayContaining([
-          { kind: 'flow', flow: 'vault_unlock', outcome: 'success', durationMs: expect.any(Number) },
-          {
-            kind: 'vault_phase',
-            phase: 'click_to_webauthn',
-            outcome: 'success',
-            temperature: 'cold',
-            durationMs: expect.any(Number),
-          },
-          {
-            kind: 'vault_phase',
-            phase: 'webauthn_result',
-            outcome: 'success',
-            temperature: 'cold',
-            prfOutputs: 'both',
-            durationMs: expect.any(Number),
-          },
-        ]),
-      );
+    expect(afterUnlock).toEqual(afterSetup);
+    expect(
+      activities.filter(
+        (activity) => activity.kind === 'vault_phase' || (activity.kind === 'flow' && activity.flow === 'vault_unlock'),
+      ),
+    ).toEqual([]);
 
     expect(prfSent).toBe(false);
   });
 });
+
+async function expectWrongPurpose(page: Page, origin: string, path: string, credentialId: string): Promise<void> {
+  const session = await page.request.get(`${origin}/api/auth/session`);
+  const { csrfToken } = await session.json();
+  const headers = { origin, 'x-csrf-token': csrfToken };
+  const options = await page.request.post(`${origin}/api/auth${path}/options`, { headers, data: {} });
+
+  expect(options.ok()).toBe(true);
+
+  const {
+    challengeId,
+    options: challenge,
+  }: {
+    challengeId: string;
+    options: { rpId: string; allowCredentials?: { id: string }[] };
+  } = await options.json();
+  const encodedId = Buffer.from(credentialId, 'base64').toString('base64url');
+
+  expect(challenge.rpId).toBe(new URL(origin).hostname);
+  expect(challenge.allowCredentials?.map(({ id }) => id) ?? []).not.toContain(encodedId);
+
+  const response = await page.request.post(`${origin}/api/auth${path}/verify`, {
+    headers,
+    data: {
+      challengeId,
+      response: {
+        id: encodedId,
+        rawId: encodedId,
+        type: 'public-key',
+        clientExtensionResults: {},
+        response: { clientDataJSON: 'AQ', authenticatorData: 'AQ', signature: 'AQ' },
+      },
+    },
+  });
+  const error: unknown = await response.json();
+
+  expect(response.status()).toBe(400);
+  expect(error).toEqual({ error: 'passkey_invalid' });
+}

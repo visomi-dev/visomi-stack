@@ -1,0 +1,34 @@
+<section class="flex max-w-4xl min-w-0 flex-col gap-6">
+  @let vaultTarget = vaultPairingTarget();
+  <header class="space-y-2">
+    @if (vaultTarget) {
+      <a
+        appUI
+        class="inline-flex min-h-11 items-center"
+        routerLink="/db-example/vault"
+        [queryParams]="vaultTarget"
+        i18n="@@vaultPairingBack"
+      >
+        Back to vault workspace
+      </a>
+
+      <h1 appUI appNavigationHeading i18n="@@vaultLinkDevice">Link a device</h1>
+    } @else {
+      <h1 appUI appNavigationHeading i18n="@@authSecurity">Security</h1>
+    }
+  </header>
+
+  @if (pairingRelyingParty(); as rpId) {
+    @for (
+      target of pairingTargets();
+      track target.tenantId + target.scopeId + target.objectId + pairingBackedSample()
+    ) {
+      <app-example-vault-devices
+        [target]="target"
+        [rpId]="rpId"
+        [backed]="pairingBackedSample()"
+        [review]="pairingRequestId()"
+      />
+    }
+  }
+</section>

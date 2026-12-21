@@ -4,15 +4,25 @@ import { afterNextRender, Component, computed, DestroyRef, inject, signal } from
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 
-import { Session } from '../../auth/session/session';
-import { NavigationHeading } from '../../shared/navigation-heading';
-import { Skeleton, Alert, Button, BusyButton, Card, Code, Heading, Label, Select, Text } from '../../ui';
-import { BrowserTelemetry, measureFlow } from '../browser-telemetry';
-
 import { ObservabilityDashboardApi } from './dashboard-api';
 import { ActivityTable } from './activity-table/activity-table';
 import { FeatureCharts } from './feature-charts/feature-charts';
 
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import {
+  Skeleton,
+  Alert,
+  Button,
+  BusyButton,
+  Card,
+  Code,
+  Heading,
+  Label,
+  Select,
+  Text,
+} from '@visomi-stack/web-angular/app/ui';
+import { BrowserTelemetry, measureFlow } from '@visomi-stack/web-angular/app/observability/browser-telemetry';
 import {
   telemetryFeatures,
   telemetryWindowHours,

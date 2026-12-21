@@ -1,0 +1,10 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "vitest/globals", "@angular/localize"],
+    "target": "es2022",
+    "module": "preserve",
+    "emitDecoratorMetadata": false
+  },
+  "include": ["src/**/*.ts"]
+}

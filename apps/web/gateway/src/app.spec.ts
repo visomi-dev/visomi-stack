@@ -1,40 +1,18 @@
-import { IncomingMessage, ServerResponse } from 'node:http';
 import { once } from 'node:events';
-import { Socket, type AddressInfo } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { AuthHttpError, HttpError, httpErrorHandler, initializeObservability } from '@visomi-stack/web-backend-shared';
 import express, { Router, type RequestHandler, type Request, type Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
+import { dispatch } from '../tests/support/dispatch';
+
 import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import { createGatewayApp } from './app';
 import { pageErrors } from './page-errors';
 import { loadSite } from './site-module';
-
-function dispatch(
-  app: ReturnType<typeof createGatewayApp>,
-  path: string,
-  inspectHeaders?: (headers: ReturnType<ServerResponse['getHeaders']>) => void,
-) {
-  const request = new IncomingMessage(new Socket()) as Request;
-  const response = new ServerResponse(request);
-
-  request.method = 'GET';
-  request.url = path;
-
-  return new Promise<{ status: number; body: unknown }>((resolve, reject) => {
-    vi.spyOn(response, 'end').mockImplementation((chunk?: unknown) => {
-      inspectHeaders?.(response.getHeaders());
-      Object.defineProperty(response, 'writableFinished', { value: true });
-      response.emit('finish');
-      resolve({ status: response.statusCode, body: chunk ? JSON.parse(String(chunk)) : undefined });
-
-      return response;
-    });
-    app(request, response as Response, reject);
-  });
-}
+import { webOrigins } from './web-origins';
 
 function apiFixture(handler: RequestHandler = (request, response) => response.json({ path: request.path })) {
   return {
@@ -57,6 +35,27 @@ describe('gateway composition', () => {
 
     expect(disabled.body).toEqual({ enabled: false });
     expect(enabled.body).toEqual({ enabled: true });
+  });
+
+  it('serves origin-specific visit configuration on site and app only', async () => {
+    const origins = webOrigins({}, 47800);
+    const router = Router();
+    const path = '/telemetry/visits/config';
+
+    router.get('/config', (_request, response) => response.json({ enabled: true }));
+
+    const visits = { router, summary: vi.fn(), close: vi.fn() };
+    const gateway = createGatewayApp({ api: apiFixture(), origins, visits, appVisits: visits });
+
+    for (const surface of ['site', 'app', 'auth', 'vault'] as const) {
+      const visited = await dispatch(gateway, path, undefined, { host: new URL(origins[surface]).host });
+
+      if (surface === 'vault') {
+        expect(visited.status).toBe(404);
+      } else {
+        expect(visited.body).toEqual({ enabled: surface !== 'auth' });
+      }
+    }
   });
 
   it('passes Example dependencies only to supporting APIs and preserves authentication for older artifacts', async () => {
@@ -167,33 +166,6 @@ describe('gateway composition', () => {
       expect(result.body).toEqual({ available: false, session: null });
     },
   );
-  it('passes the current public snapshot to Angular and scopes Google policy to its documents', async () => {
-    const snapshot = { authenticated: false, user: null, access: 'anonymous' as const, method: null, nextStep: null };
-    const auth: EmbeddedAuthentication = {
-      middleware: [(_request, _response, next) => next()],
-      googleEnabled: true,
-      snapshot: vi.fn(() => snapshot),
-    };
-    const application = {
-      clientDirectory: '/synthetic/app/browser',
-      createApp: vi.fn(
-        (options: { authContext?: (request: Request) => unknown }) => (request: Request, response: Response) =>
-          response.json(options.authContext?.(request)),
-      ),
-    };
-    const app = createGatewayApp({ api: apiFixture(), auth, application });
-    const documentHeaders = vi.fn();
-    const rendered = await dispatch(app, '/app/en/auth/sign-in', documentHeaders);
-
-    expect(rendered.body).toEqual({ available: true, session: snapshot });
-    expect(auth.snapshot).toHaveBeenCalledOnce();
-    expect(documentHeaders.mock.calls[0][0]['content-security-policy']).toContain('accounts.google.com');
-    const apiHeaders = vi.fn();
-
-    await dispatch(app, '/api/', apiHeaders);
-
-    expect(apiHeaders.mock.calls[0][0]['content-security-policy']).not.toContain('accounts.google.com');
-  });
   it('serves a silent disabled configuration without entering authentication', async () => {
     const authenticate = vi.fn<RequestHandler>();
     const inspect = vi.fn();
@@ -405,6 +377,19 @@ describe('gateway composition', () => {
     expect(missing).toEqual({ status: 404, body: { error: 'not_found' } });
     expect(mounted).toEqual({ status: 200, body: { path: '/' } });
     expect(api.createApp).toHaveBeenCalledWith(expect.objectContaining({ auth: undefined, authMode: 'managed' }));
+  });
+
+  it('returns a fixed 400 for malformed API paths on split hosts', async () => {
+    const origins = webOrigins({}, 47800);
+    const app = createGatewayApp({ api: apiFixture(), origins });
+
+    for (const surface of ['auth', 'app', 'vault'] as const) {
+      const result = await dispatch(app, '/api/%zz?private=SYNTHETIC_PRIVATE_QUERY', undefined, {
+        host: new URL(origins[surface]).host,
+      });
+
+      expect(result).toEqual({ status: 400, body: { error: 'request_invalid' } });
+    }
   });
 
   it('sets proxy trust only from explicit configuration', () => {

@@ -44,6 +44,7 @@ export const crossFeatureSpecs: Readonly<Record<string, readonly string[]>> = {
     '@otp',
   ],
   'apps/web/app-e2e/auth/entry.auth.spec.ts': ['@sign-in', '@sign-up', '@i18n', '@otp'],
+  'apps/web/app-e2e/auth/hosts.auth.spec.ts': ['@gateway', '@sign-in', '@sign-up', '@session'],
   'apps/web/app-e2e/auth/presentation.auth.spec.ts': ['@sign-in', '@sign-up', '@pwd-auth', '@security-ui'],
   // The security pages independently verify device review, factors, password, email, and sessions.
   'apps/web/app-e2e/auth/security.auth.spec.ts': [
@@ -61,6 +62,18 @@ export const crossFeatureSpecs: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const sourceTags = {
+  'apps/web/auth/src/app/auth/**': authTags,
+  'apps/web/vault/src/app/**': vaultTags,
+  'apps/web/vault/src/app/shared/vault/unlock-passkeys.ts': ['@passkeys', ...vaultTags],
+  'libs/web/frontend/angular/src/app/auth/**': authTags,
+  'libs/web/frontend/angular/src/app/hosts.ts': ['@gateway', '@session', ...vaultTags],
+  'libs/web/frontend/angular/src/app/{host-entry,layouts,not-found}/**': ['@gateway', '@shell'],
+  'libs/web/frontend/angular/src/app/i18n/**': ['@i18n'],
+  'libs/web/frontend/angular/src/app/observability/**': ['@consent', '@telemetry'],
+  'libs/web/frontend/angular/src/app/shared/db/**': ['@cloud', ...vaultTags],
+  'libs/web/frontend/angular/src/app/shared/realtime/**': ['@sync', '@pairing'],
+  'libs/web/frontend/angular/src/app/strict-csp.ts': ['@gateway'],
+  'apps/web/gateway/src/{surface-api,web-origins,session-continuation}*.ts': ['@gateway', '@session', ...vaultTags],
   'apps/web/app/src/app/auth/passkeys/sign-in/**': ['@sign-in'],
   'apps/web/app/src/app/auth/passkeys/sign-up/**': ['@sign-up'],
   'apps/web/app/src/app/auth/passkeys/manage/**': ['@passkeys'],
@@ -139,7 +152,7 @@ export const sourceTags = {
   'apps/web/api/src/auth/sessions/**': ['@session'],
   'apps/web/api/src/auth/methods/**': ['@api', '@security-ui'],
   'apps/web/api/src/auth/passkeys/provider-name*.ts': ['@passkeys'],
-  'apps/web/api/src/auth/passkeys/{contract,controller,router,service*}.ts': ['@passkeys', '@vault-setup', '@pairing'],
+  'apps/web/api/src/auth/passkeys/{contract,controller,router,service*}.ts': ['@passkeys', ...vaultTags],
   'apps/web/api/src/auth/{router,runtime}*.ts': ['@api', ...authTags],
   'apps/web/api/src/auth/shared/**': ['@api', ...authTags],
   'apps/web/api/src/auth/shared/{contracts,http,identity}.ts': ['@observability'],
@@ -219,7 +232,9 @@ const testEntrypoints = [
 ] as const;
 
 export const globalEntrypoints = [
-  'apps/web/app/src/app/app.*',
+  'apps/web/{app,auth,vault}/src/app/app.*',
+  'apps/web/{auth,vault}/src/{index.html,main*.ts,server.ts}',
+  'libs/web/frontend/angular/src/{server.ts,ssr-*.ts,app/app.*,app/shared/navigation*.ts}',
   'apps/web/app/src/app/shared/navigation*.ts',
   'apps/web/app/src/{index.html,main*.ts,standalone.ts,server.ts}',
   'apps/web/{api,gateway,realtime}/src/{app,main,server}*.ts',
@@ -228,6 +243,7 @@ export const globalEntrypoints = [
 
 export const viaImportGraph = [
   'apps/web/app/src/app/{layouts,ui}/**',
+  'libs/web/frontend/angular/src/app/ui/**',
   'libs/{backend/shared,development/testing,web/backend/shared,web/frontend/ui,web/shared/observability}/**',
   'apps/web/app-e2e/{auth,src}/{fixtures,support}/**',
   'apps/web/{api,gateway,site}/e2e/{fixtures,support}/**',
@@ -244,8 +260,9 @@ export const ciWorkflow = '.github/workflows/ci.yml';
 export const runAll = [
   ...globalEntrypoints,
   'apps/web/app/src/locales/**',
+  'libs/web/frontend/angular/src/locales/**',
   'apps/web/site/src/{layouts,styles}/**',
-  'libs/{shared/db,backend/db,web/frontend/db}/{project.json,tsconfig*.json,vitest.config.*}',
+  'libs/{shared/db,backend/db,web/frontend/{db,angular}}/{project.json,tsconfig*.json,vitest.config.*}',
   'libs/backend/db/{drizzle.config.ts,src/index.ts,src/lib/{database*,schema.ts,migrations/**},tools/migrate.mjs}',
   'apps/web/{edge,realtime}/**',
   'assets/brand/**',
@@ -268,6 +285,8 @@ export const runAll = [
 
 export const sourceRoots = [
   'apps/web/app/src/',
+  'apps/web/auth/src/',
+  'apps/web/vault/src/',
   'apps/web/api/src/',
   'apps/web/gateway/src/',
   'apps/web/realtime/src/',

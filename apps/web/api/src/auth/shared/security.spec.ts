@@ -1,13 +1,12 @@
-import type { Database } from '@visomi-stack/backend-db';
+import { DATABASE, type Database } from '@visomi-stack/backend-db';
+import { createInjector } from '@visomi-stack/backend-shared';
 import { AuthHttpError, HttpError } from '@visomi-stack/web-backend-shared';
 import type { Request, RequestHandler, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
-import { authService } from '../../../tests/support/injection';
-
 import { authConfig } from './config';
 import { RequestLimitStore } from './request-limit-store';
-import { csrf, rateLimit, requireFresh } from './security';
+import { csrf, rateLimit, requireDeviceApprovalProof, requireFresh } from './security';
 
 const config = authConfig({
   origin: 'http://localhost',
@@ -15,8 +14,14 @@ const config = authConfig({
   secret: 'synthetic-session-secret-with-32-bytes',
 });
 
+function requestLimitStore(execute: Database['execute']) {
+  return createInjector([{ provide: DATABASE, useValue: { execute } }, RequestLimitStore]).get<RequestLimitStore>(
+    RequestLimitStore,
+  );
+}
+
 function limits(execute: Database['execute']) {
-  return rateLimit(authService(RequestLimitStore, { execute } as Database, config), config);
+  return rateLimit(requestLimitStore(execute), config);
 }
 
 function invoke(middleware: RequestHandler, request: Partial<Request>, response = {} as Response) {
@@ -41,6 +46,25 @@ describe('authentication request protections', () => {
     expect(result).toBeUndefined();
     expect(execute).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps vault data outside the authentication address budget and within the shared service budget', async () => {
+    const execute = vi.fn().mockResolvedValue({ rows: [{ attempts: 1 }] });
+    const store = requestLimitStore(execute);
+    const increments = vi.spyOn(store, 'increment');
+    const request = { method: 'POST', ip: 'synthetic-address' };
+
+    await invoke(rateLimit(store, config), request);
+
+    await invoke(rateLimit(store, config, 'vault-data'), request);
+
+    const [auth, authGlobal, vault, vaultGlobal] = increments.mock.calls.map(([key]) => key);
+
+    expect(auth).toMatch(/^[a-f0-9]{64}$/);
+    expect(vault).toMatch(/^[a-f0-9]{64}$/);
+    expect(vault).not.toBe(auth);
+    expect([authGlobal, vaultGlobal]).toEqual(['global', 'global']);
+  });
+
   it.each([
     ['POST', 'http://localhost', 'token', undefined],
     ['POST', 'http://other.test', 'token', 'csrf_invalid'],
@@ -92,7 +116,7 @@ describe('authentication request protections', () => {
   });
 
   it('rejects counter rollback and reset instead of exposing ways to bypass shared limits', () => {
-    const store = authService(RequestLimitStore, {} as Database, config);
+    const store = requestLimitStore(vi.fn());
 
     expect(() => store.decrement()).toThrow('rate_limit_decrement_disabled');
     expect(() => store.resetKey()).toThrow('rate_limit_reset_disabled');
@@ -130,4 +154,29 @@ describe('authentication request protections', () => {
       'reauthentication_required',
     );
   });
+});
+
+it('requires recent passkey or password/Google proof with a second factor for device approval', () => {
+  const identity = { id: 'synthetic-user', authenticatedAt: Date.now() };
+  const verified: Express.User[] = [
+    { ...identity, method: 'passkey' },
+    { ...identity, method: 'password', secondFactor: 'email' },
+    { ...identity, method: 'google', secondFactor: 'recovery_code' },
+  ];
+
+  for (const user of verified) {
+    expect(() => requireDeviceApprovalProof(user, config)).not.toThrow();
+  }
+
+  const unverified: Express.User[] = [
+    { ...identity, method: 'recovery', secondFactor: 'email' },
+    { ...identity, method: 'device' },
+    { ...identity, method: 'password' },
+    { ...identity, method: 'google' },
+    { ...identity, method: 'passkey', authenticatedAt: identity.authenticatedAt - config.freshMaxAge - 1 },
+  ];
+
+  for (const user of unverified) {
+    expect(() => requireDeviceApprovalProof(user, config)).toThrow('reauthentication_required');
+  }
 });

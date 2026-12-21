@@ -32,8 +32,9 @@ import { PasswordController } from './password/controller';
 import { Passwords } from './password/service';
 import { RecoveryController } from './recovery/controller';
 import { Recovery } from './recovery/service';
+import { sessionHandoff } from './sessions/handoff';
 import { SessionsController } from './sessions/controller';
-import { SessionResponses } from './sessions/response';
+import { serializeSessionUser, SessionResponses } from './sessions/response';
 import { Sessions } from './sessions/service';
 import { SessionStore } from './sessions/store';
 import {
@@ -43,7 +44,7 @@ import {
   denyPermissions,
   type AuthorizationPolicy,
 } from './shared/authorization';
-import { AUTH_CONFIG, type AuthConfig } from './shared/config';
+import { AUTH_CONFIG, cookieScope, sessionCookieOptions, type AuthConfig } from './shared/config';
 import { Flows } from './shared/flows';
 import { sessionView } from './shared/http';
 import { readPrincipal } from './shared/identity';
@@ -108,48 +109,41 @@ export function createAuthentication(options: {
   const authorization = injector.get<Authorization>(Authorization);
   const owner = {};
 
-  passport.serializeUser<Express.User>((user, done) =>
-    done(null, {
-      id: user.id,
-      method: user.method,
-      methodId: user.methodId,
-      credentialId: user.credentialId,
-      authenticatedAt: user.authenticatedAt,
-      version: user.version,
-      level: user.level,
-      secondFactor: user.secondFactor,
-      grantId: user.grantId,
-    }),
-  );
-  const readSession = session({
-    store,
-    secret: config.secret,
-    name: config.cookieName,
-    resave: false,
-    saveUninitialized: false,
-    // SSR needs the session on cross-site top-level navigations. CSRF tokens guard mutations.
-    cookie: { httpOnly: true, secure: config.secure, sameSite: 'lax', path: '/', maxAge: config.sessionMaxAge },
-  });
-  const middleware: RequestHandler[] = [
-    readSession,
-    passport.initialize(),
-    async (request: InitializedRequest, _response, next) => {
-      try {
-        // Keep restoration read-only. Passport deletes a rejected principal from the session,
-        // which can make a delayed response reissue the cookie for a session that just rotated.
-        const user = await readPrincipal(database, request.session.passport?.user);
+  passport.serializeUser<Express.User>((user, done) => done(null, serializeSessionUser(user)));
+  const sessionFor = (origin: string) => {
+    const { secure, ...cookieOptions } = sessionCookieOptions(config, origin);
 
-        request.user = user || undefined;
-      } catch {
-        next(new Error('authentication_unavailable'));
+    return session({
+      store,
+      ...cookieScope(config, origin),
+      resave: false,
+      saveUninitialized: false,
+      cookie: { ...cookieOptions, secure },
+    });
+  };
+  const readSession = sessionFor(config.origin);
+  const restore: RequestHandler = async (request: InitializedRequest, _response, next) => {
+    try {
+      // Keep restoration read-only. Passport deletes a rejected principal from the session,
+      // which can make a delayed response reissue the cookie for a session that just rotated.
+      const user = await readPrincipal(database, request.session.passport?.user);
 
-        return;
-      }
+      request.user = user || undefined;
+    } catch {
+      next(new Error('authentication_unavailable'));
 
-      request[initialized] = owner;
-      next();
-    },
-  ];
+      return;
+    }
+
+    request[initialized] = owner;
+    next();
+  };
+  const middleware = [readSession, passport.initialize(), restore];
+  const surfaces = config.destinations && {
+    auth: middleware,
+    app: [sessionFor(config.destinations.app), passport.initialize(), restore],
+    vault: [sessionFor(config.destinations.vault), passport.initialize(), restore],
+  };
   const requireInitialized: RequestHandler = (request: InitializedRequest, _response, next) => {
     next(
       request[initialized] === owner && request.session && typeof request.logIn === 'function'
@@ -175,9 +169,11 @@ export function createAuthentication(options: {
     realtimePublisher: options.realtimePublisher,
     config,
     middleware,
+    surfaces,
+    handoff: sessionHandoff(pool, database, config),
     realtime: {
       origin: config.origin,
-      readSession,
+      readSession: surfaces?.vault[0] ?? readSession,
       watchVault: createVaultWatch(database),
       async readUser(serialized: unknown) {
         const principal = await readPrincipal(database, serialized);

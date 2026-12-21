@@ -2,6 +2,7 @@ import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
   authClientHeaders,
+  authPage,
   expect,
   test,
   signup,
@@ -30,7 +31,7 @@ test(
 
     await expect(page.getByRole('heading', { name: 'Set up a new way to sign in', exact: true })).toBeVisible();
 
-    const restricted = await context.request.get('/api/auth/session');
+    const restricted = await context.request.get(authPage('/api/auth/session'));
     const result8 = await restricted.json();
 
     expect(result8.access).toBe('recovery');
@@ -61,7 +62,7 @@ test(
 
     await expect(page.getByLabel('New password', { exact: true })).toHaveValue('');
 
-    const resumed = await context.request.get('/api/auth/session');
+    const resumed = await context.request.get(authPage('/api/auth/session'));
     const resumedSession = await resumed.json();
 
     expect(resumedSession.access).toBe('recovery');
@@ -154,39 +155,13 @@ test(
   'approves another browser and grants enrollment rather than full access',
   { tag: ['@devices', '@recovery-codes'] },
   async ({ page, browser }) => {
-    let authenticatedSocket = false;
-
-    page.on('websocket', (socket) => {
-      if (new URL(socket.url()).pathname === '/socket.io/') {
-        socket.on('framereceived', ({ payload }) => {
-          authenticatedSocket ||= typeof payload === 'string' && payload.startsWith('40/session,{');
-        });
-      }
-    });
     const email = await signup(page);
-
-    await expect.poll(() => authenticatedSocket).toBe(true);
 
     const requesterContext = await browser.newContext({
       extraHTTPHeaders: authClientHeaders(),
       baseURL: test.info().project.use.baseURL,
     });
     const requester = await requesterContext.newPage();
-    let subscribed = false;
-    let notified = false;
-
-    requester.on('websocket', (socket) => {
-      if (new URL(socket.url()).pathname === '/socket.io/') {
-        socket.on('framereceived', ({ payload }) => {
-          if (!(typeof payload === 'string')) {
-            return;
-          }
-
-          subscribed ||= payload.startsWith('40{');
-          notified ||= payload === '42["device-approval:changed"]';
-        });
-      }
-    });
 
     try {
       await requester.goto('/app/en/auth/device-approval');
@@ -196,8 +171,6 @@ test(
       await expect(
         requester.getByText('Waiting for you to approve on your other device.', { exact: true }),
       ).toBeVisible();
-
-      await expect.poll(() => subscribed).toBe(true);
 
       const review = requester.locator('a[target="_blank"]');
       const link = await review.getAttribute('href');
@@ -213,13 +186,11 @@ test(
 
       await expect(page.getByText('This request is no longer pending.', { exact: true })).toBeVisible();
 
-      await expect.poll(() => notified).toBe(true);
-
       await requester.getByRole('button', { name: 'Continue recovery', exact: true }).click();
 
       await expect(requester.getByRole('heading', { name: 'Set up a new way to sign in', exact: true })).toBeVisible();
 
-      const state = await requesterContext.request.get('/api/auth/session');
+      const state = await requesterContext.request.get(authPage('/api/auth/session'));
       const result9 = await state.json();
 
       expect(result9.access).toBe('enrollment');
@@ -269,7 +240,7 @@ test('cancels and denies device requests without granting access', { tag: '@devi
 
     await expect(requester.getByText('This request was declined.', { exact: true })).toBeVisible({ timeout: 10000 });
 
-    const state = await context.request.get('/api/auth/session');
+    const state = await context.request.get(authPage('/api/auth/session'));
     const snapshot = await state.json();
 
     expect(snapshot.access).toBe('anonymous');

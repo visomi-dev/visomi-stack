@@ -1,7 +1,7 @@
 import { DestroyRef, Service, afterNextRender, computed, inject, signal } from '@angular/core';
 
-import { Session } from '../auth/session/session';
-import { DatabaseHttp } from '../shared/db/http';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 
 @Service({ autoProvided: false })
 export class ExampleAvailability {

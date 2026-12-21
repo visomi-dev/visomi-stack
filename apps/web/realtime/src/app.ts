@@ -11,6 +11,7 @@ import { attachVaultWatch, type VaultWatch } from './vault/watch';
 
 export type RealtimeAccess = DeviceApprovalAccess & {
   origin: string;
+  vaultOrigin?: string;
   readSession: RequestHandler;
   readUser: ReadSessionUser;
   watchVault?: VaultWatch;
@@ -18,11 +19,16 @@ export type RealtimeAccess = DeviceApprovalAccess & {
 
 export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess) {
   const origin = new URL(access.origin).origin;
+  const vaultHost = access.vaultOrigin && new URL(access.vaultOrigin).host;
   const io = new Server(server, {
     path: '/socket.io',
     serveClient: false,
     transports: ['websocket'],
-    allowRequest: (request, next) => next(null, request.headers.origin === origin),
+    allowRequest: (request, next) =>
+      next(
+        null,
+        vaultHost ? validVaultHandshake(request, vaultHost, access.vaultOrigin!) : request.headers.origin === origin,
+      ),
     maxHttpBufferSize: 4096,
     connectTimeout: 5000,
   });
@@ -42,7 +48,19 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
   );
 
   io.engine.use((request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => {
-    const operation = currentObservability()?.beginRealtime('realtime.handshake');
+    if (vaultHost && !validVaultHandshake(request, vaultHost, access.vaultOrigin!)) {
+      if (request.headers.upgrade) {
+        // Let Engine.IO send the HTTP 403 upgrade rejection.
+        next();
+      } else {
+        response.writeHead(403);
+        response.end();
+      }
+
+      return;
+    }
+
+    const operation = vaultHost ? undefined : currentObservability()?.beginRealtime('realtime.handshake');
 
     if (operation) {
       const close = () => finishHandshake(request, 'aborted');
@@ -65,15 +83,26 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
       next(error);
     });
   });
-  const notifyDeviceApproval = attachDeviceApprovals(io, access);
-  const session = attachSessionChannel(io, access.readUser);
+  const notifyDeviceApproval = attachDeviceApprovals(io, access, vaultHost);
+  const session = attachSessionChannel(io, access.readUser, vaultHost);
 
   return {
     ...session,
     notifyDeviceApproval,
-    notifyVault: access.watchVault && attachVaultWatch(io, access.watchVault),
+    notifyVault: access.watchVault && attachVaultWatch(io, access.watchVault, vaultHost),
     async close(): Promise<void> {
       await io.close();
     },
   } satisfies RealtimeRuntime;
+}
+
+function validVaultHandshake(request: IncomingMessage, host: string, origin: string): boolean {
+  const forwarded = request.headers['x-forwarded-host'];
+
+  return (
+    request.headers.host === host &&
+    request.headers.origin === origin &&
+    (forwarded === undefined || forwarded === host) &&
+    request.rawHeaders.filter((name, index) => index % 2 === 0 && name.toLowerCase() === 'host').length === 1
+  );
 }
