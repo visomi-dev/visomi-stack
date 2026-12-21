@@ -189,6 +189,19 @@ provision the restricted role and grant that login membership with
    `AUTH_RP_ID`, `VAULT_RP_ID` and `NG_ALLOWED_HOSTS` as above. Change the Railway
    health check from `/api/` to `/healthz`. If production is missing any of the
    four origins, the gateway refuses to start and the deployment fails its health check.
+
+   In the Google Cloud OAuth client used by `GOOGLE_AUTH_CLIENT_ID`, add
+   `https://auth-stack.visomi.dev` (`AUTH_ORIGIN`) to the authorized JavaScript
+   origins. Google sign-in is served only on the auth host. If the origin is
+   missing, the Google option fails and Google Identity Services returns a 403
+   for the sign-in button with the message "The given origin is not allowed for
+   the given client ID".
+
+   A plain Railway redeploy reuses the existing deployment's service settings,
+   including the old `/api/` health check. After changing the health check,
+   deploy the commit again from source with `railway redeploy --commit <sha>`
+   or a new push.
+
 2. Sign-in passkeys registered for the old RP ID stop working after the cutover.
    Sign in with Google if available, or with a password and an email code. If
    TOTP is enabled, password sign-in requires an authenticator or backup code
