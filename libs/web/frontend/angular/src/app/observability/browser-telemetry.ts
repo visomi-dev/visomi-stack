@@ -90,6 +90,7 @@ export class BrowserTelemetry {
 
   private readonly router = this.reporter && inject(Router);
   private readonly pendingFlows = new Map<keyof typeof verificationPaths, ActivityTimer>();
+  private readonly completedFlowReports = new Set<Promise<void>>();
   private readonly loss =
     this.reporter &&
     this.browser &&
@@ -171,6 +172,10 @@ export class BrowserTelemetry {
     this.loss?.logout();
   }
 
+  async settleFlowReports(): Promise<void> {
+    await Promise.allSettled(this.completedFlowReports);
+  }
+
   async measureFlow<T>(flow: BrowserFlow, work: () => Promise<T>, pending?: (value: T) => boolean): Promise<T> {
     const continuing = Object.hasOwn(verificationPaths, flow) ? (flow as keyof typeof verificationPaths) : undefined;
     const previous = continuing && this.pendingFlows.get(continuing);
@@ -187,7 +192,14 @@ export class BrowserTelemetry {
       if (timer && continuing && pending?.(result)) {
         this.pendingFlows.set(continuing, timer);
       } else {
-        void timer?.({ kind: 'flow', flow, outcome: 'success' });
+        const report = timer?.({ kind: 'flow', flow, outcome: 'success' });
+
+        if (report) {
+          this.completedFlowReports.add(report);
+          const settled = () => this.completedFlowReports.delete(report);
+
+          void report.then(settled, settled);
+        }
       }
 
       return result;

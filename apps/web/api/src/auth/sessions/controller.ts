@@ -38,9 +38,12 @@ export class SessionsController {
   }
 
   async getSession(request: Request, response: Response) {
-    request.session.csrf ??= randomBytes(32).toString('base64url');
+    // A read must not write an older Passport snapshot back to the shared session.
+    if (request.session.csrf == null) {
+      request.session.csrf = randomBytes(32).toString('base64url');
 
-    await saveSession(request);
+      await saveSession(request);
+    }
 
     response.json(sessionView(request));
   }

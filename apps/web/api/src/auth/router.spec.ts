@@ -109,7 +109,7 @@ const response = {
   },
 };
 
-function routerFixture() {
+function routerFixture(csrf: string | null = 'synthetic_csrf') {
   const config = authConfig({
     origin: 'http://localhost',
     rpId: 'localhost',
@@ -190,7 +190,7 @@ function routerFixture() {
 
     Object.assign(request, {
       sessionID: 'synthetic-session',
-      session: { csrf: 'synthetic_csrf', save, destroy },
+      session: { csrf: csrf ?? undefined, save, destroy },
       user: options.user,
       isAuthenticated: () => Boolean(request.user),
       logIn: (principal: Express.User, callback: (error?: Error) => void) => {
@@ -225,6 +225,15 @@ function routerFixture() {
 }
 
 describe('authentication router decisions and delegation', () => {
+  it('persists the CSRF token for a new session', async () => {
+    const fixture = routerFixture(null);
+    const result = await fixture.dispatch('GET', '/session');
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ access: 'anonymous', csrfToken: expect.stringMatching(/^[\w-]{43}$/) });
+    expect(fixture.save).toHaveBeenCalledOnce();
+  });
+
   it('keeps separately composed runtimes isolated when their routes run concurrently', async () => {
     const first = routerFixture();
     const second = routerFixture();
@@ -340,7 +349,7 @@ describe('authentication router decisions and delegation', () => {
     );
   });
 
-  it('allows an initialized anonymous session and returns only public session fields', async () => {
+  it('reads initialized sessions without persisting them and returns public fields', async () => {
     const fixture = routerFixture();
     const anonymous = await fixture.dispatch('GET', '/session');
     const authenticated = await fixture.dispatch('GET', '/session', undefined, { user });
@@ -352,7 +361,7 @@ describe('authentication router decisions and delegation', () => {
       csrfToken: 'synthetic_csrf',
     });
     expect(anonymous.headers['cache-control']).toBe('no-store');
-    expect(fixture.save).toHaveBeenCalledTimes(2);
+    expect(fixture.save).not.toHaveBeenCalled();
   });
 
   it('requires inherited initialization before session persistence or passkey work', async () => {

@@ -536,11 +536,21 @@ test(
 
     await page.goto(url);
 
+    await expect(page).toHaveURL(url);
+
+    const initialSession = await hydrationSession(page);
+
+    expect(initialSession).toEqual({ status: 200, access: 'full' });
+
+    const setup = page.getByRole('button', { name: 'Set up my vault', exact: true });
+
+    await expect(setup).toBeEnabled();
+
     await expectAuthenticatedDocument(page, info, url, note, () => page.reload());
 
     await expect(page).toHaveURL(url);
 
-    await expect(page.getByRole('button', { name: 'Set up my vault', exact: true })).toBeVisible();
+    await expect(setup).toBeVisible();
 
     await expect(page.getByRole('region', { name: 'Unlock your vault', exact: true })).toHaveCount(0);
 

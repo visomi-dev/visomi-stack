@@ -152,7 +152,16 @@ test(
 
     await page.getByLabel('New password', { exact: true }).fill('Do not retain this synthetic password!');
 
-    await page.getByRole('button', { name: 'Save password', exact: true }).click();
+    const [rejected] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.url() === appPage('/api/auth/password/change') && response.request().method() === 'POST',
+      ),
+      page.getByRole('button', { name: 'Save password', exact: true }).click(),
+    ]);
+    const rejection = await rejected.json();
+
+    expect(rejected.status()).toBe(401);
+    expect(rejection).toEqual({ error: 'reauthentication_required' });
 
     const heading = page.getByRole('heading', { name: 'Confirm your identity', exact: true });
 
