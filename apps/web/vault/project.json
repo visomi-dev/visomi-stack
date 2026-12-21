@@ -1,0 +1,134 @@
+{
+  "name": "web-vault",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "app",
+  "sourceRoot": "apps/web/vault/src",
+  "tags": ["scope:web-frontend", "type:app", "surface:vault"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/web/vault",
+        "browser": "apps/web/vault/src/main.ts",
+        "tsConfig": "apps/web/vault/tsconfig.app.json",
+        "assets": [
+          {
+            "glob": "*.svg",
+            "input": "assets/brand",
+            "output": "brand"
+          }
+        ],
+        "styles": ["libs/web/frontend/angular/src/styles.css"],
+        "server": "apps/web/vault/src/main.server.ts",
+        "ssr": {
+          "entry": "apps/web/vault/src/server.ts"
+        },
+        "outputMode": "server",
+        "security": {
+          "allowedHosts": [
+            "localhost",
+            "127.0.0.1",
+            "stack.visomi.dev",
+            "app.stack.localhost",
+            "auth.stack.localhost",
+            "vault.stack.localhost",
+            "app-stack.visomi.dev",
+            "auth-stack.visomi.dev",
+            "vault-stack.visomi.dev"
+          ]
+        },
+        "baseHref": "/app/",
+        "polyfills": ["@angular/localize/init"],
+        "allowedCommonJsDependencies": ["qrcode", "dijkstrajs"]
+      },
+      "configurations": {
+        "production": {
+          "sourceMap": {
+            "scripts": true,
+            "styles": false,
+            "hidden": true,
+            "sourcesContent": true
+          },
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "localize": true,
+          "i18nMissingTranslation": "error",
+          "optimization": {
+            "styles": {
+              "inlineCritical": false
+            }
+          }
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "localize": ["en-US"],
+          "baseHref": "/app/en/"
+        },
+        "development-es": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "localize": ["es"],
+          "baseHref": "/app/es/"
+        }
+      },
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/styles.base.css",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/.postcssrc.json",
+        "{workspaceRoot}/libs/web/frontend/angular/src/locales/messages.es.xlf",
+        "{workspaceRoot}/libs/web/frontend/angular/src/styles.css",
+        "{workspaceRoot}/apps/web/app/src/**/*.{ts,html}",
+        "{workspaceRoot}/apps/web/auth/src/**/*.{ts,html}",
+        "{workspaceRoot}/apps/web/vault/src/**/*.{ts,html}"
+      ],
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "watch": false
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm exec tsc -p apps/web/vault/tsconfig.app.json --noEmit"
+      }
+    }
+  },
+  "i18n": {
+    "sourceLocale": {
+      "code": "en-US",
+      "subPath": "en"
+    },
+    "locales": {
+      "es": {
+        "translation": "libs/web/frontend/angular/src/locales/messages.es.xlf",
+        "subPath": "es"
+      }
+    }
+  },
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/assets/brand/*.svg"]
+  }
+}

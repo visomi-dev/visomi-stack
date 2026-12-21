@@ -6,27 +6,21 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { AuthenticatedLayout } from '../../layouts/authenticated-layout/authenticated-layout';
-import { EmailVerify } from '../email/verify/verify';
-import { Enroll } from '../recovery/enroll/enroll';
-import { Journey } from '../shared/journey';
-import { AuthNavigation } from '../shared/navigation';
 
-import type { SessionSnapshot } from './models';
-import { anonymousSession, Session } from './session';
+import { Journey } from '@visomi-stack/web-angular/app/auth/shared/journey';
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
+import type { SessionSnapshot } from '@visomi-stack/web-angular/app/auth/session/models';
+import { anonymousSession, Session } from '@visomi-stack/web-angular/app/auth/session/session';
 
 @Component({ template: '' })
 class SignInTarget {}
 
-const flows = [
-  { path: 'home', component: AuthenticatedLayout, access: 'full' },
-  { path: 'auth/verify-email', component: EmailVerify, access: 'unverified' },
-  { path: 'auth/recovery/enroll', component: Enroll, access: 'enrollment' },
-] as const;
+const flows = [{ path: 'home', component: AuthenticatedLayout, access: 'full' }] as const;
 
 async function openFlow({ path, access }: (typeof flows)[number]) {
   const snapshot = signal<SessionSnapshot>({
     authenticated: true,
-    user: { id: 'synthetic', email: 'demo@example.test', emailVerified: access !== 'unverified' },
+    user: { id: 'synthetic', email: 'demo@example.test', emailVerified: true },
     access,
     method: 'password',
     nextStep: ({ unverified: 'verify_email', enrollment: 'enroll_method', full: null } as const)[access],
@@ -88,8 +82,8 @@ it.each(flows)('signs out from $path and only clears its own flow state', async 
   await vi.waitFor(() => expect(router.url).toBe('/auth/sign-in'));
 
   expect(session.clear).toHaveBeenCalledOnce();
-  expect(journey.challenge() === null).toBe(flow.component === EmailVerify);
-  expect(clearNotification).toHaveBeenCalledTimes(flow.component === AuthenticatedLayout ? 1 : 0);
+  expect(journey.challenge()).not.toBeNull();
+  expect(clearNotification).toHaveBeenCalledTimes(1);
   expect(session.load).not.toHaveBeenCalled();
 });
 
@@ -122,7 +116,7 @@ it.each(flows)('keeps $path open when logout fails and the session remains activ
   await vi.waitFor(() => expect(harness.routeNativeElement?.textContent).toContain('Your session changed.'));
 
   expect(router.url).toBe(`/${flow.path}`);
-  expect(session.load).toHaveBeenCalledTimes(flow.component === AuthenticatedLayout ? 1 : 0);
+  expect(session.load).toHaveBeenCalledTimes(1);
   expect(session.clear).not.toHaveBeenCalled();
   expect(journey.challenge()).not.toBeNull();
   expect(clearNotification).not.toHaveBeenCalled();

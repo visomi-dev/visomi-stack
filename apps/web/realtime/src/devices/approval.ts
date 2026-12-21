@@ -10,7 +10,7 @@ export type DeviceApprovalAccess = {
 
 const requestIdSchema = z.uuid();
 
-export function attachDeviceApprovals(io: Server, access: DeviceApprovalAccess) {
+export function attachDeviceApprovals(io: Server, access: DeviceApprovalAccess, vaultHost?: string) {
   async function watchExpiration(socket: Socket, requestId: string): Promise<number> {
     const session = await reloadSocketSession(socket);
 
@@ -18,6 +18,12 @@ export function attachDeviceApprovals(io: Server, access: DeviceApprovalAccess) 
   }
 
   io.use((socket, next) => {
+    if (vaultHost !== undefined && socket.request.headers.host === vaultHost) {
+      next(new Error('subscription_unavailable'));
+
+      return;
+    }
+
     const requestId = requestIdSchema.safeParse(socket.handshake.auth['requestId']);
     const expires = observeRealtime(
       'realtime.devices.subscribe',

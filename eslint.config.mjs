@@ -80,6 +80,9 @@ export const moduleBoundaryOptions = {
   // template.json is a public workspace build input, not another domain's implementation.
   allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$', '^(?:\\.\\./)+template\\.json$'],
   depConstraints: [
+    { sourceTag: 'surface:auth', notDependOnLibsWithTags: ['surface:vault', 'surface:app'] },
+    { sourceTag: 'surface:app', notDependOnLibsWithTags: ['surface:vault', 'surface:auth'] },
+    { sourceTag: 'surface:shared', notDependOnLibsWithTags: ['surface:vault', 'surface:auth', 'surface:app'] },
     { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
     { sourceTag: 'scope:backend', onlyDependOnLibsWithTags: ['scope:backend', 'scope:shared'] },
     {
@@ -152,7 +155,7 @@ export default [
       'import-x/ignore': ['^astro:'],
       // Keep workspace alias grouping independent of the lint cwd and generated resolver paths.
       'import-x/internal-regex':
-        '^(?:@visomi-stack/(?:web-frontend-ui|web-shared-observability)|web-shared|web-shared-common|web-frontend-shared|web-backend-shared)(?:/|$)',
+        '^(?:@visomi-stack/(?:web-angular|web-frontend-ui|web-shared-observability)|web-shared|web-shared-common|web-frontend-shared|web-backend-shared)(?:/|$)',
     },
     rules: {
       '@typescript-eslint/consistent-type-definitions': ['error', 'type'],

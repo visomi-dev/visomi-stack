@@ -99,6 +99,18 @@ async function owned() {
 }
 
 describe('Compose PostgreSQL resource', () => {
+  it('leaves other fixture projects alone when automatic sweeping is disabled', async () => {
+    vi.stubEnv('TEST_SWEEP_FIXTURES', 'false');
+    const resource = await testPostgres();
+
+    expect(sweepTestFixtures).not.toHaveBeenCalled();
+    expect(runTestCompose).toHaveBeenCalledWith(resource.compose, ['up', '-d', 'postgres']);
+
+    await resource.stop();
+
+    expect(runTestCompose).toHaveBeenCalledWith(resource.compose, ['down', '--volumes', '--remove-orphans']);
+  });
+
   it('migrates an owned container database without consulting developer DATABASE_URL and closes its pool', async () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://synthetic-developer-database/never-use');
     const resource = await testPostgres();

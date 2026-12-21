@@ -5,12 +5,13 @@ import { workspaceRoot } from '@nx/devkit';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
+import { localWebOrigins } from '../../../libs/development/testing/src/loopback-origins.cjs';
 import { playwrightPortCheck, resolvePorts } from '../../../libs/development/testing/src/lib/ports.cjs';
 
 const { ports } = resolvePorts();
 const appOrigin = `http://127.0.0.1:${ports.e2eApp}`;
 const gatewayOrigin = `http://127.0.0.1:${ports.e2eAppGateway}`;
-const authOrigin = `http://localhost:${ports.e2eAuth}`;
+const authHosts = localWebOrigins(ports.e2eAuth);
 
 const foundations = defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
@@ -73,7 +74,7 @@ export default defineConfig(
         outputDir: join(workspaceRoot, 'dist/.playwright/apps/web/app-e2e/auth-output'),
         workers: 3,
         timeout: 60000,
-        use: { baseURL: authOrigin, trace: 'off' },
+        use: { baseURL: authHosts.APP_ORIGIN, trace: 'off' },
         // Playwright only supports graceful webServer signals on Unix.
         ...(windows ? { globalTeardown: './auth/support/teardown.ts' } : {}),
         webServer: [
@@ -81,7 +82,7 @@ export default defineConfig(
           {
             // Keep the fixture owner as the process Playwright waits for on shutdown.
             command: `${windows ? '' : 'exec '}node --import tsx apps/web/app-e2e/auth/support/serve.ts`,
-            url: `${authOrigin}/api/`,
+            port: ports.e2eAuth,
             cwd: workspaceRoot,
             timeout: 120000,
             reuseExistingServer: false,

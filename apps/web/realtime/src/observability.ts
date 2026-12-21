@@ -4,8 +4,9 @@ export async function observeRealtime<T>(
   name: Extract<HttpOperation, `realtime.${string}`>,
   work: () => Promise<T>,
   accepted: (result: T) => boolean = () => true,
+  enabled = true,
 ): Promise<T> {
-  const operation = currentObservability()?.beginRealtime(name);
+  const operation = enabled ? currentObservability()?.beginRealtime(name) : undefined;
 
   try {
     const result = await (operation ? operation.run(work) : work());

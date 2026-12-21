@@ -2,10 +2,21 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { NavigationHeading } from '../shared/navigation-heading';
-import { Skeleton, Alert, Badge, Button, Card, Heading, LineChart, LinkButton, Table, Text } from '../ui';
-
 import { CheckBatches } from './check-batches/check-batches';
+
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import {
+  Skeleton,
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Heading,
+  LineChart,
+  LinkButton,
+  Table,
+  Text,
+} from '@visomi-stack/web-angular/app/ui';
 
 @Component({
   selector: 'app-private-home',

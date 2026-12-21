@@ -1,7 +1,7 @@
 import type { BackupObjects, Database } from '@visomi-stack/backend-db';
 import type { MailQueue, MailTransport, RealtimePublisher, VaultWatchTarget } from '@visomi-stack/backend-shared';
 import type { Observability } from '@visomi-stack/web-backend-shared';
-import type { Request, RequestHandler } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import type { Pool } from 'pg';
 
 import type { AuthSnapshot } from './application-module';
@@ -11,6 +11,8 @@ export type EmbeddedAuthentication = {
   middleware: RequestHandler[];
   snapshot?: (request: Request) => AuthSnapshot;
   googleEnabled?: boolean;
+  continuationCookie?: (request: Request) => string | undefined;
+  writeContinuationCookie?: (response: Response, cookie: string) => void;
   realtime?: {
     origin: string;
     readSession: RequestHandler;
@@ -23,7 +25,8 @@ export type ApiModule = {
   exampleApiVersion?: 1;
   createBackupObjects?: (environment: NodeJS.ProcessEnv) => BackupObjects | undefined;
   createApp: (options: {
-    observability?: Observability;
+    observability?: Observability | false;
+    trustProxy?: string[] | 1;
     basePath?: string;
     auth?: EmbeddedAuthentication;
     authMode: 'managed';

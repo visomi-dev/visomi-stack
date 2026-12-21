@@ -27,7 +27,7 @@ export { createBackupObjects } from './db/s3-backup';
 export const exampleApiVersion = 1;
 
 export type AppOptions = {
-  observability?: Observability;
+  observability?: Observability | false;
   auth?: AuthRuntime;
   authMode?: 'managed' | 'inherited';
   errorMode?: 'managed' | 'inherited';
@@ -44,7 +44,6 @@ export function createApp(options: AppOptions = {}) {
     ? createExampleRouter(options.auth, options.exampleHarness, options.backupObjects)
     : undefined;
   const document = createOpenApiDocument(options.basePath, examples?.contracts);
-  const observability = options.observability ?? currentObservability();
 
   app.disable('x-powered-by');
 
@@ -52,7 +51,7 @@ export function createApp(options: AppOptions = {}) {
     app.set('trust proxy', options.trustProxy);
   }
 
-  observeApi(app, observability, examples?.contracts);
+  observeApi(app, options.observability, examples?.contracts);
 
   if ((options.helmetMode ?? 'managed') === 'managed') {
     app.use(securityHeaders());
@@ -92,9 +91,11 @@ export function createApp(options: AppOptions = {}) {
 
 function observeApi(
   app: ReturnType<typeof express>,
-  observability?: Observability,
+  configured?: Observability | false,
   contracts?: readonly RouteContract[],
 ) {
+  const observability = configured === false ? undefined : (configured ?? currentObservability());
+
   if (observability) {
     app.use(httpObservability(observability), operationRoutes(contracts));
   }

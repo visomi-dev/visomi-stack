@@ -1,6 +1,6 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { expect, test, address, password, expireEmailVerification } from './support/fixtures';
+import { expect, test, address, password, expireEmailVerification, authPage } from './support/fixtures';
 
 test(
   'keeps the device review destination when changing the sign-in language',
@@ -133,7 +133,7 @@ test(
 
     await page.clock.install();
 
-    await page.goto('/app/en/auth/sign-up/password');
+    await page.goto(authPage('/app/en/auth/sign-up/password'));
 
     await page.getByLabel('Email address', { exact: true }).fill(email);
 

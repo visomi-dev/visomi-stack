@@ -1,13 +1,13 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Button, BusyButton, Heading, Text, Link, Card } from '../../../ui';
-import { AuthHttp } from '../../shared/http';
-import { Action } from '../../shared/action';
-import { AuthFeedback } from '../../shared/feedback/feedback';
-import { BackupDisplay } from '../backup-display/backup-display';
-import { Totp } from '../totp';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import { Button, BusyButton, Heading, Text, Link, Card } from '@visomi-stack/web-angular/app/ui';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import { BackupDisplay } from '@visomi-stack/web-angular/app/auth/totp/backup-display/backup-display';
+import { Totp } from '@visomi-stack/web-angular/app/auth/totp/totp';
 
 @Component({
   selector: 'app-backup-codes',

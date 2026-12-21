@@ -332,7 +332,7 @@ describe('gateway executable ownership', () => {
       expect(boundary.browserTelemetry).toHaveBeenCalledWith({
         observability: boundary.observability,
         assets: { 'web-site': new Map(), 'web-app': new Map() },
-        origin: origin ?? 'https://stack.visomi.dev',
+        origin: origin ?? 'http://site.stack.localhost:3456',
       });
       expect(boundary.createGatewayApp).toHaveBeenCalledWith(
         expect.objectContaining({

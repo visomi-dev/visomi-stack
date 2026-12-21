@@ -4,11 +4,12 @@ import { ErrorHandler, mergeApplicationConfig } from '@angular/core';
 import { provideServerRendering, withRoutes } from '@angular/ssr';
 
 import { appConfig } from './app.config';
-import { serverRoutes } from './app.routes.server';
-import { Session } from './auth/session/session';
-import { ServerSession } from './auth/session/server-session';
-import { authInterceptor } from './auth/session/interceptor';
-import { ServerErrors } from './observability/server-errors';
+
+import { serverRoutes } from '@visomi-stack/web-angular/app/app';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { ServerSession } from '@visomi-stack/web-angular/app/auth/session/server-session';
+import { authInterceptor } from '@visomi-stack/web-angular/app/auth/session/interceptor';
+import { ServerErrors } from '@visomi-stack/web-angular/app/observability/server-errors';
 
 const serverConfig: ApplicationConfig = {
   providers: [

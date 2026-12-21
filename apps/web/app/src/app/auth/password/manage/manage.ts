@@ -3,19 +3,28 @@ import { Component, DestroyRef, afterNextRender, effect, inject, signal, untrack
 import { RouterLink } from '@angular/router';
 import { form, FormField, required, disabled, submit } from '@angular/forms/signals';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Skeleton, Button, BusyButton, LinkButton, Heading, Text, Link, Field, Input, Card } from '../../../ui';
-import { AuthHttp } from '../../shared/http';
-import { Action } from '../../shared/action';
-import { AuthFeedback } from '../../shared/feedback/feedback';
-import { AuthNavigation } from '../../shared/navigation';
-import { Journey } from '../../shared/journey';
-import { Session } from '../../session/session';
-import { Methods } from '../../session/methods';
-import { Reauthenticate } from '../../session/reauthenticate/reauthenticate';
-import { requiredMessage, focusInvalid } from '../../shared/form-errors';
-import { passwordPolicy } from '../validation';
-import { Passwords } from '../passwords';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import {
+  Skeleton,
+  Button,
+  BusyButton,
+  LinkButton,
+  Heading,
+  Text,
+  Link,
+  Field,
+  Input,
+  Card,
+} from '@visomi-stack/web-angular/app/ui';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { Methods } from '@visomi-stack/web-angular/app/auth/session/methods';
+import { requiredMessage, focusInvalid } from '@visomi-stack/web-angular/app/auth/shared/form-errors';
+import { passwordPolicy } from '@visomi-stack/web-angular/app/auth/password/validation';
+import { Passwords } from '@visomi-stack/web-angular/app/auth/password/passwords';
 
 @Component({
   selector: 'app-manage-password',
@@ -34,22 +43,23 @@ import { Passwords } from '../passwords';
     RouterLink,
     AuthFeedback,
     Card,
-    Reauthenticate,
   ],
-  providers: [Action, AuthHttp, Passwords, Methods, Journey],
+  providers: [Action, AuthHttp, Passwords, Methods],
   templateUrl: './manage.html',
 })
 export class ManagePassword {
   private readonly api = inject(Passwords);
   private readonly methods = inject(Methods);
   private readonly session = inject(Session);
-  private readonly navigation = inject(AuthNavigation);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly owner = this.session.user()?.id;
 
   readonly model = signal({ password: '' });
+
   private readonly cleanup = this.destroyRef.onDestroy(() => this.model.set({ password: '' }));
+
+  protected readonly navigation = inject(AuthNavigation);
 
   protected readonly loading = signal(true);
 
@@ -74,7 +84,6 @@ export class ManagePassword {
   readonly passwordLabel = $localize`:@@authNewPassword:New password`;
   readonly policy = $localize`:@@authPasswordPolicy:Use 12–128 characters. You can use spaces and phrases.`;
   readonly confirmationTitle = $localize`:@@authPasswordConfirmTitle:Confirm your identity`;
-  readonly confirmationDescription = $localize`:@@authPasswordConfirmDescription:We’ll save your new password as soon as you confirm it’s you.`;
 
   save(event: Event): void {
     event.preventDefault();
@@ -88,15 +97,6 @@ export class ManagePassword {
       action: async () => this.action.run(() => this.persist(), { name: 'save' }),
       onInvalid: focusInvalid,
     });
-  }
-
-  verified(): void {
-    if (this.phase() !== 'verify' || this.action.busy()) {
-      return;
-    }
-
-    this.phase.set('saving');
-    void this.action.run(() => this.persist(), { name: 'save' });
   }
 
   cancelVerification(): void {
@@ -164,6 +164,8 @@ export class ManagePassword {
       throw new DOMException('Cancelled', 'AbortError');
     }
 
+    this.phase.set('saving');
+
     try {
       const cancellation = this.session.cancellation();
       const result = await this.api.save(this.model().password, this.exists());
@@ -190,6 +192,8 @@ export class ManagePassword {
         error.error?.error === 'reauthentication_required' &&
         this.session.full()
       ) {
+        this.fields().reset({ password: '' });
+        this.attempted.set(false);
         this.visible.set(false);
         this.phase.set('verify');
       } else {

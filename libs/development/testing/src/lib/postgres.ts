@@ -131,7 +131,9 @@ async function startTestPostgres(
   let compose: TestCompose | undefined;
 
   try {
-    await sweepTestFixtures();
+    if (process.env['TEST_SWEEP_FIXTURES'] !== 'false') {
+      await sweepTestFixtures();
+    }
 
     signal.throwIfAborted();
     const ownedDirectory = await mkdtemp(join(temporaryRoot, testProjectPrefix));

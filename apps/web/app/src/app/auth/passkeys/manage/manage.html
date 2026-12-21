@@ -11,16 +11,14 @@
     Back to security
   </a>
 
-  <button
-    appUI
-    [disabled]="loading() || action.busy()"
-    (click)="add()"
-    i18n="@@authAddPasskey"
+  <a
+    appUI="button"
     class="w-full sm:w-fit"
-    [busy]="action.pending() === 'add'"
+    [href]="navigation.authLink('/auth/passkeys/enroll', '/security/passkeys')"
+    i18n="@@authAddPasskey"
   >
     Add a passkey
-  </button>
+  </a>
 
   <app-auth-feedback [action]="action" />
 

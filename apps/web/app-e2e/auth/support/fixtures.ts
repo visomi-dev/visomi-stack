@@ -12,6 +12,8 @@ import {
 } from '@playwright/test';
 import { Pool } from 'pg';
 import { readMailCode } from '@visomi-stack/dev-testing';
+import { resolvePorts } from '@visomi-stack/dev-testing/ports';
+import { localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
 
 import { browserConsentKey, type BrowserActivity } from '@visomi-stack/web-shared-observability';
 
@@ -189,8 +191,12 @@ export async function virtualPasskey(page: Page, hasPrf = true) {
   return { cdp, credentialIds };
 }
 
+export function authPage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).AUTH_ORIGIN + path;
+}
+
 export async function signup(page: Page, email = address()): Promise<string> {
-  await page.goto('/app/en/auth/sign-up/password');
+  await page.goto(authPage('/app/en/auth/sign-up/password'));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 
@@ -244,7 +250,15 @@ export async function openAccount(page: Page): Promise<Locator> {
 }
 
 export async function logout(page: Page): Promise<void> {
-  const account = await openAccount(page);
+  const vault = page.locator('app-vault-layout');
+  const isVault = await vault.isVisible();
+  let account = vault;
+
+  if (!isVault) {
+    const appAccount = await openAccount(page);
+
+    account = appAccount;
+  }
 
   await account.getByRole('button', { name: 'Sign out', exact: true }).click();
 

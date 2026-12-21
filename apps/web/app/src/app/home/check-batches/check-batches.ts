@@ -1,6 +1,8 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, input, linkedSignal, signal } from '@angular/core';
 
+import type { CheckBatch, CheckType } from '../sample-checks';
+
 import {
   Avatar,
   Badge,
@@ -20,8 +22,7 @@ import {
   Table,
   Text,
   Toggle,
-} from '../../ui';
-import type { CheckBatch, CheckType } from '../sample-checks';
+} from '@visomi-stack/web-angular/app/ui';
 
 const pageSize = 5;
 

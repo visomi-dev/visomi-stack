@@ -7,6 +7,8 @@ declare global {
     interface Locals {
       database?: Database;
       cspNonce?: string;
+      appOrigin?: string;
+      authOrigin?: string;
     }
   }
 }

@@ -11,6 +11,7 @@ import { attachVaultWatch, type VaultWatch } from './vault/watch';
 
 export type RealtimeAccess = DeviceApprovalAccess & {
   origin: string;
+  origins?: { auth: string; app: string; vault: string };
   readSession: RequestHandler;
   readUser: ReadSessionUser;
   watchVault?: VaultWatch;
@@ -18,11 +19,28 @@ export type RealtimeAccess = DeviceApprovalAccess & {
 
 export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess) {
   const origin = new URL(access.origin).origin;
+  const vaultHost = access.origins ? new URL(access.origins.vault).host : undefined;
   const io = new Server(server, {
     path: '/socket.io',
     serveClient: false,
     transports: ['websocket'],
-    allowRequest: (request, next) => next(null, request.headers.origin === origin),
+    allowRequest: (request, next) => {
+      if (!access.origins) {
+        return next(null, request.headers.origin === origin);
+      }
+
+      const hostOrigin = [access.origins.auth, access.origins.app, access.origins.vault].find(
+        (value) => new URL(value).host === request.headers.host,
+      );
+
+      return next(
+        null,
+        hostOrigin !== undefined &&
+          request.headers.origin === hostOrigin &&
+          (request.headers['x-forwarded-host'] === undefined ||
+            request.headers['x-forwarded-host'] === request.headers.host),
+      );
+    },
     maxHttpBufferSize: 4096,
     connectTimeout: 5000,
   });
@@ -42,7 +60,10 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
   );
 
   io.engine.use((request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => {
-    const operation = currentObservability()?.beginRealtime('realtime.handshake');
+    const operation =
+      vaultHost !== undefined && request.headers.host === vaultHost
+        ? undefined
+        : currentObservability()?.beginRealtime('realtime.handshake');
 
     if (operation) {
       const close = () => finishHandshake(request, 'aborted');
@@ -65,13 +86,13 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
       next(error);
     });
   });
-  const notifyDeviceApproval = attachDeviceApprovals(io, access);
-  const session = attachSessionChannel(io, access.readUser);
+  const notifyDeviceApproval = attachDeviceApprovals(io, access, vaultHost);
+  const session = attachSessionChannel(io, access.readUser, vaultHost);
 
   return {
     ...session,
     notifyDeviceApproval,
-    notifyVault: access.watchVault && attachVaultWatch(io, access.watchVault),
+    notifyVault: access.watchVault && attachVaultWatch(io, access.watchVault, vaultHost),
     async close(): Promise<void> {
       await io.close();
     },

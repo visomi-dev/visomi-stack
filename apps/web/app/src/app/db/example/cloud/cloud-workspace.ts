@@ -6,10 +6,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { createOperationId, exampleWorkspacePageSchema, exampleWorkspaceTargetSchema } from '@visomi-stack/shared-db';
 import { z } from 'zod';
 
-import { BrowserRealtimeSession } from '../../../auth/session/browser-realtime-session';
-import { DatabaseHttp } from '../../../shared/db/http';
 import { ExampleAvailability } from '../../example-availability';
-import type { ExampleWorkspacePage } from '../../example-contracts';
+
+import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
+import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
+
+type ExampleWorkspacePage = z.infer<typeof exampleWorkspacePageSchema>;
 
 const noteSchema = z.strictObject({
   id: z.uuid(),

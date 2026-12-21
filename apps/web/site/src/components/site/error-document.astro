@@ -49,7 +49,7 @@ const labels = {
         <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           {retry || signIn ? (
             <>
-              <LinkButton href={signIn ? `/app/${locale}/auth/sign-in` : ''}>
+              <LinkButton href={signIn ? `${Astro.locals.authOrigin ?? ''}/app/${locale}/auth/sign-in` : ''}>
                 {signIn ? labels.signIn : labels.retry}
               </LinkButton>
 

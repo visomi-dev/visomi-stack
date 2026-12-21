@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { securityHeaders } from './security-headers';
 
-function headers(production?: boolean, nonce = false, google = false, wasm = false) {
+function headers(production?: boolean, nonce = false, google = false, wasm = false, isolated = false) {
   const values = new Map<string, string>();
   const response = {
     locals: {} as Record<string, string>,
@@ -12,7 +12,7 @@ function headers(production?: boolean, nonce = false, google = false, wasm = fal
   };
   const next = vi.fn();
 
-  securityHeaders({ production, nonce, google, wasm })({} as Request, response as unknown as Response, next);
+  securityHeaders({ production, nonce, google, wasm, isolated })({} as Request, response as unknown as Response, next);
 
   return { values, next, response };
 }
@@ -96,4 +96,21 @@ it('permits WebAssembly only for the opted-in application while still rejecting 
   expect(enabled).not.toContain("'unsafe-inline'");
   expect(enabled).toContain("script-src-attr 'none'");
   expect(defaults).not.toContain('wasm-unsafe-eval');
+});
+
+it.each([
+  { google: true, wasm: false },
+  { google: false, wasm: false },
+  { google: false, wasm: true },
+])('uses a closed document policy for $google $wasm', ({ google, wasm }) => {
+  const { values } = headers(false, true, google, wasm, true);
+  const csp = values.get('content-security-policy')!;
+
+  expect(csp).toContain("default-src 'none'");
+  expect(csp).toContain("base-uri 'none'");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("object-src 'none'");
+  expect(csp.includes('accounts.google.com')).toBe(google);
+  expect(csp.includes('wasm-unsafe-eval')).toBe(wasm);
+  expect(csp).not.toContain('unsafe-inline');
 });

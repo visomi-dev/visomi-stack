@@ -3,10 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
-import { DatabaseHttp } from '../../../shared/db/http';
 import { ExampleAvailability } from '../../example-availability';
 
 import { CloudExample } from './cloud-example';
+
+import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 
 it('resets native note validation after a successful save and retains the draft on failure', async () => {
   const params = convertToParamMap({

@@ -11,7 +11,7 @@ import {
   type RealtimePublisher,
 } from '@visomi-stack/backend-shared';
 import { HttpError } from '@visomi-stack/web-backend-shared';
-import type { Request, RequestHandler } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import session from 'express-session';
 import { Passport } from 'passport';
 import type { Pool } from 'pg';
@@ -189,6 +189,26 @@ export function createAuthentication(options: {
 
         return approval.expiresAt.getTime();
       },
+    },
+    continuationCookie(request: Request): string | undefined {
+      if (request.user?.level !== 'full') {
+        return undefined;
+      }
+
+      const cookie = request.headers.cookie?.split(/;\s*/).find((value) => value.startsWith(`${config.cookieName}=`));
+      const encoded = cookie?.slice(config.cookieName.length + 1);
+
+      return encoded && /^s%3A[\w%.-]+$/.test(encoded) ? encoded : undefined;
+    },
+    writeContinuationCookie(response: Response, encoded: string): void {
+      response.cookie(config.cookieName, encoded, {
+        encode: (value) => value,
+        httpOnly: true,
+        secure: config.secure,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: config.sessionMaxAge,
+      });
     },
     googleEnabled: Boolean(config.googleClientId),
     requireInitialized,

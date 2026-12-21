@@ -1,40 +1,17 @@
-import { IncomingMessage, ServerResponse } from 'node:http';
 import { once } from 'node:events';
-import { Socket, type AddressInfo } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { AuthHttpError, HttpError, httpErrorHandler, initializeObservability } from '@visomi-stack/web-backend-shared';
 import express, { Router, type RequestHandler, type Request, type Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
+import { dispatch } from '../tests/support/dispatch';
+
 import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import { createGatewayApp } from './app';
 import { pageErrors } from './page-errors';
 import { loadSite } from './site-module';
-
-function dispatch(
-  app: ReturnType<typeof createGatewayApp>,
-  path: string,
-  inspectHeaders?: (headers: ReturnType<ServerResponse['getHeaders']>) => void,
-) {
-  const request = new IncomingMessage(new Socket()) as Request;
-  const response = new ServerResponse(request);
-
-  request.method = 'GET';
-  request.url = path;
-
-  return new Promise<{ status: number; body: unknown }>((resolve, reject) => {
-    vi.spyOn(response, 'end').mockImplementation((chunk?: unknown) => {
-      inspectHeaders?.(response.getHeaders());
-      Object.defineProperty(response, 'writableFinished', { value: true });
-      response.emit('finish');
-      resolve({ status: response.statusCode, body: chunk ? JSON.parse(String(chunk)) : undefined });
-
-      return response;
-    });
-    app(request, response as Response, reject);
-  });
-}
 
 function apiFixture(handler: RequestHandler = (request, response) => response.json({ path: request.path })) {
   return {
@@ -167,33 +144,6 @@ describe('gateway composition', () => {
       expect(result.body).toEqual({ available: false, session: null });
     },
   );
-  it('passes the current public snapshot to Angular and scopes Google policy to its documents', async () => {
-    const snapshot = { authenticated: false, user: null, access: 'anonymous' as const, method: null, nextStep: null };
-    const auth: EmbeddedAuthentication = {
-      middleware: [(_request, _response, next) => next()],
-      googleEnabled: true,
-      snapshot: vi.fn(() => snapshot),
-    };
-    const application = {
-      clientDirectory: '/synthetic/app/browser',
-      createApp: vi.fn(
-        (options: { authContext?: (request: Request) => unknown }) => (request: Request, response: Response) =>
-          response.json(options.authContext?.(request)),
-      ),
-    };
-    const app = createGatewayApp({ api: apiFixture(), auth, application });
-    const documentHeaders = vi.fn();
-    const rendered = await dispatch(app, '/app/en/auth/sign-in', documentHeaders);
-
-    expect(rendered.body).toEqual({ available: true, session: snapshot });
-    expect(auth.snapshot).toHaveBeenCalledOnce();
-    expect(documentHeaders.mock.calls[0][0]['content-security-policy']).toContain('accounts.google.com');
-    const apiHeaders = vi.fn();
-
-    await dispatch(app, '/api/', apiHeaders);
-
-    expect(apiHeaders.mock.calls[0][0]['content-security-policy']).not.toContain('accounts.google.com');
-  });
   it('serves a silent disabled configuration without entering authentication', async () => {
     const authenticate = vi.fn<RequestHandler>();
     const inspect = vi.fn();

@@ -6,7 +6,8 @@ import { reloadSocketSession } from './identity';
 
 export type ReadSessionUser = (serialized: unknown) => Promise<string | null>;
 
-export function attachSessionChannel(io: Server, readUser: ReadSessionUser) {
+export function attachSessionChannel(io: Server, readUser: ReadSessionUser, vaultHost?: string) {
+  const recordsEvents = (socket: Socket) => socket.request.headers.host !== vaultHost || vaultHost === undefined;
   const sessions = io.of('/session');
 
   async function identify(socket: Socket) {
@@ -28,7 +29,7 @@ export function attachSessionChannel(io: Server, readUser: ReadSessionUser) {
   }
 
   sessions.use((socket, next) => {
-    void observeRealtime('realtime.session.subscribe', () => identify(socket), Boolean).then(
+    void observeRealtime('realtime.session.subscribe', () => identify(socket), Boolean, recordsEvents(socket)).then(
       (identity) => {
         if (!identity) {
           next(new Error('session_unavailable'));
@@ -53,7 +54,12 @@ export function attachSessionChannel(io: Server, readUser: ReadSessionUser) {
       }
 
       checking = true;
-      const currentSession = observeRealtime('realtime.session.check', () => isCurrent(socket), Boolean);
+      const currentSession = observeRealtime(
+        'realtime.session.check',
+        () => isCurrent(socket),
+        Boolean,
+        recordsEvents(socket),
+      );
 
       void currentSession
         .catch(() => false)
@@ -105,6 +111,11 @@ export function attachSessionChannel(io: Server, readUser: ReadSessionUser) {
     notifyCloud: (userId: string) =>
       observeRealtime('realtime.cloud.notify', () => notify(`user:${userId}`, 'cloud:changed')),
     notifyVaultPairing: (userId: string) =>
-      observeRealtime('realtime.vault.pairing.notify', () => notify(`user:${userId}`, 'vault-pairing:changed')),
+      observeRealtime(
+        'realtime.vault.pairing.notify',
+        () => notify(`user:${userId}`, 'vault-pairing:changed'),
+        undefined,
+        vaultHost === undefined,
+      ),
   };
 }

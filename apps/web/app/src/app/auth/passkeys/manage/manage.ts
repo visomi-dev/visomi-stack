@@ -3,15 +3,26 @@ import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { form, FormField, required, maxLength, disabled, submit } from '@angular/forms/signals';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Skeleton, Button, BusyButton, Heading, Text, Link, Field, Input, Card } from '../../../ui';
-import { AuthHttp } from '../../shared/http';
-import { Action } from '../../shared/action';
-import { AuthFeedback } from '../../shared/feedback/feedback';
-import { AuthNavigation } from '../../shared/navigation';
-import { Session } from '../../session/session';
-import { requiredMessage, focusInvalid } from '../../shared/form-errors';
-import { Passkeys, type Passkey } from '../passkeys';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import {
+  Skeleton,
+  Button,
+  BusyButton,
+  Heading,
+  Text,
+  Link,
+  LinkButton,
+  Field,
+  Input,
+  Card,
+} from '@visomi-stack/web-angular/app/ui';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { requiredMessage, focusInvalid } from '@visomi-stack/web-angular/app/auth/shared/form-errors';
+import { Passkeys, type Passkey } from '@visomi-stack/web-angular/app/auth/passkeys/passkeys';
 
 @Component({
   selector: 'app-manage-passkeys',
@@ -23,6 +34,7 @@ import { Passkeys, type Passkey } from '../passkeys';
     Heading,
     Text,
     Link,
+    LinkButton,
     Field,
     Input,
     Card,
@@ -37,7 +49,8 @@ import { Passkeys, type Passkey } from '../passkeys';
 export class ManagePasskeys {
   private readonly api = inject(Passkeys);
   private readonly session = inject(Session);
-  private readonly navigation = inject(AuthNavigation);
+
+  protected readonly navigation = inject(AuthNavigation);
 
   protected readonly loading = signal(true);
 
@@ -80,19 +93,6 @@ export class ManagePasskeys {
     const result = await this.api.list();
 
     this.keys.set(result.credentials);
-  }
-
-  add(): void {
-    void this.action.run(
-      async () => {
-        await this.api.register();
-
-        await this.reload();
-
-        this.action.setNotice($localize`:@@authPasskeyAdded:Passkey added.`);
-      },
-      { name: 'add' },
-    );
   }
 
   edit(key: Passkey): void {

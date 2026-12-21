@@ -185,7 +185,7 @@ test(
 
     await expectCenteredCard(locked);
 
-    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Security', exact: true })).toBeVisible();
 
     await expect(page.getByText('You’re signed in. Unlock this vault to open your note.')).toHaveCount(0);
 
@@ -231,13 +231,17 @@ test(
 
     const primary = page.locator('app-sidebar').getByRole('navigation', { name: 'Primary navigation' });
 
-    await primary.getByRole('link', { name: 'Home', exact: true }).click();
+    await page.getByRole('navigation').getByRole('link', { name: 'Home', exact: true }).click();
 
     await primary.getByRole('link', { name: 'Vault example', exact: true }).click();
 
     await page.getByRole('button', { name: /Open vault/ }).click();
 
-    await expect(page).toHaveURL(workspace);
+    await expect(page).toHaveURL(vaultUnlockUrl(workspace));
+
+    await pin.fill('048261');
+
+    await expect(page.getByLabel('Your note', { exact: true })).toHaveValue(note);
 
     await expect(setup).toHaveCount(0);
 

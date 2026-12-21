@@ -3,7 +3,9 @@ import type { ElementRef } from '@angular/core';
 import { Component, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
+import { CloudWorkspace } from './cloud-workspace';
+
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import {
   Alert,
   Badge,
@@ -21,9 +23,7 @@ import {
   Text,
   Textarea,
   Skeleton,
-} from '../../../ui';
-
-import { CloudWorkspace } from './cloud-workspace';
+} from '@visomi-stack/web-angular/app/ui';
 
 @Component({
   selector: 'app-cloud-example',

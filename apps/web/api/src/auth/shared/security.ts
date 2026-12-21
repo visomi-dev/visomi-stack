@@ -9,7 +9,7 @@ import type { AuthConfig } from './config';
 import type { RequestLimitStore } from './request-limit-store';
 
 export function csrf(config: AuthConfig): RequestHandler {
-  return (request, _response, next) => {
+  return (request, response, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       next();
 
@@ -20,7 +20,7 @@ export function csrf(config: AuthConfig): RequestHandler {
     const expected = request.session?.csrf;
 
     if (
-      request.get('origin') !== config.origin ||
+      request.get('origin') !== (response.locals?.['requestOrigin'] ?? config.origin) ||
       !supplied ||
       !expected ||
       Buffer.byteLength(supplied) !== Buffer.byteLength(expected) ||

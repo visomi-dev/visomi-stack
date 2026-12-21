@@ -2,11 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { Action } from '../../shared/action';
-import { Session } from '../../session/session';
-import { Devices, type DeviceStatus } from '../devices';
-
 import { DeviceReview } from './review';
+
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { Devices, type DeviceStatus } from '@visomi-stack/web-angular/app/auth/devices/devices';
 
 const firstId = '9aef148d-8d52-4e4d-aace-18eabaeec543';
 const secondId = '6bdc2d63-7da7-4ac9-856f-4732a60ea10a';

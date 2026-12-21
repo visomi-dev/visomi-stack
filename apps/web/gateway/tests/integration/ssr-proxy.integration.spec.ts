@@ -9,9 +9,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { loadApplication } from '../../src/application-module';
 import type { AuthSnapshot } from '../../src/application-module';
+
 // This Node-only SSR boundary cannot run in Angular's browser-only unit runner.
-// eslint-disable-next-line @nx/enforce-module-boundaries
-import { createSsrProxyPolicy } from '../../../app/src/ssr-proxy-policy';
+
+import { createSsrProxyPolicy } from '@visomi-stack/web-angular/ssr-proxy-policy';
 
 const canonical = 'https://app.example.test';
 const canonicalHeaders = {

@@ -1,0 +1,6 @@
+{
+  "name": "web-angular",
+  "projectType": "library",
+  "sourceRoot": "libs/web/frontend/angular/src",
+  "tags": ["scope:web-frontend", "type:util", "surface:shared"]
+}

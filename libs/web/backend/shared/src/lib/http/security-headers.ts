@@ -8,13 +8,28 @@ const nonceSource = (_request: unknown, response: ServerResponse) =>
   `'nonce-${(response as Response).locals['cspNonce']}'`;
 
 export function securityHeaders(
-  options: { production?: boolean; nonce?: boolean; google?: boolean; wasm?: boolean } = {},
+  options: { production?: boolean; nonce?: boolean; isolated?: boolean; google?: boolean; wasm?: boolean } = {},
 ): RequestHandler {
   const production = options.production ?? process.env['NODE_ENV'] === 'production';
   const sources = ["'self'", ...(options.nonce ? [nonceSource] : [])];
   const headers = helmet({
     contentSecurityPolicy: {
+      useDefaults: !options.isolated,
       directives: {
+        ...(options.isolated
+          ? {
+              defaultSrc: ["'none'"],
+              baseUri: ["'none'"],
+              connectSrc: ["'self'"],
+              fontSrc: ["'self'"],
+              formAction: ["'self'"],
+              frameAncestors: ["'none'"],
+              frameSrc: ["'none'"],
+              imgSrc: ["'self'", 'data:', ...(options.wasm ? ['blob:'] : [])],
+              objectSrc: ["'none'"],
+              workerSrc: ["'self'"],
+            }
+          : {}),
         styleSrc: [...sources, ...(options.google ? ['https://accounts.google.com/gsi/style'] : [])],
         scriptSrc: [
           ...sources,

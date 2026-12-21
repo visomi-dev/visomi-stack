@@ -9,32 +9,36 @@ import {
   logout,
   expireAuthentication,
   passkeySignup,
+  authPage,
   virtualPasskey,
 } from './support/fixtures';
 
 const area = { tag: ['@passkeys', '@sign-in', '@sign-up'] };
 
-type RegistrationOptions = { options: { user: { id: string; name: string; displayName: string } } };
+type RegistrationOptions = { options: { rp: { id: string }; user: { id: string; name: string; displayName: string } } };
 
 async function signInWithoutRename(page: Page) {
-  const observed = await page.evaluateHandle(() => {
-    let calls = 0;
+  let calls = 0;
+
+  await page.exposeFunction('recordRename', () => {
+    calls++;
+  });
+
+  await page.evaluate(() => {
     const original = PublicKeyCredential.signalCurrentUserDetails.bind(PublicKeyCredential);
 
     PublicKeyCredential.signalCurrentUserDetails = (details) => {
-      calls++;
+      const view: Window & { recordRename?: () => Promise<void> } = window;
+
+      void view.recordRename?.();
 
       return original(details);
     };
-
-    return () => calls;
   });
 
   await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-
-  const calls = await observed.evaluate((count) => count());
 
   expect(calls).toBe(0);
 }
@@ -84,6 +88,7 @@ test('registers and authenticates a real virtual passkey through the browser', a
 
   const options = await registration;
 
+  expect(options.options.rp.id).toBe(new URL(authPage('/')).hostname);
   expect(options.options.user).toMatchObject({ name: email, displayName: email });
   expect(Buffer.from(options.options.user.id, 'base64url').toString()).toMatch(/^[a-f0-9-]{36}$/);
 
@@ -143,7 +148,17 @@ test('registers and authenticates a real virtual passkey through the browser', a
 
   await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
 
+  await page.getByRole('link', { name: 'Confirm it’s you', exact: true }).click();
+
+  await expect(page).toHaveURL(`${authPage('/app/en/auth/reauthenticate')}?returnTo=%2Fsecurity%2Fpassword`);
+
   await page.getByRole('button', { name: 'Confirm with a passkey', exact: true }).click();
+
+  await expect(page).toHaveURL('/app/en/security/password');
+
+  await page.getByLabel('New password', { exact: true }).fill(password);
+
+  await page.getByRole('button', { name: 'Save password', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Password saved', exact: true })).toBeFocused();
 

@@ -1,41 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { appendFile, writeFile } from 'node:fs/promises';
-import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { workspaceRoot } from '@nx/devkit';
-import { SMTPServer } from 'smtp-server';
-import { syntheticJaegerTrace } from '@visomi-stack/dev-testing';
 import { resolvePorts } from '@visomi-stack/dev-testing/ports';
-import { testPostgres } from '@visomi-stack/dev-testing/postgres';
+import { runTestCompose, testPostgres } from '@visomi-stack/dev-testing/postgres';
 import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
+import { localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
 
 const noop = () => undefined;
-
-function dashboardTrace(operation: string) {
-  const trace = syntheticJaegerTrace(operation);
-
-  if (operation === 'http.request') {
-    const [scope] = trace.result.resourceSpans[0].scopeSpans;
-    const [, rejected] = scope.spans;
-    const missingOperations = ['api.unmatched', 'api.unmatched', 'site.page', 'site.page'];
-
-    scope.spans.push(
-      ...missingOperations.map((name, index) => ({
-        ...rejected,
-        traceId: String(index + 1).repeat(32),
-        attributes: [
-          { key: 'operation', value: { stringValue: name } },
-          { key: 'outcome', value: { stringValue: 'rejected' } },
-          { key: 'error.category', value: { stringValue: 'not_found' } },
-        ],
-      })),
-    );
-  }
-
-  return trace;
-}
 
 async function serve(): Promise<void> {
   const directory = process.env['E2E_TELEMETRY_DIR'];
@@ -49,8 +22,7 @@ async function serve(): Promise<void> {
   let postgres: Awaited<ReturnType<typeof testPostgres>> | undefined;
   let child: ChildProcess | undefined;
   let childExited: Promise<void> | undefined;
-  let smtp: SMTPServer | undefined;
-  let otlp: Server | undefined;
+  let stage = 'postgres';
   let resolveStopped: () => void = noop;
   const stopped = new Promise<void>((resolve) => {
     resolveStopped = resolve;
@@ -68,6 +40,7 @@ async function serve(): Promise<void> {
 
     postgres = result1;
     controller.signal.throwIfAborted();
+    stage = 'object_storage';
     const s3 = await testBackupS3(postgres.compose, controller.signal);
 
     controller.signal.throwIfAborted();
@@ -76,76 +49,30 @@ async function serve(): Promise<void> {
 
     await writeFile(join(directory, 'database.json'), JSON.stringify({ url: postgres.url }));
 
-    smtp = new SMTPServer({
-      logger: false,
-      disabledCommands: ['AUTH', 'STARTTLS'],
-      onData(stream, session, callback) {
-        let raw = '';
+    stage = 'mail_and_telemetry';
 
-        stream.on('data', (chunk) => {
-          raw += String(chunk);
-        });
-        stream.on('end', () => {
-          void appendFile(
-            join(directory, 'mailbox.jsonl'),
-            `${JSON.stringify({ to: session.envelope.rcptTo[0].address, raw })}\n`,
-          )
-            .then(() => callback())
-            .catch(() => callback(new Error('synthetic_mail_unavailable')));
-        });
-      },
-    });
+    // Complete Compose startup before the fixture owner starts teardown.
+    await runTestCompose(postgres.compose, ['up', '-d', 'auth-ui-fixtures']);
 
-    await new Promise<void>((resolve) => smtp!.listen(0, '127.0.0.1', resolve));
+    stage = 'published_ports';
 
-    const smtpPort = ((smtp as unknown as { server: Server }).server.address() as { port: number }).port;
-    const authorization = `Basic ${Buffer.from('gateway:synthetic-auth-ui-receiver').toString('base64')}`;
-    let recorded = false;
+    const [smtpPort, otlpPort] = await Promise.all(
+      [2525, 4318].map(async (port) => {
+        const { stdout } = await runTestCompose(
+          postgres!.compose,
+          ['port', 'auth-ui-fixtures', String(port)],
+          controller.signal,
+        );
+        const bound = /^(?:127\.0\.0\.1:)?(\d+)$/.exec(stdout.trim())?.[1];
 
-    const receiveTrace = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
-      if (request.url !== '/v1/traces' || request.headers.authorization !== authorization) {
-        request.resume();
-        response.writeHead(401).end();
-
-        return;
-      }
-
-      const chunks: Buffer[] = [];
-
-      for await (const chunk of request) {
-        chunks.push(chunk);
-      }
-
-      if (!recorded && Buffer.concat(chunks).includes('http.request')) {
-        await writeFile(join(directory, 'otlp-http-span.txt'), 'http.request');
-
-        recorded = true;
-      }
-
-      response.writeHead(200, { 'content-type': 'application/x-protobuf' }).end();
-    };
-
-    otlp = createServer((request, response) => {
-      const query = new URL(request.url!, 'http://127.0.0.1');
-
-      if (query.pathname === '/api/v3/traces') {
-        const operation = query.searchParams.get('query.operationName');
-
-        if (operation === 'http.request' || operation === 'frontend.flow') {
-          response.end(JSON.stringify(dashboardTrace(operation)));
-        } else {
-          response.writeHead(404).end(JSON.stringify({ error: { message: 'No traces found' } }));
+        if (!bound) {
+          throw new Error('auth_ui_fixture_port_unavailable');
         }
 
-        return;
-      }
-
-      receiveTrace(request, response).catch(() => response.destroy());
-    });
-
-    await new Promise<void>((resolve) => otlp!.listen(0, '127.0.0.1', resolve));
-
-    const otlpPort = (otlp.address() as AddressInfo).port;
+        return bound;
+      }),
+    );
+    const authorization = `Basic ${Buffer.from('gateway:synthetic-auth-ui-receiver').toString('base64')}`;
 
     const gatewayArgs = [
       '--import',
@@ -154,6 +81,7 @@ async function serve(): Promise<void> {
     ];
 
     controller.signal.throwIfAborted();
+    stage = 'gateway';
     child = spawn(process.execPath, gatewayArgs, {
       cwd: workspaceRoot,
       stdio: 'inherit',
@@ -166,8 +94,7 @@ async function serve(): Promise<void> {
         PORT: String(ports.e2eAuth),
         DATABASE_URL: postgres.url,
         REALTIME_REDIS_URL: '',
-        AUTH_ORIGIN: `http://localhost:${ports.e2eAuth}`,
-        AUTH_RP_ID: 'localhost',
+        ...localWebOrigins(ports.e2eAuth),
         SESSION_SECRET: 'synthetic-auth-ui-session-secret-32-bytes',
         AUTH_TRUST_PROXY: '127.0.0.1',
         GOOGLE_AUTH_CLIENT_ID: '',
@@ -203,6 +130,9 @@ async function serve(): Promise<void> {
     });
 
     await Promise.race([stopped, childExited]);
+  } catch {
+    process.stderr.write(`isolated_auth_ui_fixture_failed (${stage})\n`);
+    process.exitCode = 1;
   } finally {
     try {
       if (child?.pid && child.exitCode === null && child.signalCode === null) {
@@ -210,14 +140,6 @@ async function serve(): Promise<void> {
       }
 
       await childExited;
-
-      if (smtp) {
-        await new Promise<void>((resolve) => smtp!.close(resolve));
-      }
-
-      if (otlp) {
-        await new Promise<void>((resolve) => otlp!.close(() => resolve()));
-      }
     } finally {
       try {
         await postgres?.stop();

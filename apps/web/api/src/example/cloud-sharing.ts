@@ -200,7 +200,7 @@ export function registerCloudSharing(router: Router, access: Access, auth: AuthR
         hint(notification.userId);
         const url = new URL(
           `/app/${body.locale}/db-example/cloud/${params.tenantId}/${params.scopeId}`,
-          auth.config.origin,
+          response.locals['requestOrigin'] ?? auth.config.origin,
         );
         const subject =
           body.locale === 'es' ? 'Te compartieron un espacio en Stack' : 'A Stack workspace was shared with you';

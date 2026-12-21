@@ -2,14 +2,14 @@ import { DatePipe } from '@angular/common';
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { NavigationHeading } from '../../../shared/navigation-heading';
-import { Skeleton, Button, BusyButton, Heading, Text, Link, Card } from '../../../ui';
-import { AuthHttp } from '../../shared/http';
-import { Action } from '../../shared/action';
-import { AuthFeedback } from '../../shared/feedback/feedback';
-import { AuthNavigation } from '../../shared/navigation';
-import { Methods, type SessionEntry } from '../methods';
-import { Session } from '../session';
+import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
+import { Skeleton, Button, BusyButton, Heading, Text, Link, Card } from '@visomi-stack/web-angular/app/ui';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
+import { Methods, type SessionEntry } from '@visomi-stack/web-angular/app/auth/session/methods';
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 
 @Component({
   selector: 'app-sessions',

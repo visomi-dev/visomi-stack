@@ -3,6 +3,8 @@ import { Component, DestroyRef, computed, afterNextRender, inject, signal, viewC
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
+import { ExampleAvailability } from '../../db/example-availability';
+
 import {
   Alert,
   AppShell,
@@ -18,23 +20,18 @@ import {
   Avatar,
   Card,
   Disclosure,
-} from '../../ui';
-import { AuthHttp } from '../../auth/shared/http';
-import { Action } from '../../auth/shared/action';
-import { AuthFeedback } from '../../auth/shared/feedback/feedback';
-import { isAdminSession, Session } from '../../auth/session/session';
-import { Logout } from '../../auth/session/logout';
-import { AuthNavigation } from '../../auth/shared/navigation';
-import { VaultSyncIndicator } from '../../shared/vault/vault-sync-indicator/vault-sync-indicator';
-import { VaultSession } from '../../shared/vault/vault-session';
-import { DatabaseHttp } from '../../shared/db/http';
-import { LanguageSwitcher } from '../../i18n/language-switcher/language-switcher';
-import { BrowserPrivacy } from '../../observability/browser-privacy/browser-privacy';
-import { ConsentNotice } from '../../observability/consent-notice/consent-notice';
-import { PrivacyLink } from '../../observability/privacy-link/privacy-link';
-import { ExampleAvailability } from '../../db/example-availability';
-import { vaultReviewParams } from '../../db/example-contracts';
-import { ExampleVaultPairingNotices } from '../../db/example-vault-pairing-notices';
+} from '@visomi-stack/web-angular/app/ui';
+import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
+import { Action } from '@visomi-stack/web-angular/app/auth/shared/action';
+import { AuthFeedback } from '@visomi-stack/web-angular/app/auth/shared/feedback/feedback';
+import { isAdminSession, Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { Logout } from '@visomi-stack/web-angular/app/auth/session/logout';
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
+import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
+import { LanguageSwitcher } from '@visomi-stack/web-angular/app/i18n/language-switcher/language-switcher';
+import { BrowserPrivacy } from '@visomi-stack/web-angular/app/observability/browser-privacy/browser-privacy';
+import { ConsentNotice } from '@visomi-stack/web-angular/app/observability/consent-notice/consent-notice';
+import { PrivacyLink } from '@visomi-stack/web-angular/app/observability/privacy-link/privacy-link';
 
 @Component({
   selector: 'app-authenticated-layout',
@@ -42,7 +39,6 @@ import { ExampleVaultPairingNotices } from '../../db/example-vault-pairing-notic
     BrowserPrivacy,
     ConsentNotice,
     PrivacyLink,
-    VaultSyncIndicator,
     AppShell,
     Sidebar,
     Topbar,
@@ -64,7 +60,7 @@ import { ExampleVaultPairingNotices } from '../../db/example-vault-pairing-notic
     AuthFeedback,
     Dialog,
   ],
-  providers: [Action, AuthHttp, Logout, DatabaseHttp, ExampleAvailability, ExampleVaultPairingNotices],
+  providers: [Action, AuthHttp, Logout, DatabaseHttp, ExampleAvailability],
   templateUrl: './authenticated-layout.html',
   styleUrl: './authenticated-layout.css',
 })
@@ -78,9 +74,6 @@ export class AuthenticatedLayout {
   private readonly mobileMenu = viewChild.required(Dialog);
 
   private readonly desktopAccount = viewChild.required<ElementRef<HTMLElement>>('desktopAccount');
-
-  protected readonly vaultPairings = inject(ExampleVaultPairingNotices);
-  protected readonly vault = inject(VaultSession);
 
   protected readonly sidebarCompact = signal(false);
   protected readonly accountOpen = signal(false);
@@ -100,22 +93,20 @@ export class AuthenticatedLayout {
 
     return path === 'account' || path === 'security';
   });
-  protected readonly vaultExampleActive = computed(() => {
-    const segments = this.router.lastSuccessfulNavigation()?.finalUrl?.root.children['primary']?.segments;
 
-    return segments?.length === 2 && segments[0]?.path === 'db-example' && segments[1]?.path === 'vault';
-  });
-
-  protected readonly navbarItems = [
+  protected readonly navbarItems: readonly { path: string; label: string; icon: string; external?: boolean }[] = [
     { path: '/home', label: $localize`:@@authHome:Home`, icon: 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z' },
     {
       path: '/db-example/vault',
+      external: true,
       label: $localize`:@@vaultDemoTitle:Vault example`,
       icon: 'M4 5h16v14H4zM8 5v14m8-7h.01M12 12h.01',
     },
   ] as const;
 
-  protected readonly primaryItems = computed(() => [
+  protected readonly primaryItems = computed<
+    readonly { path: string; label: string; icon: string; external?: boolean }[]
+  >(() => [
     this.navbarItems[0],
     ...(this.examples.enabled()
       ? [
@@ -137,11 +128,7 @@ export class AuthenticatedLayout {
         ]
       : []),
   ]);
-  protected readonly canLockVault = computed(() =>
-    this.vault.knownBindings().some((binding) => this.vault.canResume(binding)),
-  );
 
-  protected readonly vaultReviewParams = vaultReviewParams;
   protected readonly signOutLabel = $localize`:@@authSignOut:Sign out`;
   protected readonly expandSidebar = $localize`:@@shellExpandSidebar:Expand sidebar`;
   protected readonly collapseSidebar = $localize`:@@shellCollapseSidebar:Collapse sidebar`;

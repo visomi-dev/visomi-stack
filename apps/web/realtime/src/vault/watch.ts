@@ -9,7 +9,7 @@ export type VaultWatch = (
   proof: unknown,
 ) => Promise<VaultWatchTarget>;
 
-export function attachVaultWatch(io: Server, verify: VaultWatch) {
+export function attachVaultWatch(io: Server, verify: VaultWatch, vaultHost?: string) {
   const vault = io.of('/vault');
 
   async function authorize(socket: Socket): Promise<VaultWatchTarget | undefined> {
@@ -23,7 +23,13 @@ export function attachVaultWatch(io: Server, verify: VaultWatch) {
   }
 
   vault.use((socket, next) => {
-    void observeRealtime('realtime.vault.subscribe', () => authorize(socket), Boolean).then(
+    if (vaultHost !== undefined && socket.request.headers.host !== vaultHost) {
+      next(new Error('subscription_unavailable'));
+
+      return;
+    }
+
+    void observeRealtime('realtime.vault.subscribe', () => authorize(socket), Boolean, vaultHost === undefined).then(
       (target) => {
         if (!target) {
           next(new Error('subscription_unavailable'));
@@ -49,41 +55,46 @@ export function attachVaultWatch(io: Server, verify: VaultWatch) {
   });
 
   return (scopeId: string, domain: string, cursor: number) =>
-    observeRealtime('realtime.vault.notify', async () => {
-      const sockets = new Set(vault.adapter.rooms.get(streamRoom(scopeId, domain)));
+    observeRealtime(
+      'realtime.vault.notify',
+      async () => {
+        const sockets = new Set(vault.adapter.rooms.get(streamRoom(scopeId, domain)));
 
-      if (cursor === 0) {
-        for (const id of vault.adapter.rooms.get(membershipRoom(scopeId, domain)) ?? []) {
-          sockets.add(id);
-        }
-      }
-
-      await Promise.all(
-        [...sockets].map(async (id) => {
-          const socket = vault.sockets.get(id);
-
-          if (!socket) {
-            return;
+        if (cursor === 0) {
+          for (const id of vault.adapter.rooms.get(membershipRoom(scopeId, domain)) ?? []) {
+            sockets.add(id);
           }
+        }
 
-          try {
-            const current = await authorize(socket);
-            const sameStream = current?.scopeId === scopeId;
-            const sameMembership = cursor === 0 && current?.keyScopeId === scopeId;
+        await Promise.all(
+          [...sockets].map(async (id) => {
+            const socket = vault.sockets.get(id);
 
-            if (current?.domain === domain && (sameStream || sameMembership) && socket.connected) {
-              socket.emit('vault:changed', cursor);
-
+            if (!socket) {
               return;
             }
-          } catch {
-            // Current scope and device authority is required for every delivery.
-          }
 
-          socket.disconnect(false);
-        }),
-      );
-    });
+            try {
+              const current = await authorize(socket);
+              const sameStream = current?.scopeId === scopeId;
+              const sameMembership = cursor === 0 && current?.keyScopeId === scopeId;
+
+              if (current?.domain === domain && (sameStream || sameMembership) && socket.connected) {
+                socket.emit('vault:changed', cursor);
+
+                return;
+              }
+            } catch {
+              // Current scope and device authority is required for every delivery.
+            }
+
+            socket.disconnect(false);
+          }),
+        );
+      },
+      undefined,
+      vaultHost === undefined,
+    );
 }
 
 function streamRoom(scopeId: string, domain: string): string {

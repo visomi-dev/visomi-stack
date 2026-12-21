@@ -1,13 +1,18 @@
 @switch (phase()) {
   @case ('verify') {
-    <app-reauthenticate
-      class="block max-w-lg"
-      [embedded]="true"
-      [heading]="confirmationTitle"
-      [description]="confirmationDescription"
-      (completed)="verified()"
-      (cancelled)="cancelVerification()"
-    />
+    <section class="flex max-w-lg flex-col gap-4">
+      <h1 appUI appNavigationHeading [appHeadingFocus]="true">{{ confirmationTitle }}</h1>
+
+      <a
+        appUI="button"
+        [href]="navigation.authLink('/auth/reauthenticate', '/security/password')"
+        i18n="@@authReauthTitle"
+      >
+        Confirm it’s you
+      </a>
+
+      <button appUI type="button" variant="ghost" (click)="cancelVerification()" i18n="@@authCancel">Cancel</button>
+    </section>
   }
   @case ('saving') {
     <section class="flex max-w-lg min-w-0 flex-col gap-6">

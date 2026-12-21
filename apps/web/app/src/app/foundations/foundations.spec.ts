@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { Session } from '../auth/session/session';
-
 import { Foundations } from './foundations';
+
+import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 
 describe('design foundations', () => {
   it('provides a labelled native theme control and the destination language', async () => {

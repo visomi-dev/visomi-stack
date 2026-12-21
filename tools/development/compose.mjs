@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { localWebOrigins } from '../../libs/development/testing/src/loopback-origins.cjs';
 import { checkoutRoot, resolvePorts } from '../../libs/development/testing/src/lib/ports.cjs';
 
 try {
@@ -13,6 +14,7 @@ try {
 
   const { composeProject, ports } = resolvePorts();
   const env = {
+    ...localWebOrigins(process.env.APP_PORT ?? ports.dev),
     ...process.env,
     COMPOSE_PROJECT_NAME: composeProject,
     APP_PORT: process.env.APP_PORT ?? String(ports.dev),
@@ -21,8 +23,6 @@ try {
     MINIO_PORT: process.env.MINIO_PORT ?? String(ports.minio),
     MINIO_CONSOLE_PORT: process.env.MINIO_CONSOLE_PORT ?? String(ports.minioConsole),
   };
-
-  env.AUTH_ORIGIN ||= `http://localhost:${env.APP_PORT}`;
 
   const args = process.argv.slice(2);
   const result = spawnSync('podman', ['compose', '-p', composeProject, '-f', 'compose.yaml', ...args], {

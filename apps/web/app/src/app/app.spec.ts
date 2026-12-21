@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { App } from './app';
+import { App } from '@visomi-stack/web-angular/app/app';
 
 it('composes routed pages without starting authentication', async () => {
   TestBed.configureTestingModule({ providers: [provideRouter([])] });

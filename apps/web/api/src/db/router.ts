@@ -110,7 +110,7 @@ export function createPersistenceRouter(
       handler: (_request, response) =>
         response.json({
           policy: access.policy,
-          origin: auth.config.origin,
+          origin: response.locals['requestOrigin'] ?? auth.config.origin,
           rpId: auth.config.rpId,
           ...(objects ? { objectBackups: true } : {}),
           ...(harness ? { hybridHarness: true } : {}),
