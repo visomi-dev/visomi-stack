@@ -43,7 +43,7 @@ test(
 
     await expect(brand).toHaveCount(1);
 
-    await expect(brand).toHaveAttribute('href', '/app/en/home');
+    await expect(brand).toHaveAttribute('href', '/en/home');
 
     await expect(navigation.getByRole('link')).toHaveText(['Home', 'Cloud example', 'Vault example']);
 
@@ -59,7 +59,7 @@ test(
 
     await expect(page.getByRole('link', { name: 'Privacy', exact: true })).toHaveCount(1);
 
-    await expect(privacy).toHaveAttribute('href', '/app/en/privacy/settings');
+    await expect(privacy).toHaveAttribute('href', '/en/privacy/settings');
 
     const geometry = await main.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
@@ -204,11 +204,11 @@ test(
 
     await page.getByRole('link', { name: 'Español', exact: true }).click();
 
-    await expect(page).toHaveURL(/\/app\/es\/security\/sessions$/);
+    await expect(page).toHaveURL(/\/es\/security\/sessions$/);
 
     await expect(brand).toHaveCount(1);
 
-    await expect(brand).toHaveAttribute('href', '/app/es/home');
+    await expect(brand).toHaveAttribute('href', '/es/home');
 
     await expect(page.getByRole('button', { name: 'Contraer menú lateral' })).toHaveCount(0);
 
@@ -293,7 +293,7 @@ test(
 
     expect(backgrounds.size).toBe(2);
 
-    await expect(mobilePrivacy).toHaveAttribute('href', '/app/es/privacy/settings');
+    await expect(mobilePrivacy).toHaveAttribute('href', '/es/privacy/settings');
 
     await summary.focus();
 
@@ -360,7 +360,7 @@ test('changes the synthetic Home chart and its accessible table in each locale',
 
   await page.getByRole('link', { name: 'Español', exact: true }).click();
 
-  await expect(page).toHaveURL(/\/app\/es\/home$/);
+  await expect(page).toHaveURL(/\/es\/home$/);
 
   await expect(page.getByRole('heading', { name: 'Tablero de ejemplo' })).toBeVisible();
 
@@ -393,7 +393,7 @@ test('changes the synthetic Home chart and its accessible table in each locale',
 });
 
 test('gives the shared language icon room while preserving localized links', area, async ({ page }) => {
-  for (const path of [sitePage('/en/'), authPage('/app/en/auth/sign-in/password')]) {
+  for (const path of [sitePage('/en/'), authPage('/en/sign-in/password')]) {
     await page.setViewportSize({ width: 768, height: 850 });
 
     await page.goto(path);

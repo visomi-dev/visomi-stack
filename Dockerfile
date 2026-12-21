@@ -48,7 +48,7 @@ RUN case "$APP_NAME" in \
       web-realtime) printf '%s\n' 'dist/apps/web/realtime/main.js' > app-entrypoint ;; \
       *) exit 1 ;; \
     esac \
-    && pnpm nx build "$APP_NAME"
+    && pnpm nx build "$APP_NAME" --parallel=2
 
 # The isolated test context supplies the host build and the local preload's sources.
 FROM deps AS test-runtime

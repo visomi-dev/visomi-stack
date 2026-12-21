@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { HttpError, httpErrorHandler } from '@visomi-stack/web-backend-shared';
 import type { ErrorRequestHandler } from 'express';
 
-async function loadDocuments(clientDirectory?: string) {
+async function loadDocuments(clientDirectory?: string, authOrigin?: string) {
   const documents = new Map<string, Buffer>();
 
   if (!clientDirectory) {
@@ -22,8 +22,16 @@ async function loadDocuments(clientDirectory?: string) {
           .map(async (entry) => {
             try {
               const body = await readFile(join(directory, entry.name, 'index.html'));
+              const signIn = `/${locale}/sign-in`;
 
-              documents.set(`${locale}/${entry.name}`, body);
+              // Prerendered pages have no runtime Astro locals.
+              const document = authOrigin
+                ? Buffer.from(
+                    body.toString().replace(`href="${signIn}"`, () => `href="${new URL(signIn, authOrigin).href}"`),
+                  )
+                : body;
+
+              documents.set(`${locale}/${entry.name}`, document);
             } catch {
               // Missing compiled documents retain the public JSON fallback.
             }
@@ -35,9 +43,9 @@ async function loadDocuments(clientDirectory?: string) {
   return documents;
 }
 
-export function pageErrors(clientDirectory?: string): ErrorRequestHandler {
+export function pageErrors(clientDirectory?: string, authOrigin?: string): ErrorRequestHandler {
   // Compiled documents are immutable for an app instance; requests only read the bounded cache.
-  const documents = loadDocuments(clientDirectory);
+  const documents = loadDocuments(clientDirectory, authOrigin);
 
   return async (error, request, response, next) => {
     if (!clientDirectory || response.headersSent || /^\/(?:api|telemetry)(?:\/|$)/i.test(request.path)) {

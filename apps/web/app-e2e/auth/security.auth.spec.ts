@@ -28,15 +28,15 @@ test(
       route.fulfill({ json: { requestId, status: 'pending', expiresAt: '2099-01-01T00:00:00.000Z' } }),
     );
 
-    await page.goto(`/app/en/auth/reauthenticate?returnTo=${encodeURIComponent(destination)}`);
+    await page.goto(authPage(`/en/reauthenticate?returnTo=${encodeURIComponent(destination)}`));
 
     const cancel = page.getByRole('link', { name: 'Cancel', exact: true });
 
-    await expect(cancel).toHaveAttribute('href', appPage(`/app/en${destination}`));
+    await expect(cancel).toHaveAttribute('href', appPage(`/en${destination}`));
 
     await cancel.click();
 
-    await expect(page).toHaveURL(`/app/en${destination}`);
+    await expect(page).toHaveURL(`/en${destination}`);
 
     const pairing = page.getByLabel('Pairing code', { exact: true });
 
@@ -54,7 +54,7 @@ test(
   async ({ page, context }) => {
     const email = await signup(page);
 
-    await page.goto('/app/en/security/totp');
+    await page.goto('/en/security/totp');
 
     await page.getByRole('button', { name: 'Set up authenticator', exact: true }).click();
 
@@ -74,7 +74,7 @@ test(
 
     await expect(page.locator('app-backup-display li')).toHaveCount(10);
 
-    const html = await context.request.get('/app/en/security/totp');
+    const html = await context.request.get('/en/security/totp');
     const result7 = await html.text();
 
     expect(result7).not.toContain(secret);
@@ -82,7 +82,7 @@ test(
 
     expect(storage).not.toContain(secret);
 
-    await page.goto('/app/en/security/recovery-codes');
+    await page.goto('/en/security/recovery-codes');
 
     await page.getByRole('button', { name: 'Replace backup codes', exact: true }).click();
 
@@ -140,7 +140,7 @@ test(
 
     await expireAuthentication(email);
 
-    await page.goto('/app/en/security/password');
+    await page.goto('/en/security/password');
 
     let mutations = 0;
 
@@ -169,13 +169,13 @@ test(
 
     await expect(heading).toBeFocused();
 
-    await expect(page).toHaveURL('/app/en/security/password');
+    await expect(page).toHaveURL('/en/security/password');
 
     await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Confirm it’s you', exact: true }).click();
 
-    await expect(page).toHaveURL(authPage('/app/en/auth/reauthenticate?returnTo=%2Fsecurity%2Fpassword'));
+    await expect(page).toHaveURL(authPage('/en/reauthenticate?returnTo=%2Fsecurity%2Fpassword'));
 
     await page.getByLabel('Current password', { exact: true }).fill(password);
 
@@ -189,7 +189,7 @@ test(
 
     await page.getByRole('button', { name: 'Verify', exact: true }).click();
 
-    await expect(page).toHaveURL(appPage('/app/en/security/password'));
+    await expect(page).toHaveURL(appPage('/en/security/password'));
 
     const newPassword = page.getByLabel('New password', { exact: true });
 
@@ -205,7 +205,7 @@ test(
 
     await page.getByRole('link', { name: 'Back to security', exact: true }).click();
 
-    await expect(page).toHaveURL('/app/en/security');
+    await expect(page).toHaveURL('/en/security');
 
     expect(mutations).toBe(2);
   },
@@ -219,7 +219,7 @@ test(
 
     const replacement = address();
 
-    await page.goto('/app/en/account');
+    await page.goto('/en/account');
 
     await page.getByLabel('Email address', { exact: true }).fill(replacement);
 
@@ -250,7 +250,7 @@ test(
 
       await expect(other.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-      await page.goto('/app/en/security/sessions');
+      await page.goto('/en/security/sessions');
 
       await expect(page.getByRole('heading', { name: 'Other session', exact: true })).toBeVisible();
 
@@ -273,9 +273,9 @@ test(
   'filters return targets before redirecting to sign-in and reauthentication',
   { tag: ['@session', '@sign-in'] },
   async ({ page }) => {
-    await page.goto('/app/en/account?code=synthetic-proof');
+    await page.goto('/en/account?code=synthetic-proof');
 
-    await expect(page).toHaveURL(authPage('/app/en/auth/sign-in?returnTo=%2Faccount'));
+    await expect(page).toHaveURL(authPage('/en/sign-in?returnTo=%2Faccount'));
 
     await signup(page);
 
@@ -283,17 +283,17 @@ test(
       route.fulfill({ status: 403, json: { error: 'reauthentication_required' } }),
     );
 
-    await page.goto('/app/en/account?code=synthetic-proof');
+    await page.goto('/en/account?code=synthetic-proof');
 
     await page.getByLabel('Email address', { exact: true }).fill(address());
 
     await page.getByRole('button', { name: 'Change email', exact: true }).click();
 
-    await expect(page).toHaveURL(authPage('/app/en/auth/reauthenticate'));
+    await expect(page).toHaveURL(authPage('/en/reauthenticate'));
 
     await expect(page.getByRole('link', { name: 'Cancel', exact: true })).toHaveAttribute(
       'href',
-      appPage('/app/en/security'),
+      appPage('/en/security'),
     );
   },
 );

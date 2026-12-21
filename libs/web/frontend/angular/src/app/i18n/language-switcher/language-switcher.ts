@@ -1,15 +1,16 @@
 import { Component, LOCALE_ID, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { Hosts } from '../../hosts';
 import { AuthNavigation } from '../../auth/shared/navigation';
 
 import { languageSwitcher } from '@visomi-stack/web-frontend-ui';
 
 const authRestarts: Record<string, string> = Object.freeze({
-  '/auth/sign-in/verify': '/auth/sign-in/password',
-  '/auth/reset-password': '/auth/forgot-password',
-  '/auth/google/verify-email': '/auth/sign-in',
-  '/auth/recovery/verify': '/auth/recovery',
+  '/sign-in/verify': '/sign-in/password',
+  '/reset-password': '/forgot-password',
+  '/google/verify-email': '/sign-in',
+  '/recovery/verify': '/recovery',
 });
 
 @Component({
@@ -20,6 +21,7 @@ const authRestarts: Record<string, string> = Object.freeze({
 export class LanguageSwitcher {
   private readonly router = inject(Router);
   private readonly navigation = inject(AuthNavigation);
+  private readonly hosts = inject(Hosts);
 
   private readonly url = computed(() => {
     const url = this.router.lastSuccessfulNavigation()?.finalUrl;
@@ -33,8 +35,8 @@ export class LanguageSwitcher {
   readonly locale = inject(LOCALE_ID);
 
   // Compile-time locales use separate bundles, so switching language requires document navigation.
-  readonly english = computed(() => `/app/en${this.localizedPath()}`);
-  readonly spanish = computed(() => `/app/es${this.localizedPath()}`);
+  readonly english = computed(() => `/en${this.localizedPath()}`);
+  readonly spanish = computed(() => `/es${this.localizedPath()}`);
 
   readonly languages = [
     { code: 'en', label: 'English' },
@@ -54,7 +56,7 @@ export class LanguageSwitcher {
       return path;
     }
 
-    if (path.startsWith('/auth/')) {
+    if (this.hosts.isCurrent('auth') || path === '/sign-in') {
       const restart = authRestarts[path] ?? path;
       const queryParams = this.navigation.returnQuery();
 

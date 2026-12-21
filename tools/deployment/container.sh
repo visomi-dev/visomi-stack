@@ -35,6 +35,7 @@ for attempt in $(seq 1 60); do
   sleep 1
 done
 
+# Exercise the host-root documents and legacy redirects against the built image.
 node tools/deployment/smoke.mjs "$SITE_ORIGIN" "$AUTH_ORIGIN" "$APP_ORIGIN" "$VAULT_ORIGIN" "$endpoint"
 compose exec -T gateway node --input-type=module -e '
   import assert from "node:assert/strict";

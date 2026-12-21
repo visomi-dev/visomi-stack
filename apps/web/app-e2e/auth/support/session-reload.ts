@@ -55,9 +55,9 @@ export async function expectAuthenticatedDocument(
     }
 
     const ssr = readTransferredAccess(html);
-    const vaultRoute = pathname.endsWith('/vault/unlock') ? 'vault-unlock' : 'vault';
+    const vaultRoute = pathname.endsWith('/unlock') ? 'vault-unlock' : 'vault';
     const route = home ? 'home' : vaultRoute;
-    const redirect = destination?.pathname.endsWith('/auth/sign-in') ? 'sign-in' : 'other';
+    const redirect = destination?.pathname.endsWith('/sign-in') ? 'sign-in' : 'other';
 
     await info.attach(`document-${route}`, {
       body: JSON.stringify({

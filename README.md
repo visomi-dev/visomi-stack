@@ -51,8 +51,8 @@ For a new template checkout used with coding agents, follow the
 
 Use `pnpm ports` to find the checkout's `api` and `gateway` ports. The standalone
 API responds at `/`. On the gateway port, open `site.stack.localhost` for Astro,
-`auth.stack.localhost/app/en/` for sign-in, `app.stack.localhost/app/en/` for the
-account and Cloud Example, or `vault.stack.localhost/app/en/` for Vault Example.
+`auth.stack.localhost/en/sign-in` for sign-in, `app.stack.localhost/en/` for the
+account and Cloud Example, or `vault.stack.localhost/en/` for Vault Example.
 If ports are occupied, export `DEV_PORT_BASE` with the start of a free block.
 See [checkout ports](docs/development.md#checkout-ports) for the accepted values.
 `NODE_ENV` selects a controlled telemetry environment
@@ -87,7 +87,7 @@ for environment settings, dependencies, port ownership and switching modes.
   Process integration tests verify that mount, authentication, shared
   telemetry and resource cleanup. It also imports `../site/server/entry.mjs` and
   serves its sibling `client` directory. The Angular auth, app and vault builds each expose a compiled SSR server under
-  `dist/apps/web/<surface>/server`. The gateway mounts each under `/app` on its own host.
+  `dist/apps/web/<surface>/server`. The gateway serves each at its own host root, with `/en/` and `/es/` locale prefixes.
 - API and gateway Playwright request suites use separate Compose projects.
   The gateway suite includes Redis, the worker, and an SMTP fixture for email codes.
   Run `pnpm nx e2e web-api` and `pnpm nx e2e web-gateway`.

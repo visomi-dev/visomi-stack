@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import {
+  vaultPage,
   authClientHeaders,
   expect,
   passkeySignup,
@@ -65,7 +66,7 @@ async function setUpVault(page: Page, pinPrimary: boolean) {
     await passkeySignup(page);
   }
 
-  await page.goto('/app/en/db-example/vault');
+  await page.goto(vaultPage('/en/'));
 
   await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
 

@@ -106,7 +106,7 @@ import their siblings directly rather than importing the public barrel.
 
 ```html
 <button appUI variant="secondary" size="sm">Cancel</button>
-<a appUI="button" href="/app/en/">Continue</a>
+<a appUI="button" href="/en/">Continue</a>
 <app-field
   #emailField="appField"
   control-id="email"
@@ -162,7 +162,7 @@ Astro has matching server adapters: `app-shell.astro`, `sidebar.astro`,
 ```html
 <app-shell content-id="workspace-main" skip-label="Skip to content">
   <app-sidebar label="Primary navigation">
-    <a data-slot="brand" href="/app/en/">Workspace</a>
+    <a data-slot="brand" href="/en/">Workspace</a>
     <a appUI="nav-item" routerLink="/settings" routerLinkActive ariaCurrentWhenActive="page">Settings</a>
     <p data-slot="footer">Example workspace</p>
   </app-sidebar>

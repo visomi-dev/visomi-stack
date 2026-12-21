@@ -142,7 +142,7 @@ export const es = {
     map: [
       ['Sitio web', 'Astro SSR', '/en/ · /es/'],
       ['API', 'Express', '/api/'],
-      ['Aplicación', 'Angular SSR', '/app/en/ · /app/es/'],
+      ['Aplicación', 'Angular SSR', '/en/ · /es/'],
     ],
     implementedTitle: 'Qué puedes usar hoy',
     implemented: [
@@ -221,7 +221,7 @@ export const es = {
         'App en Angular',
         'Servidor de desarrollo Angular SSR, ejecutado de forma independiente.',
         'pnpm nx serve web-app --configuration=development-es',
-        'http://localhost:<app>/app/en/',
+        'http://localhost:<app>/en/',
       ],
       [
         'Gateway en Express',

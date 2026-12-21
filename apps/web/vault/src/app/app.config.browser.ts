@@ -9,7 +9,7 @@ import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/sessi
 import { BrowserSession } from '@visomi-stack/web-angular/app/auth/session/browser-session';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 
-const baseHref = () => /^\/app\/(?:en|es)\//.exec(globalThis.location?.pathname ?? '')?.[0] ?? '/app/en/';
+const baseHref = () => /^\/(?:en|es)\//.exec(globalThis.location?.pathname ?? '')?.[0] ?? '/en/';
 
 const browserConfig: ApplicationConfig = {
   providers: [

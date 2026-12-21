@@ -26,11 +26,11 @@ function snapshot(access: Access): SessionSnapshot {
   };
 }
 it.each([
-  ['anonymous', '/auth/sign-in'],
-  ['unverified', '/auth/verify-email'],
+  ['anonymous', '/sign-in'],
+  ['unverified', '/verify-email'],
   ['full', '/home'],
-  ['recovery', '/auth/recovery/enroll'],
-  ['enrollment', '/auth/recovery/enroll'],
+  ['recovery', '/recovery/enroll'],
+  ['enrollment', '/recovery/enroll'],
 ] as const)('routes %s to its allowed destination', (access, target) => {
   expect(destination(snapshot(access))).toBe(target);
 });
@@ -38,32 +38,30 @@ it.each([
 it.each([
   'https://evil.example/home',
   '//evil.example/home',
-  '/auth/sign-in',
-  '/app/en/auth/sign-in',
+  '/sign-in',
+  '/en/sign-in',
   '/home?token=synthetic',
   '/security/../home',
-  '/app/es/home',
+  '/es/home',
   '/home#synthetic',
   '/home\\evil',
   '/db-example/cloud/join#synthetic-link',
   '/db-example/cloud/join?token=synthetic',
   '/db-example/cloud/not-a-tenant/not-a-workspace',
 ])('rejects unsafe return targets %s', (value) => {
-  expect(safeReturnTo(value, '/app/en/')).toBe(value === '/home#synthetic' ? '/home' : null);
+  expect(safeReturnTo(value, '/en/')).toBe(value === '/home#synthetic' ? '/home' : null);
 });
 
 it('preserves only the allowed device review handle', () => {
-  const target = '/app/es/security/devices/review?requestId=11111111-1111-4111-8111-111111111111';
+  const target = '/es/security/devices/review?requestId=11111111-1111-4111-8111-111111111111';
 
-  expect(safeReturnTo(target, '/app/es/')).toBe(
-    '/security/devices/review?requestId=11111111-1111-4111-8111-111111111111',
-  );
+  expect(safeReturnTo(target, '/es/')).toBe('/security/devices/review?requestId=11111111-1111-4111-8111-111111111111');
 
   expect(
-    safeReturnTo('/security/devices/review?requestId=11111111-1111-4111-8111-111111111111&code=123456', '/app/es/'),
+    safeReturnTo('/security/devices/review?requestId=11111111-1111-4111-8111-111111111111&code=123456', '/es/'),
   ).toBeNull();
 
-  expect(safeReturnTo(`${target}&requestId=synthetic-proof`, '/app/es/')).toBeNull();
+  expect(safeReturnTo(`${target}&requestId=synthetic-proof`, '/es/')).toBeNull();
 });
 
 it('preserves an exact Vault review link across sign-in', () => {
@@ -72,35 +70,35 @@ it('preserves an exact Vault review link across sign-in', () => {
     '&scopeId=22222222-2222-4222-8222-222222222222&objectId=33333333-3333-4333-8333-333333333333' +
     '&requestId=44444444-4444-4444-8444-444444444444';
 
-  expect(safeReturnTo(`/app/es${target}`, '/app/es/')).toBe(target);
-  expect(safeReturnTo(`${target}&requestId=invalid`, '/app/es/')).toBeNull();
-  expect(safeReturnTo(`${target}&returnTo=/home`, '/app/es/')).toBeNull();
-  expect(safeReturnTo(`${target}#extra`, '/app/es/')).toBeNull();
+  expect(safeReturnTo(`/app/es${target}`, '/es/')).toBe(target);
+  expect(safeReturnTo(`${target}&requestId=invalid`, '/es/')).toBeNull();
+  expect(safeReturnTo(`${target}&returnTo=/home`, '/es/')).toBeNull();
+  expect(safeReturnTo(`${target}#extra`, '/es/')).toBeNull();
 });
 
 it('preserves the Cloud return path without putting its link secret in auth URLs', () => {
   const workspace = '/db-example/cloud/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222';
 
-  expect(safeReturnTo(`/app/es${workspace}`, '/app/es/')).toBe(workspace);
-  expect(safeReturnTo('/db-example/cloud/join', '/app/es/')).toBe('/db-example/cloud/join');
-  expect(safeReturnTo('/db-example/cloud', '/app/es/')).toBe('/db-example/cloud');
+  expect(safeReturnTo(`/app/es${workspace}`, '/es/')).toBe(workspace);
+  expect(safeReturnTo('/db-example/cloud/join', '/es/')).toBe('/db-example/cloud/join');
+  expect(safeReturnTo('/db-example/cloud', '/es/')).toBe('/db-example/cloud');
 });
 
 it('preserves the Vault note destination and accepts only its three opaque identifiers', () => {
-  const workspace = '/db-example/vault';
+  const workspace = '/';
   const query =
     'tenantId=11111111-1111-4111-8111-111111111111&scopeId=22222222-2222-4222-8222-222222222222&objectId=33333333-3333-4333-8333-333333333333';
 
-  expect(safeReturnTo(workspace, '/app/es/')).toBe(workspace);
-  expect(safeReturnTo(`/app/es${workspace}?${query}`, '/app/es/')).toBe(`${workspace}?${query}`);
-  expect(safeReturnTo(`${workspace}?${query}&token=synthetic`, '/app/es/')).toBeNull();
-  expect(safeReturnTo(`${workspace}?${query.replace('scopeId=', 'tenantId=')}`, '/app/es/')).toBeNull();
-  expect(safeReturnTo(`${workspace}?${query.replace('-4222-', '-0222-')}`, '/app/es/')).toBeNull();
-  expect(safeReturnTo(`${workspace}?${query}#synthetic`, '/app/es/')).toBeNull();
-  expect(safeReturnTo(`${workspace}?tenantId=missing`, '/app/es/')).toBeNull();
-  expect(safeReturnTo(`/app/es/vault/unlock?${query}`, '/app/es/')).toBe(`${workspace}?${query}`);
-  expect(safeReturnTo(`/vault/unlock?${query}&returnTo=https://evil.example`, '/app/es/')).toBeNull();
-  expect(safeReturnTo('/vault/unlock', '/app/es/')).toBeNull();
+  expect(safeReturnTo(workspace, '/es/')).toBe(workspace);
+  expect(safeReturnTo(`/app/es${workspace}?${query}`, '/es/')).toBe(`${workspace}?${query}`);
+  expect(safeReturnTo(`${workspace}?${query}&token=synthetic`, '/es/')).toBeNull();
+  expect(safeReturnTo(`${workspace}?${query.replace('scopeId=', 'tenantId=')}`, '/es/')).toBeNull();
+  expect(safeReturnTo(`${workspace}?${query.replace('-4222-', '-0222-')}`, '/es/')).toBeNull();
+  expect(safeReturnTo(`${workspace}?${query}#synthetic`, '/es/')).toBeNull();
+  expect(safeReturnTo(`${workspace}?tenantId=missing`, '/es/')).toBeNull();
+  expect(safeReturnTo(`/es/unlock?${query}`, '/es/')).toBe(`${workspace}?${query}`);
+  expect(safeReturnTo(`/unlock?${query}&returnTo=https://evil.example`, '/es/')).toBeNull();
+  expect(safeReturnTo('/unlock', '/es/')).toBeNull();
 });
 
 it('guards share loaded state and distinguish identity from full access', async () => {
@@ -122,7 +120,7 @@ it('guards share loaded state and distinguish identity from full access', async 
   const run = (guard: typeof fullGuard) => TestBed.runInInjectionContext(() => guard(route, state));
   const result1 = await run(fullGuard);
 
-  expect(router.serializeUrl(result1 as ReturnType<Router['parseUrl']>)).toBe('/auth/verify-email');
+  expect(router.serializeUrl(result1 as ReturnType<Router['parseUrl']>)).toBe('/verify-email');
 
   const result2 = await run(unverifiedGuard);
 
@@ -149,7 +147,7 @@ it('guards share loaded state and distinguish identity from full access', async 
 
   const result7 = await run(entryGuard);
 
-  expect(router.serializeUrl(result7 as ReturnType<Router['parseUrl']>)).toBe('/auth/sign-in');
+  expect(router.serializeUrl(result7 as ReturnType<Router['parseUrl']>)).toBe('/sign-in');
 });
 
 it('redirects an unavailable former full session to sign-in instead of looping through home', async () => {
@@ -172,5 +170,5 @@ it('redirects an unavailable former full session to sign-in instead of looping t
     fullGuard({} as ActivatedRouteSnapshot, { url: '/home' } as RouterStateSnapshot),
   );
 
-  expect(router.serializeUrl(result as ReturnType<Router['parseUrl']>)).toBe('/auth/sign-in?returnTo=%2Fhome');
+  expect(router.serializeUrl(result as ReturnType<Router['parseUrl']>)).toBe('/sign-in?returnTo=%2Fhome');
 });

@@ -17,8 +17,8 @@ import { anonymousSession, Session } from '@visomi-stack/web-angular/app/auth/se
 class SignInTarget {}
 
 const flows = [
-  { path: 'auth/verify-email', component: EmailVerify, access: 'unverified' },
-  { path: 'auth/recovery/enroll', component: Enroll, access: 'enrollment' },
+  { path: 'verify-email', component: EmailVerify, access: 'unverified' },
+  { path: 'recovery/enroll', component: Enroll, access: 'enrollment' },
 ] as const;
 
 async function openFlow({ path, access }: (typeof flows)[number]) {
@@ -44,7 +44,7 @@ async function openFlow({ path, access }: (typeof flows)[number]) {
 
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([...flows, { path: 'auth/sign-in', component: SignInTarget }]),
+      provideRouter([...flows, { path: 'sign-in', component: SignInTarget }]),
       provideHttpClient(),
       provideHttpClientTesting(),
       Journey,
@@ -83,7 +83,7 @@ it.each(flows)('signs out from $path and only clears its own flow state', async 
   expect(session.clear).not.toHaveBeenCalled();
   request.flush(null, { status: 204, statusText: 'No Content' });
 
-  await vi.waitFor(() => expect(router.url).toBe('/auth/sign-in'));
+  await vi.waitFor(() => expect(router.url).toBe('/sign-in'));
 
   expect(session.clear).toHaveBeenCalledOnce();
   expect(journey.challenge() === null).toBe(flow.component === EmailVerify);

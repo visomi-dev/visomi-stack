@@ -5,7 +5,7 @@ import { dispatch } from '../tests/support/dispatch';
 
 import type { ApiModule } from './api-module';
 import { createGatewayApp } from './app';
-import { continuationPath, documentOwner, hasHost, webOrigins } from './web-origins';
+import { continuationPath, hasHost, webOrigins } from './web-origins';
 
 describe('web origins', () => {
   it('uses checkout-local hosts when no origins are configured', () => {
@@ -103,7 +103,7 @@ describe('web origins', () => {
       },
     });
     const documentHeaders = vi.fn();
-    const rendered = await dispatch(app, '/app/en/auth/sign-in', documentHeaders, { host: new URL(origins.auth).host });
+    const rendered = await dispatch(app, '/en/sign-in', documentHeaders, { host: new URL(origins.auth).host });
 
     expect(rendered.body).toEqual({ available: true, session: snapshot });
     expect(documentHeaders.mock.calls[0][0]['content-security-policy']).toContain('accounts.google.com');
@@ -118,56 +118,49 @@ describe('web origins', () => {
 describe('document boundaries', () => {
   it.each([
     [undefined, undefined],
-    [`/app/en/${'x'.repeat(512)}`, undefined],
-    ['/app/en/home?value=\\', undefined],
-    ['/app/en/home#fragment', undefined],
-    ['/app/en/home?value=\u001f', undefined],
-    ['/app/en/home?value=\u007f', undefined],
-    ['/app/en/db-example/vault?tenantId=synthetic', '/app/en/db-example/vault'],
-    ['/app/es/security/sessions', '/app/es/security/sessions'],
-    ['/app/en/unknown', undefined],
-    ['https://outside.example.test/app/en/account', undefined],
+    [`/en/${'x'.repeat(512)}`, undefined],
+    ['/en/home?value=\\', undefined],
+    ['/en/home#fragment', undefined],
+    ['/en/home?value=\u001f', undefined],
+    ['/en/home?value=\u007f', undefined],
+    ['/en/?tenantId=synthetic', '/en/'],
+    ['/es/security/sessions', '/es/security/sessions'],
+    ['/en/unknown', undefined],
+    ['https://outside.example.test/en/account', undefined],
   ])('validates return target %s', (path, expected) => {
     expect(continuationPath(path)).toBe(expected);
   });
 
   it('retains only the validated query values that identify the destination', () => {
     const id = '11111111-1111-4111-8111-111111111111';
-    const vault = `/app/en/db-example/vault?tenantId=${id}&scopeId=${id}&objectId=${id}`;
-    const hybrid = `/app/en/db-example/${id}/${id}/${id}`;
-    const pairing = `/app/es/security?tenantId=${id}&scopeId=${id}&objectId=${id}`;
-    const backup = `/app/es/security?sample=vault-backup&tenantId=${id}&scopeId=${id}&objectId=${id}&requestId=${id}`;
-    const device = `/app/en/security/devices/review?requestId=${id}`;
+    const vault = `/en/?tenantId=${id}&scopeId=${id}&objectId=${id}`;
+    const hybrid = `/en/db-example/${id}/${id}/${id}`;
+    const pairing = `/es/security?tenantId=${id}&scopeId=${id}&objectId=${id}`;
+    const backup = `/es/security?sample=vault-backup&tenantId=${id}&scopeId=${id}&objectId=${id}&requestId=${id}`;
+    const device = `/en/security/devices/review?requestId=${id}`;
 
     expect(continuationPath(vault)).toBe(vault);
     expect(continuationPath(hybrid)).toBe(hybrid);
     expect(continuationPath(pairing)).toBe(pairing);
     expect(continuationPath(backup)).toBe(backup);
-    expect(continuationPath(`${backup}&sample=synthetic-proof`)).toBe('/app/es/security');
+    expect(continuationPath(`${backup}&sample=synthetic-proof`)).toBe('/es/security');
     expect(continuationPath(backup.split('&requestId')[0])).toBe(backup.split('&requestId')[0]);
     expect(continuationPath(device)).toBe(device);
-    expect(continuationPath(`${vault}&token=synthetic`)).toBe('/app/en/db-example/vault');
-    expect(continuationPath('/app/en/security?sample=vault-backup')).toBe('/app/en/security');
-    expect(continuationPath('/app/en/security?sample=other')).toBe('/app/en/security');
-    expect(continuationPath('/app/en/security/devices/review?unrelated=breaks')).toBe(
-      '/app/en/security/devices/review',
-    );
-    expect(continuationPath('/app/en/security/devices/review?requestId=invalid')).toBe(
-      '/app/en/security/devices/review',
-    );
-    expect(continuationPath('/app/en/account?token=synthetic')).toBe('/app/en/account');
+    expect(continuationPath(`${vault}&token=synthetic`)).toBe('/en/');
+    expect(continuationPath('/en/security?sample=vault-backup')).toBe('/en/security');
+    expect(continuationPath('/en/security?sample=other')).toBe('/en/security');
+    expect(continuationPath('/en/security/devices/review?unrelated=breaks')).toBe('/en/security/devices/review');
+    expect(continuationPath('/en/security/devices/review?requestId=invalid')).toBe('/en/security/devices/review');
+    expect(continuationPath('/en/account?token=synthetic')).toBe('/en/account');
   });
 
   it.each([
-    ['/auth/sign-in', undefined, 'auth'],
-    ['/db-example', undefined, 'vault'],
-    ['/db-example/cloud', undefined, 'app'],
-    ['/db-example/vault', undefined, 'vault'],
-    ['/security', { sample: 'vault-backup' }, 'vault'],
-    ['/security', { tenantId: 'synthetic' }, 'vault'],
-    ['/security', { sample: 'unrelated' }, 'app'],
-    ['/security', undefined, 'app'],
-  ])('assigns %s to its owning surface', (path, query, surface) => {
-    expect(documentOwner(path, query)).toBe(surface);
+    ['/app/en/home', '/en/home'],
+    ['/app/es/db-example/vault?tenantId=invalid', '/es/'],
+    ['/app/es/vault/unlock?outside=private', '/es/unlock'],
+    ['/app/en/auth/sign-in', undefined],
+    ['/app/fr/home', undefined],
+  ])('translates legacy continuation target %s', (path, expected) => {
+    expect(continuationPath(path)).toBe(expected);
   });
 });

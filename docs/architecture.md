@@ -107,7 +107,7 @@ directories and their declared runtime dependencies.
 `createGatewayApp()` composes Express without starting resources. Gateway
 `main.ts` owns the listener, telemetry, optional mail producer or SMTP transport,
 and optional database pool. It creates one auth runtime. The gateway applies its
-middleware on `/app` requests for SSR and passes the runtime to the compiled
+middleware on localized Angular documents for SSR and passes the runtime to the compiled
 `/api` mount with `authMode: managed`. Helmet policy and HTTP error classes/handling live in
 `web-backend-shared/src/lib/http/`. The API also delegates headers and error
 responses through explicit `helmetMode: inherited` and `errorMode: inherited`;
@@ -117,8 +117,8 @@ translation stays with auth. Where HTTP telemetry is enabled, both bundles share
 one observability instance and emit one completion record per request. Shutdown drains HTTP work, closes owned
 resources, and flushes telemetry. Auth routes fail closed without a configured
 database. The gateway also serves compiled Astro public pages at `/en/` and `/es/`,
-with `/` redirecting to English. It mounts Angular SSR at `/app` and attaches
-Socket.IO to the same HTTP listener when authentication is configured. Compiled
+with `/` redirecting to English. It serves Angular SSR on the exact auth, app
+and vault hosts and attaches Socket.IO to the same HTTP listener when authentication is configured. Compiled
 gateway tests exercise real PostgreSQL, valid WebAuthn, and queued email verification.
 Compose runs the database initializer before starting the gateway.
 
@@ -137,7 +137,14 @@ documents. App and vault load network resources from their own origins. Only the
 WebAssembly compilation. Google Identity Services is allowed only on auth when
 enabled. The gateway excludes the vault surface from HTTP and browser telemetry.
 Browser diagnostics consent is stored by origin. The app and auth each provide
-their own privacy settings.
+their own `/{en,es}/privacy/settings`.
+
+The auth host starts at `/{en,es}/sign-in`, the app host at `/{en,es}/home` and the
+Vault Example at `/{en,es}/` on the vault host. The vault unlock page is
+`/{en,es}/unlock`. Legacy `/app/{en,es}/…` GET and HEAD requests receive a 301 with
+the original query string. The site uses the former route ownership rules to
+select a configured destination host. Each Angular host redirects on its own
+origin. In-flight handoffs and allowlisted sign-in returns accept legacy paths.
 
 Auth creates the PostgreSQL session. App and vault redeem one-time PostgreSQL
 handoff codes with a 60-second lifetime, bound to their origin and a browser

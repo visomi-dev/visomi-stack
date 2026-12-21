@@ -7,7 +7,7 @@ import { expect, signup, test } from './support/fixtures';
 test('keeps the session when opening Home from another site and reloading', { tag: '@session' }, async ({ page }) => {
   await signup(page);
 
-  const home = new URL('/app/en/home', page.url()).href;
+  const home = new URL('/en/home', page.url()).href;
   const server = createServer((_request, response) => {
     response.setHeader('content-type', 'text/html; charset=utf-8');
     response.end(`<a href="${home}">Open Home</a>`);

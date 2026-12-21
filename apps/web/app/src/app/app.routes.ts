@@ -7,9 +7,14 @@ import { PrivacySettings } from '@visomi-stack/web-angular/app/observability/pri
 
 export const appRoutes: Routes = [
   {
-    path: 'auth/sign-in',
+    path: 'sign-in',
     component: HostEntry,
-    data: { path: '/auth/sign-in' },
+    data: { path: '/sign-in' },
+  },
+  {
+    path: 'security/google',
+    component: HostEntry,
+    data: { path: '/google/manage' },
   },
   { path: '', pathMatch: 'full', redirectTo: 'home' },
   {

@@ -61,7 +61,7 @@ test('registers and authenticates a real virtual passkey through the browser', a
 
   const email = address();
 
-  await page.goto('/app/en/auth/sign-up');
+  await page.goto(authPage('/en/sign-up'));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 
@@ -104,7 +104,7 @@ test('registers and authenticates a real virtual passkey through the browser', a
 
   await signInWithoutRename(page);
 
-  await page.goto('/app/en/security/passkeys');
+  await page.goto('/en/security/passkeys');
 
   await expect(page.getByRole('heading', { name: 'Device-bound passkey', exact: true })).toBeVisible();
 
@@ -138,7 +138,7 @@ test('registers and authenticates a real virtual passkey through the browser', a
 
   await expireAuthentication(email);
 
-  await page.goto('/app/en/security/password');
+  await page.goto('/en/security/password');
 
   await page.getByLabel('New password', { exact: true }).fill(password);
 
@@ -150,11 +150,11 @@ test('registers and authenticates a real virtual passkey through the browser', a
 
   await page.getByRole('link', { name: 'Confirm it’s you', exact: true }).click();
 
-  await expect(page).toHaveURL(`${authPage('/app/en/auth/reauthenticate')}?returnTo=%2Fsecurity%2Fpassword`);
+  await expect(page).toHaveURL(`${authPage('/en/reauthenticate')}?returnTo=%2Fsecurity%2Fpassword`);
 
   await page.getByRole('button', { name: 'Confirm with a passkey', exact: true }).click();
 
-  await expect(page).toHaveURL('/app/en/security/password');
+  await expect(page).toHaveURL('/en/security/password');
 
   await page.getByLabel('New password', { exact: true }).fill(password);
 
@@ -164,7 +164,7 @@ test('registers and authenticates a real virtual passkey through the browser', a
 
   await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
 
-  await page.goto('/app/en/security/passkeys');
+  await page.goto('/en/security/passkeys');
 
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
 

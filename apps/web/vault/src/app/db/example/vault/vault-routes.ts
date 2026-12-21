@@ -13,9 +13,9 @@ export const vaultRoutes: Routes = [
     data: { backedSample: true },
     // Load both views on entry so an open vault can still be locked and unlocked offline.
     children: [
-      { path: 'db-example/vault', pathMatch: 'full', component: DatabaseExample },
+      { path: '', pathMatch: 'full', component: DatabaseExample },
       {
-        path: 'vault/unlock',
+        path: 'unlock',
         component: VaultUnlock,
         data: { vaultUnlock: true },
         canActivate: [vaultUnlockTargetGuard],

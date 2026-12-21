@@ -3,9 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
 
 import type { EmbeddedAuthentication } from './api-module';
-import { continuationPath, documentOwner, type Surface, type WebOrigins } from './web-origins';
-
-type Destination = Exclude<Surface, 'auth'>;
+import { continuationPath, continuationSurface, type Surface, type WebOrigins } from './web-origins';
 
 const handoffMaxAge = 60_000;
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -20,12 +18,6 @@ function redirect(response: Response, origin: string, path: string) {
 
 function reject(response: Response) {
   return response.set('cache-control', 'no-store').status(403).json({ error: 'session_continuation_invalid' });
-}
-
-function pathOwner(target: string): Destination {
-  const [path, query] = target.split('?', 2);
-
-  return documentOwner(path.slice(7), Object.fromEntries(new URLSearchParams(query))) === 'vault' ? 'vault' : 'app';
 }
 
 export function sessionContinuation(
@@ -58,13 +50,13 @@ export function sessionContinuation(
           return reject(response);
         }
 
-        const owner = pathOwner(target);
+        const owner = continuationSurface(target);
 
         if (auth.snapshot?.(request)?.access !== 'full') {
           return redirect(
             response,
             origins.auth,
-            `/app/${target.slice(5, 7)}/auth/sign-in?${new URLSearchParams({ returnTo: target.slice(7) })}`,
+            `/${target.slice(1, 3)}/sign-in?${new URLSearchParams({ returnTo: target.slice(3) })}`,
           );
         }
 
@@ -83,7 +75,7 @@ export function sessionContinuation(
     router.get('/session/start', (request, response) => {
       const target = continuationPath(request.query['target']);
 
-      return target && pathOwner(target) === surface ? start(target, response) : reject(response);
+      return target && continuationSurface(target) === surface ? start(target, response) : reject(response);
     });
 
     router.get('/api/auth/handoff/exchange', ...middleware, async (request, response) => {
@@ -104,20 +96,23 @@ export function sessionContinuation(
       }
 
       response.clearCookie(name, cookieOptions);
-      const target = await handoff.exchange(request, response, code, verifier, origins[surface]);
+      const exchanged = await handoff.exchange(request, response, code, verifier, origins[surface]);
+      const target = continuationPath(exchanged);
 
-      return redirect(response, origins[surface], target);
+      return target ? redirect(response, origins[surface], target) : reject(response);
     });
   }
 
   function destination(request: Request): string {
-    const language = request.path.slice(5, 7);
+    const language = request.path.slice(1, 3);
     const requested = request.query['returnTo'];
-    const target =
-      continuationPath(typeof requested === 'string' ? `/app/${language}${requested}` : undefined) ??
-      `/app/${language}/home`;
+    const allowed =
+      typeof requested === 'string'
+        ? (continuationPath(requested) ?? continuationPath(`/app/${language}${requested}`))
+        : undefined;
+    const target = allowed ?? `/${language}/home`;
 
-    return origins[pathOwner(target)] + target;
+    return origins[continuationSurface(target)] + target;
   }
 
   return { destination, register, start };

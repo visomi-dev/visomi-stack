@@ -8,9 +8,7 @@ test(
   'exports one completion per concurrent request across both middleware layers',
   area,
   async ({ request, telemetry: telemetryFiles }) => {
-    const responses = await Promise.all(
-      ['/api/', '/api/missing', '/missing', '/app/en/'].map((path) => request.get(path)),
-    );
+    const responses = await Promise.all(['/api/', '/api/missing', '/missing', '/en/'].map((path) => request.get(path)));
     const ids = responses.map((response) => response.headers()['x-request-id']);
 
     expect(responses.map((response) => response.status())).toEqual([200, 404, 404, 200]);

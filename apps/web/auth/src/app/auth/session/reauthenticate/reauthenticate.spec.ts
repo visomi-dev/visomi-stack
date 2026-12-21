@@ -31,7 +31,7 @@ beforeEach(() => {
       { provide: Session, useValue: { full: () => true, loadProviders: async () => undefined } },
       {
         provide: AuthNavigation,
-        useValue: { complete, returnLink: () => '/app/en/security/password' },
+        useValue: { complete, returnLink: () => '/en/security/password' },
       },
     ],
   });

@@ -15,6 +15,7 @@ import { Pool } from 'pg';
 import { io } from 'socket.io-client';
 
 import {
+  vaultPage,
   authClientHeaders,
   saveRecoveryKey,
   expect,
@@ -184,7 +185,7 @@ test(
     page.on('request', observe);
     const email = await signup(page);
 
-    await page.goto('/app/en/db-example/vault');
+    await page.goto(vaultPage('/en/'));
 
     const panel = page.locator('app-database-example');
 
@@ -590,7 +591,7 @@ test(
 
       await recipient.route('**/sync/pull', (route) => route.abort());
 
-      const localized = workspace.href.replace('/app/en/', '/app/es/');
+      const localized = workspace.href.replace('/en/', '/es/');
       const localizedDocument = await recipient.goto(localized);
 
       expect(localizedDocument?.status()).toBe(200);

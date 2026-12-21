@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 
-import { expect, test, signup } from './support/fixtures';
+import { authPage, expect, test, signup } from './support/fixtures';
 
 const area = { tag: '@google' };
 
@@ -159,7 +159,7 @@ test('retries Google reauthentication after another tab invalidates the attempt'
     });
   });
 
-  await page.goto('/app/en/auth/reauthenticate?returnTo=%2Fsecurity%2Fpassword');
+  await page.goto(authPage('/en/reauthenticate?returnTo=%2Fsecurity%2Fpassword'));
 
   await page.getByRole('button', { name: 'Synthetic Google account', exact: true }).click();
 
@@ -173,7 +173,7 @@ test('retries Google reauthentication after another tab invalidates the attempt'
     page.getByText('Enter the code we sent to your email to finish signing in with Google.', { exact: true }),
   ).toBeVisible();
 
-  await expect(page).toHaveURL(/auth\/reauthenticate/);
+  await expect(page).toHaveURL(/reauthenticate/);
 
   await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
 
@@ -185,7 +185,7 @@ test('retries Google reauthentication after another tab invalidates the attempt'
 
   await expect(page.getByRole('alert')).toContainText('We couldn’t verify these details.');
 
-  await expect(page).toHaveURL(/auth\/reauthenticate/);
+  await expect(page).toHaveURL(/reauthenticate/);
 
   await page.getByLabel('Verification code', { exact: true }).fill('005678');
 
@@ -193,7 +193,7 @@ test('retries Google reauthentication after another tab invalidates the attempt'
 
   await expect(page.getByRole('heading', { name: 'Manage password', exact: true })).toBeVisible();
 
-  await expect(page).toHaveURL('/app/en/security/password');
+  await expect(page).toHaveURL('/en/security/password');
 
   expect(verifications).toEqual([
     { flowId, code: '001234' },
@@ -253,7 +253,7 @@ for (const locale of ['en', 'es']) {
 
       await page.emulateMedia({ colorScheme: 'light' });
 
-      await page.goto(`/app/${locale}/auth/sign-in`);
+      await page.goto(authPage(`/${locale}/sign-in`));
 
       const provider = page.getByRole('button', { name: 'Synthetic Google account', exact: true });
       const providerMount = page.locator('button[data-google-locale]');
@@ -436,7 +436,7 @@ for (const surface of [
       const heading = main.getByRole('heading', { level: 1 });
 
       try {
-        await page.goto(`/app/${surface.locale}/auth/${surface.path}`, { waitUntil: 'domcontentloaded' });
+        await page.goto(authPage(`/${surface.locale}/${surface.path}`), { waitUntil: 'domcontentloaded' });
 
         await expect(skeleton).toBeVisible();
 
@@ -515,7 +515,7 @@ for (const [state, response] of [
     });
 
     try {
-      await page.goto('/app/en/auth/sign-up', { waitUntil: 'domcontentloaded' });
+      await page.goto(authPage('/en/sign-up'), { waitUntil: 'domcontentloaded' });
 
       await expect(page.locator('[data-google-skeleton]')).toBeVisible();
 
@@ -539,7 +539,7 @@ test('removes the placeholder after a blocked Google script and keeps the retry 
 
   await page.route('https://accounts.google.com/gsi/client?**', (route) => route.abort());
 
-  await page.goto('/app/en/auth/sign-up');
+  await page.goto(authPage('/en/sign-up'));
 
   await expect(page.getByRole('button', { name: 'Try Google again', exact: true })).toBeEnabled();
 

@@ -19,8 +19,9 @@ import { sessionContinuation } from './session-continuation';
 import { servesApi } from './surface-api';
 import {
   continuationPath,
-  documentOwner,
+  continuationSurface,
   hasHost,
+  legacyRedirect,
   localizedDocument,
   rejectForeignOrigin,
   type Surface,
@@ -51,7 +52,7 @@ type GatewayOptions = {
 
 export function createGatewayApp(options: GatewayOptions) {
   const app = express();
-  const errors = pageErrors(options.site?.clientDirectory);
+  const errors = pageErrors(options.site?.clientDirectory, options.origins?.auth);
 
   app.disable('x-powered-by');
 
@@ -64,6 +65,10 @@ export function createGatewayApp(options: GatewayOptions) {
   }
 
   registerSecurity(app, options);
+
+  if (options.origins) {
+    app.use(legacyRedirect(options.origins, 'site'));
+  }
 
   // This namespace never falls through to authentication or website rendering.
   const publicFiles = Router();
@@ -212,7 +217,7 @@ function registerLegacyApplication(app: Express, options: GatewayOptions): void 
     }),
   });
 
-  // Preserve /app in the URL for Angular's localized assets and SSR manifest.
+  // The single-origin test composition reserves /app for its application adapter.
   app.use((request, response, next) => {
     if (request.path === '/app' || request.path.startsWith('/app/')) {
       application(request, response, next);
@@ -277,6 +282,7 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
     }
 
     router.use(rejectForeignOrigin(origins[surface]));
+    router.use(legacyRedirect(origins, surface));
     continuation?.register(router, surface);
 
     if (surface !== 'vault') {
@@ -288,7 +294,7 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
 
     registerSurfaceApi(router, surface, options);
 
-    router.get(['/', '/app', '/app/'], (_request, response) => response.redirect(302, '/app/en/'));
+    router.get(['/', '/app'], (_request, response) => response.redirect(302, '/en/'));
 
     if (module) {
       const application = module.createApp({
@@ -308,23 +314,14 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
           return next();
         }
 
-        const path = request.path.slice(7) || '/';
-        const language = request.path.slice(5, 7);
-        const authPage = surface === 'auth' && (path === '/' || path === '/auth');
-        const home = surface === 'vault' ? '/db-example/vault' : '/home';
+        const path = request.path.slice(3);
+        const language = request.path.slice(1, 3);
 
-        if (authPage || path === '/') {
-          return response.redirect(302, `/app/${language}${authPage ? '/auth/sign-in' : home}`);
-        }
+        if (path === '' || (path === '/' && surface !== 'vault')) {
+          const entry = { auth: '/sign-in', app: '/home', vault: '/' };
+          const query = request.originalUrl.slice(request.path.length);
 
-        if (path === '/security/google') {
-          return response.redirect(302, `${origins.auth}/app/${language}/auth/google/manage`);
-        }
-
-        const owner = documentOwner(path, request.query);
-
-        if (surface !== owner) {
-          return response.set('cache-control', 'no-store').redirect(302, origins[owner] + request.originalUrl);
+          return response.redirect(302, `/${language}${entry[surface]}${query}`);
         }
 
         return next();
@@ -362,25 +359,25 @@ function sessionDocuments(
 ): RequestHandler {
   return (request, response, next) => {
     const full = auth.snapshot?.(request)?.access === 'full';
-    const path = request.path.slice(7);
+    const path = request.path.slice(3);
 
     if (surface !== 'auth') {
       // Cloud invitations keep their fragment until the visitor chooses to sign in.
       const target = path === '/db-example/cloud/join' ? undefined : continuationPath(request.originalUrl);
 
-      if (!full && continuation && target) {
+      if (!full && continuation && target && continuationSurface(target) === surface) {
         return continuation.start(target, response);
       }
     } else if (full && continuation && anonymousDocument(path)) {
       return response.set('cache-control', 'no-store').redirect(302, continuation.destination(request));
-    } else if (!full && /^\/auth\/(?:passkeys\/enroll|reauthenticate|google\/manage)$/.test(path)) {
-      const language = request.path.slice(5, 7);
+    } else if (!full && /^\/(?:passkeys\/enroll|reauthenticate|google\/manage)$/.test(path)) {
+      const language = request.path.slice(1, 3);
       const requested = request.query['returnTo'];
       const returnTo = typeof requested === 'string' ? requested : '/security';
 
       return response
         .set('cache-control', 'no-store')
-        .redirect(302, `${origins.auth}/app/${language}/auth/sign-in?${new URLSearchParams({ returnTo })}`);
+        .redirect(302, `${origins.auth}/${language}/sign-in?${new URLSearchParams({ returnTo })}`);
     }
 
     return next();
@@ -388,7 +385,7 @@ function sessionDocuments(
 }
 
 function anonymousDocument(path: string): boolean {
-  return /^\/auth\/(?:sign-in|sign-up|forgot-password|reset-password|recovery|device-approval|verify-email)(?:\/|$)/.test(
+  return /^\/(?:sign-in|sign-up|forgot-password|reset-password|recovery|device-approval|verify-email)(?:\/|$)/.test(
     path,
   );
 }

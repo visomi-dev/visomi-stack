@@ -24,6 +24,7 @@ it('serves immutable error documents without filesystem access on subsequent req
 
   try {
     for (const [path, body] of [
+      ['es/system-errors/401', '<a href="/es/sign-in">Iniciar sesión</a>'],
       ['en/system-errors/404', '<h1>Missing</h1>'],
       ['en/system-errors/4xx', '<h1>Invalid request</h1>'],
       ['es/system-errors/5xx', '<h1>Servicio no disponible</h1>'],
@@ -39,7 +40,7 @@ it('serves immutable error documents without filesystem access on subsequent req
 
     await writeFile(join(directory, 'en/system-errors/readme.txt'), 'Synthetic non-document file');
 
-    const errors = pageErrors(directory);
+    const errors = pageErrors(directory, 'https://auth.example.test');
     const request = (path: string) => ({ path, accepts: () => 'html' }) as unknown as Request;
     const first = response();
 
@@ -52,6 +53,7 @@ it('serves immutable error documents without filesystem access on subsequent req
     for (const [status, path, body] of [
       [404, '/en/missing', '<h1>Missing</h1>'],
       [418, '/en/unknown', '<h1>Invalid request</h1>'],
+      [401, '/es/account', '<a href="https://auth.example.test/es/sign-in">Iniciar sesión</a>'],
       [503, '/app/es/home', '<h1>Servicio no disponible</h1>'],
     ] as const) {
       const next = response();

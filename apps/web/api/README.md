@@ -440,7 +440,10 @@ editing templates. The API build depends on the library's generation target.
 Managed mode installs session and Passport middleware in the API. Inherited mode
 is available to hosts that apply the runtime's middleware before mounting the API.
 The gateway uses managed mode for `/api` and applies the same runtime's middleware
-to `/app` for SSR. The API inherits Helmet and error handling from the gateway.
+to localized documents for SSR on the auth, app and vault hosts. The API inherits
+Helmet and error handling from the gateway. Cloud sharing emails link to
+`/{en,es}/db-example/cloud/…` on the configured app origin. Authentication email
+challenges deliver codes.
 The gateway loads the compiled API application exports from `app.js`.
 Generated runtime manifests include external dependencies; retain complete output
 directories and chunks when deploying the CommonJS API beside the ESM gateway.

@@ -24,7 +24,7 @@ export class VaultExampleNavigation {
   }
 
   async switchView(locked: boolean, target: ExampleTarget): Promise<void> {
-    const path = locked ? '/vault/unlock' : '/db-example/vault';
+    const path = locked ? '/unlock' : '/';
     const tree = this.router.createUrlTree([path], { queryParams: target });
     const destination = { tree, target };
 

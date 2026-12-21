@@ -18,11 +18,11 @@ export const appRoutes: Routes = [
     component: NotFound,
   },
   {
-    path: 'auth/privacy/settings',
+    path: 'privacy/settings',
     component: PrivacySettings,
   },
   {
-    path: 'auth',
+    path: '',
     loadComponent: () => import('./auth/layouts/auth-layout/auth-layout').then((m) => m.AuthLayout),
     children: [
       {

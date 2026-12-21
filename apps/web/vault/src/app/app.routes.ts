@@ -6,11 +6,10 @@ import { HostEntry } from '@visomi-stack/web-angular/app/host-entry/host-entry';
 
 export const appRoutes: Routes = [
   {
-    path: 'auth/sign-in',
+    path: 'sign-in',
     component: HostEntry,
-    data: { path: '/auth/sign-in' },
+    data: { path: '/sign-in' },
   },
-  { path: '', pathMatch: 'full', redirectTo: 'db-example/vault' },
   {
     path: '',
     canActivate: [fullGuard],

@@ -73,7 +73,7 @@ for (const locale of ['en', 'es']) {
   const html = await response.text();
 
   assert.ok(html.includes(`<html lang="${locale}"`));
-  assert.ok(html.includes(`href="${app.origin}/app/${locale}/"`));
+  assert.ok(html.includes(`href="${app.origin}/${locale}/"`));
   const stylesheet = html.match(/href="([^"]+\.css)"/);
 
   assert.ok(stylesheet, 'Compiled stylesheet must be linked');
@@ -86,19 +86,33 @@ for (const locale of ['en', 'es']) {
 for (const locale of ['en', 'es']) {
   for (const [origin, home] of [
     [app, 'home'],
-    [vault, 'db-example/vault'],
+    [auth, 'sign-in'],
   ]) {
-    const entry = await request(origin, `/app/${locale}/`);
+    const entry = await request(origin, `/${locale}/`);
 
     assert.equal(entry.status, 302);
-    assert.equal(new URL(entry.headers.get('location'), origin).href, new URL(`/app/${locale}/${home}`, origin).href);
+    assert.equal(new URL(entry.headers.get('location'), origin).href, new URL(`/${locale}/${home}`, origin).href);
+  }
+
+  for (const [origin, oldPath, target] of [
+    [site, 'auth/sign-in', `${auth.origin}/${locale}/sign-in`],
+    [app, 'home', `/${locale}/home`],
+    [auth, 'auth/sign-in', `/${locale}/sign-in`],
+    [vault, 'db-example/vault', `/${locale}/`],
+    [vault, 'vault/unlock', `/${locale}/unlock`],
+  ]) {
+    const query = '?returnTo=%2Fapp%2Fen%2Fhome';
+    const legacy = await request(origin, `/app/${locale}/${oldPath}${query}`);
+
+    assert.equal(legacy.status, 301);
+    assert.equal(legacy.headers.get('location'), target + query);
   }
 
   for (const [origin, path, status] of [
-    [auth, `/app/${locale}/auth/sign-in`, 200],
-    [app, `/app/${locale}/foundations`, 200],
+    [auth, `/${locale}/sign-in`, 200],
+    [app, `/${locale}/foundations`, 200],
     // The vault's application routes require a session. Its localized error page still renders through Angular.
-    [vault, `/app/${locale}/vault/missing`, 404],
+    [vault, `/${locale}/vault/missing`, 404],
   ]) {
     const response = await request(origin, path);
     const html = await response.text();
@@ -121,7 +135,7 @@ for (const locale of ['en', 'es']) {
     assert.ok(!html.includes('<base '));
     const stylesheetUrl = new URL(stylesheet[1], new URL(path, origin));
 
-    assert.ok(stylesheetUrl.pathname.startsWith(`/app/${locale}/`));
+    assert.ok(stylesheetUrl.pathname.startsWith(`/${locale}/`));
     const asset = await request(origin, stylesheetUrl);
 
     assert.equal(asset.status, 200);
@@ -161,7 +175,7 @@ for (const path of ['/api/', '/api/auth/session', '/api/missing']) {
   assert.deepEqual(missingApiBody, { error: 'not_found' });
 }
 
-const missingApplication = await request(app, '/app/en/missing');
+const missingApplication = await request(app, '/en/missing');
 const missingApplicationHtml = await missingApplication.text();
 
 assert.equal(missingApplication.status, 404);

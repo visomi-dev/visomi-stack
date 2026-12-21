@@ -8,7 +8,7 @@ test(
   async ({ request }) => {
     for (const locale of ['en', 'es']) {
       for (const filename of ['index.csr.html', 'index.csr%2Ehtml', '%69ndex.csr.html']) {
-        const path = `/app/${locale}/${filename}`;
+        const path = `/${locale}/${filename}`;
         const document = await request.get(path);
         const html = await document.text();
         const head = await request.head(path);
@@ -32,7 +32,7 @@ test('routes index.html through Angular with a fresh nonce and working hydration
   });
 
   for (const locale of ['en', 'es']) {
-    const path = `/app/${locale}/index.html`;
+    const path = `/${locale}/index.html`;
     const response = await request.get(path);
     const html = await response.text();
     const nonce = html.match(/ngcspnonce="([^"]+)"/i)?.[1];
@@ -44,16 +44,16 @@ test('routes index.html through Angular with a fresh nonce and working hydration
     expect(response.headers()['cache-control']).toBe('no-store');
     expect(html).not.toContain('__VISOMI_CSP_NONCE__');
     expect(html).not.toContain('url("/media/');
-    const stylesheetPath = html.match(/href="(\/app\/[^"]+\/styles-[^"]+\.css)"/)?.[1];
+    const stylesheetPath = html.match(/href="(\/[^"]+\/styles-[^"]+\.css)"/)?.[1];
 
-    expect(stylesheetPath).toContain(`/app/${locale}/`);
+    expect(stylesheetPath).toContain(`/${locale}/`);
     const stylesheet = await request.get(stylesheetPath!);
     const css = await stylesheet.text();
     const loaderPath = css.match(/url\(["']?\.\/(media\/visomi-loader-smil-[^"')]+)["']?\)/)?.[1];
 
     expect(stylesheet.status()).toBe(200);
     expect(loaderPath).toBeTruthy();
-    const loader = await request.get(`/app/${locale}/${loaderPath}`);
+    const loader = await request.get(`/${locale}/${loaderPath}`);
 
     expect(loader.status()).toBe(200);
     expect(loader.headers()['content-type']).toContain('image/svg+xml');
@@ -72,7 +72,7 @@ test(
   'returns a fixed 400 for malformed path encoding without reflecting private material',
   area,
   async ({ request }) => {
-    for (const path of ['/app/en/%zz', '/app/es/%', '/en/%E0%A4%A', '/api/%C3%28']) {
+    for (const path of ['/en/%zz', '/es/%', '/en/%E0%A4%A', '/api/%C3%28']) {
       const response = await request.get(`${path}?private=SYNTHETIC_PRIVATE_QUERY`);
       const body = await response.json();
 
@@ -80,7 +80,7 @@ test(
       expect(body).toEqual({ error: 'request_invalid' });
     }
 
-    const validPercent = await request.get('/app/en/%25');
+    const validPercent = await request.get('/en/%25');
     const markup = await validPercent.text();
 
     expect(validPercent.status()).toBe(404);

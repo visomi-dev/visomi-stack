@@ -1,6 +1,6 @@
-import { DOCUMENT, Location } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import { Button, BusyButton, Heading, Text, Link } from '@visomi-stack/web-angular/app/ui';
@@ -24,8 +24,6 @@ export class DeviceApproval {
   private readonly realtime = inject(BrowserRealtimeSession, { optional: true });
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly router = inject(Router);
-  private readonly location = inject(Location);
 
   private readonly cleanup = this.destroyRef.onDestroy(() => this.stopWatching());
 
@@ -40,21 +38,15 @@ export class DeviceApproval {
   readonly request = signal<DeviceRequest | null>(null);
   readonly status = signal<DeviceStatus['status']>('pending');
 
-  readonly reviewRoute = computed(() => {
+  readonly reviewLink = computed(() => {
     const pending = this.request();
 
-    return pending
-      ? this.router.createUrlTree(['/security/devices/review'], { queryParams: { requestId: pending.requestId } })
-      : null;
-  });
-  readonly reviewLink = computed(() => {
-    const route = this.reviewRoute();
-
-    if (!route) {
+    if (!pending) {
       return '';
     }
 
-    const path = this.location.prepareExternalUrl(this.router.serializeUrl(route));
+    const query = new URLSearchParams({ requestId: pending.requestId });
+    const path = this.navigation.link('app', `/security/devices/review?${query}`);
     const origin = this.document.location?.origin;
 
     return origin ? new URL(path, origin).href : path;

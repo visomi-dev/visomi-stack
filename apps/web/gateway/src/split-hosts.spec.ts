@@ -30,7 +30,7 @@ const full: AuthSnapshot = {
   access: 'full',
   authenticated: true,
 };
-const target = '/app/en/db-example/vault';
+const target = '/en/';
 const proof = 'V'.repeat(43);
 const challenge = createHash('sha256').update(proof).digest('base64url');
 const code = 'C'.repeat(43);
@@ -38,7 +38,7 @@ const proofName = `__Host-visomi.handoff.${challenge}`;
 
 function fixture(options: Partial<Parameters<typeof createGatewayApp>[0]> = {}) {
   const issue = vi.fn().mockResolvedValue(code);
-  const exchange = vi.fn().mockResolvedValue(target);
+  const exchange = vi.fn().mockResolvedValue('/app/en/db-example/vault');
   const restore = vi.fn<RequestHandler>((_request, _response, next) => next());
   const auth: EmbeddedAuthentication = {
     middleware: [restore],
@@ -60,8 +60,8 @@ function fixture(options: Partial<Parameters<typeof createGatewayApp>[0]> = {}) 
     createApp:
       ({ authContext }) =>
       (incoming, response, next) => {
-        if (incoming.path.startsWith('/app/')) {
-          response.json(authContext?.(incoming));
+        if (/^\/(?:en|es)\//.test(incoming.path)) {
+          response.json({ ...authContext?.(incoming), origin: response.locals['requestOrigin'] });
         } else {
           next();
         }
@@ -151,52 +151,98 @@ describe('split gateway', () => {
   it('dispatches localized documents, asset requests and their cross-host links', async () => {
     const { request, restore } = fixture();
 
-    await expect(request('auth', '/')).resolves.toMatchObject({ status: 302, headers: { location: '/app/en/' } });
+    await expect(request('auth', '/')).resolves.toMatchObject({ status: 302, headers: { location: '/en/' } });
 
-    await expect(request('auth', '/app/en')).resolves.toMatchObject({
+    await expect(request('auth', '/en/')).resolves.toMatchObject({
       status: 302,
-      headers: { location: '/app/en/auth/sign-in' },
+      headers: { location: '/en/sign-in' },
     });
 
-    await expect(request('vault', '/app/es/')).resolves.toMatchObject({
+    await expect(request('vault', '/es')).resolves.toMatchObject({
       status: 302,
-      headers: { location: '/app/es/db-example/vault' },
+      headers: { location: '/es/' },
     });
 
-    await expect(request('app', '/app/en/')).resolves.toMatchObject({
+    await expect(request('app', '/en/')).resolves.toMatchObject({
       status: 302,
-      headers: { location: '/app/en/home' },
+      headers: { location: '/en/home' },
     });
 
-    await expect(request('app', '/app/en/security/google')).resolves.toMatchObject({
-      status: 302,
-      headers: { location: `${origins.auth}/app/en/auth/google/manage` },
-    });
-
-    await expect(request('app', target)).resolves.toMatchObject({
-      status: 302,
-      headers: { location: origins.vault + target },
-    });
-
-    await expect(request('app', '/app/en/main.js')).resolves.toMatchObject({ status: 200 });
+    await expect(request('app', '/en/main.js')).resolves.toMatchObject({ status: 200 });
 
     await expect(request('app', '/absent')).resolves.toMatchObject({ status: 404 });
 
     expect(restore).not.toHaveBeenCalled();
 
-    await expect(request('app', '/app/en/db-example/cloud/join')).resolves.toMatchObject({ status: 200 });
+    await expect(request('app', '/en/db-example/cloud/join')).resolves.toMatchObject({ status: 200 });
 
-    await expect(request('app', '/app/en/missing')).resolves.toMatchObject({ status: 200 });
+    await expect(request('app', '/en/missing')).resolves.toMatchObject({ status: 200 });
 
-    await expect(request('app', '/app/en/home', { 'x-fixture-authenticated': 'true' })).resolves.toMatchObject({
+    await expect(request('app', '/en/home', { 'x-fixture-authenticated': 'true' })).resolves.toMatchObject({
       status: 200,
       body: { session: full },
     });
   });
 
+  it.each([
+    ['app', '/app/en/home?one=%2f&one=2', '/en/home?one=%2f&one=2'],
+    ['app', '/app/en/auth/sign-in', '/en/sign-in'],
+    ['auth', '/app/en/auth', '/en/'],
+    ['auth', '/app/en/auth/sign-in?returnTo=%2Fapp%2Fen%2Fhome', '/en/sign-in?returnTo=%2Fapp%2Fen%2Fhome'],
+    ['auth', '/app/es/auth/privacy/settings', '/es/privacy/settings'],
+    ['vault', '/app/en/auth/sign-in', '/en/sign-in'],
+    ['vault', '/app/en/db-example/vault/', '/en/'],
+    ['vault', '/app/es/vault/unlock', '/es/unlock'],
+    ['site', '/app/en', `${origins.app}/en/`],
+    ['site', '/app/en/home', `${origins.app}/en/home`],
+    ['site', '/app/en/auth/sign-in', `${origins.auth}/en/sign-in`],
+    ['site', '/app/es/db-example/vault', `${origins.vault}/es/`],
+    ['site', '/app/es/db-example', `${origins.vault}/es/db-example`],
+    ['site', '/app/en/db-example/cloud/join', `${origins.app}/en/db-example/cloud/join`],
+    ['site', '/app/en/security?sample=vault-backup', `${origins.vault}/en/security?sample=vault-backup`],
+    ['site', '/app/en/security?tenantId=synthetic', `${origins.vault}/en/security?tenantId=synthetic`],
+    ['site', '/app/en/security?sample=other', `${origins.app}/en/security?sample=other`],
+    ['site', '/app/en//outside.example.test', `${origins.app}/en//outside.example.test`],
+  ] as const)('permanently redirects legacy %s documents at %s', async (surface, path, location) => {
+    const { request } = fixture();
+
+    for (const method of ['GET', 'HEAD']) {
+      await expect(request(surface, path, {}, method)).resolves.toMatchObject({
+        status: 301,
+        headers: { location },
+      });
+    }
+  });
+
+  it('requires an exact host, a known locale and a read method for legacy redirects', async () => {
+    const { request } = fixture();
+
+    await expect(request('site', '/app/en/home', {}, 'POST')).resolves.toMatchObject({ status: 404 });
+
+    await expect(request('site', '/app/fr/home')).resolves.toMatchObject({ status: 404 });
+
+    await expect(request('unknown', '/app/en/home')).resolves.toMatchObject({ status: 404 });
+
+    await expect(request('app', '/app/en/home', { origin: origins.auth })).resolves.toMatchObject({ status: 403 });
+  });
+
+  it.each([
+    ['app', '/en/unlock'],
+    ['auth', '/en/account'],
+    ['vault', '/es/home'],
+    ['vault', '/es/security'],
+  ] as const)('keeps %s documents on their incoming host at %s', async (surface, path) => {
+    const { request } = fixture();
+
+    await expect(request(surface, path, { 'x-fixture-authenticated': 'true' })).resolves.toMatchObject({
+      status: 200,
+      body: { origin: origins[surface] },
+    });
+  });
+
   it('provides SSR without split authentication or inherited security headers', async () => {
     const { request } = fixture({ auth: undefined, helmetMode: 'inherited' });
-    const response = await request('app', '/app/en/account');
+    const response = await request('app', '/en/account');
 
     expect(response).toMatchObject({ status: 200, body: { available: false, session: null } });
     expect(response.headers['content-security-policy']).toBeUndefined();
@@ -205,13 +251,13 @@ describe('split gateway', () => {
   it('loads a legacy authentication mock without enabling handoff routes', async () => {
     const { request } = fixture({ auth: { middleware: [] } });
 
-    await expect(request('app', '/app/en/account')).resolves.toMatchObject({ status: 200 });
+    await expect(request('app', '/en/account')).resolves.toMatchObject({ status: 200 });
 
     await expect(request('auth', '/api/auth/handoff/issue')).resolves.toMatchObject({ status: 404 });
 
-    await expect(request('auth', '/app/en/auth/reauthenticate')).resolves.toMatchObject({
+    await expect(request('auth', '/en/reauthenticate')).resolves.toMatchObject({
       status: 302,
-      headers: { location: `${origins.auth}/app/en/auth/sign-in?returnTo=%2Fsecurity` },
+      headers: { location: `${origins.auth}/en/sign-in?returnTo=%2Fsecurity` },
     });
   });
 
@@ -219,28 +265,40 @@ describe('split gateway', () => {
     const { request } = fixture();
     const authenticated = { 'x-fixture-authenticated': 'true' };
 
-    await expect(request('auth', '/app/es/auth/reauthenticate?returnTo=%2Fsecurity%2Fpassword')).resolves.toMatchObject(
-      {
-        status: 302,
-        headers: { location: `${origins.auth}/app/es/auth/sign-in?returnTo=%2Fsecurity%2Fpassword` },
-      },
-    );
+    await expect(request('auth', '/es/reauthenticate?returnTo=%2Fsecurity%2Fpassword')).resolves.toMatchObject({
+      status: 302,
+      headers: { location: `${origins.auth}/es/sign-in?returnTo=%2Fsecurity%2Fpassword` },
+    });
 
-    await expect(request('auth', '/app/en/auth/passkeys/enroll', authenticated)).resolves.toMatchObject({
+    await expect(request('auth', '/en/passkeys/enroll', authenticated)).resolves.toMatchObject({
       status: 200,
     });
 
-    await expect(request('auth', '/app/en/auth/sign-in', authenticated)).resolves.toMatchObject({
+    await expect(request('auth', '/en/sign-in', authenticated)).resolves.toMatchObject({
       status: 302,
-      headers: { location: `${origins.app}/app/en/home` },
+      headers: { location: `${origins.app}/en/home` },
     });
 
     await expect(
-      request('auth', '/app/en/auth/sign-in?returnTo=%2Fdb-example%2Fvault', authenticated),
+      request('auth', '/en/sign-in?returnTo=%2Fapp%2Fen%2Fdb-example%2Fvault', authenticated),
     ).resolves.toMatchObject({
       status: 302,
       headers: { location: origins.vault + target },
     });
+  });
+
+  it('returns a signed-in visitor to a vault security review with a relative target', async () => {
+    const { request } = fixture();
+    const id = '11111111-1111-4111-8111-111111111111';
+    const review = `/security?sample=vault-backup&tenantId=${id}&scopeId=${id}&objectId=${id}`;
+    const query = new URLSearchParams({ returnTo: review });
+
+    await expect(request('auth', `/es/sign-in?${query}`, { 'x-fixture-authenticated': 'true' })).resolves.toMatchObject(
+      {
+        status: 302,
+        headers: { location: `${origins.vault}/es${review}` },
+      },
+    );
   });
 });
 
@@ -260,11 +318,11 @@ describe('browser handoff redirects', () => {
     expect(cookie).toContain('Max-Age=60');
     expect(cookie).not.toContain('Domain');
 
-    const issuePath = `/api/auth/handoff/issue?${new URLSearchParams({ target, challenge })}`;
+    const issuePath = `/api/auth/handoff/issue?${new URLSearchParams({ target: '/app/en/db-example/vault', challenge })}`;
 
     await expect(request('auth', issuePath)).resolves.toMatchObject({
       status: 303,
-      headers: { location: `${origins.auth}/app/en/auth/sign-in?returnTo=%2Fdb-example%2Fvault` },
+      headers: { location: `${origins.auth}/en/sign-in?returnTo=%2F` },
     });
 
     const issued = await request('auth', issuePath, { 'x-fixture-authenticated': 'true' });
@@ -308,6 +366,18 @@ describe('browser handoff redirects', () => {
     expect(exchange).not.toHaveBeenCalled();
   });
 
+  it('rejects an exchanged target outside the continuation allowlist', async () => {
+    const { request, exchange } = fixture();
+
+    exchange.mockResolvedValue('https://outside.example.test');
+
+    await expect(
+      request('vault', `/api/auth/handoff/exchange?code=${code}&challenge=${challenge}`, {
+        cookie: `${proofName}=${proof}`,
+      }),
+    ).resolves.toMatchObject({ status: 403 });
+  });
+
   it('starts an explicit handoff only for an allowlisted document on the requested surface', async () => {
     const { request } = fixture();
     const join = '/session/start?target=/app/en/db-example/cloud/join';
@@ -316,7 +386,7 @@ describe('browser handoff redirects', () => {
 
     await expect(request('vault', join)).resolves.toMatchObject({ status: 403 });
 
-    await expect(request('app', '/session/start?target=/app/en/unknown')).resolves.toMatchObject({ status: 403 });
+    await expect(request('app', '/session/start?target=/en/unknown')).resolves.toMatchObject({ status: 403 });
   });
 
   it('uses localhost-compatible proof cookies and scoped middleware', async () => {
@@ -332,7 +402,7 @@ describe('browser handoff redirects', () => {
       origins: local,
       auth: { ...setup.auth, surfaces: { app: [scoped], vault: [scoped], auth: [scoped] } },
     });
-    const response = await request('app', '/app/en/account');
+    const response = await request('app', '/en/account');
 
     expect(String(response.headers['set-cookie'])).toMatch(/^visomi\.handoff\./);
     expect(scoped).toHaveBeenCalledOnce();

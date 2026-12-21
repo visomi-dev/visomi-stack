@@ -4,7 +4,7 @@
   <nav class="flex flex-wrap items-center gap-4" aria-label="Primary navigation" i18n-aria-label="@@shellPrimary">
     <a appUI [href]="navigation.link('app', '/home')" i18n="@@authHome">Home</a>
 
-    <a appUI routerLink="/db-example/vault" i18n="@@vaultDemoTitle">Vault example</a>
+    <a appUI routerLink="/" i18n="@@vaultDemoTitle">Vault example</a>
 
     <a appUI [href]="navigation.link('app', '/security')" i18n="@@authSecurity">Security</a>
   </nav>
@@ -55,6 +55,6 @@
       Your session changed or we couldn’t verify it. Sign in again to continue.
     </p>
 
-    <a appUI [href]="navigation.authLink('/auth/sign-in')" i18n="@@authBackSignIn">Back to sign in</a>
+    <a appUI [href]="navigation.authLink('/sign-in')" i18n="@@authBackSignIn">Back to sign in</a>
   }
 </main>

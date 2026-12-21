@@ -92,7 +92,7 @@ export class PasswordCredentials {
 
               this.journey.start(this.signup ? 'email' : 'password', pending);
 
-              await this.router.navigate([this.signup ? '/auth/verify-email' : '/auth/sign-in/verify'], {
+              await this.router.navigate([this.signup ? '/verify-email' : '/sign-in/verify'], {
                 queryParams: this.navigation.returnQuery(),
               });
             } finally {

@@ -34,8 +34,8 @@ native names (`English`, `Español`) follow the
 [GOV.UK language navigation pattern](https://design-system.service.gov.uk/components/language-navigation/).
 Ordinary pages preserve their query and fragment when switching language;
 authentication screens retain their existing safe restart rules.
-The header, mobile menu and footer link to `/app/en/` or `/app/es/` on the same
-origin, preserving the website language when opening the mounted application.
+The header, mobile menu and footer link to `/en/` or `/es/` on the
+configured app origin, preserving the website language.
 
 ## Visual and content direction
 

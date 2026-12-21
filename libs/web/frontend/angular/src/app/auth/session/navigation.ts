@@ -14,14 +14,14 @@ const vaultReturnUuid =
 export function destination(session: SessionSnapshot): string {
   switch (session.access) {
     case 'unverified':
-      return '/auth/verify-email';
+      return '/verify-email';
     case 'recovery':
     case 'enrollment':
-      return '/auth/recovery/enroll';
+      return '/recovery/enroll';
     case 'full':
-      return session.user?.emailVerified ? '/home' : '/auth/sign-in';
+      return session.user?.emailVerified ? '/home' : '/sign-in';
     default:
-      return '/auth/sign-in';
+      return '/sign-in';
   }
 }
 
@@ -34,7 +34,7 @@ export function safeReturnTo(value: string | null, base: string): string | null 
     return null;
   }
 
-  let path = value;
+  let path = value.replace(/^\/app\/(?:en|es)(?=\/|$)/, '') || '/';
 
   if (path.startsWith(base)) {
     path = `/${path.slice(base.length)}`;
@@ -46,10 +46,8 @@ export function safeReturnTo(value: string | null, base: string): string | null 
 
   const pathname = path.split(/[?#]/, 1)[0];
 
-  const vaultPath = '/db-example/vault';
-
-  if (pathname === vaultPath || pathname === '/vault/unlock') {
-    return vaultReturn(path, pathname, vaultPath);
+  if (/^\/(?:db-example\/vault\/?|(?:vault\/)?unlock\/?|)$/.test(pathname)) {
+    return vaultReturn(path, pathname);
   }
 
   if (cloudReturnPath.test(pathname) || hybridReturnPath.test(pathname)) {
@@ -67,9 +65,9 @@ export function safeReturnTo(value: string | null, base: string): string | null 
   return accountReturn(path, pathname);
 }
 
-function vaultReturn(path: string, pathname: string, vaultPath: string): string | null {
+function vaultReturn(path: string, pathname: string): string | null {
   if (path === pathname) {
-    return pathname === vaultPath ? vaultPath : null;
+    return /\/unlock\/?$/.test(pathname) ? null : '/';
   }
 
   const { hash, searchParams } = new URL(path, 'https://internal.invalid');
@@ -80,7 +78,7 @@ function vaultReturn(path: string, pathname: string, vaultPath: string): string 
   };
 
   return !hash && searchParams.size === 3 && Object.values(target).every((id) => vaultReturnUuid.test(id))
-    ? `${vaultPath}?${new URLSearchParams(target)}`
+    ? `/?${new URLSearchParams(target)}`
     : null;
 }
 
@@ -137,9 +135,9 @@ export const fullGuard: CanActivateFn = async (_route, state) => {
     return true;
   }
 
-  const target = session.status() === 'ready' ? destination(session.snapshot()) : '/auth/sign-in';
+  const target = session.status() === 'ready' ? destination(session.snapshot()) : '/sign-in';
 
-  const returnTo = target === '/auth/sign-in' ? safeReturnTo(state.url, location.prepareExternalUrl('/')) : null;
+  const returnTo = target === '/sign-in' ? safeReturnTo(state.url, location.prepareExternalUrl('/')) : null;
 
   return router.createUrlTree([target], { queryParams: returnTo ? { returnTo } : {} });
 };
@@ -167,7 +165,7 @@ export const unverifiedGuard: CanActivateFn = async () => {
 
   return session.status() === 'ready' && session.snapshot().access === 'unverified'
     ? true
-    : router.parseUrl(session.status() === 'ready' ? destination(session.snapshot()) : '/auth/sign-in');
+    : router.parseUrl(session.status() === 'ready' ? destination(session.snapshot()) : '/sign-in');
 };
 export const enrollmentGuard: CanActivateFn = async () => {
   const session = inject(Session);
@@ -177,7 +175,7 @@ export const enrollmentGuard: CanActivateFn = async () => {
 
   return session.status() === 'ready' && ['recovery', 'enrollment'].includes(session.snapshot().access)
     ? true
-    : router.parseUrl(session.status() === 'ready' ? destination(session.snapshot()) : '/auth/sign-in');
+    : router.parseUrl(session.status() === 'ready' ? destination(session.snapshot()) : '/sign-in');
 };
 export const entryGuard: CanActivateFn = async () => {
   const session = inject(Session);
@@ -185,5 +183,5 @@ export const entryGuard: CanActivateFn = async () => {
 
   await session.load();
 
-  return router.parseUrl(session.status() === 'ready' ? destination(session.snapshot()) : '/auth/sign-in');
+  return router.parseUrl(session.status() === 'ready' ? destination(session.snapshot()) : '/sign-in');
 };

@@ -1,6 +1,7 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
+  authPage,
   authClientHeaders,
   expect,
   test,
@@ -19,7 +20,7 @@ test(
   async ({ page, context }) => {
     const email = address();
 
-    await page.goto('/app/en/auth/sign-up/password');
+    await page.goto(authPage('/en/sign-up/password'));
 
     await page.getByLabel('Email address', { exact: true }).fill(email);
 
@@ -29,16 +30,16 @@ test(
 
     await expect(page.getByRole('heading', { name: 'Verify your email', exact: true })).toBeVisible();
 
-    const restricted = await context.request.get('/app/en/home');
+    const restricted = await context.request.get('/en/home');
 
-    expect(restricted.url()).toContain('/auth/verify-email');
+    expect(restricted.url()).toContain('/verify-email');
     const code = await readMailCode(email);
 
     await page.getByLabel('Verification code', { exact: true }).fill(code);
 
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-    const rendered = await context.request.get('/app/en/home');
+    const rendered = await context.request.get('/en/home');
     const result3 = await rendered.text();
 
     expect(result3).toMatch(/<h1\b[^>]*>\s*Home\s*<\/h1>/);
@@ -72,7 +73,7 @@ test(
 
     const skip = page.getByRole('link', { name: 'Skip to content', exact: true });
 
-    await expect(skip).toHaveAttribute('href', '/app/en/security#workspace-main');
+    await expect(skip).toHaveAttribute('href', '/en/security#workspace-main');
 
     await skip.focus();
 
@@ -82,9 +83,9 @@ test(
 
     await logout(page);
 
-    const blocked = await context.request.get('/app/en/security');
+    const blocked = await context.request.get('/en/security');
 
-    expect(blocked.url()).toContain('/auth/sign-in');
+    expect(blocked.url()).toContain('/sign-in');
   },
 );
 
@@ -114,7 +115,7 @@ test(
 
     const code = await readMailCode(email);
 
-    await expect(page).toHaveURL(/auth\/sign-in\/verify/);
+    await expect(page).toHaveURL(/sign-in\/verify/);
 
     await page.getByLabel('Verification code', { exact: true }).fill(code);
 
@@ -140,8 +141,8 @@ test(
       const secondSessionResponse = await otherContext.request.get('/api/auth/session');
       const secondSession = await secondSessionResponse.json();
       const [firstResponse, secondResponse] = await Promise.all([
-        context.request.get('/app/en/account'),
-        otherContext.request.get('/app/en/account'),
+        context.request.get('/en/account'),
+        otherContext.request.get('/en/account'),
       ]);
       const [firstHtml, secondHtml] = await Promise.all([firstResponse.text(), secondResponse.text()]);
 
@@ -158,7 +159,7 @@ test(
       expect(firstHtml).not.toContain('<app-sign-in');
       expect(secondHtml).not.toContain('<app-sign-in');
 
-      await Promise.all([page.goto('/app/en/account'), otherPage.goto('/app/en/account')]);
+      await Promise.all([page.goto('/en/account'), otherPage.goto('/en/account')]);
 
       await expect(page.locator('app-account p.font-medium')).toHaveText(firstEmail);
 
@@ -219,7 +220,7 @@ test(
       }
     });
 
-    await page.goto('/app/en/home');
+    await page.goto('/en/home');
 
     await expect(page.getByRole('button', { name: 'Sign in with a passkey', exact: true })).toBeVisible();
 
@@ -228,7 +229,7 @@ test(
 
     await retryTab.route('**/api/auth/session', (route) => route.abort('failed'));
 
-    await retryTab.goto('/app/en/home');
+    await retryTab.goto('/en/home');
 
     const retry = retryTab.getByRole('button', { name: 'Try again', exact: true });
 

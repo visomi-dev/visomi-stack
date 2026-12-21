@@ -23,7 +23,7 @@ test(
       await route.fulfill({ response });
     });
 
-    await page.goto('/app/en/foundations');
+    await page.goto('/en/foundations');
 
     await expect.poll(() => reports.length).toBeGreaterThan(0);
 
@@ -74,7 +74,7 @@ test(
       await route.fulfill({ response });
     });
 
-    await page.goto('/app/en/foundations?secret=SYNTHETIC_PRIVATE_PERFORMANCE');
+    await page.goto('/en/foundations?secret=SYNTHETIC_PRIVATE_PERFORMANCE');
 
     await expect
       .poll(() =>
@@ -115,11 +115,11 @@ test('reports browser failures without private data and keeps source maps privat
 
   const configuration = page.waitForResponse((response) => response.url().endsWith('/telemetry/config'));
 
-  await page.goto('/app/en/foundations');
+  await page.goto('/en/foundations');
 
   const response = await configuration;
   const config = await response.json();
-  const asset = config.assets.find((entry: { path: string }) => entry.path.startsWith('/app/'));
+  const asset = config.assets.find((entry: { path: string }) => /^\/(?:en|es)\//.test(entry.path));
 
   expect(response.status()).toBe(200);
   expect(config.assets.length).toBeGreaterThan(0);
@@ -186,8 +186,8 @@ test('reports browser failures without private data and keeps source maps privat
 });
 
 test('uses a fresh CSP nonce per response for SSR and hydration scripts', area, async ({ request }) => {
-  const first = await request.get('/app/en/foundations');
-  const second = await request.get('/app/es/foundations');
+  const first = await request.get('/en/foundations');
+  const second = await request.get('/es/foundations');
   const firstHtml = await first.text();
   const secondHtml = await second.text();
   const firstNonce = firstHtml.match(/ngcspnonce="([^"]+)"/i)?.[1];

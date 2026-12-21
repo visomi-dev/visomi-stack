@@ -10,6 +10,7 @@ import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 import { Devices, type DeviceStatus } from '@visomi-stack/web-angular/app/auth/devices/devices';
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 
 describe('device review links', () => {
   it.each(['en', 'es'])('uses the localized router base for %s without sharing the pairing code', async (locale) => {
@@ -17,9 +18,9 @@ describe('device review links', () => {
       providers: [
         provideHttpClient(),
         provideRouter([]),
-        { provide: APP_BASE_HREF, useValue: `/app/${locale}/` },
+        { provide: APP_BASE_HREF, useValue: `/${locale}/` },
         { provide: Session, useValue: {} },
-        { provide: AuthNavigation, useValue: {} },
+        { provide: Hosts, useValue: { origins: { app: 'https://app.example.test' } } },
       ],
     });
     const fixture = TestBed.createComponent(DeviceApproval);
@@ -29,7 +30,6 @@ describe('device review links', () => {
       expiresAt: '2099-01-01T00:00:00Z',
     };
 
-    expect(fixture.componentInstance.reviewRoute()).toBeNull();
     expect(fixture.componentInstance.reviewLink()).toBe('');
     fixture.componentInstance.request.set(pending);
 
@@ -37,10 +37,11 @@ describe('device review links', () => {
 
     const anchor = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a[target="_blank"]')!;
     const shared = new URL(anchor.textContent.trim());
+    const expected = `https://app.example.test/${locale}/security/devices/review?requestId=${pending.requestId}`;
 
-    expect(anchor.getAttribute('href')).toBe(`/app/${locale}/security/devices/review?requestId=${pending.requestId}`);
+    expect(anchor.getAttribute('href')).toBe(expected);
     expect(anchor.href).toBe(shared.href);
-    expect(shared.pathname).toBe(`/app/${locale}/security/devices/review`);
+    expect(shared.pathname).toBe(`/${locale}/security/devices/review`);
     expect([...shared.searchParams.entries()]).toEqual([['requestId', pending.requestId]]);
     expect(shared.href).not.toContain(pending.userCode);
   });
@@ -73,7 +74,7 @@ describe('device approval updates', () => {
       providers: [
         provideRouter([]),
         { provide: Session, useValue: { full: () => false } },
-        { provide: AuthNavigation, useValue: {} },
+        { provide: AuthNavigation, useValue: { link: (_surface: string, path: string) => path } },
         {
           provide: BrowserRealtimeSession,
           useValue: {

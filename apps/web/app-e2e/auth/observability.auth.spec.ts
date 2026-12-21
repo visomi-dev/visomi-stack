@@ -5,7 +5,7 @@ import { expect, observeBrowserActivities, setAccountRole, signup, test } from '
 import { browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
 
 const api = '/api/admin/observability';
-const pagePath = '/app/en/admin/observability';
+const pagePath = '/en/admin/observability';
 const area = { tag: '@observability' };
 
 test('shows private telemetry to an admin in the desktop and mobile shell', area, async ({ page }) => {
@@ -149,7 +149,7 @@ test('shows private telemetry to an admin in the desktop and mobile shell', area
 
   await page.emulateMedia({ colorScheme: 'dark' });
 
-  const rendered = await page.goto('/app/es/admin/observability');
+  const rendered = await page.goto('/es/admin/observability');
 
   expect(rendered?.headers()['cache-control']).toBe('private, no-store');
 
@@ -266,7 +266,7 @@ test('shows disabled, partial coverage, empty and query failure states', area, a
 
   await expect(page.getByText('No matching browser activity in this window.')).toBeVisible();
 
-  await page.goto('/app/es/admin/observability');
+  await page.goto('/es/admin/observability');
 
   await expect(
     page.getByRole('status').filter({ hasText: 'La consulta alcanzó el límite de búsqueda.' }),
@@ -305,7 +305,7 @@ test(
 
     const settings = await context.newPage();
 
-    await settings.goto('/app/en/privacy/settings');
+    await settings.goto('/en/privacy/settings');
 
     await settings.getByRole('button', { name: copy.accept, exact: true }).click();
 

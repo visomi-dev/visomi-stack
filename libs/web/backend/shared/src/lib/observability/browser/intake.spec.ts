@@ -52,9 +52,7 @@ async function fixture(useClock = true, includeApp = false) {
     origin,
     assets: {
       'web-site': new Map([[asset, { paths: ['/_astro/synthetic.js'], lines: [100, 10] }]]),
-      ...(includeApp
-        ? { 'web-app': new Map([['b'.repeat(64), { paths: ['/app/en/synthetic.js'], lines: [50] }]]) }
-        : {}),
+      ...(includeApp ? { 'web-app': new Map([['b'.repeat(64), { paths: ['/en/synthetic.js'], lines: [50] }]]) } : {}),
     },
     ...(useClock ? { now: () => now } : {}),
   });
@@ -263,7 +261,7 @@ describe('private browser error intake', () => {
 
     expect(f.config.assets).toEqual([
       { id: asset, path: '/_astro/synthetic.js' },
-      { id: appAsset, path: '/app/en/synthetic.js' },
+      { id: appAsset, path: '/en/synthetic.js' },
     ]);
     const angular = await f.send({
       ...report,

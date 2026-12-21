@@ -49,7 +49,7 @@ test(
   'keeps access actions separated, password controls usable and language changes explicit',
   { tag: ['@sign-in', '@sign-up', '@pwd-auth'] },
   async ({ page }) => {
-    await page.goto('/app/es/auth/sign-up/password');
+    await page.goto(authPage('/es/sign-up/password'));
 
     await expect(page.getByRole('navigation', { name: 'Idioma', exact: true }).getByRole('link')).toHaveText('English');
 
@@ -76,7 +76,7 @@ test(
       await expect(input).toHaveAttribute('type', 'password');
     });
 
-    await page.goto('/app/en/auth/reset-password');
+    await page.goto(authPage('/en/reset-password'));
 
     await expect(page.getByRole('status').filter({ hasText: 'We couldn’t resume verification.' })).toContainText(
       'We couldn’t resume verification.',
@@ -88,7 +88,7 @@ test(
       expect(bounds?.height).toBeGreaterThanOrEqual(44);
     });
 
-    await page.goto('/app/en/auth/sign-up/password');
+    await page.goto(authPage('/en/sign-up/password'));
 
     const email = address();
 
@@ -140,7 +140,7 @@ test(
   async ({ page }) => {
     await signup(page);
 
-    await page.goto('/app/en/security');
+    await page.goto('/en/security');
 
     await reviewSizes(page, async () => {
       const hierarchy = await page.locator('main').evaluate((main) => {
@@ -160,7 +160,7 @@ test(
       ['recovery-codes', 'Replace backup codes'],
       ['password', 'Remove password'],
     ]) {
-      await page.goto(`/app/en/security/${path}`);
+      await page.goto(`/en/security/${path}`);
 
       const control = page.getByRole(path === 'passkeys' ? 'link' : 'button', { name: action, exact: true });
 
@@ -171,13 +171,13 @@ test(
       );
     }
 
-    await page.goto(authPage('/app/en/auth/google/manage'));
+    await page.goto(authPage('/en/google/manage'));
 
     await expect(
       page.getByRole('status').filter({ hasText: 'You can’t sign in with Google right now.' }),
     ).toContainText('You can’t sign in with Google right now.');
 
-    await page.goto('/app/en/security/recovery-codes');
+    await page.goto('/en/security/recovery-codes');
 
     await page.getByRole('button', { name: 'Replace backup codes', exact: true }).click();
 
