@@ -160,7 +160,7 @@ for (const screen of [
     title: 'Sessions',
     area: { tag: '@session' },
     path: '/en/security/sessions',
-    url: /\/api\/sessions$/,
+    url: /\/api\/auth\/sessions$/,
     loading: 'Loading sessions…',
     loaded: 'Current session',
     shape: 'card',
