@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { authConfig } from './config';
+import { authConfig, cookieScope } from './config';
 
 const secret = 'synthetic-session-key-32-bytes-minimum';
 
@@ -31,4 +31,19 @@ describe('trusted authentication configuration', () => {
       'auth_configuration_invalid',
     );
   });
+});
+
+it.each(['http', 'https'])('uses separate session-signing keys and cookie names on %s', (protocol) => {
+  const origin = `${protocol}://auth.stack.localhost`;
+  const app = `${protocol}://app.stack.localhost`;
+  const vault = `${protocol}://vault.stack.localhost`;
+  const split = authConfig({ origin, rpId: 'auth.stack.localhost', secret, destinations: { app, vault } });
+  const cookies = [cookieScope(split), cookieScope(split, app), cookieScope(split, vault)];
+  const prefix = protocol === 'https' ? '__Host-' : '';
+
+  expect(cookies.map(({ name }) => name)).toEqual(
+    ['auth', 'app', 'vault'].map((surface) => `${prefix}visomi.${surface}`),
+  );
+  expect(new Set(cookies.map(({ secret: key }) => key)).size).toBe(3);
+  expect(cookies.every(({ secret: key }) => key !== secret)).toBe(true);
 });

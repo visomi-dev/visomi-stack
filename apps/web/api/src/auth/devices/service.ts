@@ -17,7 +17,7 @@ import {
   type Transaction,
 } from '../shared/identity';
 import { digest, matches, pin } from '../shared/secrets';
-import { requireFresh } from '../shared/security';
+import { requireDeviceApprovalProof } from '../shared/security';
 
 const { deviceApprovals, users, flows, sessions } = authSchema;
 
@@ -122,7 +122,7 @@ export class Devices {
   async decide(sid: string, current: Express.User, id: string, approve: boolean, code: string) {
     const full = requireFull(current);
 
-    requireFresh(current, this.config);
+    requireDeviceApprovalProof(current, this.config);
 
     await this.proofs.limit('device-approve', full.id, 10);
 

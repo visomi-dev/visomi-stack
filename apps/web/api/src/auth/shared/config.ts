@@ -1,4 +1,7 @@
+import { createHmac } from 'node:crypto';
+
 import { InjectionToken } from '@visomi-stack/backend-shared';
+import type { Response } from 'express';
 
 export type AuthConfig = ReturnType<typeof authConfig>;
 
@@ -7,6 +10,7 @@ export const AUTH_CONFIG = new InjectionToken<AuthConfig>('authentication config
 export function authConfig(input: {
   origin: string;
   rpId: string;
+  destinations?: { app: string; vault: string };
   secret: string;
   googleClientId?: string;
   totpKey?: string;
@@ -59,4 +63,29 @@ function validOrigin(origin: URL, configured: string, rpId: string): boolean {
     (local || rpId.includes('.')) &&
     (origin.hostname === rpId || origin.hostname.endsWith(`.${rpId}`))
   );
+}
+
+export function cookieScope(config: AuthConfig, origin = config.origin) {
+  if (!config.destinations) {
+    return { name: config.cookieName, secret: config.secret };
+  }
+
+  const surface = origin === config.destinations.vault ? 'vault' : 'auth';
+  const name = origin === config.destinations.app ? 'app' : surface;
+
+  return {
+    name: `${config.secure ? '__Host-' : ''}visomi.${name}`,
+    secret: createHmac('sha256', config.secret).update('session-cookie\0').update(origin).digest('base64url'),
+  };
+}
+
+export function sessionCookieOptions(config: AuthConfig) {
+  return { httpOnly: true, secure: config.secure, sameSite: 'lax', path: '/', maxAge: config.sessionMaxAge } as const;
+}
+
+export function clearSessionCookie(config: AuthConfig, response: Response) {
+  const { name } = cookieScope(config, response.locals?.['requestOrigin']);
+  const { httpOnly, secure, sameSite, path } = sessionCookieOptions(config);
+
+  response.clearCookie(name, { httpOnly, secure, sameSite, path });
 }

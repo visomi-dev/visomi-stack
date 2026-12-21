@@ -16,6 +16,7 @@ import type { SiteModule } from './site-module';
 import type { ApplicationModule } from './application-module';
 import { pageErrors } from './page-errors';
 import { sessionContinuation } from './session-continuation';
+import { servesApi } from './surface-api';
 import {
   continuationPath,
   documentOwner,
@@ -221,7 +222,7 @@ function registerLegacyApplication(app: Express, options: GatewayOptions): void 
 }
 
 function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebOrigins): void {
-  const continuation = options.auth && sessionContinuation(origins, options.auth);
+  const continuation = options.auth?.handoff && sessionContinuation(origins, options.auth, options.auth.handoff);
   const routes = {
     auth: surfaceRouter('auth', options.authApplication),
     app: surfaceRouter('app', options.application),
@@ -331,11 +332,9 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
           next(localizedDocument(request) ? undefined : 'router');
         });
 
-        if (options.auth.middleware.length) {
-          authentication.use(...options.auth.middleware);
-        }
+        const middleware = options.auth.surfaces?.[surface] ?? options.auth.middleware;
 
-        authentication.use(sessionDocuments(surface, options.auth, continuation, origins));
+        authentication.use(...middleware, sessionDocuments(surface, options.auth, continuation, origins));
         router.use(authentication);
       }
 
@@ -361,8 +360,11 @@ function sessionDocuments(
     const path = request.path.slice(7);
 
     if (surface !== 'auth') {
-      if (!full && continuation && protectedDocument(surface, path, request.originalUrl)) {
-        return continuation.start(surface, request, response);
+      // Cloud invitations keep their fragment until the visitor chooses to sign in.
+      const target = path === '/db-example/cloud/join' ? undefined : continuationPath(request.originalUrl);
+
+      if (!full && continuation && target) {
+        return continuation.start(target, response);
       }
     } else if (full && continuation && anonymousDocument(path)) {
       return response.set('cache-control', 'no-store').redirect(302, continuation.destination(request));
@@ -380,13 +382,6 @@ function sessionDocuments(
   };
 }
 
-function protectedDocument(surface: Surface, path: string, url: string): boolean {
-  // The join page retains its invitation fragment on the app origin before sign-in.
-  return (
-    path !== '/db-example/cloud/join' && Boolean(continuationPath(url) ?? (surface === 'vault' && path === '/security'))
-  );
-}
-
 function anonymousDocument(path: string): boolean {
   return /^\/auth\/(?:sign-in|sign-up|forgot-password|reset-password|recovery|device-approval|verify-email)(?:\/|$)/.test(
     path,
@@ -400,6 +395,7 @@ function registerSurfaceApi(router: Router, surface: Surface, options: GatewayOp
     errorMode: 'inherited',
     helmetMode: 'inherited',
     auth: options.auth,
+    surface,
     observability: surface === 'vault' ? false : options.observability,
     trustProxy: options.trustProxy,
     ...(options.api.exampleApiVersion === 1 && options.exampleHarness ? { exampleHarness: true } : {}),
@@ -407,7 +403,7 @@ function registerSurfaceApi(router: Router, surface: Surface, options: GatewayOp
   });
 
   router.use('/api', markOperation('api.unmatched'), (request, response, next) => {
-    if (!servesApi(surface, request.path)) {
+    if (!servesApi(surface, request.method, request.path)) {
       response.status(404).set('cache-control', 'no-store').json({ error: 'not_found' });
 
       return;
@@ -415,24 +411,6 @@ function registerSurfaceApi(router: Router, surface: Surface, options: GatewayOp
 
     return api(request, response, next);
   });
-}
-
-// The phase-one session still uses the embedded auth router. API permissions move to their owning
-// surfaces with the per-host session implementation. Keep persistence and ceremonies on their origins.
-function servesApi(surface: Surface, path: string): boolean {
-  if (/^\/example\/vault(?:\/|$)/i.test(path)) {
-    return surface === 'vault';
-  }
-
-  if (/^\/(?:example\/cloud|admin)(?:\/|$)/i.test(path)) {
-    return surface === 'app';
-  }
-
-  if (/^\/auth\/(?:passkeys\/(?:registration|authentication)|google|reauth)(?:\/|$)/i.test(path)) {
-    return surface === 'auth';
-  }
-
-  return true;
 }
 
 function registerSecurity(app: Express, options: GatewayOptions): void {

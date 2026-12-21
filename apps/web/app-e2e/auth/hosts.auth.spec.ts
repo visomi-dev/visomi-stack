@@ -1,4 +1,6 @@
-import { test, expect, signup } from './support/fixtures';
+import { readMailCode } from '@visomi-stack/dev-testing';
+
+import { test, expect, password, signup } from './support/fixtures';
 
 function hostOf(url: string, surface: string): string {
   const origin = new URL(url);
@@ -72,6 +74,53 @@ test(
     expect(foreign.status()).toBe(403);
     expect(cloud.status()).toBe(404);
 
+    const cookies = await page.context().cookies([auth, app, vault]);
+    const sessions = cookies.filter(({ name }) => /^visomi\.(auth|app|vault)$/.test(name));
+
+    expect(sessions.map(({ name }) => name).sort()).toEqual(['visomi.app', 'visomi.auth', 'visomi.vault']);
+    expect(new Set(sessions.map(({ value }) => value)).size).toBe(3);
+    for (const origin of [auth, app, vault]) {
+      const surface = new URL(origin).hostname.split('.')[0];
+      const cookie = sessions.find(({ name }) => name === `visomi.${surface}`);
+
+      expect(cookie).toMatchObject({ domain: new URL(origin).hostname, httpOnly: true, path: '/' });
+    }
+
+    const appCookie = sessions.find(({ name }) => name === 'visomi.app')!;
+
+    for (const name of ['visomi.app', 'visomi.vault']) {
+      const denied = await page.request.get(`${vault}/api/example/vault/workspaces`, {
+        headers: { cookie: `${name}=${appCookie.value}` },
+      });
+
+      expect(denied.status()).toBe(401);
+    }
+
+    for (const origin of [auth, app, hostOf(app, 'site')]) {
+      const unavailable = await page.request.get(`${origin}/socket.io/?EIO=4&transport=polling`);
+
+      expect(unavailable.status()).toBe(403);
+    }
+
+    const connected = await page.evaluate(() => {
+      return new Promise<boolean>((resolve) => {
+        const endpoint = new URL('/socket.io/?EIO=4&transport=websocket', window.location.href);
+
+        endpoint.protocol = 'ws:';
+        const socket = new WebSocket(endpoint);
+
+        socket.onmessage = (event) => {
+          const accepted = typeof event.data === 'string' && event.data.startsWith('0');
+
+          socket.close();
+          resolve(accepted);
+        };
+        socket.onerror = () => resolve(false);
+      });
+    });
+
+    expect(connected).toBe(true);
+
     const rawTemplate = await page.request.get(`${vault}/app/en/index.csr.html`, {
       headers: { 'sec-fetch-dest': 'empty' },
     });
@@ -84,10 +133,71 @@ test(
 
     await expect(page.getByRole('heading', { name: 'Sign-in options', exact: true })).toBeVisible();
 
-    const revoked = await page.request.get(`${app}/api/auth/session`);
+    for (const origin of [auth, app, vault]) {
+      const revoked = await page.request.get(`${origin}/api/auth/session`);
 
-    const session = await revoked.json();
+      const session = await revoked.json();
 
-    expect(session).toMatchObject({ access: 'anonymous' });
+      expect(session).toMatchObject({ access: 'anonymous' });
+    }
   },
 );
+
+test('returns sign-up and sign-in to the vault and revokes all three host sessions from the app', async ({ page }) => {
+  const vaultPath = '/db-example/vault';
+  const email = await signup(page, undefined, vaultPath);
+  const vault = hostOf(page.url(), 'vault');
+  const auth = hostOf(page.url(), 'auth');
+  const app = hostOf(page.url(), 'app');
+
+  await expect(page).toHaveURL(`${vault}/app/en${vaultPath}`);
+
+  await page.goto(`${app}/app/en/security/sessions`);
+
+  const snapshot = await page.request.get(`${app}/api/auth/session`);
+  const { csrfToken } = await snapshot.json();
+  const listing = await page.request.get(`${app}/api/auth/sessions`);
+  const { sessions } = await listing.json();
+
+  expect(sessions).toHaveLength(1);
+  expect(sessions[0]).toMatchObject({ current: true });
+
+  const revoked = await page.request.delete(`${app}/api/auth/sessions/${sessions[0].id}`, {
+    headers: { origin: app, 'x-csrf-token': csrfToken },
+  });
+
+  expect(revoked.status()).toBe(204);
+
+  for (const origin of [auth, app, vault]) {
+    const response = await page.request.get(`${origin}/api/auth/session`);
+
+    const session = await response.json();
+
+    expect(session).toMatchObject({ access: 'anonymous' });
+  }
+
+  // A separate tab shares the revoked cookies without racing the app tab’s session refresh.
+  const returning = await page.context().newPage();
+
+  await returning.goto(`${vault}/app/en${vaultPath}`);
+
+  const query = new URLSearchParams({ returnTo: vaultPath });
+
+  await expect(returning).toHaveURL(`${auth}/app/en/auth/sign-in?${query}`);
+
+  await returning.getByRole('link', { name: 'Use a password', exact: true }).click();
+
+  await returning.getByLabel('Email address', { exact: true }).fill(email);
+
+  await returning.getByLabel('Password', { exact: true }).fill(password);
+
+  await returning.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+  await expect(returning.getByRole('heading', { name: 'Confirm your sign-in', exact: true })).toBeVisible();
+
+  const verification = await readMailCode(email);
+
+  await returning.getByLabel('Verification code', { exact: true }).fill(verification);
+
+  await expect(returning).toHaveURL(`${vault}/app/en${vaultPath}`);
+});

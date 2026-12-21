@@ -2,15 +2,13 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { request as nodeRequest } from 'node:http';
-import type { AddressInfo, Server } from 'node:net';
 import { join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { createDatabase } from '@visomi-stack/backend-db';
 import { authenticator, startHttpChild } from '@visomi-stack/dev-testing';
-import { testPostgres } from '@visomi-stack/dev-testing/postgres';
-import { SMTPServer } from 'smtp-server';
+import { runTestCompose, testPostgres } from '@visomi-stack/dev-testing/postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadApi } from '../../src/api-module';
@@ -22,9 +20,7 @@ const output = join(root, 'dist/apps/web/gateway');
 let directory: string;
 let postgres: Awaited<ReturnType<typeof testPostgres>>;
 let probe: ReturnType<typeof createDatabase>;
-let smtp: SMTPServer;
 let smtpPort: number;
-const messages: string[] = [];
 
 beforeAll(async () => {
   await mkdir(join(root, 'tmp/api-e2e'), { recursive: true });
@@ -35,32 +31,20 @@ beforeAll(async () => {
   directory = temporary;
   postgres = cluster;
   probe = createDatabase(postgres.url);
-  smtp = new SMTPServer({
-    disabledCommands: ['AUTH', 'STARTTLS'],
-    logger: false,
-    onData(stream, _session, callback) {
-      let raw = '';
 
-      stream.on('data', (chunk) => {
-        raw += String(chunk);
-      });
-      stream.on('end', () => {
-        messages.push(raw);
-        callback();
-      });
-    },
-  });
+  await runTestCompose(postgres.compose, ['up', '-d', 'auth-ui-fixtures']);
 
-  await new Promise<void>((ready) => smtp.listen(0, '127.0.0.1', ready));
+  const { stdout } = await runTestCompose(postgres.compose, ['port', 'auth-ui-fixtures', '2525']);
+  const port = /^(?:127\.0\.0\.1:)?(\d+)$/.exec(stdout.trim());
 
-  smtpPort = ((smtp as unknown as { server: Server }).server.address() as AddressInfo).port;
+  if (!port) {
+    throw new Error('synthetic_mail_port_unavailable');
+  }
+
+  smtpPort = Number(port[1]);
 }, 120000);
 
 afterAll(async () => {
-  if (smtp) {
-    await new Promise<void>((ready) => smtp.close(ready));
-  }
-
   await probe?.close();
 
   await postgres?.stop();
@@ -460,7 +444,8 @@ describe('compiled ESM gateway and embedded API', () => {
         expect(registered.status).toBe(201);
         expect(cookie).not.toBe(originalCookie);
         token = registered.body.csrfToken;
-        const sent = messages.at(-1);
+        const mailbox = await readFile(join(directory, 'mailbox.jsonl'), 'utf8');
+        const sent = (JSON.parse(mailbox.trim().split('\n').at(-1)!) as { raw: string }).raw;
         const code = sent?.match(/\b\d{6}\b/)?.[0];
 
         if (!sent || !code) {

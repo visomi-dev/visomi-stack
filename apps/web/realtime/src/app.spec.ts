@@ -16,7 +16,7 @@ const secondDomain = 'private-notes';
 const ancestor = 'a7f1210d-51ef-409c-a263-45a9087a9d80';
 const secondScope = 'c14ee0fd-744e-4e9e-b95e-94b3257924fa';
 
-async function setup() {
+async function setup(vaultOrigin?: string) {
   const app = express();
   const store = new MemoryStore();
   const readSession = session({ secret: 'synthetic-test-secret', store, resave: false, saveUninitialized: false });
@@ -35,6 +35,7 @@ async function setup() {
   });
   const realtime = attachRealtimeServer(server, {
     origin,
+    vaultOrigin,
     readSession,
     readUser: async (user) => (typeof user === 'string' ? user : null),
     watchExpiration: async (sid, id) => (owner === sid && id === requestId ? Date.now() + 60_000 : 0),
@@ -84,12 +85,13 @@ async function setup() {
 
       return { id: data.sessionId, cookie: response.headers.getSetCookie()[0].split(';')[0] };
     },
-    connect(cookie?: string, from = origin, namespace = '/') {
+    url,
+    connect(cookie?: string, from = origin, namespace = '/', headers: Record<string, string> = {}) {
       const socket = io(url + namespace, {
         autoConnect: false,
         reconnection: false,
         transports: ['websocket'],
-        extraHeaders: { origin: from, ...(cookie ? { cookie } : {}) },
+        extraHeaders: { origin: from, ...(cookie ? { cookie } : {}), ...headers },
         auth: { requestId, userId: 'forged-user', sessionId: 'forged-session' },
       });
 
@@ -349,5 +351,43 @@ it('rejects an anonymous session on the authenticated namespace even with forged
     await expect(rejected).resolves.toMatchObject({ message: 'session_unavailable' });
   } finally {
     await fixture.close();
+  }
+});
+
+it('allows the split vault websocket only for the exact host and origin', async () => {
+  const vaultOrigin = 'https://vault.example.test';
+  const host = new URL(vaultOrigin).host;
+  const f = await setup(vaultOrigin);
+
+  try {
+    const { cookie } = await f.newSession(true, 'synthetic-user');
+
+    for (const [from, headers] of [
+      [origin, { host }],
+      [vaultOrigin, { host: 'app.example.test' }],
+      [vaultOrigin, { host, 'x-forwarded-host': 'other.example.test' }],
+    ] as const) {
+      const denied = f.connect(cookie, from, '/session', headers);
+      const failure = once(denied, 'connect_error');
+
+      denied.connect();
+
+      await expect(failure).resolves.toHaveLength(1);
+    }
+
+    const allowed = f.connect(cookie, vaultOrigin, '/session', { host, 'x-forwarded-host': host });
+    const connected = once(allowed, 'connect');
+
+    allowed.connect();
+
+    await connected;
+
+    await expect(allowed.timeout(1000).emitWithAck('session:check')).resolves.toBe(true);
+
+    const wrongHost = await fetch(`${f.url}/socket.io/?EIO=4&transport=polling`, { headers: { origin: vaultOrigin } });
+
+    expect(wrongHost.status).toBe(403);
+  } finally {
+    await f.close();
   }
 });

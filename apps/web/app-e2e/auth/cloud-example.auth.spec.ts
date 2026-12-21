@@ -26,18 +26,12 @@ async function saveNote(page: Page, title: string, body: string, shared = false)
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 }
 
-function watchCloudHints(page: Page) {
-  const hints: string[] = [];
+function trackSocketConnections(page: Page) {
+  const connections: string[] = [];
 
-  page.on('websocket', (socket) => {
-    socket.on('framereceived', ({ payload }) => {
-      if (typeof payload === 'string' && payload.startsWith('42/session,["cloud:changed"')) {
-        hints.push(payload);
-      }
-    });
-  });
+  page.on('websocket', (socket) => connections.push(socket.url()));
 
-  return hints;
+  return connections;
 }
 
 test('shows distinct Cloud and Vault workspace labels when their tenant and dates match', area, async ({ page }) => {
@@ -103,7 +97,7 @@ test('shows distinct Cloud and Vault workspace labels when their tenant and date
 });
 
 test(
-  'Cloud updates permitted readers in realtime and clears notes after revocation',
+  'Cloud refreshes permitted readers over HTTP and clears notes after revocation',
   area,
   async ({ page, browser }) => {
     const baseURL = test.info().project.use.baseURL;
@@ -116,8 +110,8 @@ test(
     try {
       const reader = await readerContext.newPage();
       const outsider = await outsiderContext.newPage();
-      const readerHints = watchCloudHints(reader);
-      const outsiderHints = watchCloudHints(outsider);
+      const readerSockets = trackSocketConnections(reader);
+      const outsiderSockets = trackSocketConnections(outsider);
 
       await signup(page);
 
@@ -215,9 +209,8 @@ test(
 
       await expect(reader).toHaveURL(workspace);
 
-      expect(readerHints.length).toBeGreaterThan(0);
-      expect(new Set(readerHints)).toEqual(new Set(['42/session,["cloud:changed"]']));
-      expect(outsiderHints).toEqual([]);
+      expect(readerSockets).toEqual([]);
+      expect(outsiderSockets).toEqual([]);
 
       const updatedNote = page.getByRole('article').filter({ hasText: 'Synthetic updated note' });
       const editUpdatedNote = updatedNote.getByRole('button', { name: 'Edit note' });
@@ -230,8 +223,6 @@ test(
       await saveNote(page, 'Synthetic updated note', 'Now private');
 
       await expect(reader.getByText('Updated team fixture', { exact: true })).toHaveCount(0);
-
-      const hintCount = readerHints.length;
 
       await editUpdatedNote.click();
 
@@ -246,9 +237,6 @@ test(
       await saveNote(page, 'Synthetic updated note', 'Updated team fixture', true);
 
       await expect(reader.getByText('Updated team fixture', { exact: true })).toBeVisible();
-
-      expect(readerHints.slice(hintCount)).toEqual(['42/session,["cloud:changed"]']);
-      expect(outsiderHints).toEqual([]);
 
       await reader.goto(workspace.replace('/app/en/', '/app/es/'));
 

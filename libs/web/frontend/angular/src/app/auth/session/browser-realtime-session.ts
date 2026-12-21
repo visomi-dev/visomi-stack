@@ -1,6 +1,7 @@
 import { DOCUMENT, Service, inject, signal } from '@angular/core';
 import type { Socket } from 'socket.io-client';
 
+import { Hosts } from '../../hosts';
 import { BrowserTelemetry } from '../../observability/browser-telemetry';
 import { watchReconciliation } from '../../shared/realtime/watch-reconciliation';
 
@@ -9,6 +10,7 @@ type ApprovalEvent = 'connected' | 'disconnected' | 'changed';
 @Service({ autoProvided: false })
 export class BrowserRealtimeSession {
   private readonly document = inject(DOCUMENT);
+  private readonly hosts = inject(Hosts);
   private readonly telemetry = inject(BrowserTelemetry, { optional: true });
 
   private readonly online = signal(false);
@@ -172,6 +174,10 @@ export class BrowserRealtimeSession {
   }
 
   private open(namespace: string, configure: (socket: Socket) => void, failed?: () => void): () => void {
+    if (this.hosts.origins && this.document.location?.origin !== this.hosts.origins.vault) {
+      return () => undefined;
+    }
+
     let stopped = false;
     let socket: Socket | undefined;
 

@@ -3,9 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
 
 import { authSchema, createDatabase } from '@visomi-stack/backend-db';
-import { createSmtp } from '@visomi-stack/backend-shared';
+import type { MailTransport } from '@visomi-stack/backend-shared';
 import { testPostgres } from '@visomi-stack/dev-testing/postgres';
-import { SMTPServer } from 'smtp-server';
 import { beforeAll, afterAll, beforeEach, expect } from 'vitest';
 
 import { createApp, createAuthentication, authConfig } from '../../../src/app';
@@ -16,8 +15,6 @@ export function authenticationFixture() {
   let postgres: Awaited<ReturnType<typeof testPostgres>>;
   let resource: ReturnType<typeof createDatabase>;
   let server: Server;
-  let smtp: SMTPServer;
-  let transport: ReturnType<typeof createSmtp>;
   let runtime: ReturnType<typeof createAuthentication>;
   let origin: string;
   const messages: { to: string; raw: string }[] = [];
@@ -28,39 +25,17 @@ export function authenticationFixture() {
 
     postgres = result1;
     resource = createDatabase(postgres.url);
-    smtp = new SMTPServer({
-      disabledCommands: ['AUTH', 'STARTTLS'],
-      logger: false,
-      onData(stream, session, callback) {
-        let raw = '';
+    const mail: MailTransport = {
+      async send(message) {
+        if (failMail) {
+          throw new Error('synthetic_delivery_failure');
+        }
 
-        stream.on('data', (chunk) => {
-          raw += String(chunk);
-        });
-        stream.on('end', () => {
-          if (failMail) {
-            callback(new Error('synthetic_delivery_failure'));
-
-            return;
-          }
-
-          messages.push({ to: session.envelope.rcptTo[0].address, raw });
-          callback();
-        });
+        messages.push({ to: message.to, raw: message.text });
       },
-    });
+      close: () => undefined,
+    };
 
-    await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
-
-    const port = ((smtp as unknown as { server: Server }).server.address() as AddressInfo).port;
-
-    transport = createSmtp({
-      host: '127.0.0.1',
-      port,
-      secure: false,
-      allowInsecureLocal: true,
-      from: 'Visomi <auth@example.test>',
-    });
     server = createServer();
 
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -74,7 +49,7 @@ export function authenticationFixture() {
       totpKey: Buffer.alloc(32, 7).toString('base64url'),
     });
 
-    runtime = createAuthentication({ database: resource.db, pool: resource.pool, config, mail: transport });
+    runtime = createAuthentication({ database: resource.db, pool: resource.pool, config, mail });
     server.on('request', createApp({ auth: runtime }));
   }, 120000);
   beforeEach(async () => {
@@ -85,12 +60,6 @@ export function authenticationFixture() {
   afterAll(async () => {
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
-
-    transport?.close();
-
-    if (smtp) {
-      await new Promise<void>((resolve) => smtp.close(resolve));
     }
 
     await resource?.close();

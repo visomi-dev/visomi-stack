@@ -7,7 +7,7 @@ import { authService } from '../../../tests/support/injection';
 
 import { authConfig } from './config';
 import { RequestLimitStore } from './request-limit-store';
-import { csrf, rateLimit, requireFresh } from './security';
+import { csrf, rateLimit, requireDeviceApprovalProof, requireFresh } from './security';
 
 const config = authConfig({
   origin: 'http://localhost',
@@ -130,4 +130,29 @@ describe('authentication request protections', () => {
       'reauthentication_required',
     );
   });
+});
+
+it('requires recent passkey or password/Google proof with a second factor for device approval', () => {
+  const identity = { id: 'synthetic-user', authenticatedAt: Date.now() };
+  const verified: Express.User[] = [
+    { ...identity, method: 'passkey' },
+    { ...identity, method: 'password', secondFactor: 'email' },
+    { ...identity, method: 'google', secondFactor: 'recovery_code' },
+  ];
+
+  for (const user of verified) {
+    expect(() => requireDeviceApprovalProof(user, config)).not.toThrow();
+  }
+
+  const unverified: Express.User[] = [
+    { ...identity, method: 'recovery', secondFactor: 'email' },
+    { ...identity, method: 'device' },
+    { ...identity, method: 'password' },
+    { ...identity, method: 'google' },
+    { ...identity, method: 'passkey', authenticatedAt: identity.authenticatedAt - config.freshMaxAge - 1 },
+  ];
+
+  for (const user of unverified) {
+    expect(() => requireDeviceApprovalProof(user, config)).toThrow('reauthentication_required');
+  }
 });

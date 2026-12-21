@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 
 import { SessionResponses } from '../sessions/response';
 import { Sessions } from '../sessions/service';
-import { AUTH_CONFIG, type AuthConfig } from '../shared/config';
+import { AUTH_CONFIG, clearSessionCookie, type AuthConfig } from '../shared/config';
 import { requirePrincipal, saveSession, sessionView } from '../shared/http';
 
 import type { CloseSessionInput } from './contract';
@@ -25,7 +25,7 @@ export class SessionsController {
     const self = await this.sessions.closeSessions(request.sessionID, requirePrincipal(request), input.params.id);
 
     if (self) {
-      response.clearCookie(this.config.cookieName, { path: '/' });
+      clearSessionCookie(this.config, response);
     }
 
     response.status(204).end();

@@ -12,6 +12,12 @@ export class Hosts {
 
   readonly origins = this.initialize();
 
+  isCurrent(surface: keyof WebOrigins): boolean {
+    const current = this.document.location?.origin;
+
+    return current !== undefined && current === this.origins?.[surface];
+  }
+
   navigate(url: string): boolean {
     const view = this.document.defaultView;
 

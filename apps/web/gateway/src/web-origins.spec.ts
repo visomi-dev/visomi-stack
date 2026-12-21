@@ -7,7 +7,7 @@ import { dispatch } from '../tests/support/dispatch';
 
 import type { ApiModule } from './api-module';
 import { createGatewayApp } from './app';
-import { hasHost, webOrigins } from './web-origins';
+import { continuationPath, documentOwner, hasHost, webOrigins } from './web-origins';
 
 describe('web origins', () => {
   it('uses checkout-local hosts when no origins are configured', () => {
@@ -99,5 +99,35 @@ describe('web origins', () => {
     await dispatch(app, '/api/', apiHeaders, { host: new URL(origins.app).host });
 
     expect(apiHeaders.mock.calls[0][0]['content-security-policy']).not.toContain('accounts.google.com');
+  });
+});
+
+describe('document boundaries', () => {
+  it.each([
+    [undefined, undefined],
+    [`/app/en/${'x'.repeat(512)}`, undefined],
+    ['/app/en/home?value=\\', undefined],
+    ['/app/en/home#fragment', undefined],
+    ['/app/en/home?value=\u001f', undefined],
+    ['/app/en/home?value=\u007f', undefined],
+    ['/app/en/db-example/vault?tenantId=synthetic', '/app/en/db-example/vault?tenantId=synthetic'],
+    ['/app/es/security/sessions', '/app/es/security/sessions'],
+    ['/app/en/unknown', undefined],
+    ['https://outside.example.test/app/en/account', undefined],
+  ])('validates return target %s', (path, expected) => {
+    expect(continuationPath(path)).toBe(expected);
+  });
+
+  it.each([
+    ['/auth/sign-in', undefined, 'auth'],
+    ['/db-example', undefined, 'vault'],
+    ['/db-example/cloud', undefined, 'app'],
+    ['/db-example/vault', undefined, 'vault'],
+    ['/security', { sample: 'vault-backup' }, 'vault'],
+    ['/security', { tenantId: 'synthetic' }, 'vault'],
+    ['/security', { sample: 'unrelated' }, 'app'],
+    ['/security', undefined, 'app'],
+  ])('assigns %s to its owning surface', (path, query, surface) => {
+    expect(documentOwner(path, query)).toBe(surface);
   });
 });

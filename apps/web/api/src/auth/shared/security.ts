@@ -92,3 +92,11 @@ export function requireFresh(user: Express.User | undefined, config: AuthConfig)
 
   return user;
 }
+
+export function requireDeviceApprovalProof(user: Express.User, config: AuthConfig): void {
+  requireFresh(user, config);
+
+  if (user.method !== 'passkey' && !((user.method === 'password' || user.method === 'google') && user.secondFactor)) {
+    throw new AuthHttpError(401, 'reauthentication_required');
+  }
+}

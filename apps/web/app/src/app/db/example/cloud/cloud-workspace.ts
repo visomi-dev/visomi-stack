@@ -1,6 +1,16 @@
 import { DOCUMENT, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { LOCALE_ID, Service, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  DestroyRef,
+  LOCALE_ID,
+  Service,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { createOperationId, exampleWorkspacePageSchema, exampleWorkspaceTargetSchema } from '@visomi-stack/shared-db';
@@ -8,6 +18,7 @@ import { z } from 'zod';
 
 import { ExampleAvailability } from '../../example-availability';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 
@@ -42,6 +53,8 @@ const sharingPath = (target: Workspace) => `${scopePath(target)}/sharing`;
 export class CloudWorkspace {
   private readonly api = inject(DatabaseHttp);
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly hosts = inject(Hosts);
   private readonly location = inject(Location);
   private readonly locale = inject(LOCALE_ID);
   private readonly route = inject(ActivatedRoute);
@@ -483,5 +496,23 @@ export class CloudWorkspace {
       this.refreshPending = true;
       this.flushRefresh();
     });
+  });
+
+  private readonly refreshOnAppHost = afterNextRender(() => {
+    if (!this.hosts.origins) {
+      return;
+    }
+
+    // Cloud stays on the app origin. Reconcile open workspaces over its own HTTP API.
+    const timer = setInterval(() => {
+      if (!this.target() || this.refreshRequest) {
+        return;
+      }
+
+      this.refreshPending = true;
+      this.flushRefresh();
+    }, 3000);
+
+    this.destroyRef.onDestroy(() => clearInterval(timer));
   });
 }

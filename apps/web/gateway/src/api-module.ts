@@ -11,8 +11,11 @@ export type EmbeddedAuthentication = {
   middleware: RequestHandler[];
   snapshot?: (request: Request) => AuthSnapshot;
   googleEnabled?: boolean;
-  continuationCookie?: (request: Request) => string | undefined;
-  writeContinuationCookie?: (response: Response, cookie: string) => void;
+  surfaces?: Record<'auth' | 'app' | 'vault', RequestHandler[]>;
+  handoff?: {
+    issue: (request: Request, challenge: string, origin: string, target: string) => Promise<string>;
+    exchange: (request: Request, response: Response, code: string, verifier: string, origin: string) => Promise<string>;
+  };
   realtime?: {
     origin: string;
     readSession: RequestHandler;
@@ -29,6 +32,7 @@ export type ApiModule = {
     trustProxy?: string[] | 1;
     basePath?: string;
     auth?: EmbeddedAuthentication;
+    surface?: 'auth' | 'app' | 'vault';
     authMode: 'managed';
     errorMode: 'inherited';
     helmetMode: 'inherited';
@@ -38,6 +42,7 @@ export type ApiModule = {
   authConfig: (input: {
     origin: string;
     rpId: string;
+    destinations?: { app: string; vault: string };
     secret: string;
     googleClientId?: string;
     totpKey?: string;

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 import type { Request, Response, Router } from 'express';
 
@@ -6,127 +6,118 @@ import type { EmbeddedAuthentication } from './api-module';
 import { continuationPath, documentOwner, type Surface, type WebOrigins } from './web-origins';
 
 type Destination = Exclude<Surface, 'auth'>;
-type Continuation = {
-  surface: Destination;
-  target: string;
-  proof: string;
-  expires: number;
-  sessionCookie?: string;
-};
 
-const expiration = 60_000;
-const nonce = () => randomBytes(32).toString('base64url');
+const handoffMaxAge = 60_000;
+const proofPattern = /^[A-Za-z0-9_-]{43}$/;
+const validProof = (value: unknown): value is string => typeof value === 'string' && proofPattern.test(value);
 
-const redirect = (response: Response, origin: string, path: string) =>
-  response
+function redirect(response: Response, origin: string, path: string) {
+  return response
     .set('cache-control', 'no-store')
     .set('referrer-policy', 'no-referrer')
     .redirect(303, origin + path);
-const reject = (response: Response) =>
-  response.set('cache-control', 'no-store').status(403).json({ error: 'session_continuation_invalid' });
+}
 
-export function sessionContinuation(origins: WebOrigins, auth: EmbeddedAuthentication) {
-  const entries = new Map<string, Continuation>();
+function reject(response: Response) {
+  return response.set('cache-control', 'no-store').status(403).json({ error: 'session_continuation_invalid' });
+}
+
+function pathOwner(target: string): Destination {
+  const [path, query] = target.split('?', 2);
+
+  return documentOwner(path.slice(7), Object.fromEntries(new URLSearchParams(query))) === 'vault' ? 'vault' : 'app';
+}
+
+export function sessionContinuation(
+  origins: WebOrigins,
+  auth: EmbeddedAuthentication,
+  handoff: NonNullable<EmbeddedAuthentication['handoff']>,
+) {
   const secure = origins.auth.startsWith('https:');
-  const cookieName = secure ? '__Host-visomi.continuation' : 'visomi.continuation';
+  const cookieName = (challenge: string) => `${secure ? '__Host-' : ''}visomi.handoff.${challenge}`;
   const cookieOptions = { secure, httpOnly: true, sameSite: 'lax', path: '/' } as const;
 
-  function entry(request: Request): [string, Continuation] | undefined {
-    const key = request.query['state'];
-    const state = typeof key === 'string' ? entries.get(key) : undefined;
+  function start(target: string, response: Response) {
+    const verifier = randomBytes(32).toString('base64url');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
 
-    return typeof key === 'string' && state && state.expires > Date.now() ? [key, state] : undefined;
+    response.cookie(cookieName(challenge), verifier, { ...cookieOptions, maxAge: handoffMaxAge });
+
+    return redirect(response, origins.auth, `/api/auth/handoff/issue?${new URLSearchParams({ target, challenge })}`);
   }
 
-  function start(surface: Destination, request: Request, response: Response): void {
-    const target =
-      continuationPath(request.originalUrl) ??
-      `/app/${request.path.startsWith('/app/es') ? 'es' : 'en'}/${surface === 'app' ? 'home' : 'db-example/vault'}`;
-    const now = Date.now();
+  function register(router: Router, surface: Surface) {
+    const middleware = auth.surfaces?.[surface] ?? auth.middleware;
 
-    for (const [key, value] of entries) {
-      if (value.expires <= now) {
-        entries.delete(key);
-      }
-    }
-
-    if (entries.size >= 2048) {
-      response.set('cache-control', 'no-store').sendStatus(503);
-
-      return;
-    }
-
-    const state = nonce();
-    const proof = nonce();
-
-    entries.set(state, { surface, target, proof, expires: now + expiration });
-    response.cookie(cookieName, proof, { ...cookieOptions, maxAge: expiration });
-    redirect(response, origins.auth, `/session/continue?state=${state}`);
-  }
-
-  function register(router: Router, surface: Surface): void {
     if (surface === 'auth') {
-      router.get('/session/continue', ...auth.middleware, (request, response) => {
-        const match = entry(request);
+      router.get('/api/auth/handoff/issue', ...middleware, async (request, response) => {
+        const { challenge, target: requested } = request.query;
+        const target = continuationPath(requested);
 
-        if (!match?.[1] || match[1].sessionCookie) {
+        if (!target || !validProof(challenge)) {
           return reject(response);
         }
 
-        const [state, data] = match;
-        const sessionCookie = auth.continuationCookie?.(request);
+        const owner = pathOwner(target);
 
-        if (!sessionCookie) {
-          entries.delete(state);
-
-          const language = data.target.slice(5, 7);
-          const returnTo = data.target.slice(7);
-
-          return redirect(response, origins.auth, `/app/${language}/auth/sign-in?${new URLSearchParams({ returnTo })}`);
+        if (auth.snapshot?.(request)?.access !== 'full') {
+          return redirect(
+            response,
+            origins.auth,
+            `/app/${target.slice(5, 7)}/auth/sign-in?${new URLSearchParams({ returnTo: target.slice(7) })}`,
+          );
         }
 
-        data.sessionCookie = sessionCookie;
+        const code = await handoff.issue(request, challenge, origins[owner], target);
 
-        return redirect(response, origins[data.surface], `/session/complete?state=${state}`);
+        return redirect(
+          response,
+          origins[owner],
+          `/api/auth/handoff/exchange?${new URLSearchParams({ code, challenge })}`,
+        );
       });
 
       return;
     }
 
-    router.get('/session/complete', (request, response) => {
-      const match = entry(request);
-      const proof = request.headers.cookie?.split(/;\s*/).find((value) => value.startsWith(`${cookieName}=`));
+    router.get('/session/start', (request, response) => {
+      const target = continuationPath(request.query['target']);
 
-      if (match?.[1].surface !== surface || proof !== `${cookieName}=${match[1].proof}`) {
+      return target && pathOwner(target) === surface ? start(target, response) : reject(response);
+    });
+
+    router.get('/api/auth/handoff/exchange', ...middleware, async (request, response) => {
+      const { code, challenge } = request.query;
+
+      if (!validProof(code) || !validProof(challenge)) {
         return reject(response);
       }
 
-      const [state, data] = match;
+      const name = cookieName(challenge);
+      const verifier = request.headers.cookie
+        ?.split(/;\s*/)
+        .find((value) => value.startsWith(`${name}=`))
+        ?.slice(name.length + 1);
 
-      if (!data.sessionCookie || !auth.writeContinuationCookie) {
+      if (!validProof(verifier)) {
         return reject(response);
       }
 
-      entries.delete(state);
-      response.clearCookie(cookieName, cookieOptions);
-      auth.writeContinuationCookie(response, data.sessionCookie);
+      response.clearCookie(name, cookieOptions);
+      const target = await handoff.exchange(request, response, code, verifier, origins[surface]);
 
-      return redirect(response, origins[surface], data.target);
+      return redirect(response, origins[surface], target);
     });
   }
 
   function destination(request: Request): string {
-    const language = request.path.startsWith('/app/es') ? 'es' : 'en';
+    const language = request.path.slice(5, 7);
     const requested = request.query['returnTo'];
     const target =
       continuationPath(typeof requested === 'string' ? `/app/${language}${requested}` : undefined) ??
       `/app/${language}/home`;
-    const owner = documentOwner(
-      target.slice(7).split('?', 1)[0],
-      Object.fromEntries(new URLSearchParams(target.split('?')[1])),
-    );
 
-    return origins[owner] + target;
+    return origins[pathOwner(target)] + target;
   }
 
   return { destination, register, start };

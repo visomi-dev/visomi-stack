@@ -195,8 +195,10 @@ export function authPage(path: string): string {
   return localWebOrigins(resolvePorts().ports.e2eAuth).AUTH_ORIGIN + path;
 }
 
-export async function signup(page: Page, email = address()): Promise<string> {
-  await page.goto(authPage('/app/en/auth/sign-up/password'));
+export async function signup(page: Page, email = address(), returnTo?: string): Promise<string> {
+  const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : '';
+
+  await page.goto(authPage(`/app/en/auth/sign-up/password${query}`));
 
   await page.getByLabel('Email address', { exact: true }).fill(email);
 
@@ -215,7 +217,12 @@ export async function signup(page: Page, email = address()): Promise<string> {
 
   await page.getByLabel('Verification code', { exact: true }).fill(code);
 
-  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  const origins = localWebOrigins(resolvePorts().ports.e2eAuth);
+  const landing = returnTo === '/db-example/vault' ? origins.VAULT_ORIGIN : origins.APP_ORIGIN;
+
+  await expect(page).toHaveURL(`${landing}/app/en${returnTo ?? '/home'}`);
+
+  await expect(page.getByRole('heading', { name: returnTo ? 'Vault example' : 'Home', exact: true })).toBeVisible();
 
   return email;
 }

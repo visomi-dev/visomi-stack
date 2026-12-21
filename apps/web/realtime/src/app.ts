@@ -11,7 +11,7 @@ import { attachVaultWatch, type VaultWatch } from './vault/watch';
 
 export type RealtimeAccess = DeviceApprovalAccess & {
   origin: string;
-  origins?: { auth: string; app: string; vault: string };
+  vaultOrigin?: string;
   readSession: RequestHandler;
   readUser: ReadSessionUser;
   watchVault?: VaultWatch;
@@ -19,28 +19,16 @@ export type RealtimeAccess = DeviceApprovalAccess & {
 
 export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess) {
   const origin = new URL(access.origin).origin;
-  const vaultHost = access.origins ? new URL(access.origins.vault).host : undefined;
+  const vaultHost = access.vaultOrigin && new URL(access.vaultOrigin).host;
   const io = new Server(server, {
     path: '/socket.io',
     serveClient: false,
     transports: ['websocket'],
-    allowRequest: (request, next) => {
-      if (!access.origins) {
-        return next(null, request.headers.origin === origin);
-      }
-
-      const hostOrigin = [access.origins.auth, access.origins.app, access.origins.vault].find(
-        (value) => new URL(value).host === request.headers.host,
-      );
-
-      return next(
+    allowRequest: (request, next) =>
+      next(
         null,
-        hostOrigin !== undefined &&
-          request.headers.origin === hostOrigin &&
-          (request.headers['x-forwarded-host'] === undefined ||
-            request.headers['x-forwarded-host'] === request.headers.host),
-      );
-    },
+        vaultHost ? validVaultHandshake(request, vaultHost, access.vaultOrigin!) : request.headers.origin === origin,
+      ),
     maxHttpBufferSize: 4096,
     connectTimeout: 5000,
   });
@@ -60,10 +48,19 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
   );
 
   io.engine.use((request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => {
-    const operation =
-      vaultHost !== undefined && request.headers.host === vaultHost
-        ? undefined
-        : currentObservability()?.beginRealtime('realtime.handshake');
+    if (vaultHost && !validVaultHandshake(request, vaultHost, access.vaultOrigin!)) {
+      if (request.headers.upgrade) {
+        // Let Engine.IO send the HTTP 403 upgrade rejection.
+        next();
+      } else {
+        response.writeHead(403);
+        response.end();
+      }
+
+      return;
+    }
+
+    const operation = vaultHost ? undefined : currentObservability()?.beginRealtime('realtime.handshake');
 
     if (operation) {
       const close = () => finishHandshake(request, 'aborted');
@@ -97,4 +94,15 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
       await io.close();
     },
   } satisfies RealtimeRuntime;
+}
+
+function validVaultHandshake(request: IncomingMessage, host: string, origin: string): boolean {
+  const forwarded = request.headers['x-forwarded-host'];
+
+  return (
+    request.headers.host === host &&
+    request.headers.origin === origin &&
+    (forwarded === undefined || forwarded === host) &&
+    request.rawHeaders.filter((name, index) => index % 2 === 0 && name.toLowerCase() === 'host').length === 1
+  );
 }

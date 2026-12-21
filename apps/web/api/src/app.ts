@@ -10,7 +10,7 @@ import {
   securityHeaders,
   type Observability,
 } from '@visomi-stack/web-backend-shared';
-import express, { Router } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import type { BackupObjects } from '@visomi-stack/backend-db';
 
 import { authErrorHandler, createAuthRouter } from './auth/router';
@@ -29,6 +29,7 @@ export const exampleApiVersion = 1;
 export type AppOptions = {
   observability?: Observability | false;
   auth?: AuthRuntime;
+  surface?: 'auth' | 'app' | 'vault';
   authMode?: 'managed' | 'inherited';
   errorMode?: 'managed' | 'inherited';
   helmetMode?: 'managed' | 'inherited';
@@ -57,18 +58,7 @@ export function createApp(options: AppOptions = {}) {
     app.use(securityHeaders());
   }
 
-  app.use(observabilityPath, privateObservability);
-
-  if (options.auth) {
-    if ((options.authMode ?? 'managed') === 'managed') {
-      app.use(options.auth.middleware);
-    }
-
-    app.use('/auth', createAuthRouter(options.auth), authErrorHandler);
-    app.use(observabilityPath, createObservabilityRouter(options.auth, process.env));
-  } else {
-    app.use('/auth', (_request, _response, next) => next(new HttpError(503, 'authentication_unavailable')));
-  }
+  registerAuthentication(app, options);
 
   if (examples) {
     app.use(examplePath, examples.router);
@@ -88,6 +78,26 @@ export function createApp(options: AppOptions = {}) {
 
   return app;
 }
+
+function registerAuthentication(app: ReturnType<typeof express>, options: AppOptions): void {
+  app.use(observabilityPath, privateObservability);
+
+  if (options.auth) {
+    if ((options.authMode ?? 'managed') === 'managed') {
+      const middleware = options.surface ? options.auth.surfaces?.[options.surface] : options.auth.middleware;
+
+      app.use(middleware ?? unavailableAuthentication);
+    }
+
+    app.use('/auth', createAuthRouter(options.auth), authErrorHandler);
+    app.use(observabilityPath, createObservabilityRouter(options.auth, process.env));
+  } else {
+    app.use('/auth', unavailableAuthentication);
+  }
+}
+
+const unavailableAuthentication: RequestHandler = (_request, _response, next) =>
+  next(new HttpError(503, 'authentication_unavailable'));
 
 function observeApi(
   app: ReturnType<typeof express>,

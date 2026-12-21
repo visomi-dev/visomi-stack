@@ -119,6 +119,13 @@ describe('Google identity verification and automatic account unification', () =>
 
       expect(result.status).toBe(200);
       expect(result.data).toMatchObject({ access: 'full', method: 'google', user: { id: account.userId } });
+      const session = await f.pool.query<{ second_factor: string | null }>(
+        `SELECT sess->'passport'->'user'->>'secondFactor' AS second_factor
+         FROM auth_sessions WHERE sess->>'csrf' = $1`,
+        [google.browser.csrf],
+      );
+
+      expect(session.rows[0].second_factor).toBe(domain === 'example.test' ? 'email' : null);
       const users = await f.db.select().from(authSchema.users).where(eq(authSchema.users.email, email));
 
       expect(users).toHaveLength(1);

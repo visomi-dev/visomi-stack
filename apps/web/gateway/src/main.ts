@@ -151,6 +151,7 @@ async function configureAuthentication(api: ApiModule, databaseUrl: string, orig
   const config = api.authConfig({
     origin: origins?.auth ?? process.env.AUTH_ORIGIN!,
     rpId: origins ? new URL(origins.auth).hostname : process.env.AUTH_RP_ID!,
+    ...(origins ? { destinations: { app: origins.app, vault: origins.vault } } : {}),
     secret: process.env.SESSION_SECRET!,
     googleClientId: googleClientId?.length ? googleClientId : undefined,
     totpKey: totpKey?.length ? totpKey : undefined,
@@ -288,7 +289,7 @@ async function configureRealtime(
     return;
   }
 
-  realtime = module.attachRealtimeServer(server, { ...access, ...(origins ? { origins } : {}) });
+  realtime = module.attachRealtimeServer(server, origins ? { ...access, vaultOrigin: origins.vault } : access);
 
   await subscribeRealtime(realtimeTransport, realtime);
 }

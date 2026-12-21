@@ -106,7 +106,12 @@ export function attachSessionChannel(io: Server, readUser: ReadSessionUser, vaul
 
   return {
     notifySession: (sessionId: string) =>
-      observeRealtime('realtime.session.notify', () => notify(`session:${sessionId}`)),
+      observeRealtime(
+        'realtime.session.notify',
+        () => notify(`session:${sessionId}`),
+        undefined,
+        vaultHost === undefined,
+      ),
     notifyUser: (userId: string) => observeRealtime('realtime.session.notify', () => notify(`user:${userId}`)),
     notifyCloud: (userId: string) =>
       observeRealtime('realtime.cloud.notify', () => notify(`user:${userId}`, 'cloud:changed')),

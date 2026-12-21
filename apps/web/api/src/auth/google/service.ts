@@ -260,7 +260,7 @@ export class Google {
       // Invalidating an unverified identity also consumes its old flows; this login flow is still anonymous.
       await this.proofs.consume(tx, flow);
 
-      return principal(user, 'google', linked.id);
+      return { ...principal(user, 'google', linked.id), ...(code !== undefined && { secondFactor: 'email' as const }) };
     });
   }
 }

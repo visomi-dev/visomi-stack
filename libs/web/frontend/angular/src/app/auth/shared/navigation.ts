@@ -65,7 +65,7 @@ export class AuthNavigation {
 
     const target = this.session.full() ? (this.returnPath() ?? '/home') : destination(this.session.snapshot());
 
-    if (this.session.full() && this.hosts.navigate(this.destinationLink(target))) {
+    if (this.session.full() && this.hosts.navigate(this.destinationLink(target, this.hosts.isCurrent('auth')))) {
       return true;
     }
 
@@ -89,11 +89,17 @@ export class AuthNavigation {
     }
   }
 
-  private destinationLink(path: string): string {
+  private destinationLink(path: string, handoff = false): string {
     const surface =
       /^\/(?:db-example\/vault|vault\/unlock)(?:[?#]|$)/.test(path) || path.startsWith('/security?sample=vault-backup')
         ? 'vault'
         : 'app';
+
+    if (handoff && this.hosts.origins) {
+      const target = this.location.prepareExternalUrl(path);
+
+      return `${this.hosts.origins[surface]}/session/start?${new URLSearchParams({ target })}`;
+    }
 
     return this.link(surface, path);
   }

@@ -11,11 +11,12 @@ export function dispatch(
   path: string,
   inspectHeaders?: (headers: ReturnType<ServerResponse['getHeaders']>) => void,
   requestHeaders: Record<string, string> = {},
+  method = 'GET',
 ) {
   const request = new IncomingMessage(new Socket()) as Request;
   const response = new ServerResponse(request);
 
-  request.method = 'GET';
+  request.method = method;
   request.url = path;
   request.headers = requestHeaders;
   request.rawHeaders = Object.entries(requestHeaders).flat();
@@ -25,7 +26,12 @@ export function dispatch(
       inspectHeaders?.(response.getHeaders());
       Object.defineProperty(response, 'writableFinished', { value: true });
       response.emit('finish');
-      resolve({ status: response.statusCode, body: chunk ? JSON.parse(String(chunk)) : undefined });
+      const body =
+        chunk && response.getHeader('content-type')?.toString().includes('application/json')
+          ? JSON.parse(String(chunk))
+          : chunk;
+
+      resolve({ status: response.statusCode, body });
 
       return response;
     });
