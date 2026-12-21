@@ -109,10 +109,10 @@ SDK or merging code does not authorize applying a plan or enabling telemetry.
 Keep environment-specific selections and credentials in operator-controlled
 configuration, outside the public documentation.
 
-After a release passes its health checks, verify its public origin:
+After a release passes its health checks, verify the four public origins.
 
 ```sh
-node tools/deployment/smoke.mjs https://stack.visomi.dev
+node tools/deployment/smoke.mjs https://stack.visomi.dev https://auth-stack.visomi.dev https://app-stack.visomi.dev https://vault-stack.visomi.dev
 ```
 
 The smoke check uses only public requests. Avoid publishing raw HTTP logs,

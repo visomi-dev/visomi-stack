@@ -1,0 +1,17 @@
+services:
+  gateway:
+    image: ${CONTAINER_CHECK_IMAGE}
+    pull_policy: never
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - '127.0.0.1::8080'
+    environment:
+      - SITE_ORIGIN
+      - AUTH_ORIGIN
+      - APP_ORIGIN
+      - VAULT_ORIGIN
+      - AUTH_RP_ID
+      - VAULT_RP_ID
+      - NG_ALLOWED_HOSTS

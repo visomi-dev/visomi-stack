@@ -10,7 +10,7 @@ import { playwrightPortCheck, resolvePorts } from '../../../libs/development/tes
 
 const { ports } = resolvePorts();
 const appOrigin = `http://127.0.0.1:${ports.e2eApp}`;
-const gatewayOrigin = `http://127.0.0.1:${ports.e2eAppGateway}`;
+const gatewayHosts = localWebOrigins(ports.e2eAppGateway);
 const authHosts = localWebOrigins(ports.e2eAuth);
 
 const foundations = defineConfig({
@@ -20,7 +20,7 @@ const foundations = defineConfig({
     playwrightPortCheck('e2eApp', 'e2eAppGateway'),
     {
       command: 'node dist/apps/web/app/server/standalone.mjs',
-      url: `${appOrigin}/app/en/`,
+      url: `${appOrigin}/app/en/foundations`,
       cwd: workspaceRoot,
       env: {
         HOST: '127.0.0.1',
@@ -31,7 +31,7 @@ const foundations = defineConfig({
     },
     {
       command: 'node dist/apps/web/gateway/main.js',
-      url: `${gatewayOrigin}/api/`,
+      url: `${gatewayHosts.APP_ORIGIN}/healthz`,
       cwd: workspaceRoot,
       env: {
         HOST: '127.0.0.1',
@@ -41,7 +41,7 @@ const foundations = defineConfig({
         API_APP_PATH: '',
         SITE_APP_PATH: '',
         APPLICATION_APP_PATH: '',
-        AUTH_ORIGIN: gatewayOrigin,
+        ...gatewayHosts,
       },
       reuseExistingServer: false,
     },
@@ -51,7 +51,7 @@ const foundations = defineConfig({
     {
       name: 'gateway-angular-chromium',
       metadata: { application: 'angular' },
-      use: { ...devices['Desktop Chrome'], baseURL: gatewayOrigin },
+      use: { ...devices['Desktop Chrome'], baseURL: gatewayHosts.APP_ORIGIN },
     },
   ],
 });

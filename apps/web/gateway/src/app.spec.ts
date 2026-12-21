@@ -379,6 +379,19 @@ describe('gateway composition', () => {
     expect(api.createApp).toHaveBeenCalledWith(expect.objectContaining({ auth: undefined, authMode: 'managed' }));
   });
 
+  it('returns a fixed 400 for malformed API paths on split hosts', async () => {
+    const origins = webOrigins({}, 47800);
+    const app = createGatewayApp({ api: apiFixture(), origins });
+
+    for (const surface of ['auth', 'app', 'vault'] as const) {
+      const result = await dispatch(app, '/api/%zz?private=SYNTHETIC_PRIVATE_QUERY', undefined, {
+        host: new URL(origins[surface]).host,
+      });
+
+      expect(result).toEqual({ status: 400, body: { error: 'request_invalid' } });
+    }
+  });
+
   it('sets proxy trust only from explicit configuration', () => {
     expect(createGatewayApp({ api: apiFixture() }).get('trust proxy')).toBe(false);
     expect(createGatewayApp({ api: apiFixture(), trustProxy: ['127.0.0.1'] }).get('trust proxy')).toEqual([

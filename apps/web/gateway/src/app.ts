@@ -408,6 +408,12 @@ function registerSurfaceApi(router: Router, surface: Surface, options: GatewayOp
   });
 
   router.use('/api', markOperation('api.unmatched'), (request, response, next) => {
+    try {
+      decodeURIComponent(request.path);
+    } catch {
+      return next(new HttpError(400, 'request_invalid'));
+    }
+
     if (!servesApi(surface, request.method, request.path)) {
       response.status(404).set('cache-control', 'no-store').json({ error: 'not_found' });
 
