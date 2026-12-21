@@ -129,7 +129,7 @@ test(
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
-    await expect(page).toHaveURL(`${auth}/app/en/auth/sign-in`);
+    await expect(page).toHaveURL(`${auth}/app/en/auth/sign-in?signedOut=1`);
 
     await expect(page.getByRole('heading', { name: 'Sign-in options', exact: true })).toBeVisible();
 
@@ -143,61 +143,65 @@ test(
   },
 );
 
-test('returns sign-up and sign-in to the vault and revokes all three host sessions from the app', async ({ page }) => {
-  const vaultPath = '/db-example/vault';
-  const email = await signup(page, undefined, vaultPath);
-  const vault = hostOf(page.url(), 'vault');
-  const auth = hostOf(page.url(), 'auth');
-  const app = hostOf(page.url(), 'app');
+test(
+  'returns sign-up and sign-in to the vault and revokes all three host sessions from the app',
+  { tag: ['@sign-in', '@sign-up', '@session'] },
+  async ({ page }) => {
+    const vaultPath = '/db-example/vault';
+    const email = await signup(page, undefined, vaultPath);
+    const vault = hostOf(page.url(), 'vault');
+    const auth = hostOf(page.url(), 'auth');
+    const app = hostOf(page.url(), 'app');
 
-  await expect(page).toHaveURL(`${vault}/app/en${vaultPath}`);
+    await expect(page).toHaveURL(`${vault}/app/en${vaultPath}`);
 
-  await page.goto(`${app}/app/en/security/sessions`);
+    await page.goto(`${app}/app/en/security/sessions`);
 
-  const snapshot = await page.request.get(`${app}/api/auth/session`);
-  const { csrfToken } = await snapshot.json();
-  const listing = await page.request.get(`${app}/api/auth/sessions`);
-  const { sessions } = await listing.json();
+    const snapshot = await page.request.get(`${app}/api/auth/session`);
+    const { csrfToken } = await snapshot.json();
+    const listing = await page.request.get(`${app}/api/auth/sessions`);
+    const { sessions } = await listing.json();
 
-  expect(sessions).toHaveLength(1);
-  expect(sessions[0]).toMatchObject({ current: true });
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ current: true });
 
-  const revoked = await page.request.delete(`${app}/api/auth/sessions/${sessions[0].id}`, {
-    headers: { origin: app, 'x-csrf-token': csrfToken },
-  });
+    const revoked = await page.request.delete(`${app}/api/auth/sessions/${sessions[0].id}`, {
+      headers: { origin: app, 'x-csrf-token': csrfToken },
+    });
 
-  expect(revoked.status()).toBe(204);
+    expect(revoked.status()).toBe(204);
 
-  for (const origin of [auth, app, vault]) {
-    const response = await page.request.get(`${origin}/api/auth/session`);
+    for (const origin of [auth, app, vault]) {
+      const response = await page.request.get(`${origin}/api/auth/session`);
 
-    const session = await response.json();
+      const session = await response.json();
 
-    expect(session).toMatchObject({ access: 'anonymous' });
-  }
+      expect(session).toMatchObject({ access: 'anonymous' });
+    }
 
-  // A separate tab shares the revoked cookies without racing the app tab’s session refresh.
-  const returning = await page.context().newPage();
+    // A separate tab shares the revoked cookies without racing the app tab’s session refresh.
+    const returning = await page.context().newPage();
 
-  await returning.goto(`${vault}/app/en${vaultPath}`);
+    await returning.goto(`${vault}/app/en${vaultPath}`);
 
-  const query = new URLSearchParams({ returnTo: vaultPath });
+    const query = new URLSearchParams({ returnTo: vaultPath });
 
-  await expect(returning).toHaveURL(`${auth}/app/en/auth/sign-in?${query}`);
+    await expect(returning).toHaveURL(`${auth}/app/en/auth/sign-in?${query}`);
 
-  await returning.getByRole('link', { name: 'Use a password', exact: true }).click();
+    await returning.getByRole('link', { name: 'Use a password', exact: true }).click();
 
-  await returning.getByLabel('Email address', { exact: true }).fill(email);
+    await returning.getByLabel('Email address', { exact: true }).fill(email);
 
-  await returning.getByLabel('Password', { exact: true }).fill(password);
+    await returning.getByLabel('Password', { exact: true }).fill(password);
 
-  await returning.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await returning.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-  await expect(returning.getByRole('heading', { name: 'Confirm your sign-in', exact: true })).toBeVisible();
+    await expect(returning.getByRole('heading', { name: 'Confirm your sign-in', exact: true })).toBeVisible();
 
-  const verification = await readMailCode(email);
+    const verification = await readMailCode(email);
 
-  await returning.getByLabel('Verification code', { exact: true }).fill(verification);
+    await returning.getByLabel('Verification code', { exact: true }).fill(verification);
 
-  await expect(returning).toHaveURL(`${vault}/app/en${vaultPath}`);
-});
+    await expect(returning).toHaveURL(`${vault}/app/en${vaultPath}`);
+  },
+);

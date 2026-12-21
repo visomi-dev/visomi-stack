@@ -1,16 +1,10 @@
 import { VaultError, type WrappingContext } from '@visomi-stack/shared-db';
-import {
-  type BrowserVault,
-  createPinMethodId,
-  createPrfCredential,
-  isVaultPin,
-  PinUnlock,
-  replicaId,
-} from '@visomi-stack/web-frontend-db';
+import { type BrowserVault, createPinMethodId, isVaultPin, PinUnlock, replicaId } from '@visomi-stack/web-frontend-db';
 
 import type { ClientDatabase } from '../db/database';
 
 import { devicePrfUnlock } from './local-unlock';
+import { enrollVaultPasskey } from './unlock-passkeys';
 import type { VaultSession } from './vault-session';
 
 export async function alternateGenerationIsCurrent(
@@ -88,15 +82,7 @@ async function wrapLocalPair(
   { rpId, signal, current, pin }: { rpId: string; signal: AbortSignal; current: () => boolean; pin?: Uint8Array },
 ): Promise<void> {
   if (primary.method === 'pin-argon2id') {
-    const methodId = await createPrfCredential(
-      {
-        origin: primary.origin,
-        rpId,
-        credentials: view.navigator.credentials,
-        crypto: view.crypto,
-      },
-      signal,
-    );
+    const methodId = await enrollVaultPasskey(view, signal);
     const binding = { ...primary, method: 'passkey-prf' as const, methodId };
     const unlock = await devicePrfUnlock(view, binding, rpId, signal);
 

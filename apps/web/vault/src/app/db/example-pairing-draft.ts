@@ -16,7 +16,6 @@ import {
   type PreparedKeyWrap,
   type PrfUnlock,
   createPinMethodId,
-  createPrfCredential,
   deviceCustodyContext,
 } from '@visomi-stack/web-frontend-db';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -27,6 +26,7 @@ import { z } from 'zod';
 
 import type { VaultCeremony } from '../observability/vault-activity';
 import { browserPrfUnlock } from '../shared/vault/local-unlock';
+import { enrollVaultPasskey, ensureVaultPasskeys } from '../shared/vault/unlock-passkeys';
 import type { VaultSession } from '../shared/vault/vault-session';
 
 import type { ExamplePairingEnrollment } from './example-pairing-enrollment';
@@ -390,10 +390,11 @@ async function selectPairingBinding(options: PairingDeviceOptions, base: Omit<Wr
     let prepared: PreparedKeyWrap | undefined;
 
     try {
+      const credentialIds = await ensureVaultPasskeys(view, auth, abortSignal, options.credentialIds);
       const prf =
         options.prf ?? browserPrfUnlock(view, rpId, options.credentials && { credentials: options.credentials });
       const selected = await registeredVaultMethod(prf, base, auth, abortSignal, {
-        credentialIds: options.credentialIds,
+        credentialIds,
         consumeResource: async (binding, secret) => {
           const wrap = await new WebCryptoCipher(view.crypto).prepareWrap(secret, binding, abortSignal);
 
@@ -415,10 +416,7 @@ async function selectPairingBinding(options: PairingDeviceOptions, base: Omit<Wr
     await gesture;
   }
 
-  const methodId = await createPrfCredential(
-    { origin: base.origin, rpId, credentials: options.credentials ?? view.navigator.credentials, crypto: view.crypto },
-    abortSignal,
-  );
+  const methodId = await enrollVaultPasskey(view, abortSignal);
 
   return { context: { ...base, methodId } };
 }

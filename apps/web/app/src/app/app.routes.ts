@@ -3,6 +3,7 @@ import type { Routes } from '@angular/router';
 import { adminGuard, fullGuard } from '@visomi-stack/web-angular/app/auth/session/navigation';
 import { NotFound } from '@visomi-stack/web-angular/app/not-found/not-found';
 import { HostEntry } from '@visomi-stack/web-angular/app/host-entry/host-entry';
+import { PrivacySettings } from '@visomi-stack/web-angular/app/observability/privacy-settings';
 
 export const appRoutes: Routes = [
   {
@@ -11,6 +12,10 @@ export const appRoutes: Routes = [
     data: { path: '/auth/sign-in' },
   },
   { path: '', pathMatch: 'full', redirectTo: 'home' },
+  {
+    path: 'privacy/settings',
+    component: PrivacySettings,
+  },
   { path: 'foundations', loadComponent: () => import('./foundations/foundations').then((m) => m.Foundations) },
   {
     path: 'db-example/cloud/join',

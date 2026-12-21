@@ -11,6 +11,8 @@ import { SecurityNotifications } from '../shared/notifications';
 import type {
   AuthenticatePasskeyInput,
   RegisterPasskeyInput,
+  RegisterVaultPasskeyInput,
+  VerifyVaultPasskeyInput,
   RegistrationOptionsInput,
   RenamePasskeyInput,
   RevokePasskeyInput,
@@ -99,6 +101,42 @@ export class PasskeysController {
     const credentialIds = await this.passkeys.vaultCredentialIds(requirePrincipal(request));
 
     response.json({ credentialIds });
+  }
+
+  async vaultRegistrationOptions(request: Request, response: Response) {
+    const options = await this.passkeys.registrationOptions(
+      request.sessionID,
+      requirePrincipal(request),
+      undefined,
+      'vault-unlock',
+    );
+
+    response.json(options);
+  }
+
+  async registerVaultPasskey(request: Request, response: Response, input: RegisterVaultPasskeyInput) {
+    await this.passkeys.register(request.sessionID, input.body.challengeId, input.body.response, {
+      vaultOwner: requirePrincipal(request),
+    });
+
+    response.status(201).end();
+  }
+
+  async vaultAuthenticationOptions(request: Request, response: Response) {
+    const options = await this.passkeys.vaultAuthenticationOptions(request.sessionID, requirePrincipal(request));
+
+    response.json(options);
+  }
+
+  async verifyVaultPasskey(request: Request, response: Response, input: VerifyVaultPasskeyInput) {
+    await this.passkeys.verifyVaultAuthentication(
+      request.sessionID,
+      requirePrincipal(request),
+      input.body.challengeId,
+      input.body.response,
+    );
+
+    response.status(204).end();
   }
 
   async renamePasskey(request: Request, response: Response, input: RenamePasskeyInput) {

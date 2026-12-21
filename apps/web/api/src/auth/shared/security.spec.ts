@@ -41,6 +41,25 @@ describe('authentication request protections', () => {
     expect(result).toBeUndefined();
     expect(execute).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps vault data outside the authentication address budget and within the shared service budget', async () => {
+    const execute = vi.fn().mockResolvedValue({ rows: [{ attempts: 1 }] });
+    const store = authService(RequestLimitStore, { execute } as Database, config);
+    const increments = vi.spyOn(store, 'increment');
+    const request = { method: 'POST', ip: 'synthetic-address' };
+
+    await invoke(rateLimit(store, config), request);
+
+    await invoke(rateLimit(store, config, 'vault-data'), request);
+
+    const [auth, authGlobal, vault, vaultGlobal] = increments.mock.calls.map(([key]) => key);
+
+    expect(auth).toMatch(/^[a-f0-9]{64}$/);
+    expect(vault).toMatch(/^[a-f0-9]{64}$/);
+    expect(vault).not.toBe(auth);
+    expect([authGlobal, vaultGlobal]).toEqual(['global', 'global']);
+  });
+
   it.each([
     ['POST', 'http://localhost', 'token', undefined],
     ['POST', 'http://other.test', 'token', 'csrf_invalid'],

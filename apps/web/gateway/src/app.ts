@@ -30,6 +30,7 @@ import {
 type GatewayOptions = {
   api: ApiModule;
   visits?: VisitAnalytics;
+  appVisits?: VisitAnalytics;
   exampleHarness?: boolean;
   backupObjects?: BackupObjects;
   site?: SiteModule;
@@ -223,6 +224,7 @@ function registerLegacyApplication(app: Express, options: GatewayOptions): void 
 
 function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebOrigins): void {
   const continuation = options.auth?.handoff && sessionContinuation(origins, options.auth, options.auth.handoff);
+  const surfaceVisits = { app: options.appVisits, auth: undefined };
   const routes = {
     auth: surfaceRouter('auth', options.authApplication),
     app: surfaceRouter('app', options.application),
@@ -278,7 +280,10 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
     continuation?.register(router, surface);
 
     if (surface !== 'vault') {
-      registerTelemetry(router, { browserTelemetry: options.hostTelemetry?.[surface] });
+      registerTelemetry(router, {
+        browserTelemetry: options.hostTelemetry?.[surface],
+        visits: surfaceVisits[surface],
+      });
     }
 
     registerSurfaceApi(router, surface, options);

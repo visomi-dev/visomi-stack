@@ -67,6 +67,7 @@ function descriptor(cluster: string): TestCompose {
 
 beforeEach(async () => {
   vi.resetAllMocks();
+  vi.stubEnv('TEST_SWEEP_FIXTURES', undefined);
   boundary.clients.length = 0;
   boundary.failures = 0;
   vi.mocked(migrate).mockResolvedValue(undefined);

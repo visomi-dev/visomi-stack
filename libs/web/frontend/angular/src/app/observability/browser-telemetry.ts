@@ -122,7 +122,7 @@ export class BrowserTelemetry {
     const path = event.urlAfterRedirects.split(/[;?#]/, 1)[0].replace(/\/$/, '');
 
     if (path === '/auth/sign-in') {
-      this.loss?.signIn();
+      this.recordSignInNavigation(event.urlAfterRedirects);
     }
 
     for (const [flow, timer] of this.pendingFlows) {
@@ -200,5 +200,13 @@ export class BrowserTelemetry {
 
   report(code: Exclude<BrowserErrorCode, 'request_failed'>, error?: unknown): void {
     void this.reporter?.report(code, error);
+  }
+
+  private recordSignInNavigation(url: string): void {
+    if (this.router?.parseUrl(url).queryParams['signedOut'] === '1') {
+      this.loss?.logout();
+    }
+
+    this.loss?.signIn();
   }
 }

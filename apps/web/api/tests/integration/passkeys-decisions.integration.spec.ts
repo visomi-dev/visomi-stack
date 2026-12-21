@@ -178,22 +178,127 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
     expect(unchanged.revokedAt).toBeNull();
   });
 
-  it('lists only the active WebAuthn IDs owned by the Vault setup account', async () => {
+  it('isolates vault registrations and assertions by owner, purpose and relying party', async () => {
+    const vaultOrigin = 'http://vault.stack.localhost';
+    const vaultRpId = new URL(vaultOrigin).hostname;
+    const setup = authService(
+      Passkeys,
+      resource.db,
+      authConfig({
+        ...config,
+        destinations: { app: 'http://app.stack.localhost', vault: vaultOrigin },
+      }),
+    );
     const owner = await registered();
     const other = await registered();
-    const [stored] = await resource.db.select().from(credentials).where(eq(credentials.id, owner.user.credentialId));
-    const [foreign] = await resource.db.select().from(credentials).where(eq(credentials.id, other.user.credentialId));
+    const user = { ...owner.user, level: 'full' as const, emailVerified: true };
+    const foreign = { ...other.user, level: 'full' as const, emailVerified: true };
 
-    await expect(passkeys.vaultCredentialIds(owner.user)).resolves.toEqual([stored.credentialId]);
+    for (const principal of [user, foreign]) {
+      await resource.db
+        .update(authSchema.users)
+        .set({ email: `${principal.id}@example.test`, emailVerifiedAt: new Date() })
+        .where(eq(authSchema.users.id, principal.id));
+    }
 
-    await resource.db
-      .update(credentials)
-      .set({ revokedAt: new Date() })
-      .where(eq(credentials.id, owner.user.credentialId));
+    await expect(passkeys.vaultCredentialIds(user)).rejects.toMatchObject({ status: 404 });
 
-    await expect(passkeys.vaultCredentialIds(owner.user)).resolves.toEqual([]);
+    await expect(setup.registrationOptions(owner.sid, owner.user, undefined, 'vault-unlock')).rejects.toMatchObject({
+      code: 'account_verification_required',
+    });
 
-    await expect(passkeys.vaultCredentialIds(other.user)).resolves.toEqual([foreign.credentialId]);
+    await expect(setup.vaultCredentialIds(user)).resolves.toEqual([]);
+
+    const vaultDevice = authenticator();
+    const registration = await setup.registrationOptions(owner.sid, user, undefined, 'vault-unlock');
+
+    expect(registration.options.rp.id).toBe(vaultRpId);
+    expect(registration.options.extensions).toMatchObject({ prf: {} });
+
+    const created = vaultDevice.register(registration.options.challenge, vaultOrigin, vaultRpId);
+
+    await setup.register(owner.sid, registration.challengeId, created, { vaultOwner: user });
+
+    const [stored] = await resource.db.select().from(credentials).where(eq(credentials.credentialId, created.id));
+
+    expect(stored).toMatchObject({ purpose: 'vault-unlock', rpId: vaultRpId, userId: user.id });
+
+    await expect(setup.vaultCredentialIds(user)).resolves.toEqual([created.id]);
+
+    await expect(setup.vaultCredentialIds(foreign)).resolves.toEqual([]);
+
+    await expect(setup.list(user)).resolves.toHaveLength(1);
+
+    const authentication = await setup.authenticationOptions(owner.sid);
+
+    expect(authentication.options.extensions).toBeUndefined();
+
+    await expect(
+      setup.authenticate(
+        owner.sid,
+        authentication.challengeId,
+        vaultDevice.authenticate(authentication.options.challenge, config.origin, config.rpId),
+      ),
+    ).rejects.toMatchObject({ code: 'passkey_invalid' });
+
+    const wrongOwner = await setup.vaultAuthenticationOptions(owner.sid, user);
+
+    await expect(
+      setup.verifyVaultAuthentication(
+        owner.sid,
+        foreign,
+        wrongOwner.challengeId,
+        vaultDevice.authenticate(wrongOwner.options.challenge, vaultOrigin, vaultRpId),
+      ),
+    ).rejects.toMatchObject({ code: 'challenge_invalid' });
+
+    const signInKey = await setup.vaultAuthenticationOptions(owner.sid, user);
+
+    expect(signInKey.options.allowCredentials?.map(({ id }) => id)).toEqual([created.id]);
+
+    await expect(
+      setup.verifyVaultAuthentication(
+        owner.sid,
+        user,
+        signInKey.challengeId,
+        owner.device.authenticate(signInKey.options.challenge, vaultOrigin, vaultRpId),
+      ),
+    ).rejects.toMatchObject({ code: 'passkey_invalid' });
+
+    const wrongRp = await setup.vaultAuthenticationOptions(owner.sid, user);
+
+    await expect(
+      setup.verifyVaultAuthentication(
+        owner.sid,
+        user,
+        wrongRp.challengeId,
+        vaultDevice.authenticate(wrongRp.options.challenge, config.origin, config.rpId),
+      ),
+    ).rejects.toMatchObject({ code: 'passkey_invalid' });
+
+    const valid = await setup.vaultAuthenticationOptions(owner.sid, user);
+    const proof = vaultDevice.authenticate(valid.options.challenge, vaultOrigin, vaultRpId);
+
+    vi.mocked(verifyAuthenticationResponse).mockResolvedValueOnce({ verified: false });
+
+    await expect(setup.verifyVaultAuthentication(owner.sid, user, valid.challengeId, proof)).rejects.toMatchObject({
+      code: 'passkey_invalid',
+    });
+
+    const current = await setup.vaultAuthenticationOptions(owner.sid, user);
+
+    await expect(
+      setup.verifyVaultAuthentication(
+        owner.sid,
+        user,
+        current.challengeId,
+        vaultDevice.authenticate(current.options.challenge, vaultOrigin, vaultRpId),
+      ),
+    ).resolves.toBeUndefined();
+
+    await resource.db.update(credentials).set({ revokedAt: new Date() }).where(eq(credentials.id, stored.id));
+
+    await expect(setup.vaultCredentialIds(user)).resolves.toEqual([]);
   });
 
   it('rejects mutations authenticated with a credential that was revoked after the session loaded', async () => {

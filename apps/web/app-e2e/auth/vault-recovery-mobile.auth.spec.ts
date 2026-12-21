@@ -46,14 +46,6 @@ async function startVault(page: Page, usePasskey: boolean) {
 
   const email = await signup(page);
 
-  if (usePasskey) {
-    await page.goto('/app/en/security/passkeys');
-
-    await page.getByRole('button', { name: 'Add a passkey', exact: true }).click();
-
-    await expect(page.getByRole('status').filter({ hasText: 'Passkey added.' })).toBeVisible();
-  }
-
   await page.goto(directory);
 
   await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();

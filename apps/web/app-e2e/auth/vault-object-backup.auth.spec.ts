@@ -318,12 +318,6 @@ test(
 
       await expect(recipient.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-      await recipient.goto('/app/en/security/passkeys');
-
-      await recipient.getByRole('button', { name: 'Add a passkey', exact: true }).click();
-
-      await expect(recipient.getByRole('status').filter({ hasText: 'Passkey added.' })).toBeVisible();
-
       const ids = async () => {
         const result = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
 
@@ -331,7 +325,7 @@ test(
       };
       const registered = await ids();
 
-      expect(registered).toHaveLength(1);
+      expect(registered).toHaveLength(0);
 
       await recipient.goto(workspace.href);
 
@@ -390,7 +384,7 @@ test(
 
       const afterCancellation = await ids();
 
-      expect(afterCancellation).toEqual(registered);
+      expect(afterCancellation).toHaveLength(1);
       const publish = () =>
         Promise.all([
           recipient.waitForResponse((response) => response.url().endsWith('/devices/pairing')),
@@ -419,7 +413,7 @@ test(
       expect(retryPublication.ok()).toBe(true);
       const afterRestart = await ids();
 
-      expect(afterRestart).toEqual(registered);
+      expect(afterRestart).toEqual(afterCancellation);
       const proof = deviceProofSchema.parse(retryPublication.request().postDataJSON());
       const devicePath = new URL(retryPublication.url());
 
@@ -427,7 +421,9 @@ test(
       expect(proof.deviceId).toBe(original.deviceId);
 
       const readPairing = await outsiderContext.request.get(`${devicePath.href}/${proof.requestId}`);
-      const outsiderRequests = await outsiderContext.request.get('/api/example/vault/pairing-requests');
+      const outsiderRequests = await outsiderContext.request.get(
+        new URL('/api/example/vault/pairing-requests', workspace).href,
+      );
       const outsiderPending = await outsiderRequests.json();
 
       expect(readPairing.ok()).toBe(false);
@@ -617,7 +613,9 @@ test(
 
       await expect(restoredPanel.getByLabel('Tu nota', { exact: true })).toHaveValue(offlineNote);
 
-      await expect(recipient.locator('header').getByRole('button', { name: /bloquear/i })).toHaveCount(0);
+      await expect(
+        recipient.locator('header').getByRole('button', { name: 'Bloquear bóveda ahora', exact: true }),
+      ).toBeVisible();
 
       const fits = await recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 

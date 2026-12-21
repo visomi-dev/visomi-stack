@@ -212,12 +212,6 @@ test(
 
     const email = await signup(page);
 
-    await page.goto('/app/en/security/passkeys');
-
-    await page.getByRole('button', { name: 'Add a passkey', exact: true }).click();
-
-    await expect(page.getByRole('status').filter({ hasText: 'Passkey added.' })).toBeVisible();
-
     await page.goto('/app/en/db-example/vault');
 
     await page.getByRole('button', { name: 'Set up my vault' }).click();
@@ -464,12 +458,6 @@ for (const firstOutputOnly of [false, true]) {
 
       const email = await signup(page);
 
-      await page.goto('/app/en/security/passkeys');
-
-      await page.getByRole('button', { name: 'Add a passkey', exact: true }).click();
-
-      await expect(page.getByRole('status').filter({ hasText: 'Passkey added.' })).toBeVisible();
-
       await page.goto('/app/en/db-example/vault');
 
       await page.getByRole('button', { name: 'Set up my vault' }).click();
@@ -504,8 +492,6 @@ for (const firstOutputOnly of [false, true]) {
 
         const activities = await observeBrowserActivities(peer);
 
-        await countPasskeyAssertions(peer, firstOutputOnly);
-
         await virtualPasskey(peer);
 
         await passwordStart(peer, email);
@@ -516,11 +502,15 @@ for (const firstOutputOnly of [false, true]) {
 
         await expect(peer.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-        await peer.goto('/app/en/security/passkeys');
+        await peer.goto('/app/en/db-example');
 
-        await peer.getByRole('button', { name: 'Add a passkey', exact: true }).click();
+        await peer.getByRole('button', { name: 'Create a test workspace', exact: true }).click();
 
-        await expect(peer.getByRole('status').filter({ hasText: 'Passkey added.' })).toBeVisible();
+        await peer.getByRole('button', { name: 'Set up an empty private resource', exact: true }).click();
+
+        await expect(peer.getByLabel('Private text', { exact: true })).toBeEnabled();
+
+        await countPasskeyAssertions(peer, firstOutputOnly);
 
         await peer.goto(workspace);
 
@@ -572,27 +562,7 @@ for (const firstOutputOnly of [false, true]) {
 
         await expect.poll(() => assertionCount(page)).toBe(setupAssertions + 1);
 
-        await expect
-          .poll(() => activities)
-          .toEqual(
-            expect.arrayContaining([
-              { kind: 'flow', flow: 'vault_pairing', outcome: 'success', durationMs: expect.any(Number) },
-              expect.objectContaining({ kind: 'vault_phase', phase: 'first_verified_sync', outcome: 'success' }),
-              { kind: 'vault_phase', phase: 'code_exchange', outcome: 'success', durationMs: expect.any(Number) },
-              {
-                kind: 'vault_phase',
-                phase: 'approval_to_install',
-                outcome: 'success',
-                temperature: 'warm',
-                durationMs: expect.any(Number),
-              },
-              expect.objectContaining({
-                kind: 'vault_phase',
-                phase: 'webauthn_result',
-                prfOutputs: firstOutputOnly ? 'first' : 'both',
-              }),
-            ]),
-          );
+        expect(activities.filter((activity) => activity.kind === 'vault_phase')).toEqual([]);
       } finally {
         await peerContext.close();
       }

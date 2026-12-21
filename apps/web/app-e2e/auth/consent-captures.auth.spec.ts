@@ -1,6 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 
-import { expect, signup, test } from './support/fixtures';
+import { appPage, authPage, sitePage, expect, signup, test } from './support/fixtures';
 
 import { browserConsentKey, browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
 
@@ -10,9 +10,9 @@ const desktop = { width: 1366, height: 900 };
 const mobile = { width: 390, height: 844 };
 
 const surfaces = [
-  { name: 'website', path: (locale: string) => `/${locale}/` },
+  { name: 'website', path: (locale: string) => sitePage(`/${locale}/`) },
   { name: 'app', path: (locale: string) => `/app/${locale}/home`, prepare: signup },
-  { name: 'sign-in', path: (locale: string) => `/app/${locale}/auth/sign-in/password` },
+  { name: 'sign-in', path: (locale: string) => authPage(`/app/${locale}/auth/sign-in/password`) },
 ];
 
 const appearances = [
@@ -140,7 +140,9 @@ for (const surface of surfaces) {
 
       await expect(card.locator(':focus')).toHaveCount(0);
 
-      await expect(purpose).toHaveAttribute('href', `/${appearance.locale}/privacy/`);
+      const policy = `/${appearance.locale}/privacy/`;
+
+      await expect(purpose).toHaveAttribute('href', surface.name === 'website' ? policy : sitePage(policy));
 
       await verifyPlacement(page, card, appearance.viewport, surface.name === 'app');
 
@@ -296,7 +298,7 @@ test(
 test('lets desktop keyboard focus reach the page behind the card', area, async ({ page }) => {
   await page.setViewportSize(desktop);
 
-  await page.goto('/en/');
+  await page.goto(sitePage('/en/'));
 
   const copy = browserPrivacyCopy.en;
   const card = page.getByRole('region', { name: copy.title });
@@ -332,6 +334,11 @@ async function openPrivacySettings(page: Page, locale: 'en' | 'es', drawer: bool
 
 for (const surface of surfaces.slice(0, 2)) {
   for (const appearance of appearances) {
+    const settings =
+      surface.name === 'website'
+        ? sitePage(`/${appearance.locale}/privacy/`)
+        : appPage(`/app/${appearance.locale}/privacy/settings`);
+
     test(
       `confirms a fresh share for ten seconds on ${surface.name} ${appearance.name}`,
       area,
@@ -435,7 +442,7 @@ for (const surface of surfaces.slice(0, 2)) {
 
         await openPrivacySettings(page, appearance.locale, surface.name === 'app' && appearance.viewport === mobile);
 
-        await expect(page).toHaveURL(`/${appearance.locale}/privacy/`);
+        await expect(page).toHaveURL(settings);
 
         await expect(choice.getByText(copy.on)).toBeVisible();
 
@@ -461,15 +468,21 @@ test('dismisses the confirmation immediately on navigation within the Angular au
 
   await page.getByRole('link', { name: 'Use a password', exact: true }).click();
 
-  await expect(page).toHaveURL('/app/en/auth/sign-in/password');
+  await expect(page).toHaveURL(authPage('/app/en/auth/sign-in/password'));
 
   await expect(confirmation).toBeHidden();
 
   await page.goBack();
 
-  await expect(page).toHaveURL('/app/en/auth/sign-in');
+  await expect(page).toHaveURL(authPage('/app/en/auth/sign-in'));
 
   await expect(confirmation).toBeHidden();
 
   await expect(page.getByRole('region', { name: copy.title })).toBeHidden();
+
+  await page.getByRole('link', { name: copy.privacy, exact: true }).click();
+
+  await expect(page).toHaveURL(authPage('/app/en/auth/privacy/settings'));
+
+  await expect(page.getByRole('region', { name: copy.title }).getByText(copy.on)).toBeVisible();
 });

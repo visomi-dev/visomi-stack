@@ -13,7 +13,9 @@ apps/
   web/
     api/          # web-api: Express factory and standalone startup
     gateway/      # web-gateway: compiled application host
-    app/          # web-app: Angular SSR application
+    auth/         # web-auth: Angular SSR sign-in and WebAuthn account ceremonies
+    app/          # web-app: Angular SSR account and Cloud Example
+    vault/        # web-vault: Angular SSR Vault Example
     site/         # web-site: Astro public website
     realtime/     # web-realtime: Socket.IO composition and standalone startup
     edge/         # web-edge: Cloudflare malformed-path guard
@@ -37,9 +39,7 @@ Google account unification, TOTP and backup codes, restricted recovery/device
 enrollment, and method/session management under `/auth`, backed by PostgreSQL. Unknown routes and
 application errors return fixed responses. See the [API guide](../apps/web/api/README.md)
 for the schema, migration commands and managed/inherited ownership contract.
-Sessions expire 30 days after creation. The `SameSite=Lax` cookie lets SSR
-recognize an existing session on a cross-site top-level GET. API mutations
-require the configured origin and a session-bound CSRF token.
+Sessions expire 30 days after creation. API mutations require the owning origin and a session-bound CSRF token.
 
 `backend-shared` exposes the pinned `injection-js` DI surface and mail resource
 tokens. Auth composes a graph per runtime, with property-injected services
@@ -74,8 +74,7 @@ Each contract's Zod request object supplies native `z.input`/`z.output` types,
 runtime validation and documentation. The controller receives parsed output
 without casts. Operation method/path metadata is shared with route registration;
 response schemas describe the existing wire format. The API assembles its document
-without resources at `/openapi.json`; its compiled gateway mount exposes
-`/api/openapi.json` with an explicit `/api` server base. Raw validation errors are
+without resources at `/openapi.json` in the standalone API. The split gateway applies its host allowlists. Raw validation errors are
 translated to controlled public codes and never captured by telemetry.
 
 `libs/backend/db/drizzle.config.ts` configures Drizzle at the library root.
@@ -114,14 +113,44 @@ middleware on `/app` requests for SSR and passes the runtime to the compiled
 responses through explicit `helmetMode: inherited` and `errorMode: inherited`;
 standalone defaults manage both. The host installs Helmet before authentication
 and routes, then installs the shared error handler last. Domain-specific failure
-translation stays with auth. The same observability instance crosses both bundles,
-with one completion record per request. Shutdown drains HTTP work, closes owned
+translation stays with auth. Where HTTP telemetry is enabled, both bundles share
+one observability instance and emit one completion record per request. Shutdown drains HTTP work, closes owned
 resources, and flushes telemetry. Auth routes fail closed without a configured
 database. The gateway also serves compiled Astro public pages at `/en/` and `/es/`,
 with `/` redirecting to English. It mounts Angular SSR at `/app` and attaches
 Socket.IO to the same HTTP listener when authentication is configured. Compiled
 gateway tests exercise real PostgreSQL, valid WebAuthn, and queued email verification.
 Compose runs the database initializer before starting the gateway.
+
+## Public and vault origins
+
+| Surface | Production host          | Gateway routes                                                                          |
+| ------- | ------------------------ | --------------------------------------------------------------------------------------- |
+| Site    | `stack.visomi.dev`       | Astro pages, site assets and site endpoints                                             |
+| Auth    | `auth-stack.visomi.dev`  | Sign-in, sign-up, recovery, account passkey ceremonies, step-up and handoff issuance    |
+| App     | `app-stack.visomi.dev`   | Account, security, devices, sessions, observability, Cloud Example and handoff exchange |
+| Vault   | `vault-stack.visomi.dev` | Vault Example, vault passkey ceremonies, Socket.IO and handoff exchange                 |
+
+The gateway matches the exact configured host and rejects foreign request origins.
+Auth, app and vault start their CSP at `default-src 'none'` and nonce their SSR
+documents. App and vault load network resources from their own origins. Only the vault permits
+WebAssembly compilation. Google Identity Services is allowed only on auth when
+enabled. The gateway excludes the vault surface from HTTP and browser telemetry.
+Browser diagnostics consent is stored by origin. The app and auth each provide
+their own privacy settings.
+
+Auth creates the PostgreSQL session. App and vault redeem one-time PostgreSQL
+handoff codes with a 60-second lifetime, bound to their origin and a browser
+proof. Each host has its own host-only, HttpOnly cookie and signing key. HTTPS
+uses the `__Host-` prefix, `Path=/` and `SameSite=Lax`. The three cookies resolve
+to one session, so logout and revocation take effect across the surfaces.
+
+Account passkeys use RP ID `auth-stack.visomi.dev`. Vault unlock passkeys use
+`vault-stack.visomi.dev`. Each credential carries its purpose and RP ID.
+Vault unlock uses the local PRF result to wrap custody. The server validates the
+WebAuthn assertion and receives no PRF result, PIN or clear vault key.
+Vault data requests have a separate per-address rate limit from authentication.
+Both count against the same service-wide limit.
 
 ## Screaming Architecture and Domain-Driven Design
 
@@ -212,14 +241,16 @@ five seconds); failures cannot rewrite application results or expose raw errors.
 
 ## Runtime boundaries
 
-| Boundary    | Nx project     | Location            | Responsibility                                                                                 |
-| ----------- | -------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
-| Public site | `web-site`     | `apps/web/site`     | Astro public pages and blog at `/en/` and `/es/`.                                              |
-| Application | `web-app`      | `apps/web/app`      | Angular SSR and authenticated app at `/app/en/` and `/app/es/`.                                |
-| API         | `web-api`      | `apps/web/api`      | Express endpoints at `/` standalone and `/api` through the gateway.                            |
-| Gateway     | `web-gateway`  | `apps/web/gateway`  | Common public origin for the site, app, API, and realtime.                                     |
-| Worker      | `worker`       | `apps/worker`       | Separate executable for background delivery. Each domain owns its job contracts and handlers.  |
-| Realtime    | `web-realtime` | `apps/web/realtime` | Socket.IO at `/socket.io`, with authorized session, device approval, and vault watch channels. |
+| Boundary    | Nx project     | Location            | Responsibility                                                                                |
+| ----------- | -------------- | ------------------- | --------------------------------------------------------------------------------------------- |
+| Public site | `web-site`     | `apps/web/site`     | Astro public pages and blog at `/en/` and `/es/`.                                             |
+| Auth        | `web-auth`     | `apps/web/auth`     | Angular SSR for account authentication and passkey ceremonies.                                |
+| Application | `web-app`      | `apps/web/app`      | Angular SSR for account, security, administration and the Cloud Example.                      |
+| Vault       | `web-vault`    | `apps/web/vault`    | Angular SSR for the Vault Example, device pairing and local custody.                          |
+| API         | `web-api`      | `apps/web/api`      | Express endpoints at `/` standalone and `/api` through the gateway.                           |
+| Gateway     | `web-gateway`  | `apps/web/gateway`  | Exact-host routing for the site, auth, app and vault on one listener.                         |
+| Worker      | `worker`       | `apps/worker`       | Separate executable for background delivery. Each domain owns its job contracts and handlers. |
+| Realtime    | `web-realtime` | `apps/web/realtime` | Socket.IO at `/socket.io` on the vault host.                                                  |
 
 ## Infrastructure decisions
 

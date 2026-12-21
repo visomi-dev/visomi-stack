@@ -2,7 +2,6 @@ import {
   type DeviceCustody,
   replicaId,
   createPinMethodId,
-  createPrfCredential,
   deviceCustodyContext,
   isVaultPin,
 } from '@visomi-stack/web-frontend-db';
@@ -18,6 +17,7 @@ import {
 import type { VaultCeremony } from '../observability/vault-activity';
 import type { ClientDatabase } from '../shared/db/database';
 import { browserPrfUnlock, openVaultDevice } from '../shared/vault/local-unlock';
+import { enrollVaultPasskey, ensureVaultPasskeys, listVaultPasskeyIds } from '../shared/vault/unlock-passkeys';
 import type { VaultSession } from '../shared/vault/vault-session';
 
 import { exampleLocalKey, rosterSchema, type ExampleTarget } from './example-contracts';
@@ -29,7 +29,6 @@ import type { ExampleRecoverySetup } from './example-recovery-setup';
 
 import type { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 import type { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
-import { listVaultPasskeyIds } from '@visomi-stack/web-angular/app/auth/passkeys/passkeys';
 
 export async function openExampleDevice(options: {
   view: Window;
@@ -81,7 +80,7 @@ export async function openExampleDevice(options: {
       initialKey: options.initialKey,
       provision,
       pin,
-      combinePrf: backedSample,
+      combinePrf: true,
       evaluated,
       credentials,
       prf,
@@ -121,11 +120,13 @@ async function createExampleBinding(
   } satisfies Omit<WrappingContext, 'methodId'>;
 
   if (backedSample && !pin) {
+    const credentialIds = await ensureVaultPasskeys(view, auth, signal);
     const selected = await registeredVaultMethod(
       browserPrfUnlock(view, rpId, credentials && { credentials }),
       context,
       auth,
       signal,
+      { credentialIds },
     );
 
     return { binding: selected.binding, evaluated: selected.unlock };
@@ -135,10 +136,7 @@ async function createExampleBinding(
     return { binding: { ...context, methodId: createPinMethodId(view.crypto) } };
   }
 
-  const methodId = await createPrfCredential(
-    { origin: view.location.origin, rpId, credentials: credentials ?? view.navigator.credentials, crypto: view.crypto },
-    signal,
-  );
+  const methodId = await enrollVaultPasskey(view, signal);
 
   return { binding: { ...context, methodId } };
 }

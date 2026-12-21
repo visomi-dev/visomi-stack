@@ -195,6 +195,18 @@ export function authPage(path: string): string {
   return localWebOrigins(resolvePorts().ports.e2eAuth).AUTH_ORIGIN + path;
 }
 
+export function appPage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).APP_ORIGIN + path;
+}
+
+export function sitePage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).SITE_ORIGIN + path;
+}
+
+export function vaultPage(path: string): string {
+  return localWebOrigins(resolvePorts().ports.e2eAuth).VAULT_ORIGIN + path;
+}
+
 export async function signup(page: Page, email = address(), returnTo?: string): Promise<string> {
   const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : '';
 

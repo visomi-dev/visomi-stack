@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -6,6 +7,7 @@ import express from 'express';
 import { expect, it } from 'vitest';
 
 import { authConfig, createApp, createAuthentication } from '../../src/app';
+import { cookieScope } from '../../src/auth/shared/config';
 
 import { browserSession, client, resource, syntheticPersistenceSecret } from './support/persistence';
 
@@ -29,9 +31,32 @@ it('serves migrated Cloud records and fails closed without Vault backing storage
     });
 
     host.use('/api', auth.middleware, createApp({ auth, exampleHarness, authMode: 'inherited', basePath: '/api' }));
-    host.use(createApp({ auth, exampleHarness }));
 
     const actor = await client();
+    const vaultOrigin = 'http://vault.stack.localhost';
+    const splitConfig = authConfig({
+      ...auth.config,
+      destinations: { app: 'http://app.stack.localhost', vault: vaultOrigin },
+    });
+    const split = createAuthentication({ database: resource.db, pool: resource.pool, config: splitConfig });
+    const scopedCookie = cookieScope(splitConfig, vaultOrigin);
+    const signature = createHmac('sha256', scopedCookie.secret)
+      .update(actor.actor.sessionId)
+      .digest('base64')
+      .replace(/=+$/, '');
+    const scopedValue = encodeURIComponent(`s:${actor.actor.sessionId}.${signature}`);
+
+    host.use('/split', ...split.surfaces!.vault, createApp({ auth: split, authMode: 'inherited' }));
+    host.use(createApp({ auth, exampleHarness }));
+
+    const splitPolicy = await fetch(`${origin}/split/example/vault/policy`, {
+      headers: { cookie: `${scopedCookie.name}=${scopedValue}` },
+    });
+
+    expect(splitPolicy.status).toBe(200);
+
+    await expect(splitPolicy.json()).resolves.toMatchObject({ rpId: 'vault.stack.localhost' });
+
     const limited = await browserSession({ ...actor.actor.principal, level: 'unverified' });
     const headers = {
       cookie: `visomi.sid=${actor.browserAuth.cookie}`,

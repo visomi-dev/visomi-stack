@@ -38,6 +38,10 @@ export function createPasskeyRouter(
     [
       { contract: passkeysContracts.listPasskeys, handler: controller.listPasskeys },
       { contract: passkeysContracts.vaultCredentialIds, handler: controller.vaultCredentialIds },
+      { contract: passkeysContracts.vaultRegistrationOptions, handler: controller.vaultRegistrationOptions },
+      { contract: passkeysContracts.registerVaultPasskey, handler: controller.registerVaultPasskey },
+      { contract: passkeysContracts.vaultAuthenticationOptions, handler: controller.vaultAuthenticationOptions },
+      { contract: passkeysContracts.verifyVaultPasskey, handler: controller.verifyVaultPasskey },
       { contract: passkeysContracts.renamePasskey, handler: controller.renamePasskey },
       { contract: passkeysContracts.revokePasskey, handler: controller.revokePasskey },
     ],

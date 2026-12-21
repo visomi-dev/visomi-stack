@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 
-import { expect, test, signup, openAccount } from './support/fixtures';
+import { authPage, expect, test, signup, openAccount } from './support/fixtures';
 
 const area = { tag: ['@shell', '@i18n'] };
 
@@ -299,7 +299,7 @@ for (const locale of ['en', 'es']) {
 
         await checkNavigation(page, locale, width, info);
 
-        await expect(page).toHaveURL(`/app/${locale}/auth/sign-in`);
+        await expect(page).toHaveURL(authPage(`/app/${locale}/auth/sign-in?signedOut=1`));
 
         await page.setViewportSize({ width, height: 390 });
 

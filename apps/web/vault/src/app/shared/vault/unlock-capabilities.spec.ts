@@ -3,8 +3,6 @@ import { TestBed } from '@angular/core/testing';
 
 import { UnlockCapabilities } from './unlock-capabilities';
 
-import { Hosts } from '@visomi-stack/web-angular/app/hosts';
-
 afterEach(() => TestBed.resetTestingModule());
 
 it.each([
@@ -19,7 +17,6 @@ it.each([
 
   TestBed.configureTestingModule({
     providers: [
-      { provide: Hosts, useValue: { origins: null } },
       {
         provide: DOCUMENT,
         useValue: {
@@ -44,7 +41,6 @@ it.each([
 it('does not label a rejected capability probe as an unsupported authenticator', async () => {
   TestBed.configureTestingModule({
     providers: [
-      { provide: Hosts, useValue: { origins: null } },
       {
         provide: DOCUMENT,
         useValue: {

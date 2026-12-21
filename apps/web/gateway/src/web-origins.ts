@@ -46,6 +46,15 @@ export function webOrigins(environment: NodeJS.ProcessEnv, port: number): WebOri
     throw new Error('gateway_configuration_invalid');
   }
 
+  if (
+    [
+      [environment['AUTH_RP_ID'], origins.auth],
+      [environment['VAULT_RP_ID'], origins.vault],
+    ].some(([rpId, origin]) => rpId && rpId !== new URL(origin!).hostname)
+  ) {
+    throw new Error('gateway_configuration_invalid');
+  }
+
   return origins;
 }
 
@@ -105,15 +114,49 @@ export function continuationPath(value: unknown): string | undefined {
     return undefined;
   }
 
-  const path = value.split('?', 1)[0];
+  const [path] = value.split('?', 1);
 
   if (
-    /^\/app\/(?:en|es)\/(?:home|account|security(?:\/(?:passkeys|password|totp|recovery-codes|sessions|devices\/review))?|admin\/observability|db-example(?:\/(?:vault|cloud)(?:\/(?:join|[\da-f-]{36}\/[\da-f-]{36}))?)?|vault\/unlock)\/?$/.test(
+    /^\/app\/(?:en|es)\/(?:home|account|security(?:\/(?:passkeys|password|totp|recovery-codes|sessions|devices\/review))?|admin\/observability|db-example(?:\/vault|\/cloud(?:\/(?:join|[\da-f-]{36}\/[\da-f-]{36}))?|(?:\/[\da-f-]{36}){3})?|vault\/unlock)\/?$/.test(
       path,
     )
   ) {
-    return value;
+    return safeReturnQuery(path, value);
   }
 
   return undefined;
+}
+
+function safeReturnQuery(path: string, value: string): string {
+  const { searchParams } = new URL(value, 'https://internal.invalid');
+  const route = path.slice(7).replace(/\/$/, '');
+  const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+  let keys: string[];
+  let backup = false;
+
+  switch (route) {
+    case '/security/devices/review':
+      keys = ['requestId'];
+      break;
+    case '/db-example/vault':
+    case '/vault/unlock':
+      keys = ['tenantId', 'scopeId', 'objectId'];
+      break;
+    case '/security':
+      keys = ['tenantId', 'scopeId', 'objectId'];
+      backup = searchParams.get('sample') === 'vault-backup';
+
+      if (backup && searchParams.has('requestId')) {
+        keys.push('requestId');
+      }
+
+      break;
+    default:
+      return path;
+  }
+
+  return searchParams.size === keys.length + Number(backup) &&
+    keys.every((key) => uuid.test(searchParams.get(key) ?? ''))
+    ? value
+    : path;
 }

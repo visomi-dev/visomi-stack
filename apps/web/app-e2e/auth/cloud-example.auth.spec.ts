@@ -83,17 +83,9 @@ test('shows distinct Cloud and Vault workspace labels when their tenant and date
 
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  const consent = page.getByRole('region', { name: 'Privacy settings', exact: true });
-  const title = page.getByRole('heading', { name: 'Vault example', exact: true });
+  await expect(page.getByRole('heading', { name: 'Vault example', exact: true })).toBeVisible();
 
-  await expect
-    .poll(async () => {
-      const notice = await consent.boundingBox();
-      const heading = await title.boundingBox();
-
-      return notice && heading ? Math.abs(notice.x - heading.x) : Number.POSITIVE_INFINITY;
-    })
-    .toBeLessThan(1);
+  await expect(page.getByRole('region', { name: 'Privacy settings', exact: true })).toHaveCount(0);
 });
 
 test(

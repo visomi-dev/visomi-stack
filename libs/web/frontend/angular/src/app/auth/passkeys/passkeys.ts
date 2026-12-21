@@ -25,10 +25,6 @@ export type Passkey = {
   backupState: boolean;
 };
 
-export function listVaultPasskeyIds(http: AuthHttp, signal: AbortSignal): Promise<{ credentialIds: string[] }> {
-  return http.request('GET', '/passkeys/vault-credentials', undefined, signal);
-}
-
 @Service({ autoProvided: false })
 export class Passkeys {
   private readonly telemetry = inject(BrowserTelemetry, { optional: true });

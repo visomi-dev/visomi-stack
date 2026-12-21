@@ -56,7 +56,7 @@ export function servesApi(surface: Surface, method: string, path: string): boole
     case 'auth':
       return authApi(verb, path);
     case 'vault':
-      return /^\/example\/vault(?:\/|$)/.test(path);
+      return vaultApi(verb, path);
     case 'app':
       return /^\/(?:example\/cloud|admin\/observability)(?:\/|$)/.test(path) || accountApi(verb, path);
   }
@@ -88,4 +88,15 @@ function accountApi(method: string, path: string): boolean {
     default:
       return false;
   }
+}
+
+function vaultApi(method: string, path: string): boolean {
+  if (/^\/example\/vault(?:\/|$)/.test(path)) {
+    return true;
+  }
+
+  return (
+    (method === 'GET' && path === '/auth/passkeys/vault-credentials') ||
+    (method === 'POST' && /^\/auth\/passkeys\/vault\/(?:registration|authentication)\/(?:options|verify)$/.test(path))
+  );
 }

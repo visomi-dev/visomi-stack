@@ -48,18 +48,21 @@ configuration, timeouts, malformed responses and partial responses show
 
 ## Feature catalog and consent
 
-| Feature         | Backend operations                                                             | Browser activity with consent                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api`           | API availability, OpenAPI, unmatched API requests                              |                                                                                                                                                                       |
-| `app`           | Angular shell, SSR, and asset requests                                         | `app_opened` for home or foundations                                                                                                                                  |
-| `auth`          | Session, password, passkey, Google, email, TOTP, recovery and device approval  | `auth_opened`, `signup`, `email_verify`, `signin_passkey`, `signin_password`, `signin_google`, `recovery`, and session loss                                           |
-| `blog`          | Index and paginated listings, articles and RSS feed                            | `blog_opened`                                                                                                                                                         |
-| `cloud`         | Cloud workspace, records, access and sharing                                   | `cloud_opened`                                                                                                                                                        |
-| `mail`          | Authentication mail delivery attempts                                          |                                                                                                                                                                       |
-| `observability` | Private snapshot and synthetic example, browser intake and visit endpoints     | `observability_opened`, `telemetry_example`                                                                                                                           |
-| `realtime`      | Handshakes, session checks, subscriptions, notifications and standalone health | `realtime_connected` for session connections                                                                                                                          |
-| `site`          | Website pages, assets and unmatched gateway requests                           | `site_opened` for home, architecture, docs or UI                                                                                                                      |
-| `vault`         | Workspaces, keys and devices, pairing, sync, maintenance and access            | `vault_opened`, `vault_pairing`, `vault_unlock`, and the phases `click_to_webauthn`, `webauthn_result`, `code_exchange`, `approval_to_install`, `first_verified_sync` |
+| Feature         | Backend operations                                                             | Browser activity with consent                                                                                               |
+| --------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `api`           | API availability, OpenAPI, unmatched API requests                              |                                                                                                                             |
+| `app`           | Angular shell, SSR, and asset requests                                         | `app_opened` for home or foundations                                                                                        |
+| `auth`          | Session, password, passkey, Google, email, TOTP, recovery and device approval  | `auth_opened`, `signup`, `email_verify`, `signin_passkey`, `signin_password`, `signin_google`, `recovery`, and session loss |
+| `blog`          | Index and paginated listings, articles and RSS feed                            | `blog_opened`                                                                                                               |
+| `cloud`         | Cloud workspace, records, access and sharing                                   | `cloud_opened`                                                                                                              |
+| `mail`          | Authentication mail delivery attempts                                          |                                                                                                                             |
+| `observability` | Private snapshot and synthetic example, browser intake and visit endpoints     | `observability_opened`, `telemetry_example`                                                                                 |
+| `realtime`      | Handshakes, session checks, subscriptions, notifications and standalone health | Historical `realtime_connected` session events                                                                              |
+| `site`          | Website pages, assets and unmatched gateway requests                           | `site_opened` for home, architecture, docs or UI                                                                            |
+| `vault`         | Historical workspaces, keys and devices, pairing, sync, maintenance and access | Historical `vault_opened`, `vault_pairing`, `vault_unlock` and vault phase events                                           |
+
+The vault host has no browser diagnostics intake. The dashboard can still show
+historical vault events within its retention window.
 
 Backend capture works with browser diagnostics off. Mail attempts record the
 reviewed operation, duration, and controlled outcome. HTTP routes and realtime

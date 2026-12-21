@@ -44,6 +44,21 @@ describe('web origins', () => {
     },
   );
 
+  it.each(['AUTH_RP_ID', 'VAULT_RP_ID'])('rejects %s from a different origin', (name) => {
+    expect(() => webOrigins({ ...production, [name]: 'wrong.example.test' }, 47800)).toThrow(
+      'gateway_configuration_invalid',
+    );
+  });
+
+  it('accepts explicit RP IDs that match their owning hosts', () => {
+    expect(
+      webOrigins({ ...production, AUTH_RP_ID: 'auth.example.test', VAULT_RP_ID: 'vault.example.test' }, 47800),
+    ).toMatchObject({
+      auth: production.AUTH_ORIGIN,
+      vault: production.VAULT_ORIGIN,
+    });
+  });
+
   it('rejects path-bearing origins and repeated hostnames', () => {
     expect(() => webOrigins({ AUTH_ORIGIN: 'https://auth.example.test/path' }, 47800)).toThrow(
       'gateway_configuration_invalid',
@@ -110,12 +125,39 @@ describe('document boundaries', () => {
     ['/app/en/home#fragment', undefined],
     ['/app/en/home?value=\u001f', undefined],
     ['/app/en/home?value=\u007f', undefined],
-    ['/app/en/db-example/vault?tenantId=synthetic', '/app/en/db-example/vault?tenantId=synthetic'],
+    ['/app/en/db-example/vault?tenantId=synthetic', '/app/en/db-example/vault'],
     ['/app/es/security/sessions', '/app/es/security/sessions'],
     ['/app/en/unknown', undefined],
     ['https://outside.example.test/app/en/account', undefined],
   ])('validates return target %s', (path, expected) => {
     expect(continuationPath(path)).toBe(expected);
+  });
+
+  it('retains only the validated query values that identify the destination', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const vault = `/app/en/db-example/vault?tenantId=${id}&scopeId=${id}&objectId=${id}`;
+    const hybrid = `/app/en/db-example/${id}/${id}/${id}`;
+    const pairing = `/app/es/security?tenantId=${id}&scopeId=${id}&objectId=${id}`;
+    const backup = `/app/es/security?sample=vault-backup&tenantId=${id}&scopeId=${id}&objectId=${id}&requestId=${id}`;
+    const device = `/app/en/security/devices/review?requestId=${id}`;
+
+    expect(continuationPath(vault)).toBe(vault);
+    expect(continuationPath(hybrid)).toBe(hybrid);
+    expect(continuationPath(pairing)).toBe(pairing);
+    expect(continuationPath(backup)).toBe(backup);
+    expect(continuationPath(`${backup}&sample=synthetic-proof`)).toBe('/app/es/security');
+    expect(continuationPath(backup.split('&requestId')[0])).toBe(backup.split('&requestId')[0]);
+    expect(continuationPath(device)).toBe(device);
+    expect(continuationPath(`${vault}&token=synthetic`)).toBe('/app/en/db-example/vault');
+    expect(continuationPath('/app/en/security?sample=vault-backup')).toBe('/app/en/security');
+    expect(continuationPath('/app/en/security?sample=other')).toBe('/app/en/security');
+    expect(continuationPath('/app/en/security/devices/review?unrelated=breaks')).toBe(
+      '/app/en/security/devices/review',
+    );
+    expect(continuationPath('/app/en/security/devices/review?requestId=invalid')).toBe(
+      '/app/en/security/devices/review',
+    );
+    expect(continuationPath('/app/en/account?token=synthetic')).toBe('/app/en/account');
   });
 
   it.each([

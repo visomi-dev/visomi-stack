@@ -536,7 +536,7 @@ test(
 );
 
 test(
-  'enrolls recovery on an existing vault and restores it with an existing passkey',
+  're-enrolls a vault from its recovery file with a vault-host passkey',
   { tag: '@recovery' },
   async ({ page, browser, browserName }, info) => {
     // eslint-disable-next-line playwright/no-skipped-test
@@ -602,12 +602,6 @@ test(
 
       await expect(peer.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-      await peer.goto('/app/en/security/passkeys');
-
-      await peer.getByRole('button', { name: 'Add a passkey', exact: true }).click();
-
-      await expect(peer.getByRole('status').filter({ hasText: 'Passkey added.' })).toBeVisible();
-
       const enrolled = await credentialIds();
 
       await peer.goto(vault.url);
@@ -628,7 +622,9 @@ test(
 
       const after = await credentialIds();
 
-      expect(after).toEqual(enrolled);
+      expect(enrolled).toHaveLength(0);
+      expect(after).toHaveLength(1);
+      expect(new URL(peer.url()).origin).toBe(new URL(vault.url).origin);
     } finally {
       await fresh.close();
     }

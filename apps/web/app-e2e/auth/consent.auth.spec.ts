@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import type { Page, Request } from '@playwright/test';
 
-import { expect, logout, openAccount, signup, test } from './support/fixtures';
+import { appPage, expect, logout, openAccount, signup, sitePage, test } from './support/fixtures';
 
 import { browserConsentKey, browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
 
@@ -111,7 +111,7 @@ test(
 
     expect(observed).toEqual([]);
 
-    await page.goto('/en/');
+    await page.goto(sitePage('/en/'));
 
     await expect(site.notice).toBeVisible();
 
@@ -143,7 +143,7 @@ test(
 
     expect(observed).toEqual([]);
 
-    await page.goto('/en/');
+    await page.goto(sitePage('/en/'));
 
     const expectedFailures = await page.evaluate(async () => {
       await Promise.reject(new TypeError('synthetic handled error')).catch(() => undefined);
@@ -231,11 +231,18 @@ test(
     expect(automaticResponse.status()).toBe(202);
     const docs = endpoint(page, '/telemetry/visits');
 
-    await page.goto(`/en/docs/?private=${marker}#${marker}`);
+    await page.goto(sitePage(`/en/docs/?private=${marker}#${marker}`));
 
     const docsResponse = await docs;
 
     expect(docsResponse.status()).toBe(204);
+
+    await page.goto(appPage('/app/en/privacy/settings'));
+
+    await expect.poll(() => storedChoice(page)).toBeNull();
+
+    await controls(page).accept.click();
+
     const dashboard = endpoint(page, '/telemetry/visits');
 
     await page.goto(`/app/en/home?private=${marker}#${marker}`);
@@ -263,9 +270,9 @@ test(
 
     expect(returnVisit.status()).toBe(204);
 
-    await page.getByRole('contentinfo').getByRole('link', { name: site.copy.privacy }).click();
+    await page.locator('app-sidebar').getByRole('link', { name: site.copy.privacy }).click();
 
-    await expect(page).toHaveURL(/\/en\/privacy\/$/);
+    await expect(page).toHaveURL(appPage('/app/en/privacy/settings'));
 
     await site.reject.click();
 
@@ -324,9 +331,9 @@ test(
   },
 );
 
-for (const [application, path] of [
-  ['web-site', '/en/'],
-  ['web-app', '/app/en/foundations'],
+for (const [application, path, settingsPath] of [
+  ['web-site', sitePage('/en/'), sitePage('/en/privacy/')],
+  ['web-app', appPage('/app/en/foundations'), appPage('/app/en/privacy/settings')],
 ] as const) {
   test(
     `${application} measures only a new opted-in document and stops after revocation`,
@@ -402,7 +409,7 @@ for (const [application, path] of [
 
       const settings = await page.context().newPage();
 
-      await settings.goto('/en/privacy/');
+      await settings.goto(settingsPath);
 
       await controls(settings).reject.click();
 
@@ -485,7 +492,7 @@ for (const signal of ['globalPrivacyControl', 'doNotTrack'] as const) {
     const observed = requests(page);
     const localized = controls(page, 'es');
 
-    await page.goto('/es/privacy/');
+    await page.goto(sitePage('/es/privacy/'));
 
     await expect(localized.accept).toBeDisabled();
 
@@ -513,183 +520,69 @@ for (const [origin, destination] of [
   ['web-site', 'web-app'],
   ['web-app', 'web-site'],
 ] as const) {
-  test(
-    `shares one decision from ${origin} with the other surface and already-open tabs`,
-    area,
-    async ({ page, context }, info) => {
-      const paths = { 'web-site': '/en/', 'web-app': '/app/en/foundations' };
-      const otherTab = await context.newPage();
-      const originRequests = requests(page);
-      const destinationRequests = requests(otherTab);
-      const originControls = controls(page);
-      const destinationControls = controls(otherTab);
+  test(`keeps the ${origin} decision scoped to tabs on the same origin`, area, async ({ page, context }) => {
+    const paths = {
+      'web-site': sitePage('/en/'),
+      'web-app': appPage('/app/en/foundations'),
+    };
+    const settingsPaths = {
+      'web-site': sitePage('/en/privacy/'),
+      'web-app': appPage('/app/en/privacy/settings'),
+    };
+    const sameOrigin = await context.newPage();
+    const otherOrigin = await context.newPage();
 
-      await Promise.all([page.goto(paths[origin]), otherTab.goto(paths[destination])]);
+    await Promise.all([
+      page.goto(paths[origin]),
+      sameOrigin.goto(settingsPaths[origin]),
+      otherOrigin.goto(paths[destination]),
+    ]);
 
-      await expect(originControls.notice).toBeVisible();
+    const source = controls(page);
+    const settings = controls(sameOrigin);
+    const other = controls(otherOrigin);
 
-      await expect(destinationControls.notice).toBeVisible();
+    await expect(source.notice).toBeVisible();
 
-      await Promise.all([throwError(page, 'RangeError'), throwError(otherTab, 'RangeError')]);
+    await expect(other.notice).toBeVisible();
 
-      await expect(originControls.opener).toBeVisible();
+    await source.accept.click();
 
-      await expect(destinationControls.opener).toBeVisible();
+    await expect(settings.notice.getByText(settings.copy.on)).toBeVisible();
 
-      expect(originRequests).toEqual([]);
-      expect(destinationRequests).toEqual([]);
+    await expect(other.notice).toBeVisible();
 
-      const settings = await context.newPage();
-      const settingsControls = controls(settings);
+    await expect.poll(() => storedChoice(otherOrigin)).toBeNull();
 
-      await settings.goto('/en/privacy/');
+    const report = endpoint(page, '/telemetry/errors');
 
-      await originControls.accept.click();
+    await throwError(page, 'TypeError');
 
-      await expect(originControls.confirmation.getByText(originControls.copy.thanks)).toBeVisible();
+    const response = await report;
 
-      await expect(destinationControls.notice).toBeHidden();
+    expect(response.status()).toBe(202);
+    expect(response.request().postDataJSON()).toMatchObject({ application: origin, kind: 'TypeError' });
 
-      await expect(destinationControls.confirmation).toBeHidden();
+    await settings.reject.click();
 
-      await expect(settingsControls.notice.getByText(settingsControls.copy.on)).toBeVisible();
+    await expect(settings.notice.getByText(settings.copy.off)).toBeVisible();
 
-      await expect(originControls.opener).toHaveCount(0);
+    await expect(source.confirmation).toBeHidden();
 
-      await expect(destinationControls.opener).toHaveCount(0);
+    await expect.poll(() => storedChoice(page)).toBe('reject');
 
-      expect(originRequests).toEqual([]);
-      expect(destinationRequests).toEqual([]);
+    const observed = requests(page);
 
-      await settingsControls.reject.click();
+    await throwError(page, 'SyntaxError');
 
-      await expect(settingsControls.notice.getByText(settingsControls.copy.off)).toBeVisible();
+    await expect(source.opener).toBeVisible();
 
-      await expect(originControls.confirmation).toBeHidden();
+    expect(observed).toEqual([]);
 
-      await expect(originControls.opener).toBeVisible();
+    await expect(other.notice).toBeVisible();
 
-      await expect(destinationControls.opener).toBeVisible();
-
-      await settingsControls.accept.click();
-
-      await expect(settingsControls.notice.getByText(settingsControls.copy.on)).toBeVisible();
-
-      await expect(originControls.confirmation).toBeHidden();
-
-      await expect(destinationControls.confirmation).toBeHidden();
-
-      for (const [tab, application] of [
-        [page, origin],
-        [otherTab, destination],
-      ] as const) {
-        const nextReport = endpoint(tab, '/telemetry/errors');
-
-        await throwError(tab, 'TypeError');
-
-        const report = await nextReport;
-
-        expect(report.status()).toBe(202);
-        expect(report.request().postDataJSON()).toMatchObject({ application, kind: 'TypeError' });
-      }
-
-      // Cross the surface boundary once in each tab under the active grant.
-      for (const [tab, application, observed] of [
-        [page, destination, originRequests],
-        [otherTab, origin, destinationRequests],
-      ] as const) {
-        const timing = tab.waitForResponse((response) => {
-          const { pathname } = new URL(response.url());
-          const body = pathname === '/telemetry/performance' ? response.request().postDataJSON() : undefined;
-
-          return (
-            body?.application === application && body.measurements.some(({ name }: { name: string }) => name === 'load')
-          );
-        });
-
-        await tab.goto(paths[application]);
-
-        await expect(controls(tab).notice).toHaveCount(0);
-
-        const response = await timing;
-
-        expect(response.status()).toBe(202);
-        expect(observed.filter(({ path }) => path === '/telemetry/errors')).toHaveLength(1);
-      }
-
-      // Revocation in a third tab must take effect in both already-running documents.
-      await settingsControls.reject.click();
-
-      await expect(settingsControls.notice.getByText(settingsControls.copy.off)).toBeVisible();
-
-      const beforeRevocation = [originRequests.length, destinationRequests.length];
-
-      const choices = await Promise.all([storedChoice(page), storedChoice(otherTab)]);
-
-      expect(choices).toEqual(['reject', 'reject']);
-
-      await Promise.all([throwError(page, 'SyntaxError'), throwError(otherTab, 'SyntaxError')]);
-
-      await expect(originControls.opener).toBeVisible();
-
-      await expect(destinationControls.opener).toBeVisible();
-
-      expect(originRequests.slice(beforeRevocation[0])).toEqual([]);
-      expect(destinationRequests.slice(beforeRevocation[1])).toEqual([]);
-
-      await destinationControls.opener.click();
-
-      const manual = endpoint(otherTab, '/telemetry/errors');
-
-      await destinationControls.dialog.getByRole('button', { name: destinationControls.copy.send }).click();
-
-      const report = await manual;
-
-      expect(report.status()).toBe(202);
-      expect(report.request().postDataJSON()).toMatchObject({ application: origin, kind: 'SyntaxError' });
-      const finalChoice = await storedChoice(otherTab);
-
-      expect(finalChoice).toBe('reject');
-
-      await Promise.all([page.reload(), otherTab.reload()]);
-
-      await expect(originControls.notice).toHaveCount(0);
-
-      await expect(destinationControls.notice).toHaveCount(0);
-
-      await Promise.all([throwError(page, 'RangeError'), throwError(otherTab, 'RangeError')]);
-
-      await expect(originControls.opener).toBeVisible();
-
-      await expect(destinationControls.opener).toBeVisible();
-
-      const afterRevocation = [
-        originRequests.slice(beforeRevocation[0]),
-        destinationRequests.slice(beforeRevocation[1]),
-      ];
-
-      expect(afterRevocation.map((observed) => observed.map(({ path }) => path))).toEqual([[], ['/telemetry/errors']]);
-
-      const evidence = info.outputPath('shared-consent-network.json');
-
-      await writeFile(
-        evidence,
-        `${JSON.stringify(
-          {
-            consentFrom: origin,
-            originalTab: originRequests,
-            secondTab: destinationRequests,
-            afterRevocation,
-            manualStatus: report.status(),
-          },
-          null,
-          2,
-        )}\n`,
-      );
-
-      await info.attach('shared-consent-network', { path: evidence, contentType: 'application/json' });
-    },
-  );
+    await expect.poll(() => storedChoice(otherOrigin)).toBeNull();
+  });
 }
 
 test('emits flow outcomes with consent and detects unexpected session loss', area, async ({ page }) => {

@@ -194,17 +194,97 @@ export const passkeysContracts = {
     method: 'get',
     path: '/passkeys/vault-credentials',
     operationId: 'passkeys_vaultCredentialIds',
-    summary: 'List WebAuthn credential IDs for local vault setup',
+    summary: 'List active vault unlock credential IDs',
     tags: ['passkeys'],
     security: cookieSecurity,
     request: z.object({}),
     responses: {
       ...commonErrors,
       200: {
-        description: 'Active WebAuthn credential IDs belonging to the verified account.',
+        description: 'Active vault unlock credential IDs on this relying party belonging to the verified account.',
         content: { 'application/json': { schema: z.object({ credentialIds: z.array(z.base64url()) }) } },
       },
     },
+  }),
+  vaultRegistrationOptions: defineRoute({
+    validationErrors,
+    method: 'post',
+    path: '/passkeys/vault/registration/options',
+    operationId: 'passkeys_vaultRegistrationOptions',
+    summary: 'Start vault unlock passkey registration',
+    tags: ['passkeys'],
+    security: csrfSecurity,
+    request: z.object({ body: emptyBody }),
+    responses: {
+      ...commonErrors,
+      200: {
+        description: 'Registration options for the vault relying party.',
+        content: {
+          'application/json': {
+            schema: z.object({ challengeId: identifierSchema, options: registrationOptionsSchema }),
+          },
+        },
+      },
+    },
+  }),
+  registerVaultPasskey: defineRoute({
+    validationErrors,
+    method: 'post',
+    path: '/passkeys/vault/registration/verify',
+    operationId: 'passkeys_registerVaultPasskey',
+    summary: 'Register a vault unlock passkey',
+    tags: ['passkeys'],
+    security: csrfSecurity,
+    request: z.object({
+      body: z.strictObject({
+        challengeId: identifierSchema,
+        response: registrationResponseSchema.strict().extend({
+          clientExtensionResults: emptyBody,
+          response: registrationResponseSchema.shape.response.strict(),
+        }),
+      }),
+    }),
+    responses: { ...commonErrors, 201: { description: 'Vault unlock credential registered.' } },
+  }),
+  vaultAuthenticationOptions: defineRoute({
+    validationErrors,
+    method: 'post',
+    path: '/passkeys/vault/authentication/options',
+    operationId: 'passkeys_vaultAuthenticationOptions',
+    summary: 'Start a vault unlock assertion',
+    tags: ['passkeys'],
+    security: csrfSecurity,
+    request: z.object({ body: emptyBody }),
+    responses: {
+      ...commonErrors,
+      200: {
+        description: 'Assertion options restricted to the account’s active vault unlock credentials.',
+        content: {
+          'application/json': {
+            schema: z.object({ challengeId: identifierSchema, options: authenticationOptionsSchema }),
+          },
+        },
+      },
+    },
+  }),
+  verifyVaultPasskey: defineRoute({
+    validationErrors,
+    method: 'post',
+    path: '/passkeys/vault/authentication/verify',
+    operationId: 'passkeys_verifyVaultPasskey',
+    summary: 'Verify a vault unlock assertion',
+    tags: ['passkeys'],
+    security: csrfSecurity,
+    request: z.object({
+      body: z.strictObject({
+        challengeId: identifierSchema,
+        response: authenticationResponseSchema.strict().extend({
+          clientExtensionResults: emptyBody,
+          response: authenticationResponseSchema.shape.response.strict(),
+        }),
+      }),
+    }),
+    responses: { ...commonErrors, 204: { description: 'Vault unlock assertion verified.' } },
   }),
   renamePasskey: defineRoute({
     validationErrors,
@@ -240,3 +320,6 @@ export type RegisterPasskeyInput = z.output<typeof passkeysContracts.registerPas
 export type AuthenticatePasskeyInput = z.output<typeof passkeysContracts.authenticatePasskey.request>;
 export type RenamePasskeyInput = z.output<typeof passkeysContracts.renamePasskey.request>;
 export type RevokePasskeyInput = z.output<typeof passkeysContracts.revokePasskey.request>;
+
+export type RegisterVaultPasskeyInput = z.output<typeof passkeysContracts.registerVaultPasskey.request>;
+export type VerifyVaultPasskeyInput = z.output<typeof passkeysContracts.verifyVaultPasskey.request>;

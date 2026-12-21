@@ -12,6 +12,7 @@ import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import { createGatewayApp } from './app';
 import { pageErrors } from './page-errors';
 import { loadSite } from './site-module';
+import { webOrigins } from './web-origins';
 
 function apiFixture(handler: RequestHandler = (request, response) => response.json({ path: request.path })) {
   return {
@@ -34,6 +35,27 @@ describe('gateway composition', () => {
 
     expect(disabled.body).toEqual({ enabled: false });
     expect(enabled.body).toEqual({ enabled: true });
+  });
+
+  it('serves origin-specific visit configuration on site and app only', async () => {
+    const origins = webOrigins({}, 47800);
+    const router = Router();
+    const path = '/telemetry/visits/config';
+
+    router.get('/config', (_request, response) => response.json({ enabled: true }));
+
+    const visits = { router, summary: vi.fn(), close: vi.fn() };
+    const gateway = createGatewayApp({ api: apiFixture(), origins, visits, appVisits: visits });
+
+    for (const surface of ['site', 'app', 'auth', 'vault'] as const) {
+      const visited = await dispatch(gateway, path, undefined, { host: new URL(origins[surface]).host });
+
+      if (surface === 'vault') {
+        expect(visited.status).toBe(404);
+      } else {
+        expect(visited.body).toEqual({ enabled: surface !== 'auth' });
+      }
+    }
   });
 
   it('passes Example dependencies only to supporting APIs and preserves authentication for older artifacts', async () => {

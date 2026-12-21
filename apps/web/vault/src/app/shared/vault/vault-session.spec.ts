@@ -69,7 +69,7 @@ function fixture(browser = true) {
                 clearTimeout: window.clearTimeout.bind(window),
                 addEventListener: window.addEventListener.bind(window),
                 removeEventListener: window.removeEventListener.bind(window),
-                location: { origin: binding.origin },
+                location: new URL(binding.origin),
                 indexedDB: {},
                 isSecureContext: true,
                 navigator: { credentials: {} },

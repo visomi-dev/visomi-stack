@@ -90,8 +90,10 @@ export class AuthNavigation {
   }
 
   private destinationLink(path: string, handoff = false): string {
+    const { pathname, searchParams } = new URL(path, 'https://internal.invalid');
     const surface =
-      /^\/(?:db-example\/vault|vault\/unlock)(?:[?#]|$)/.test(path) || path.startsWith('/security?sample=vault-backup')
+      /^\/(?:db-example(?!\/cloud(?:\/|$))|vault\/unlock)(?:\/|$)/.test(pathname) ||
+      (pathname === '/security' && searchParams.has('tenantId'))
         ? 'vault'
         : 'app';
 

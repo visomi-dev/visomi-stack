@@ -98,6 +98,13 @@ context or RP ID invalidate pending operations, clear drafts/revisions and requi
 explicit unlock again. An explicit lock retains the same object's local revision;
 it never deletes stored ciphertext. Late saves cannot emit into a new context.
 
+For the Stack Vault Example, use a separate vault origin and RP ID. Register
+vault unlock passkeys on that origin and use only their PRF output for local
+custody. Account passkeys belong to the auth RP. When moving an existing vault
+to the vault host, re-enroll with an active recovery file or approve the new
+device through pairing. Existing wrappers stay bound to the original origin.
+See [Vault and Cloud examples](persistence-examples.md#back-up-and-restore-a-vault-note).
+
 ## Optional offline PIN unlock
 
 Devices without passkey PRF can explicitly select the short-PIN adapter. This

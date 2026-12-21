@@ -5,6 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
+  authPage,
   expect,
   test,
   address,
@@ -288,7 +289,7 @@ for (const locale of ['en', 'es']) {
           expect(after?.width).toBe(before?.width);
           expect(after?.height).toBe(before?.height);
 
-          await expect(page).toHaveURL(`/app/${locale}/auth/sign-up`);
+          await expect(page).toHaveURL(authPage(`/app/${locale}/auth/sign-up`));
         },
       );
 
@@ -381,7 +382,12 @@ for (const locale of ['en', 'es']) {
 
         await page.locator('#manage-password').fill(password);
 
-        await checkBusy(page, page.locator('button[type="submit"]'), 'password/change', 'password-change-busy.png');
+        const save = page.getByRole('button', {
+          name: locale === 'es' ? 'Guardar contraseña' : 'Save password',
+          exact: true,
+        });
+
+        await checkBusy(page, save, 'password/change', 'password-change-busy.png');
       });
 
       test('account email change keeps progress in the email form', { tag: '@otp' }, async ({ page }) => {

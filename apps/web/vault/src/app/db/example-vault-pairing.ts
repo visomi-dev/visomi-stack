@@ -10,6 +10,7 @@ import { ClientDatabase } from '../shared/db/database';
 import { UnlockCapabilities } from '../shared/vault/unlock-capabilities';
 import { VaultSession } from '../shared/vault/vault-session';
 import { vaultPrimaryMessage, vaultMessage } from '../shared/vault/vault-messages';
+import { listVaultPasskeyIds } from '../shared/vault/unlock-passkeys';
 
 import { ExamplePairingEnrollment, withPairingPin } from './example-pairing-enrollment';
 import { ExamplePairingDraft } from './example-pairing-draft';
@@ -22,7 +23,6 @@ import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
-import { listVaultPasskeyIds } from '@visomi-stack/web-angular/app/auth/passkeys/passkeys';
 import { BrowserTelemetry, activityFailure } from '@visomi-stack/web-angular/app/observability/browser-telemetry';
 import type { BrowserOutcome } from '@visomi-stack/web-shared-observability';
 

@@ -19,7 +19,7 @@ export async function expectAuthenticatedDocument(
   const pathname = new URL(url).pathname;
   const home = pathname.endsWith('/home');
   const cookies = await page.context().cookies(url);
-  const hasSessionCookie = cookies.some((cookie) => cookie.name === 'visomi.sid');
+  const hasSessionCookie = cookies.some((cookie) => cookie.name === (home ? 'visomi.app' : 'visomi.vault'));
   const document = firstDocument(page, url);
   let documentReceived = false;
   const policyRequests = new Set<Request>();
@@ -76,7 +76,7 @@ export async function expectAuthenticatedDocument(
     expect(first.headers()['cache-control']).toBe('no-store');
     expect(hasSessionCookie).toBe(true);
     expect(ssr).toBe('full');
-    expect(html.includes('<app-authenticated-layout')).toBe(true);
+    expect(html).toContain(home ? '<app-authenticated-layout' : '<app-vault-layout');
     expect(html.includes(note)).toBe(false);
 
     const browser = await hydrationSession(page);

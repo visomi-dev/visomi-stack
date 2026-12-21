@@ -91,28 +91,28 @@ pages are available at `/en/` and `/es/`. Angular entry routes are `/app/en/` an
 `/app/es/`. Rebuild a mounted application after changing its source, then restart
 the gateway to load the new artifact.
 
-Nx supplies `API_APP_PATH`, `SITE_APP_PATH`, and `APPLICATION_APP_PATH` for
-source-mode serving. Compiled startup defaults to sibling artifacts
-`../api/app.js`, `../site/server/entry.mjs`, and `../app/server/server.mjs`,
-independent of the working directory. Explicit overrides must point to these
-compiled application exports; relative overrides resolve from the working directory.
+The gateway consumes compiled modules; the override variables are
+`API_APP_PATH`, `SITE_APP_PATH`, `AUTH_APP_PATH`, `APPLICATION_APP_PATH` and
+`VAULT_APP_PATH`. Keep the compiled API, Astro site, Angular auth/app/vault and
+realtime outputs as siblings of the gateway under `dist/apps/web`.
 
-The gateway emits ESM with matching package metadata; the API retains CommonJS.
-Deploy all four complete output directories as siblings with their runtime
-dependencies. `node dist/apps/web/gateway/main.js` owns the public listener.
-Importing either `app.js` only exposes a factory, without listening, connecting
-to PostgreSQL or initializing telemetry. The gateway uses the API's existing
-database/auth environment settings, with `AUTH_ORIGIN` matching its public origin.
-The gateway applies auth middleware to Angular SSR requests and supplies the same
-runtime to the API mount, which manages middleware for its own routes.
-Its shutdown uses the same three-second HTTP drain, one-second telemetry flush
-budget and five-second total deadline as the standalone API.
+On the public gateway port, use `site.stack.localhost` for Astro and
+`auth.stack.localhost`, `app.stack.localhost` and `vault.stack.localhost` for
+the Angular surfaces. The Angular entry paths are `/app/en/` and `/app/es/`.
+The gateway chooses its local origins from the configured port; override them
+with `SITE_ORIGIN`, `AUTH_ORIGIN`, `APP_ORIGIN` and `VAULT_ORIGIN` for an
+isolated environment. Auth and vault use their exact hostnames as RP IDs.
+The Compose launcher and browser suite use the checkout’s `DEV_PORT_BASE`.
 
-The container runtime defaults to `web-gateway`. Its build includes the API,
-Angular application, and Astro website, and the runtime starts the gateway's
-`main.js` with all four compiled outputs. Set `APP_NAME=web-api` only when running
-the standalone API, which serves its greeting at `/`. The local Compose launcher
-supplies the published port and matching `AUTH_ORIGIN`.
+Local HTTP uses distinct host-only `visomi.auth`, `visomi.app` and
+`visomi.vault` cookies. Browser-bound PostgreSQL handoffs grant access to the
+app and vault cookies. App and vault CSP allow same-origin assets, and vault
+alone allows WebAssembly. Production uses the explicit HTTPS origins and
+secure `__Host-` cookies described in the [deployment guide](deployment.md#host-and-authentication-configuration).
+
+The container defaults to `web-gateway`. Set `APP_NAME=web-api` for the
+standalone API greeting and API contract at its own origin. Its single-origin
+configuration is useful for API integration without the Angular surfaces.
 
 ## Template formatting and editor linting
 
@@ -160,8 +160,7 @@ pnpm nx e2e web-app-e2e --configuration=auth --skip-nx-cache
 
 Hosted CI sets `DEV_PORT_BASE=legacy` explicitly. That preserves the
 existing application E2E ports (4202–4204, 3307, 3317 and 3320) and browser port 9300. Per-run fixtures such as test PostgreSQL, SeaweedFS, SMTP and OTLP use
-dynamically assigned loopback ports. In auth E2E, keep the browser origin and
-RP ID on `localhost` for passkeys.
+dynamically assigned loopback ports. In auth E2E, use the split `*.stack.localhost` hosts on the checkout's auth test port. The CI remote browser resolves those names to loopback.
 
 On viserver, use `pnpm dev:compose` for rootless Podman Compose. Its project
 name is derived from the checkout path independently of the base. Each checkout
@@ -329,7 +328,7 @@ Ensure `~/.local/bin` precedes `/usr/bin` in `PATH`. This updates the Compose
 provider independently of the Podman engine; it does not upgrade the engine or
 restart unrelated containers.
 
-The Compose launcher defaults `AUTH_ORIGIN` to `http://localhost` with the
+The Compose launcher defaults `AUTH_ORIGIN` to `http://auth.stack.localhost` with the
 resolved `dev` port and `AUTH_RP_ID` defaults to `localhost`. Compose passes the
 declared settings to the API.
 
@@ -548,8 +547,7 @@ Astro development server, compiled Astro/Express composition, themes and UI chec
 
 ## Authentication frontend
 
-The Angular root now selects the appropriate authentication or private route.
-Use `/app/en/foundations` or `/app/es/foundations` for the original UI examples.
+The gateway selects the auth, app or vault Angular build by host. Use `/app/en/foundations` or `/app/es/foundations` on the app host for the UI examples.
 Full auth runs through the gateway with its existing PostgreSQL, SMTP, origin and
 session configuration; the standalone Angular executable does not own those resources.
 

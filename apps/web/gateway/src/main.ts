@@ -55,7 +55,7 @@ const server = createServer();
 const closeHttpConnections = httpConnectionDrainer(server);
 let stopping = false;
 const browserTelemetry: ReturnType<typeof createBrowserTelemetry>[] = [];
-let visits: ReturnType<typeof createVisitAnalytics> | undefined;
+const visitAnalytics: ReturnType<typeof createVisitAnalytics>[] = [];
 
 async function stop(exitCode: number): Promise<void> {
   if (stopping) {
@@ -119,7 +119,7 @@ function closeAdapters(): boolean {
     for (const telemetry of browserTelemetry) {
       telemetry.close();
     }
-    visits?.close();
+    visitAnalytics.forEach((visits) => visits.close());
     mail?.close();
     backupObjects?.close();
 
@@ -220,20 +220,12 @@ async function configureApplication(
 
   const hostTelemetry = createHostTelemetry(origins, applicationAssets, authAssets);
 
-  visits = createVisitAnalytics({
-    enabled: true,
-    pool: database?.pool,
-    site: 'visomi-stack',
-    origin,
-    pages: stackVisitPages,
-  });
-
   const exampleHarness = developmentPersistenceDemos(process.env);
 
   backupObjects = api.exampleApiVersion === 1 ? api.createBackupObjects?.(process.env) : undefined;
 
   return createGatewayApp({
-    visits,
+    ...configureVisits(origin, origins?.app, database?.pool),
     ...(exampleHarness ? { exampleHarness } : {}),
     ...(backupObjects ? { backupObjects } : {}),
     api,
@@ -252,6 +244,38 @@ async function configureApplication(
     browserTelemetry: siteTelemetry,
     ...proxyConfiguration(process.env.AUTH_TRUST_PROXY),
   });
+}
+
+function configureVisits(
+  origin: string,
+  appOrigin: string | undefined,
+  pool: Parameters<typeof createVisitAnalytics>[0]['pool'],
+) {
+  const visitOptions = {
+    enabled: true,
+    pool,
+    site: 'visomi-stack',
+  };
+  const visits = createVisitAnalytics({
+    ...visitOptions,
+    origin,
+    pages: appOrigin ? stackVisitPages.filter((page) => !page.startsWith('app-')) : stackVisitPages,
+  });
+  const appVisits = appOrigin
+    ? createVisitAnalytics({
+        ...visitOptions,
+        origin: appOrigin,
+        pages: stackVisitPages.filter((page) => page.startsWith('app-')),
+      })
+    : undefined;
+
+  visitAnalytics.push(visits);
+
+  if (appVisits) {
+    visitAnalytics.push(appVisits);
+  }
+
+  return { visits, appVisits };
 }
 
 function createHostTelemetry(

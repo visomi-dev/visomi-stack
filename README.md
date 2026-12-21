@@ -13,11 +13,11 @@ separate boundaries.
 | Authentication with passkeys, password, Google, email codes, TOTP, backup codes, recovery, devices, and sessions | Built       | [API authentication](apps/web/api/README.md)                                                                        |
 | Authorization middleware and injected policies                                                                   | Built       | [API authorization](apps/web/api/README.md#authentication-and-authorization-middleware)                             |
 | Tenant, group, and resource authorization in persistence                                                         | Built       | [Persistence contracts](docs/architecture/contracts/persistence-server.md)                                          |
-| Gateway composition for Astro at `/en/` and `/es/`, Angular SSR under `/app`, and Express at `/api`              | Built       | [Runtime boundaries](docs/architecture.md#runtime-boundaries)                                                       |
-| Socket.IO session, device approval, and vault watch with optional Redis transport                                | Built       | [Runtime boundaries](docs/architecture.md#runtime-boundaries)                                                       |
+| Exact-host gateway routing for the public site, auth, app and vault                                              | Built       | [Runtime boundaries](docs/architecture.md#runtime-boundaries)                                                       |
+| Vault-only Socket.IO session and vault watch with optional Redis transport                                       | Built       | [Runtime boundaries](docs/architecture.md#runtime-boundaries)                                                       |
 | BullMQ queue and worker for authentication mail                                                                  | Built       | [Background jobs](docs/background-jobs.md)                                                                          |
 | SaaS, zero-knowledge, and hybrid persistence policies                                                            | Provisional | [Persistence ADR](docs/architecture/adr/persistence-saas-zk-hybrid.md)                                              |
-| Browser vault and opaque sync                                                                                    | Provisional | [Vault and Cloud examples](docs/persistence-examples.md)                                                            |
+| Browser vault with vault-origin passkeys, PIN fallback and opaque sync                                           | Provisional | [Vault and Cloud examples](docs/persistence-examples.md)                                                            |
 | S3-compatible encrypted backup                                                                                   | Provisional | [Vault and Cloud examples](docs/persistence-examples.md)                                                            |
 | Observability, Jaeger dashboard, and browser error reporting                                                     | Built       | [Dashboard](docs/observability-dashboard.md), [browser error reporting](docs/deployment.md#browser-error-reporting) |
 | MJML authentication email templates                                                                              | Built       | [Shared backend mail](libs/backend/shared/README.md#email)                                                          |
@@ -49,21 +49,22 @@ pnpm nx serve web-gateway
 For a new template checkout used with coding agents, follow the
 [local agent tooling setup](docs/development.md#local-agent-tooling) after installing dependencies.
 
-Use `pnpm ports` to find the checkout's `api` and `gateway` ports. Open `/` on the
-API server or `/api/` on the gateway. Stop either server with Ctrl+C.
+Use `pnpm ports` to find the checkout's `api` and `gateway` ports. The standalone
+API responds at `/`. On the gateway port, open `site.stack.localhost` for Astro,
+`auth.stack.localhost/app/en/` for sign-in, `app.stack.localhost/app/en/` for the
+account and Cloud Example, or `vault.stack.localhost/app/en/` for Vault Example.
 If ports are occupied, export `DEV_PORT_BASE` with the start of a free block.
 See [checkout ports](docs/development.md#checkout-ports) for the accepted values.
 `NODE_ENV` selects a controlled telemetry environment
 label; logs are local JSON and no trace or metric exporter is configured by default.
 Authentication requires PostgreSQL and explicit configuration; without it, auth routes
-fail closed with 503 while the public greeting remains available. Set
+return 503 while the public site remains available. Set
 `QUEUE_REDIS_URL` to enable [queued mail](docs/background-jobs.md) and
 `REALTIME_REDIS_URL` to enable the Redis realtime transport. See the
 [API guide](apps/web/api/README.md) for authentication setup.
 
 For local containers, supply a high-entropy `SESSION_SECRET` of at least 32 bytes
-and run `pnpm dev:compose up --build app` to start the gateway with the website at
-`/`, Angular under `/app`, and the API under `/api`. The separate `database-init` service
+and run `pnpm dev:compose up --build app` to start the same four hosts. The separate `database-init` service
 waits for healthy PostgreSQL and applies checked-in migrations before `app` can
 start. The API never migrates or seeds during startup. See
 [container database initialization](docs/development.md#container-database-initialization)
@@ -85,8 +86,8 @@ for environment settings, dependencies, port ownership and switching modes.
   Keep the API output as its sibling directory; the gateway imports `../api/app.js`.
   Process integration tests verify that mount, authentication, shared
   telemetry and resource cleanup. It also imports `../site/server/entry.mjs` and
-  serves its sibling `client` directory. Angular SSR is imported from
-  `../app/server/server.mjs` and mounted under `/app`.
+  serves its sibling `client` directory. The Angular auth, app and vault builds each expose a compiled SSR server under
+  `dist/apps/web/<surface>/server`. The gateway mounts each under `/app` on its own host.
 - API and gateway Playwright request suites use separate Compose projects.
   The gateway suite includes Redis, the worker, and an SMTP fixture for email codes.
   Run `pnpm nx e2e web-api` and `pnpm nx e2e web-gateway`.

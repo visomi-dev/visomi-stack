@@ -35,7 +35,7 @@ export function csrf(config: AuthConfig): RequestHandler {
   };
 }
 
-export function rateLimit(store: RequestLimitStore, config: AuthConfig): Router {
+export function rateLimit(store: RequestLimitStore, config: AuthConfig, scope?: 'vault-data'): Router {
   const router = Router();
   const options = {
     windowMs: 60_000,
@@ -59,6 +59,7 @@ export function rateLimit(store: RequestLimitStore, config: AuthConfig): Router 
       limit: 60,
       keyGenerator: (request: Request) =>
         createHmac('sha256', config.secret)
+          .update(scope ? `${scope}\0` : '')
           .update(request.ip ?? 'unknown')
           .digest('hex'),
     }),

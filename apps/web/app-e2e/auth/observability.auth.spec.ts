@@ -305,7 +305,7 @@ test(
 
     const settings = await context.newPage();
 
-    await settings.goto('/en/privacy/');
+    await settings.goto('/app/en/privacy/settings');
 
     await settings.getByRole('button', { name: copy.accept, exact: true }).click();
 

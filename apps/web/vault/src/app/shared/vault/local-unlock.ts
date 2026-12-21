@@ -19,6 +19,7 @@ import {
 import type { VaultCeremony } from '../../observability/vault-activity';
 import type { ClientDatabase } from '../db/database';
 
+import { verifyVaultPasskey } from './unlock-passkeys';
 import type { VaultSession } from './vault-session';
 
 import type { VaultTemperature } from '@visomi-stack/web-shared-observability';
@@ -32,7 +33,18 @@ export function browserPrfUnlock(
 ): PrfUnlock {
   const { location, navigator, crypto } = view;
 
-  return new PrfUnlock({ origin: location.origin, rpId, credentials: navigator.credentials, crypto, ...options });
+  if (location.hostname !== rpId) {
+    throw new VaultError('origin-mismatch');
+  }
+
+  return new PrfUnlock({
+    origin: location.origin,
+    rpId,
+    credentials: navigator.credentials,
+    crypto,
+    verification: verifyVaultPasskey(view),
+    ...options,
+  });
 }
 
 export function devicePrfUnlock(

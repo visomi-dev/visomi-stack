@@ -1,13 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { Service, afterNextRender, inject, signal } from '@angular/core';
 
-import { Hosts } from '@visomi-stack/web-angular/app/hosts';
-
 /** Client support is advisory; only a successful PRF ceremony proves authenticator support. */
 @Service()
 export class UnlockCapabilities {
   private readonly document = inject(DOCUMENT);
-  private readonly hosts = inject(Hosts);
 
   private readonly support = signal<'checking' | 'available' | 'unknown' | 'unavailable'>('checking');
 
@@ -18,13 +15,6 @@ export class UnlockCapabilities {
   }
 
   private async checkPrfSupport(): Promise<void> {
-    // The split vault can use PIN custody until vault-origin credentials are available.
-    if (this.hosts.origins) {
-      this.unavailable();
-
-      return;
-    }
-
     const view = this.document.defaultView;
     const credential = view?.PublicKeyCredential;
 

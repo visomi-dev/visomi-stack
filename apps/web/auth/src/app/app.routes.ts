@@ -8,6 +8,7 @@ import {
   unverifiedGuard,
 } from '@visomi-stack/web-angular/app/auth/session/navigation';
 import { NotFound } from '@visomi-stack/web-angular/app/not-found/not-found';
+import { PrivacySettings } from '@visomi-stack/web-angular/app/observability/privacy-settings';
 
 export const appRoutes: Routes = [
   {
@@ -15,6 +16,10 @@ export const appRoutes: Routes = [
     pathMatch: 'full',
     canActivate: [entryGuard],
     component: NotFound,
+  },
+  {
+    path: 'auth/privacy/settings',
+    component: PrivacySettings,
   },
   {
     path: 'auth',

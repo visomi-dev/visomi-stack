@@ -32,9 +32,12 @@ import { browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
 })
 export class PrivacyLink {
   private readonly locale = inject(LOCALE_ID).startsWith('es') ? 'es' : 'en';
+  private readonly hosts = inject(Hosts);
 
   protected readonly label = browserPrivacyCopy[this.locale].privacy;
-  protected readonly url = `${inject(Hosts).origins?.site ?? ''}/${this.locale}/privacy/`;
+  protected readonly url = this.hosts.origins
+    ? `/app/${this.locale}${this.hosts.isCurrent('auth') ? '/auth' : ''}/privacy/settings`
+    : `/${this.locale}/privacy/`;
 
   readonly placement = input<'inline' | 'sidebar'>('inline');
   readonly compact = input(false, { transform: booleanAttribute });

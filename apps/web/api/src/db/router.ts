@@ -52,6 +52,7 @@ export function createPersistenceRouter(
   const router = Router();
   const access = new Access(auth.database, validatePersistenceComposition(policy));
   const cloud = policy.product === cloudExamplePolicy.product;
+  const vaultOrigin = cloud ? undefined : auth.config.destinations?.vault;
   const publishCloudChange = cloud ? auth.realtimePublisher?.notifyCloud : undefined;
   const records = new SaasRecords(
     access,
@@ -67,7 +68,8 @@ export function createPersistenceRouter(
   router.use(
     auth.requireInitialized,
     auth.requireVerifiedSession,
-    rateLimit(auth.requestLimits, auth.config),
+    // Vault sync and pairing have their own authenticated client budget. The global limit stays shared.
+    rateLimit(auth.requestLimits, auth.config, vaultOrigin ? 'vault-data' : undefined),
     csrf(auth.config),
   );
   router.use(
@@ -111,7 +113,7 @@ export function createPersistenceRouter(
         response.json({
           policy: access.policy,
           origin: response.locals['requestOrigin'] ?? auth.config.origin,
-          rpId: auth.config.rpId,
+          rpId: vaultOrigin ? new URL(vaultOrigin).hostname : auth.config.rpId,
           ...(objects ? { objectBackups: true } : {}),
           ...(harness ? { hybridHarness: true } : {}),
         }),
