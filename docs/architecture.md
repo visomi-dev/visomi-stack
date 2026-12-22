@@ -269,6 +269,8 @@ handles authentication mail. The Vault example uses an optional S3-compatible
 object store, including MinIO in local Compose. See
 [Vault and Cloud examples](persistence-examples.md).
 
+The accepted design for repository conformance is in the [Stack conformance ADR](architecture/adr/stack-conformance.md).
+
 ## Decisions still open
 
 - Product-specific authentication rules, authorization policies, and tenant boundaries.
