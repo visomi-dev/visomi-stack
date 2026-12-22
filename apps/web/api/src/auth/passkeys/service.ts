@@ -208,9 +208,18 @@ export class Passkeys {
   ) {
     const pending = await this.consume(sid, challengeId, 'authentication');
 
-    const [candidate] = await this.database.select().from(credentials).where(eq(credentials.credentialId, response.id));
+    const [candidate] = await this.database
+      .select()
+      .from(credentials)
+      .where(
+        and(
+          eq(credentials.credentialId, response.id),
+          eq(credentials.purpose, 'sign-in'),
+          eq(credentials.rpId, this.config.rpId),
+        ),
+      );
 
-    if (candidate?.purpose !== 'sign-in') {
+    if (!candidate) {
       throw new HttpError(400, 'passkey_invalid');
     }
 
@@ -234,13 +243,14 @@ export class Passkeys {
           and(
             eq(credentials.credentialId, response.id),
             eq(credentials.purpose, 'sign-in'),
+            eq(credentials.rpId, this.config.rpId),
             isNull(credentials.revokedAt),
           ),
         )
         .for('update');
 
       if (
-        credential?.rpId !== this.config.rpId ||
+        !credential ||
         (response.response.userHandle &&
           response.response.userHandle !== Buffer.from(credential.userId).toString('base64url'))
       ) {

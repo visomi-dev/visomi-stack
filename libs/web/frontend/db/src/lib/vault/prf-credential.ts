@@ -1,5 +1,7 @@
 import { VaultError } from '@visomi-stack/shared-db';
 
+import { vaultPasskeyError } from './vault-failure';
+
 /** Dedicated local unlock credential. No attestation, assertion or extension output is sent to cloud authentication. */
 export async function createPrfCredential(
   environment: { origin: string; rpId: string; credentials: CredentialsContainer; crypto: Crypto },
@@ -41,15 +43,7 @@ export async function createPrfCredential(
 
     return credential.id;
   } catch (error) {
-    if (error instanceof VaultError) {
-      throw error;
-    }
-
-    throw new VaultError(
-      signal.aborted || (error instanceof DOMException && ['NotAllowedError', 'AbortError'].includes(error.name))
-        ? 'cancelled'
-        : 'unavailable',
-    );
+    throw vaultPasskeyError(error, signal, 'create');
   }
 }
 

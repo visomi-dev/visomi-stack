@@ -381,7 +381,9 @@ test(
 
       await recipient.getByRole('button', { name: 'Request pairing with a passkey' }).click();
 
-      await expect(recipient.getByRole('status').filter({ hasText: /Unlock canceled/ })).toBeVisible();
+      await expect(
+        recipient.getByRole('status').filter({ hasText: 'The passkey request didn’t complete.' }),
+      ).toBeVisible();
 
       const afterCancellation = await ids();
 

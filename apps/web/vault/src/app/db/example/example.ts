@@ -18,6 +18,7 @@ import { exampleWorkspaceProviders } from '../example-workspace-providers';
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import {
   Alert,
+  BusyButton,
   Button,
   Card,
   Dialog,
@@ -39,6 +40,7 @@ import {
   imports: [
     Skeleton,
     Alert,
+    BusyButton,
     Card,
     Dialog,
     Disclosure,
