@@ -22,6 +22,8 @@ const cases = [
   ['.railway/jaeger.yaml', 'jaeger-check', ['web-gateway']],
   ['tools/deployment/smoke.mjs', 'deployment-check', ['web-gateway']],
   ['tools/deployment/smoke.mjs', 'container-check', ['web-gateway']],
+  ['tools/deployment/reset-all-data.spec.mjs', 'deployment-check', ['web-gateway']],
+  ['tools/deployment/reset-all-data.integration.mjs', 'deployment-check', ['web-gateway']],
   ['libs/backend/db/src/lib/database.ts', 'container-check', ['web-gateway']],
   ['Dockerfile', 'container-check', ['web-gateway']],
   ['assets/brand/email/v1/logotype-stack.png', 'container-check', ['web-gateway']],

@@ -218,6 +218,35 @@ provision the restricted role and grant that login membership with
 4. Re-enroll existing vaults on the vault host using a recovery file or by pairing
    with a device that can already approve on the vault host.
 
+## Full data reset
+
+**Irreversible. Owner only.** Schedule downtime and stop the gateway, workers,
+deploy and migration jobs, and any other writers before applying the reset.
+Run the two reset bundles (`reset-all-data.mjs` and `schema.cjs`) as a one-off
+operator command from `/app` in the gateway container. Set `NODE_ENV=production`
+and supply the gateway's resolved `DATABASE_URL`, `REALTIME_REDIS_URL`,
+`PRIVATE_S3_ENDPOINT`, `PRIVATE_S3_BUCKET`, `PRIVATE_S3_ACCESS_KEY`, and
+`PRIVATE_S3_SECRET_KEY` through the environment.
+
+```sh
+node reset-all-data.mjs
+node reset-all-data.mjs --apply --confirm 'EXACT TOKEN FROM DRY RUN'
+```
+
+Review the table and row counts, Redis host, database and key count, and backup
+bucket and object count before applying. The token binds the PostgreSQL and Redis
+hosts and databases and the bucket name. Add `--skip-bucket` to both commands
+to leave object storage untouched and omit its settings from the reset.
+
+The script checks the database inventory against the Drizzle schema and refuses
+unexpected or missing tables and out-of-scope cascades. It truncates the wipe
+list and restarts identities in one transaction, preserving the schema,
+`drizzle.__drizzle_migrations`, and `public.blog_posts`. It synchronously clears
+the app's Redis database and deletes bucket objects under `vault-backups/` when
+bucket handling is enabled. Users, including administrators, must register again.
+The three stores commit separately. If a later stage fails, keep writers stopped,
+address the failure, and repeat the dry run and confirmed apply.
+
 ## Observability
 
 The owning executable initializes its allowlisted JSON logger and OpenTelemetry
