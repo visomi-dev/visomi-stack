@@ -536,7 +536,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
   test('offers PIN after a vault registration on an authenticator without PRF', async ({ page }, info) => {
     const { credentialIds } = await virtualPasskey(page, false);
 
-    await passkeySignup(page, 'vault-setup-fixture@example.test');
+    await passkeySignup(page);
 
     await page.goto(vaultPage('/en/'));
 
