@@ -214,6 +214,7 @@ function registerLegacyApplication(app: Express, options: GatewayOptions): void 
     authContext: (request) => ({
       available: Boolean(options.auth?.snapshot),
       session: options.auth?.snapshot?.(request) ?? null,
+      googleEnabled: options.auth?.googleEnabled === true,
     }),
   });
 
@@ -306,6 +307,7 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
         authContext: (request) => ({
           available: Boolean(options.auth?.snapshot),
           session: options.auth?.snapshot?.(request) ?? null,
+          googleEnabled: options.auth?.googleEnabled === true,
         }),
       });
 

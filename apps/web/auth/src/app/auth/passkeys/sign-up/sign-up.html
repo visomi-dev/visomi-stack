@@ -28,13 +28,13 @@
   <app-auth-feedback [action]="action" [class.invisible]="googlePending" [attr.inert]="googlePending ? '' : null" />
 
   @if (!showContinue) {
-    @if (session.providers()?.google?.enabled || session.providersLoading()) {
+    @if (session.providers()?.google?.enabled || session.googlePlaceholder()) {
       <app-google-button
         [checking]="!session.providers()?.google?.enabled"
         [disabled]="action.busy()"
         (processing)="action.setProcessing($event)"
         (completed)="google($event)"
-        [class.invisible]="googlePending"
+        [class.invisible]="googlePending || (session.googlePlaceholder() && !session.providersLoading())"
         [attr.inert]="googlePending ? '' : null"
       />
     }

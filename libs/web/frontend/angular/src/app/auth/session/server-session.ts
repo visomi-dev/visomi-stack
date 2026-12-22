@@ -15,6 +15,7 @@ export class ServerSession implements Session {
   readonly status = signal<SessionStatus>(this.initial.available ? 'ready' : 'unavailable').asReadonly();
   readonly providers = signal<Providers | null>(null).asReadonly();
   readonly providersLoading = signal(this.initial.available).asReadonly();
+  readonly googlePlaceholder = signal(this.initial.available && this.initial.googleEnabled === true).asReadonly();
   readonly cancellation = signal(new AbortController().signal).asReadonly();
   readonly operationVersion = signal(0).asReadonly();
 
@@ -72,7 +73,7 @@ export class ServerSession implements Session {
           nextStep: source.nextStep,
         }
       : null;
-    const initial = { available: context?.available ?? false, session };
+    const initial = { available: context?.available ?? false, session, googleEnabled: context?.googleEnabled === true };
 
     this.transfer.set(initialSessionState, initial);
 

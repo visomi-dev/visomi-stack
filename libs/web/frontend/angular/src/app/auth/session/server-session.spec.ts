@@ -76,14 +76,32 @@ it('transfers only public snapshot fields, excluding internal context and user s
     user: { ...full.user!, passwordHash: 'synthetic-private-hash' },
   };
 
-  TestBed.overrideProvider(REQUEST_CONTEXT, { useValue: { auth: { available: true, session: extended } } });
+  TestBed.overrideProvider(REQUEST_CONTEXT, {
+    useValue: {
+      auth: { available: true, session: extended, googleEnabled: true, googleClientId: 'synthetic-private-client' },
+    },
+  });
   const session = TestBed.inject(Session);
   const transfer = TestBed.inject(TransferState);
 
   expect(session.snapshot()).toEqual(full);
-  expect(transfer.get(initialSessionState, null)).toEqual({ available: true, session: full });
+  expect(session.googlePlaceholder()).toBe(true);
+  expect(transfer.get(initialSessionState, null)).toEqual({ available: true, session: full, googleEnabled: true });
   expect(transfer.toJson()).not.toContain('synthetic-private');
 });
+
+it.each([false, undefined])(
+  'omits the Google placeholder with a %s hint and keeps provider loading state',
+  (googleEnabled) => {
+    TestBed.overrideProvider(REQUEST_CONTEXT, {
+      useValue: { auth: { available: true, session: null, googleEnabled } },
+    });
+    const session = TestBed.inject(Session);
+
+    expect(session.googlePlaceholder()).toBe(false);
+    expect(session.providersLoading()).toBe(true);
+  },
+);
 
 it('preserves the standalone unavailable state when the server has no auth context', async () => {
   const session = TestBed.inject(Session);
@@ -92,7 +110,11 @@ it('preserves the standalone unavailable state when the server has no auth conte
 
   expect(session.status()).toBe('unavailable');
   expect(session.full()).toBe(false);
-  expect(TestBed.inject(TransferState).get(initialSessionState, null)).toEqual({ available: false, session: null });
+  expect(TestBed.inject(TransferState).get(initialSessionState, null)).toEqual({
+    available: false,
+    session: null,
+    googleEnabled: false,
+  });
 });
 
 it('keeps request identities and transfer state isolated across server injectors', () => {

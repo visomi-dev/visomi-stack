@@ -105,7 +105,7 @@ describe('web origins', () => {
     const documentHeaders = vi.fn();
     const rendered = await dispatch(app, '/en/sign-in', documentHeaders, { host: new URL(origins.auth).host });
 
-    expect(rendered.body).toEqual({ available: true, session: snapshot });
+    expect(rendered.body).toEqual({ available: true, session: snapshot, googleEnabled: true });
     expect(documentHeaders.mock.calls[0][0]['content-security-policy']).toContain('accounts.google.com');
     const apiHeaders = vi.fn();
 
