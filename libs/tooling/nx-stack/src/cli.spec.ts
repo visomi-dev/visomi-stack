@@ -12,7 +12,10 @@ import type { Report } from './check';
 
 let root: string;
 
-const pkg = { devEngines: { runtime: { name: 'node', version: '24.x' } }, devDependencies: { nx: '24.0.0' } };
+const pkg = {
+  devEngines: { runtime: { name: 'node', version: '24.x' } },
+  devDependencies: { nx: `${spec.tools.nx}.0` },
+};
 const pkgFixed = { ...pkg, packageManager: 'pnpm@12.15.0' };
 const manager = { rule: 'versions/package-manager', path: 'package.json' };
 const legacyApp = { rule: 'layout/app-path', path: 'apps/worker' };

@@ -18,7 +18,7 @@ const files: Record<string, string> = {
   'package.json': JSON.stringify({
     engines: { node: '24.x' },
     packageManager: 'pnpm@12.15.0',
-    devDependencies: { nx: '24.0.10', '@nx/js': '~24.0.2', '@angular/compiler-cli': '^22.2.0' },
+    devDependencies: { nx: `${spec.tools.nx}.10`, '@nx/js': `~${spec.tools.nx}.2`, '@angular/compiler-cli': '^22.2.0' },
   }),
   'apps/web/api/project.json': '{"name":"web-api"}',
   'apps/web/api-e2e/project.json': '{"name":"web-api-e2e"}',
@@ -107,14 +107,18 @@ describe('v0 rules', () => {
     [
       'versions/package-manager',
       'package.json',
-      { 'package.json': '{"engines":{"node":"24.x"},"devDependencies":{"nx":"24.0.0"}}' },
+      { 'package.json': JSON.stringify({ engines: { node: '24.x' }, devDependencies: { nx: `${spec.tools.nx}.0` } }) },
     ],
     [
       'versions/node',
       'package.json',
       { 'package.json': '{"engines":{"node":"22.x"},"devEngines":{"runtime":{"name":"node","version":"24.x"}}}' },
     ],
-    ['versions/nx', 'package.json', { 'package.json': '{"dependencies":{"nx":"24.0.1","@nx/js":"24.1.0"}}' }],
+    [
+      'versions/nx',
+      'package.json',
+      { 'package.json': JSON.stringify({ dependencies: { nx: `${spec.tools.nx}.0`, '@nx/js': '24.0.1' } }) },
+    ],
     ['versions/angular', 'package.json', { 'package.json': '{"optionalDependencies":{"@angular/core":"22.1.0"}}' }],
     ['versions/stack', 'stack.json', { 'stack.json': config({ stack: '0.0.9' }) }],
     [
@@ -290,8 +294,11 @@ describe('v0 rules', () => {
   it('uses the common rules for a CLI and game repository and accepts Node devEngines', () => {
     const snapshot = fixture({
       'stack.json': config({ profiles: ['cli', 'game'], stack: '0.10.0' }),
-      'package.json':
-        '{"devEngines":{"runtime":[{"name":"other"},{"name":"node","version":"24.x"}]},"packageManager":"pnpm@12.15.0+sha512.fixture","dependencies":{"nx":"24.0.0","@angular/core":"21.0.0"}}',
+      'package.json': JSON.stringify({
+        devEngines: { runtime: [{ name: 'other' }, { name: 'node', version: '24.x' }] },
+        packageManager: 'pnpm@12.15.0+sha512.fixture',
+        dependencies: { nx: `${spec.tools.nx}.0`, '@angular/core': '21.0.0' },
+      }),
       'apps/cli/tool/project.json': '{"name":"cli-tool"}',
     });
 

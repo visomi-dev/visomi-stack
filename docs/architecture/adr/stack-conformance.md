@@ -21,6 +21,8 @@ and there is no machine-readable definition of alignment.
 | Job layout | The stack, Pixora and visomi.dev keep the worker at `apps/worker`, without a platform segment. |
 | Tooling    | The stack has no top-level `packageManager` field.                                             |
 
+On 2026-12-22, the stack moved to Nx 24.1.1 (VIS-308).
+
 A migrated repository must be able to show 100% alignment with the Stack version
 it uses, apart from declared exceptions. A new repository starts aligned.
 
