@@ -1,0 +1,31 @@
+{
+  "name": "nx-stack",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/tooling/nx-stack/src",
+  "projectType": "library",
+  "tags": ["scope:tooling", "type:util"],
+  "targets": {
+    "typecheck-tests": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -p libs/tooling/nx-stack/tsconfig.spec.json --noEmit"
+      }
+    },
+    "stack-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx libs/tooling/nx-stack/src/main.ts"
+      }
+    },
+    "stack-schema": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsx libs/tooling/nx-stack/src/spec/generate-schema.ts",
+          "prettier --write libs/tooling/nx-stack/stack.schema.json"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

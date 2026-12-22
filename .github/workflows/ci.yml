@@ -43,6 +43,21 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check Stack conformance and baseline growth
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=()
+          if [ -n "$PR_BASE_SHA" ]; then
+            baseline="$RUNNER_TEMP/stack-base-baseline.json"
+            if git cat-file -e "$PR_BASE_SHA:stack-baseline.json" 2>/dev/null; then
+              git show "$PR_BASE_SHA:stack-baseline.json" > "$baseline"
+              base+=(--base-baseline "$baseline")
+            else
+              echo "The PR introduces stack-baseline.json. Skipping the baseline growth comparison."
+            fi
+          fi
+          pnpm nx run nx-stack:stack-check --parallel=2 "${base[@]}"
       - name: Check E2E impact before building
         run: |
           test ! -e dist
