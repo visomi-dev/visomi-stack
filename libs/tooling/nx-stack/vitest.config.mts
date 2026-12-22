@@ -16,6 +16,8 @@ export default defineConfig({
         test: {
           name: 'nx-stack-eslint',
           include: ['src/eslint/**/*.spec.mjs'],
+          // Match the previous node --test default of no per-test timeout.
+          testTimeout: 0,
           // ESLint imports flat config natively. Map V8 coverage against that same source.
           experimental: { viteModuleRunner: false },
         },
