@@ -144,7 +144,7 @@ the spec's range.
 ### Versions nx
 
 `versions/nx` requires a root `nx` declaration and checks that it and all
-declared `@nx/*` packages use the spec's Nx major.minor, currently `24.0`.
+declared `@nx/*` packages use the spec's Nx major.minor, currently `24.1`.
 Exact versions and declarations prefixed with `~` or `^` are checked against
 their stated major.minor. Patch versions can vary.
 

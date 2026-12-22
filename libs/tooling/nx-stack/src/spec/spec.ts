@@ -55,7 +55,7 @@ const commonRules = definitions.map(([id]) => id).filter((id) => id !== 'version
 
 export const spec = specSchema.parse({
   version: '0.1.0',
-  tools: { nx: '24.0', angular: '22.2', node: '24.x', pnpm: '12.15.0' },
+  tools: { nx: '24.1', angular: '22.2', node: '24.x', pnpm: '12.15.0' },
   profiles: { web: [...commonRules, 'versions/angular'], jobs: commonRules, cli: commonRules, game: commonRules },
   rules: definitions.map(([id, category]) => ({
     id,

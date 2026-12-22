@@ -6,7 +6,7 @@ Skills are available references, not a workflow to run in full. Follow the repos
 
 Keep all project skills in `.agents/skills`. Codex, GitHub Copilot, and OpenCode discover skills there directly. Claude Code discovers them through the `.claude/skills` symlink to `../.agents/skills`.
 
-Nx 24.0.1 can recreate `.github/skills` and `.opencode/skills` when configuring Copilot and OpenCode, respectively. To avoid generating those copies, omit `copilot` and `opencode` from the `--agents` list. If you configure either agent, review the generated skill updates, keep any intended updates in `.agents/skills`, and remove the generated copies before committing. With templates available, Nx checks can flag these missing copies for fully configured agents.
+Nx 24.1.1 can recreate `.github/skills` and `.opencode/skills` when configuring Copilot and OpenCode, respectively. To avoid generating those copies, omit `copilot` and `opencode` from the `--agents` list. If you configure either agent, review the generated skill updates, keep any intended updates in `.agents/skills`, and remove the generated copies before committing. With templates available, Nx checks can flag these missing copies for fully configured agents.
 
 ## Default approach
 

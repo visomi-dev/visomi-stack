@@ -35,7 +35,7 @@ Provisional means implemented and tested, pending [independent cryptographic rev
 ## Local development
 
 Use Node **24.15.0** from `.node-version` and pnpm **12.15.0** from
-`package.json#devEngines.packageManager`. Nx is pinned to **24.0.1**.
+`package.json#devEngines.packageManager`. Nx is pinned to **24.1.1**.
 Dependency versions and resolution are recorded in `package.json` and `pnpm-lock.yaml`.
 
 From the repository root, with those tools available:
