@@ -9,7 +9,8 @@ for the previous stack.
 
 ```text
 apps/
-  worker/         # worker: BullMQ consumer and SMTP startup
+  jobs/
+    worker/       # jobs-worker: BullMQ consumer and SMTP startup
   web/
     api/          # web-api: Express factory and standalone startup
     gateway/      # web-gateway: compiled application host
@@ -256,7 +257,7 @@ five seconds); failures cannot rewrite application results or expose raw errors.
 | Vault       | `web-vault`    | `apps/web/vault`    | Angular SSR for the Vault Example, device pairing and local custody.                          |
 | API         | `web-api`      | `apps/web/api`      | Express endpoints at `/` standalone and `/api` through the gateway.                           |
 | Gateway     | `web-gateway`  | `apps/web/gateway`  | Exact-host routing for the site, auth, app and vault on one listener.                         |
-| Worker      | `worker`       | `apps/worker`       | Separate executable for background delivery. Each domain owns its job contracts and handlers. |
+| Worker      | `jobs-worker`  | `apps/jobs/worker`  | Separate executable for background delivery. Each domain owns its job contracts and handlers. |
 | Realtime    | `web-realtime` | `apps/web/realtime` | Socket.IO at `/socket.io` on the vault host.                                                  |
 
 ## Infrastructure decisions

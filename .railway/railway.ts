@@ -18,7 +18,7 @@ export const jaegerImage =
 export const jaegerConfig = readFileSync(new URL('./jaeger.yaml', import.meta.url), 'utf8');
 
 export const watchPatterns = [
-  '/apps/worker/**',
+  '/apps/jobs/worker/**',
   '/apps/web/gateway/**',
   '/apps/web/realtime/**',
   '/apps/web/api/**',
@@ -168,7 +168,7 @@ export default defineRailway(() => {
     tracing: { enabled: false, autoInstrumentation: false },
     build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns },
     deploy: {
-      startCommand: 'node dist/apps/worker/main.js',
+      startCommand: 'node dist/apps/jobs/worker/main.js',
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
       drainingSeconds: 18,

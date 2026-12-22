@@ -18,8 +18,8 @@ QUEUE_REDIS_URL=redis://redis:6379 pnpm dev:compose --profile mail-worker up --b
 
 For a host-run gateway or API, start Redis with `pnpm dev:compose up -d redis`,
 get its loopback port from `pnpm ports`, and set `QUEUE_REDIS_URL` to that address
-in both processes. Start the consumer with `pnpm nx serve worker`. For an isolated
-Redis and SMTP fixture, run `TEST_COMPOSE_CLI=podman DEV_PORT_BASE=47600 pnpm nx run worker:mail-integration`.
+in both processes. Start the consumer with `pnpm nx serve jobs-worker`. For an isolated
+Redis and SMTP fixture, run `TEST_COMPOSE_CLI=podman DEV_PORT_BASE=47600 pnpm nx run jobs-worker:mail-integration`.
 
 | Variable                     | Use                                                                                              |
 | ---------------------------- | ------------------------------------------------------------------------------------------------ |

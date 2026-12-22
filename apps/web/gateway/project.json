@@ -156,7 +156,7 @@
       ]
     },
     "e2e": {
-      "dependsOn": ["build", { "projects": ["worker"], "target": "build" }],
+      "dependsOn": ["build", { "projects": ["jobs-worker"], "target": "build" }],
       "inputs": [
         "default",
         "^production",
@@ -225,7 +225,7 @@
         "{workspaceRoot}/Dockerfile",
         "{workspaceRoot}/.dockerignore",
         "{workspaceRoot}/tools/deployment/**/*",
-        "{workspaceRoot}/apps/worker/**/*",
+        "{workspaceRoot}/apps/jobs/worker/**/*",
         "{workspaceRoot}/.railway/**/*"
       ],
       "options": {

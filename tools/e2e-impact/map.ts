@@ -174,7 +174,7 @@ export const sourceTags = {
   'apps/web/api/tests/integration/vault-objects-compaction.integration.spec.ts': ['@sync', '@backup'],
   'apps/web/api/src/example/router.ts': ['@persistence-access', ...vaultTags, '@cloud'],
   'apps/web/api/src/example/cloud-sharing*.ts': ['@cloud'],
-  'apps/worker/{src/**,project.json,rolldown.config.ts,package.json}': ['@gateway', '@otp'],
+  'apps/jobs/worker/{src/**,project.json,rolldown.config.ts,package.json}': ['@gateway', '@otp'],
   'apps/web/gateway/src/*': ['@gateway'],
   'apps/web/gateway/src/assets/**': ['@gateway'],
   'apps/web/gateway/src/{api-module,page-errors}*.ts': ['@telemetry'],

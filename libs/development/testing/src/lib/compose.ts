@@ -96,7 +96,7 @@ export async function prepareTestAppBuild(owner: TestCompose) {
   }
 
   if (owner.app === 'web-gateway') {
-    await cp(join(workspaceRoot, 'dist/apps/worker'), join(context, 'prebuilt/worker'), copyOptions);
+    await cp(join(workspaceRoot, 'dist/apps/jobs/worker'), join(context, 'prebuilt/jobs/worker'), copyOptions);
   }
 
   // Keep just the package inputs and the sources loaded by the test-only telemetry preload.

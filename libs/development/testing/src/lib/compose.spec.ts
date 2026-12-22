@@ -38,7 +38,7 @@ describe('test app build context', () => {
     {
       app: 'web-gateway',
       directory: 'gateway',
-      artifacts: ['web/gateway', 'web/api', 'web/app', 'web/site', 'web/realtime', 'worker'],
+      artifacts: ['web/gateway', 'web/api', 'web/app', 'web/site', 'web/realtime', 'jobs/worker'],
     },
   ] as const)('stages the host artifacts and preload for $app', async ({ app, directory, artifacts }) => {
     const context = await prepareTestAppBuild({ ...owner, app });

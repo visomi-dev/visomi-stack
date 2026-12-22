@@ -12,10 +12,10 @@ also builds the API, Angular app, Astro site, and realtime application.
 Production dependencies are installed in a separate stage. The final image
 preserves those compiled sibling artifacts, runs as the unprivileged `node`
 user, and omits pnpm and root development tooling. The same Dockerfile can
-select `web-api`, `web-realtime`, or `worker`; the worker image uses
-`dist/apps/worker/main.js`. The Node base is pinned by version and multi-platform
-image digest. Compose defaults to the gateway and offers the `mail-worker`
-profile for queued mail.
+select `web-api`, `web-realtime`, or `worker`. The worker image builds `jobs-worker`
+and starts `dist/apps/jobs/worker/main.js`. The Node base is pinned by version and
+multi-platform image digest. Compose defaults to the gateway and offers the
+`mail-worker` profile for queued mail.
 
 Application composition loads compiled sibling artifacts without starting extra
 listeners. The owning executable initializes and closes process-wide resources.
