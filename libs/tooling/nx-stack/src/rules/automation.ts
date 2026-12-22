@@ -1,12 +1,8 @@
-import { createRequire } from 'node:module';
-
+import { parse } from 'yaml';
 import { z } from 'zod';
 
 import type { Snapshot } from '../snapshot';
 
-const require = createRequire(import.meta.url);
-// Use the YAML parser shipped by the pinned Nx version under pnpm's isolated layout.
-const { parse } = createRequire(require.resolve('nx/package.json'))('yaml') as { parse: (source: string) => unknown };
 const ciTargets = ['lint', 'typecheck', 'test', 'build', 'stack-check'];
 const workflowPath = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
 
@@ -47,6 +43,12 @@ function nxTargets(command: string, affectedOnly = false): string[] {
   return [projectTarget?.[1] ?? direct?.[1] ?? ''];
 }
 
+function isStackCheck(command: string): boolean {
+  const [invocation] = command.split(/[;&|]|\s#/u, 1);
+
+  return /^stack-check(?:\s|$)/u.test(invocation) && !/\s["']?--(?:help|version)["']?(?=\s|$)/u.test(invocation);
+}
+
 function isEnabled(condition: string | boolean | undefined) {
   return condition !== false && !/^\s*(?:\$\{\{\s*)?false(?:\s*\}\})?\s*$/iu.test(String(condition));
 }
@@ -70,16 +72,18 @@ export function ciSteps(snapshot: Snapshot) {
     snapshot.files
       .filter((file) => workflowPath.test(file))
       .flatMap((file) => workflowCommands(snapshot.read(file) ?? '', file))
-      .flatMap((command) => nxTargets(command)),
+      .flatMap((command) => (isStackCheck(command) ? ['stack-check'] : nxTargets(command))),
   );
-  const missing = ciTargets.filter((target) => !invoked.has(target));
+  const missing = ciTargets
+    .filter((target) => !invoked.has(target))
+    .map((target) => (target === 'stack-check' ? 'stack-check (CLI or Nx target)' : `Nx ${target}`));
 
   return missing.length === 0
     ? []
     : [
         {
           path: '.github/workflows',
-          message: `Run these Nx targets in CI: ${missing.join(', ')}.`,
+          message: `Run these checks in CI: ${missing.join(', ')}.`,
         },
       ];
 }

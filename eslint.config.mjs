@@ -9,7 +9,8 @@ import perfectionist from 'eslint-plugin-perfectionist';
 import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 
-import { scriptFiles, scriptLintConfig, workspacePlugin } from './libs/tooling/nx-stack/src/eslint/index.mjs';
+import workspacePlugin from './libs/tooling/nx-stack/src/eslint/index.mjs';
+import { scriptFiles, scriptLintConfig } from './libs/tooling/nx-stack/src/eslint/script-config.mjs';
 
 const functionOrClassDeclaration = {
   selector:

@@ -43,6 +43,11 @@ repository uses the plugin from source and runs `stack-check` on itself first.
    come from GitHub Actions using OIDC. Keep private data out of the public spec
    and its documentation.
 
+   **2026-12-22 update.** Staged publishing replaced the manual first publish.
+   Create the npm placeholder by staging and rejecting a local tarball, then
+   stage the first release with trusted publishing and approve it with 2FA.
+   See [Release @visomi/stack](../../development.md#release-visomistack).
+
 2. **Spec format.** Define the rules in a typed TypeScript module and validate
    them with Zod. The package emits a JSON Schema for per-repository `stack.json`
    files.
