@@ -152,8 +152,8 @@ describe('gateway composition', () => {
     }
   });
 
-  it.each([undefined, { middleware: [(_request: Request, _response: Response, next: () => void) => next()] }])(
-    'renders an unavailable context when the host has no snapshot integration',
+  it.each([undefined, { middleware: [], googleEnabled: true }])(
+    'passes the Google hint even when the host has no snapshot integration',
     async (auth) => {
       const application = {
         clientDirectory: '/synthetic/app/browser',
@@ -163,7 +163,7 @@ describe('gateway composition', () => {
       };
       const result = await dispatch(createGatewayApp({ api: apiFixture(), auth, application }), '/app/en/auth/sign-in');
 
-      expect(result.body).toEqual({ available: false, session: null });
+      expect(result.body).toEqual({ available: false, session: null, googleEnabled: auth?.googleEnabled ?? false });
     },
   );
   it('serves a silent disabled configuration without entering authentication', async () => {

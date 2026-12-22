@@ -8,6 +8,7 @@ import { authInterceptor } from '@visomi-stack/web-angular/app/auth/session/inte
 import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 import { BrowserSession } from '@visomi-stack/web-angular/app/auth/session/browser-session';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { provideInitialNavigationRender } from '@visomi-stack/web-angular/app/shared/initial-navigation-render';
 
 const baseHref = () => /^\/(?:en|es)\//.exec(globalThis.location?.pathname ?? '')?.[0] ?? '/en/';
 
@@ -21,6 +22,7 @@ const browserConfig: ApplicationConfig = {
     { provide: Session, useExisting: BrowserSession },
     BrowserRealtimeSession,
     provideHttpClient(withInterceptors([authInterceptor])),
+    provideInitialNavigationRender(),
   ],
 };
 

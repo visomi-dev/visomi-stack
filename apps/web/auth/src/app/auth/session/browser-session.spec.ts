@@ -194,6 +194,49 @@ it('keeps standalone auth unavailable without attempting session or provider req
   TestBed.inject(HttpTestingController).expectNone('/api/auth/providers');
 });
 
+it.each([false, true, undefined])(
+  'uses the %s Google hint only until provider discovery succeeds',
+  async (googleEnabled) => {
+    TestBed.inject(TransferState).set(initialSessionState, { available: true, session: null, googleEnabled });
+    const session = TestBed.inject(Session);
+    const http = TestBed.inject(HttpTestingController);
+    const pending = session.loadProviders();
+
+    expect(session.googlePlaceholder()).toBe(googleEnabled === true);
+    expect(session.providersLoading()).toBe(true);
+    expect(session.providers()).toBeNull();
+
+    const google = { enabled: googleEnabled !== true, clientId: googleEnabled === true ? null : 'synthetic-client' };
+
+    http.expectOne('/api/auth/providers').flush({ google });
+
+    await pending;
+
+    expect(session.googlePlaceholder()).toBe(false);
+    expect(session.providersLoading()).toBe(false);
+    expect(session.providers()?.google).toEqual(google);
+  },
+);
+
+it.each([true, undefined])(
+  'keeps the layout for a %s Google hint when provider discovery fails',
+  async (googleEnabled) => {
+    TestBed.inject(TransferState).set(initialSessionState, { available: true, session: null, googleEnabled });
+    const session = TestBed.inject(Session);
+    const pending = session.loadProviders();
+
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/providers')
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
+
+    await pending;
+
+    expect(session.googlePlaceholder()).toBe(googleEnabled === true);
+    expect(session.providersLoading()).toBe(false);
+    expect(session.providers()).toBeNull();
+  },
+);
+
 it('shares one session request between concurrent consumers', async () => {
   const session = TestBed.inject(Session);
   const http = TestBed.inject(HttpTestingController);

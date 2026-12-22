@@ -18,7 +18,7 @@ export type ApplicationModule = {
     errorMode: 'inherited';
     helmetMode: 'inherited';
     trustProxy?: string[] | 1;
-    authContext?: (request: Request) => { available: boolean; session: AuthSnapshot | null };
+    authContext?: (request: Request) => { available: boolean; session: AuthSnapshot | null; googleEnabled?: boolean };
   }) => RequestHandler;
   clientDirectory: string;
 };

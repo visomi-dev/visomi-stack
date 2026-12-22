@@ -240,7 +240,7 @@ const testEntrypoints = [
 export const globalEntrypoints = [
   'apps/web/{app,auth,vault}/src/app/app.*',
   'apps/web/{auth,vault}/src/{index.html,main*.ts,server.ts}',
-  'libs/web/frontend/angular/src/{server.ts,ssr-*.ts,app/app.*,app/shared/navigation*.ts}',
+  'libs/web/frontend/angular/src/{server.ts,ssr-*.ts,app/app.*,app/shared/{navigation*,initial-navigation-render}.ts}',
   'apps/web/app/src/app/shared/navigation*.ts',
   'apps/web/app/src/{index.html,main*.ts,standalone.ts,server.ts}',
   'apps/web/{api,gateway,realtime}/src/{app,main,server}*.ts',

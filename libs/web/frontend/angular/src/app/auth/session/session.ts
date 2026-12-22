@@ -26,6 +26,7 @@ export abstract class Session {
   abstract readonly user: Signal<SessionSnapshot['user']>;
   abstract readonly providers: Signal<Providers | null>;
   abstract readonly providersLoading: Signal<boolean>;
+  abstract readonly googlePlaceholder: Signal<boolean>;
   abstract readonly cancellation: Signal<AbortSignal>;
   abstract readonly operationVersion: Signal<number>;
 

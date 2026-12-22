@@ -68,6 +68,7 @@ beforeEach(() => {
           status: () => 'ready',
           providers: () => ({ google: { enabled: true } }),
           providersLoading: () => false,
+          googlePlaceholder: () => false,
         },
       },
     ],

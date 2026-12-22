@@ -40,10 +40,11 @@
           Sign in with a passkey
         </button>
 
-        @if (session.providers()?.google?.enabled || session.providersLoading()) {
+        @if (session.providers()?.google?.enabled || session.googlePlaceholder()) {
           <app-google-button
             [checking]="!session.providers()?.google?.enabled"
             [disabled]="action.busy()"
+            [class.invisible]="session.googlePlaceholder() && !session.providersLoading()"
             (processing)="action.setProcessing($event)"
             (completed)="google($event)"
           />

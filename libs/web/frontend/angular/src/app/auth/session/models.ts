@@ -9,7 +9,7 @@ export type SessionSnapshot = {
 };
 export type SessionView = SessionSnapshot & { csrfToken: string };
 export type SessionStatus = 'loading' | 'ready' | 'unavailable';
-export type AuthRenderContext = { available: boolean; session: SessionSnapshot | null };
+export type AuthRenderContext = { available: boolean; session: SessionSnapshot | null; googleEnabled?: boolean };
 export type Pending = { flowId: string; expiresAt: string };
 export type Factor = { kind: 'email' | 'totp' | 'recovery_code'; code: string };
 export type FactorPending = Pending & { factor: 'email' | 'totp' };

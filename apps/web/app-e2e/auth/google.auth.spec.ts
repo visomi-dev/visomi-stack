@@ -404,6 +404,17 @@ for (const surface of [
       const script = gate();
       let starts = 0;
 
+      await page.route(authPage(`/${surface.locale}/${surface.path}`), async (route) => {
+        const response = await route.fetch();
+        const html = await response.text();
+        // The fixture server has Google disabled. Match the mocked provider response during browser startup.
+        const hint = /("auth-initial-session":\{[^<]+?"googleEnabled":)false/;
+
+        expect(html).toMatch(hint);
+
+        await route.fulfill({ response, body: html.replace(hint, '$1true') });
+      });
+
       await page.route('**/api/auth/providers', async (route) => {
         await providers.promise;
 
@@ -498,7 +509,7 @@ for (const [state, response] of [
   ['disabled', { json: { ...enabledGoogle, google: { enabled: false, clientId: null } } }],
   ['unavailable', { status: 503, json: { error: 'synthetic_unavailable' } }],
 ] as const) {
-  test(`removes the placeholder after ${state} provider discovery`, area, async ({ page }) => {
+  test(`keeps the password link in place when provider discovery is ${state}`, area, async ({ page }) => {
     const initial = gate();
     let starts = 0;
 
@@ -515,16 +526,28 @@ for (const [state, response] of [
     });
 
     try {
-      await page.goto(authPage('/en/sign-up'), { waitUntil: 'domcontentloaded' });
+      const request = page.waitForRequest('**/api/auth/providers');
 
-      await expect(page.locator('[data-google-skeleton]')).toBeVisible();
+      await page.goto(authPage('/en/sign-in'), { waitUntil: 'domcontentloaded' });
 
+      await request;
+
+      await page.evaluate(() => document.fonts.ready);
+
+      const password = page.getByRole('link', { name: 'Use a password', exact: true });
+      const before = await password.boundingBox();
+      const received = page.waitForResponse('**/api/auth/providers');
+
+      expect(before).not.toBeNull();
       initial.release();
+
+      await received;
 
       await expect(page.locator('app-google-button')).toHaveCount(0);
 
-      await expect(page.getByRole('link', { name: 'Create an account with a password', exact: true })).toBeVisible();
+      const after = await password.boundingBox();
 
+      expect(after).toEqual(before);
       expect(starts).toBe(0);
     } finally {
       initial.release();

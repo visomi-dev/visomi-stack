@@ -34,7 +34,8 @@ export class BrowserSession implements Session {
     this.rendered() && this.full() ? this.realtimeGeneration() : null,
   );
 
-  private readonly available = this.restoreInitialSession();
+  private readonly initial = this.restoreInitialSession();
+  private readonly available = this.initial.available;
   private readonly cleanup = this.destroyRef.onDestroy(() => this.dispose());
 
   private csrfToken: string | null = null;
@@ -47,6 +48,8 @@ export class BrowserSession implements Session {
   readonly user = computed(() => this.value().user);
   readonly cancellation = computed(() => this.cancellationScope().signal);
   readonly providersLoading = computed(() => this.available && this.providerLoading());
+  // Keep the SSR slot if discovery fails so the controls below it stay in place.
+  readonly googlePlaceholder = computed(() => this.available && this.initial.googleEnabled && !this.capabilities());
 
   readonly snapshot = this.value.asReadonly();
   readonly status = this.state.asReadonly();
@@ -228,11 +231,11 @@ export class BrowserSession implements Session {
     }
   }
 
-  private restoreInitialSession(): boolean {
+  private restoreInitialSession(): { available: boolean; googleEnabled: boolean } {
     const initial = this.transfer.get(initialSessionState, null);
 
     if (!initial) {
-      return true;
+      return { available: true, googleEnabled: false };
     }
 
     this.value.set(initial.session ?? anonymousSession);
@@ -240,7 +243,7 @@ export class BrowserSession implements Session {
     this.state.set(initial.available ? 'ready' : 'unavailable');
     this.transfer.remove(initialSessionState);
 
-    return initial.available;
+    return { available: initial.available, googleEnabled: initial.googleEnabled === true };
   }
 
   private dispose(): void {
