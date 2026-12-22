@@ -1,0 +1,10 @@
+[
+  {
+    "rule": "layout/app-path",
+    "path": "apps/worker"
+  },
+  {
+    "rule": "versions/package-manager",
+    "path": "package.json"
+  }
+]
