@@ -154,7 +154,7 @@ rule ID and a path or subject that identifies the finding.
 | Module boundaries and imports | Required tags, baseline `depConstraints` at error, the alias pattern and no deep imports into another project's `src`. Executables import only compiled app exports. |
 | `nx.json`                     | Plugins, `namedInputs`, `targetDefaults` and required targets per project kind.                                                                                      |
 | tsconfig                      | Base options, extends and references. Nx sync generators keep them up to date. The checker verifies them.                                                            |
-| ESLint                        | Repositories extend the package's shared config and set required rules to error. The custom rules in `tools/lint-rules` move into the package.                       |
+| ESLint                        | Repositories extend the package's shared config and set required rules to error. This repository's custom rules live in `libs/tooling/nx-stack/src/eslint`.          |
 | Hooks and CI                  | The required CI and hook steps in decision 8.                                                                                                                        |
 | Images                        | Each deployable has an image with a pinned base image, a non-root user and a `/healthz` health check.                                                                |
 | Versions                      | A `packageManager` field, the Node engine and the Nx and Angular major.minor from decision 4. `stack.json` must not lag the installed package.                       |

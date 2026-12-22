@@ -22,6 +22,13 @@ the file format. The checker applies the union of rules selected by the
 profiles. `web` includes Angular version alignment. `jobs`, `cli`, and `game`
 use the common rules in v0. Image rules apply to all declared deployables.
 
+## Shared ESLint plugin
+
+The root ESLint config imports the plugin and script config from
+[`src/eslint/index.mjs`](src/eslint/index.mjs). The colocated regression specs
+run with `pnpm nx run nx-stack:test`, and the rules are included in that target's
+coverage report.
+
 ## Baseline and exceptions
 
 Initialize `stack-baseline.json` once with

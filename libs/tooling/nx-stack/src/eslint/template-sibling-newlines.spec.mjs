@@ -2,27 +2,26 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { templateParser } from 'angular-eslint';
 import * as astroParser from 'astro-eslint-parser';
 import { ESLint, Linter } from 'eslint';
 import * as prettier from 'prettier';
+import { test } from 'vitest';
 
-import rule from './template-sibling-newlines.mjs';
-
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = resolve(import.meta.dirname, '../../../../..');
 const ruleId = 'workspace/template-sibling-newlines';
 const linter = new Linter();
+const resolved = await new ESLint({ cwd: root }).calculateConfigForFile('tools/development/fixture.html');
+const workspace = resolved.plugins.workspace;
 
 function configuration(parser) {
   return [
     {
       files: ['**/*.html', '**/*.astro'],
       languageOptions: { parser },
-      plugins: { workspace: { rules: { 'template-sibling-newlines': rule } } },
+      plugins: { workspace },
       rules: { [ruleId]: 'error' },
     },
   ];
@@ -46,6 +45,7 @@ for (const syntax of ['html', 'angular', 'astro']) {
   test(`${syntax}: preserves inline text, comments and literal content`, () => {
     for (const source of [
       '<p><strong>Hello</strong><em>world</em></p>\n',
+      '<p><strong>Hello</strong> <em>world</em></p>\n',
       '<p><strong>Hello</strong> and\n<em>world</em></p>\n',
       '<a></a>\n<!-- This comment belongs to the following block. -->\n<div></div>\n',
       ...['pre', 'code', 'textarea'].map((tag) => `<${tag}>\n<a></a>\n<div></div>\n</${tag}>\n`),
@@ -69,8 +69,8 @@ for (const syntax of ['html', 'angular', 'astro']) {
   });
 
   test(`${syntax}: remains stable through the actual Prettier and ESLint pipeline`, async () => {
-    const resolved = await prettier.resolveConfig(resolve(root, filename));
-    const options = { ...resolved, parser: syntax };
+    const prettierConfig = await prettier.resolveConfig(resolve(root, filename));
+    const options = { ...prettierConfig, parser: syntax };
     const source = '<main>\n<a></a>\n<div></div>\n<p></p>\n</main>\n';
     const formatted = await prettier.format(source, options);
     const fixed = linter.verifyAndFix(formatted, config, { filename });
@@ -190,14 +190,14 @@ test('Nx selects lint and rule regressions when only a shared rule changes', asy
       '-t',
       'lint',
       'test',
-      '--files=tools/lint-rules/template-sibling-newlines.mjs',
+      '--files=libs/tooling/nx-stack/src/eslint/template-sibling-newlines.mjs',
       '--graph=stdout',
     ],
     { cwd: root, env: { ...process.env, NX_DAEMON: 'false' }, maxBuffer: 4 * 1024 * 1024 },
   );
   const graph = JSON.parse(stdout);
 
-  for (const task of ['dev-testing:eslint-check', 'dev-testing:test', 'web-app:lint', 'web-site:lint']) {
+  for (const task of ['nx-stack:test', 'nx-stack:lint', 'web-app:lint', 'web-site:lint']) {
     assert.ok(graph.tasks.tasks[task], `Missing affected task: ${task}`);
   }
-});
+}, 30_000);

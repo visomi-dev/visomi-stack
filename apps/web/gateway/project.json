@@ -77,8 +77,7 @@
         "{workspaceRoot}/.railway/**/*",
         "{workspaceRoot}/tools/deployment/**/*",
         "{workspaceRoot}/tools/development/**/*",
-        "{workspaceRoot}/eslint.config.mjs",
-        "{workspaceRoot}/tools/lint-rules/**/*",
+        "sharedEslint",
         {
           "externalDependencies": ["typescript", "eslint", "railway"]
         },
@@ -197,9 +196,8 @@
       "inputs": [
         "default",
         "^default",
-        "{workspaceRoot}/eslint.config.mjs",
         "{workspaceRoot}/apps/web/gateway/eslint.config.mjs",
-        "{workspaceRoot}/tools/lint-rules/**/*",
+        "sharedEslint",
         {
           "externalDependencies": ["eslint"]
         }
