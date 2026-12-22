@@ -259,7 +259,14 @@ export const viaImportGraph = [
 export const projectConfig = 'apps/web/app-e2e/tsconfig.json';
 
 // The host and fixture commands load .env or their own compose.env, respectively.
-export const noE2e = ['docs/**', '**/*.md', '.env.example', '**/eslint.config.{js,cjs,mjs,ts,cts,mts}'] as const;
+export const noE2e = [
+  'docs/**',
+  '**/*.md',
+  '.env.example',
+  '**/eslint.config.{js,cjs,mjs,ts,cts,mts}',
+  // The manual storage reset and its isolated tests exercise an operator command.
+  'tools/deployment/reset-all-data{,.spec,.integration}.mjs',
+] as const;
 
 export const ciWorkflow = '.github/workflows/ci.yml';
 
