@@ -3,6 +3,8 @@ import { readMailCode } from '@visomi-stack/dev-testing';
 
 import {
   vaultPage,
+  appPage,
+  openAccount,
   authClientHeaders,
   saveRecoveryKey,
   observeBrowserActivities,
@@ -172,7 +174,14 @@ test(
 
     await expectCenteredCard(locked);
 
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'Security', exact: true })).toBeVisible();
+    const account = await openAccount(page);
+
+    await expect(account.getByRole('link', { name: 'Security', exact: true })).toHaveAttribute(
+      'href',
+      appPage('/en/security'),
+    );
+
+    await page.getByRole('button', { name: 'Close navigation', exact: true }).click();
 
     await expect(page.getByText('You’re signed in. Unlock this vault to open your note.')).toHaveCount(0);
 
