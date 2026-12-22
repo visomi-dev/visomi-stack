@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { ESLint, Linter } from 'eslint';
+import { test } from 'vitest';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = resolve(import.meta.dirname, '../../../../..');
 
 async function messages(directory, path, source, ruleId) {
   const eslint = new ESLint({ cwd: resolve(root, directory) });
@@ -54,7 +53,7 @@ for (const mode of ['root', 'project']) {
     );
 
     assert.deepEqual(JSON.parse(result), []);
-  });
+  }, 30_000);
 
   test(`${mode}: shared contracts reject runtime adapters and browser adapters reject server imports`, async () => {
     for (const [project, file, imports] of [

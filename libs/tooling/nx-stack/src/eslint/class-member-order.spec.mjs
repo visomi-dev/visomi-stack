@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
-import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { ESLint, Linter } from 'eslint';
+import { test } from 'vitest';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = resolve(import.meta.dirname, '../../../../..');
 const filename = resolve(root, 'apps/web/vault/src/app/db/example/example.ts');
 const ruleId = 'perfectionist/sort-classes';
 

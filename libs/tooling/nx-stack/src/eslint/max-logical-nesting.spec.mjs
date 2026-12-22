@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { resolve } from 'node:path';
 
 import { templateParser } from 'angular-eslint';
-import { Linter } from 'eslint';
-
-import rule from './max-logical-nesting.mjs';
+import { ESLint, Linter } from 'eslint';
+import { test } from 'vitest';
 
 const linter = new Linter();
 const ruleId = 'workspace/max-logical-nesting';
+const root = resolve(import.meta.dirname, '../../../../..');
+const resolved = await new ESLint({ cwd: root }).calculateConfigForFile('tools/development/fixture.mjs');
+const workspace = resolved.plugins.workspace;
 
 function verify(source, { angular = false, max } = {}) {
   const config = {
     files: ['**/*.js', '**/*.html'],
     languageOptions: angular ? { parser: templateParser } : {},
-    plugins: { workspace: { rules: { 'max-logical-nesting': rule } } },
+    plugins: { workspace },
     rules: { [ruleId]: max === undefined ? 'error' : ['error', { max }] },
   };
 
@@ -47,6 +49,7 @@ test('supports a configurable maximum', () => {
 
 test('applies the same depth to Angular template expressions', () => {
   assert.deepEqual(verify('@if (a && (b || c)) { <span></span> }', { angular: true }), []);
+  assert.deepEqual(verify('@if (a > 0 && (b || c)) { <span></span> }', { angular: true }), []);
   const messages = verify('<div [hidden]="a || !(b && (c ?? d))"></div>', { angular: true });
 
   assert.equal(messages.length, 1);

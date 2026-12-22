@@ -390,6 +390,7 @@ describe('changes that select no E2E specs', () => {
   const integrationSpec = 'apps/web/api/tests/integration/vault.integration.spec.ts';
   const integrationHelper = 'apps/web/api/tests/integration/support/vault.ts';
   const smtpHelper = 'libs/backend/shared/tests/support/smtp.cjs';
+  const stackCheck = 'libs/tooling/nx-stack/src/check.ts';
 
   test.each([
     'apps/web/api/README.md',
@@ -397,11 +398,11 @@ describe('changes that select no E2E specs', () => {
     'docs/architecture/contracts/persistence-v1.md',
     'docs/reviews/fixtures/example.png',
     '.env.example',
-  ])('classifies %s as documentation with an explicit reason', (file) => {
+    stackCheck,
+  ])('classifies %s with an explicit no-E2E reason', (file) => {
     const plan = planSelection([file]);
 
-    expect(plan.full).toBe(false);
-    expect(plan.reasons).toEqual([expect.stringMatching(/^no E2E: rule /)]);
+    expect(plan).toMatchObject({ full: false, reasons: [expect.stringMatching(/^no E2E: rule /)] });
     expect(selectionJobs(plan, inventories).every(({ specs }) => specs === 'none')).toBe(true);
   });
 
@@ -502,11 +503,10 @@ describe('changes that select no E2E specs', () => {
   });
 
   test('the guard accepts explicit rules and rejects unrelated unmapped sources', () => {
-    const unknown = 'libs/web/frontend/new/src/unmapped.ts';
+    const path = 'libs/web/frontend/new/src/unmapped.ts';
+    const files = [integrationSpec, smtpHelper, 'libs/web/frontend/db/README.md', stackCheck, path];
 
-    expect(
-      coverageErrors([integrationSpec, smtpHelper, 'libs/web/frontend/db/README.md', unknown], inventories),
-    ).toEqual([`${unknown} needs an area mapping or an explicit selection rule`]);
+    expect(coverageErrors(files, inventories)).toEqual([`${path} needs an area mapping or an explicit selection rule`]);
   });
 });
 
