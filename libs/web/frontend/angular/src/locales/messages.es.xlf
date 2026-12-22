@@ -858,9 +858,17 @@
         <source>Not available</source>
         <target>No disponible</target>
       </trans-unit>
+      <trans-unit id="authPasskeyAlreadyRegistered" datatype="html">
+        <source>This device already has a passkey for this account. To add another, use a different device or passkey provider.</source>
+        <target>Este dispositivo ya tiene una clave de acceso para esta cuenta. Para agregar otra, usa otro dispositivo o proveedor de claves de acceso.</target>
+      </trans-unit>
+      <trans-unit id="authPasskeyIncomplete" datatype="html">
+        <source>The passkey request didn’t complete. Try again, use a different device or passkey provider, or choose another way to sign in.</source>
+        <target>No se completó la solicitud de clave de acceso. Intenta de nuevo, usa otro dispositivo u otro proveedor de claves de acceso, o elige otra forma de iniciar sesión.</target>
+      </trans-unit>
       <trans-unit id="authCancelled" datatype="html">
-        <source>The request was canceled or you didn’t select a credential. Try again or choose another way to sign in.</source>
-        <target>Se canceló la solicitud o no elegiste una credencial. Intenta de nuevo o elige otra forma de iniciar sesión.</target>
+        <source>The request was canceled. Try again or choose another way to sign in.</source>
+        <target>Se canceló la solicitud. Intenta de nuevo o elige otra forma de iniciar sesión.</target>
       </trans-unit>
       <trans-unit id="authRateLimited" datatype="html">
         <source>Too many attempts. Wait a moment and try again.</source>
@@ -1162,17 +1170,21 @@
         <source>This device doesn’t have a usable key. Use the product’s recovery or device approval process. Resetting a password won’t recover private data.</source>
         <target>Este dispositivo no tiene una clave que pueda usar. Sigue el proceso de recuperación o aprobación de dispositivos. Restablecer la contraseña no recupera los datos privados.</target>
       </trans-unit>
+      <trans-unit id="vaultPasskeyAlreadyRegistered" datatype="html">
+        <source>This device already has a passkey for this account.</source>
+        <target>Este dispositivo ya tiene una clave de acceso para esta cuenta.</target>
+      </trans-unit>
       <trans-unit id="vaultNoPrf" datatype="html">
-        <source>This credential or browser can’t unlock private resources. Use a compatible device. The server can’t unlock this resource.</source>
-        <target>Esta credencial o este navegador no puede desbloquear recursos privados. Usa un dispositivo compatible. El servidor no puede desbloquear este recurso.</target>
+        <source>This passkey can’t unlock the vault on this device.</source>
+        <target>Esta clave de acceso no puede desbloquear la bóveda en este dispositivo.</target>
       </trans-unit>
       <trans-unit id="vaultCancelled" datatype="html">
-        <source>Unlock canceled. Your private resources are still locked.</source>
-        <target>Se canceló el desbloqueo. Tus recursos privados siguen bloqueados.</target>
+        <source>The passkey request didn’t complete. Your private resources are still locked. Try again.</source>
+        <target>No se completó la solicitud de clave de acceso. Tus recursos privados siguen bloqueados. Intenta de nuevo.</target>
       </trans-unit>
       <trans-unit id="vaultOrigin" datatype="html">
-        <source>This credential belongs to a different site. Go back to the site where you set it up.</source>
-        <target>Esta credencial pertenece a otro sitio. Vuelve al sitio donde la configuraste.</target>
+        <source>This passkey can’t be used at this address. Open the vault at the address where you set it up.</source>
+        <target>No puedes usar esta clave de acceso en esta dirección. Abre la bóveda en la dirección donde la configuraste.</target>
       </trans-unit>
       <trans-unit id="vaultConflict" datatype="html">
         <source>There’s a newer encrypted change. Sync and resolve the conflict before trying again.</source>
@@ -2015,8 +2027,8 @@
         <target>o</target>
       </trans-unit>
       <trans-unit id="vaultSetupConfirm" datatype="html">
-        <source>Use a passkey already registered to this account.</source>
-        <target>Usa una clave de acceso que ya esté registrada en esta cuenta.</target>
+        <source>Set up a passkey to unlock this vault on this device.</source>
+        <target>Configura una clave de acceso para desbloquear esta bóveda en este dispositivo.</target>
       </trans-unit>
       <trans-unit id="vaultPasskeyNotRegistered" datatype="html">
         <source>Use a passkey registered to this account. You can manage your passkeys in Security.</source>

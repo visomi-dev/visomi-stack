@@ -26,7 +26,8 @@ const binding = wrappingContextSchema.parse({
 it.each([
   { name: 'AbortError', code: 'cancelled' },
   { name: 'NotAllowedError', code: 'cancelled' },
-  { name: 'NotSupportedError', code: 'unavailable' },
+  { name: 'NotSupportedError', code: 'unsupported-prf' },
+  { name: 'SecurityError', code: 'origin-mismatch' },
   { name: 'UnknownError', code: 'unavailable' },
 ])('reports $name during local PRF ceremonies as $code', async ({ name, code }) => {
   const fail = vi.fn().mockRejectedValue(new DOMException('Synthetic failure', name));

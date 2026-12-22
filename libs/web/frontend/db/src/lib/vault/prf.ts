@@ -10,6 +10,7 @@ import {
 import { decodeBytes, encodeBytes } from '../crypto/cipher';
 
 import { deviceCustodyContext } from './device-custody';
+import { vaultPasskeyError } from './vault-failure';
 
 function bytes(value?: BufferSource): Uint8Array | undefined {
   if (!value) {
@@ -411,7 +412,7 @@ export class PrfUnlock implements VaultUnlock {
         second: request.device && second ? Uint8Array.from(second) : undefined,
       };
     } catch (error) {
-      throw prfFailure(error, signal);
+      throw vaultPasskeyError(error, signal, 'get');
     } finally {
       prf?.fill(0);
       second?.fill(0);
@@ -439,18 +440,4 @@ function requireAllowedCredential(
   if (configured?.every(({ methodId }) => id !== methodId)) {
     throw new VaultError(registered ? 'passkey-not-registered' : 'origin-mismatch');
   }
-}
-
-function prfFailure(error: unknown, signal: AbortSignal): VaultError {
-  if (signal.aborted) {
-    return new VaultError('cancelled');
-  }
-
-  if (error instanceof VaultError) {
-    return error;
-  }
-
-  const cancelled = error instanceof DOMException && ['AbortError', 'NotAllowedError'].includes(error.name);
-
-  return new VaultError(cancelled ? 'cancelled' : 'unavailable');
 }

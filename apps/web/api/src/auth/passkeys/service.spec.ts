@@ -237,3 +237,18 @@ it('rejects an enrollment grant revoked after assertion verification starts', as
     ),
   ).rejects.toMatchObject({ code: 'challenge_invalid' });
 });
+
+it('rejects a credential that is no longer eligible when locked for verification', async () => {
+  const { storage, config: trusted, user, session, flow } = await import('../../../tests/support/auth-state');
+  const credentialId = 'synthetic-key';
+  const candidate = { userId: user.id, credentialId, purpose: 'sign-in', rpId: trusted.rpId };
+  const pending = { ...flow, subjectId: user.id, purpose: 'authentication', challengeHash: 'synthetic' };
+  const f = storage([[session], [pending], [candidate], [user], [session], []]);
+
+  await expect(
+    authService(Passkeys, f.db, trusted).authenticate(session.sid, flow.id, {
+      id: credentialId,
+      response: {},
+    } as never),
+  ).rejects.toMatchObject({ code: 'passkey_invalid' });
+});

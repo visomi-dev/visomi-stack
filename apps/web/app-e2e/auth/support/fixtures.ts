@@ -188,7 +188,7 @@ export async function virtualPasskey(page: Page, hasPrf = true) {
     return result.credentials.map(({ credentialId }) => credentialId);
   };
 
-  return { cdp, credentialIds };
+  return { cdp, authenticatorId, credentialIds };
 }
 
 export function authPage(path: string): string {
