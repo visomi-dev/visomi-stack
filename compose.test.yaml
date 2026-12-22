@@ -52,7 +52,7 @@ services:
   worker:
     image: 'localhost/test-app:${TEST_IMAGE_TAG}'
     labels: *test-owner
-    command: ['node', 'dist/apps/worker/main.js']
+    command: ['node', 'dist/apps/jobs/worker/main.js']
     environment:
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: '2525'

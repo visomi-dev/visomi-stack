@@ -1,7 +1,7 @@
 {
-  "name": "worker",
-  "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "apps/worker/src",
+  "name": "jobs-worker",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/jobs/worker/src",
   "projectType": "application",
   "tags": [],
   "targets": {
@@ -19,11 +19,11 @@
         }
       ],
       "outputs": [
-        "{workspaceRoot}/dist/apps/worker/package.json",
-        "{workspaceRoot}/dist/apps/worker/pnpm-lock.yaml",
-        "{workspaceRoot}/dist/apps/worker/pnpm-workspace.yaml",
-        "{workspaceRoot}/dist/apps/worker/patches",
-        "{workspaceRoot}/dist/apps/worker/local_path_modules"
+        "{workspaceRoot}/dist/apps/jobs/worker/package.json",
+        "{workspaceRoot}/dist/apps/jobs/worker/pnpm-lock.yaml",
+        "{workspaceRoot}/dist/apps/jobs/worker/pnpm-workspace.yaml",
+        "{workspaceRoot}/dist/apps/jobs/worker/patches",
+        "{workspaceRoot}/dist/apps/jobs/worker/local_path_modules"
       ],
       "options": {
         "buildTarget": "build"
@@ -32,7 +32,7 @@
     "copy-workspace-modules": {
       "dependsOn": ["build"],
       "cache": true,
-      "outputs": ["{workspaceRoot}/dist/apps/worker/workspace_modules"],
+      "outputs": ["{workspaceRoot}/dist/apps/jobs/worker/workspace_modules"],
       "executor": "@nx/js:copy-workspace-modules",
       "options": {
         "buildTarget": "build"
@@ -47,7 +47,7 @@
       "dependsOn": ["build"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "node dist/apps/worker/main.js"
+        "command": "node dist/apps/jobs/worker/main.js"
       }
     },
     "build": {
@@ -57,7 +57,7 @@
       "dependsOn": ["build"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "vitest run --root apps/worker --config vitest.integration.config.mts"
+        "command": "vitest run --root apps/jobs/worker --config vitest.integration.config.mts"
       }
     },
     "test-ci": {
@@ -67,7 +67,7 @@
     "typecheck-tests": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p apps/worker/tsconfig.spec.json --noEmit"
+        "command": "tsc -p apps/jobs/worker/tsconfig.spec.json --noEmit"
       }
     }
   }

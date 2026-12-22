@@ -2,12 +2,12 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
-  cacheDir: '../../node_modules/.vite/apps/worker',
+  cacheDir: '../../../node_modules/.vite/apps/jobs/worker',
   resolve: {
     tsconfigPaths: true,
   },
   test: {
-    name: 'worker',
+    name: 'jobs-worker',
     watch: false,
     globals: true,
     environment: 'node',
@@ -15,7 +15,7 @@ export default defineConfig(() => ({
     exclude: ['**/*.integration.spec.ts'],
     reporters: ['default'],
     coverage: {
-      reportsDirectory: '../../coverage/apps/worker',
+      reportsDirectory: '../../../coverage/apps/jobs/worker',
       provider: 'v8' as const,
     },
   },

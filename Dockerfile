@@ -41,14 +41,15 @@ FROM workspace AS build
 
 ARG APP_NAME=web-gateway
 
-RUN case "$APP_NAME" in \
+RUN build_project="$APP_NAME" \
+    && case "$APP_NAME" in \
       web-api) printf '%s\n' 'dist/apps/web/api/main.js' > app-entrypoint ;; \
       web-gateway) printf '%s\n' 'dist/apps/web/gateway/main.js' > app-entrypoint ;; \
-      worker) printf '%s\n' 'dist/apps/worker/main.js' > app-entrypoint ;; \
+      worker) build_project=jobs-worker; printf '%s\n' 'dist/apps/jobs/worker/main.js' > app-entrypoint ;; \
       web-realtime) printf '%s\n' 'dist/apps/web/realtime/main.js' > app-entrypoint ;; \
       *) exit 1 ;; \
     esac \
-    && pnpm nx build "$APP_NAME" --parallel=2
+    && pnpm nx build "$build_project" --parallel=2
 
 # The isolated test context supplies the host build and the local preload's sources.
 FROM deps AS test-runtime

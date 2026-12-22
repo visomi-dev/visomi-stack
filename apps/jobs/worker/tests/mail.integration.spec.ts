@@ -38,7 +38,7 @@ it('delivers queued mail through SMTP after a transient failure and keeps the re
     await writeFile(join(directory, 'compose.env'), '');
 
     await copyFile(
-      new URL('../../../libs/backend/shared/tests/support/smtp.cjs', import.meta.url),
+      new URL('../../../../libs/backend/shared/tests/support/smtp.cjs', import.meta.url),
       join(directory, 'smtp.cjs'),
     );
 

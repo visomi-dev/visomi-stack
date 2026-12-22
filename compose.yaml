@@ -143,6 +143,7 @@ services:
       dockerfile: Dockerfile
       target: runtime
       args:
+        # Dockerfile maps this runtime selector to the jobs-worker Nx project.
         APP_NAME: worker
     environment:
       <<: *smtp
