@@ -1669,8 +1669,14 @@
           <context context-type="linenumber">99</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="authPasskeyAlreadyRegistered" datatype="html">
+        <source>This device already has a passkey for this account. To add another, use a different device or passkey provider.</source>
+      </trans-unit>
+      <trans-unit id="authPasskeyIncomplete" datatype="html">
+        <source>The passkey request didn’t complete. Try again, use a different device or passkey provider, or choose another way to sign in.</source>
+      </trans-unit>
       <trans-unit id="authCancelled" datatype="html">
-        <source>The request was canceled or you didn’t select a credential. Try again or choose another way to sign in.</source>
+        <source>The request was canceled. Try again or choose another way to sign in.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/auth/shared/action.ts</context>
           <context context-type="linenumber">132</context>
@@ -3359,7 +3365,7 @@
         </context-group>
       </trans-unit>
       <trans-unit id="vaultSetupConfirm" datatype="html">
-        <source> Use a passkey already registered to this account. </source>
+        <source>Set up a passkey to unlock this vault on this device.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
           <context context-type="linenumber">282,285</context>
@@ -4685,8 +4691,11 @@
           <context context-type="linenumber">24</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="vaultPasskeyAlreadyRegistered" datatype="html">
+        <source>This device already has a passkey for this account.</source>
+      </trans-unit>
       <trans-unit id="vaultNoPrf" datatype="html">
-        <source>This credential or browser can’t unlock private resources. Use a compatible device. The server can’t unlock this resource.</source>
+        <source>This passkey can’t unlock the vault on this device.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-messages.ts</context>
           <context context-type="linenumber">26</context>
@@ -4700,14 +4709,14 @@
         </context-group>
       </trans-unit>
       <trans-unit id="vaultCancelled" datatype="html">
-        <source>Unlock canceled. Your private resources are still locked.</source>
+        <source>The passkey request didn’t complete. Your private resources are still locked. Try again.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-messages.ts</context>
           <context context-type="linenumber">29</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultOrigin" datatype="html">
-        <source>This credential belongs to a different site. Go back to the site where you set it up.</source>
+        <source>This passkey can’t be used at this address. Open the vault at the address where you set it up.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/shared/vault/vault-messages.ts</context>
           <context context-type="linenumber">31</context>

@@ -149,7 +149,9 @@
     <div data-slot="actions" class="flex flex-wrap items-center gap-2 sm:gap-4">
       <ng-container [ngTemplateOutlet]="actions() ?? null" />
 
-      <app-browser-privacy />
+      @if (surface() === 'app') {
+        <app-browser-privacy />
+      }
 
       <app-language-switcher />
 
@@ -166,11 +168,9 @@
       </div>
     }
 
-    <app-consent-notice
-      placement="inline"
-      class="contents lg:mx-auto lg:w-full lg:max-w-xl"
-      [class.vault-consent-column]="vaultActive()"
-    />
+    @if (surface() === 'app') {
+      <app-consent-notice placement="inline" class="contents lg:mx-auto lg:w-full lg:max-w-xl" />
+    }
 
     @if (session.full()) {
       <ng-container [ngTemplateOutlet]="notices() ?? null" />

@@ -10,8 +10,11 @@ import {
   expireAuthentication,
   passkeySignup,
   authPage,
+  appPage,
   virtualPasskey,
 } from './support/fixtures';
+
+import { browserConsentKey } from '@visomi-stack/web-shared-observability';
 
 const area = { tag: ['@passkeys', '@sign-in', '@sign-up'] };
 
@@ -219,4 +222,88 @@ test('sign-in preserves an existing passkey with a historical display name', are
   expect(remaining).toEqual(ids);
 
   await cdp.detach();
+});
+
+test('rejects an excluded authenticator and enrolls a new one', area, async ({ page }, info) => {
+  const { cdp, authenticatorId } = await virtualPasskey(page, false);
+
+  await page.addInitScript((key) => localStorage.setItem(key, 'reject'), browserConsentKey);
+
+  await passkeySignup(page);
+
+  await page.goto(appPage('/en/security/passkeys'));
+
+  await page.getByRole('link', { name: 'Add a passkey', exact: true }).click();
+
+  await expect(page).toHaveURL(`${authPage('/en/passkeys/enroll')}?returnTo=%2Fsecurity%2Fpasskeys`);
+
+  const button = page.getByRole('button', { name: 'Add a passkey', exact: true });
+  const cancel = page.getByRole('link', { name: 'Cancel', exact: true });
+  const alert = page.getByRole('alert');
+  const viewports = [
+    { width: 1280, height: 900 },
+    { width: 375, height: 812 },
+  ];
+  let verifies = 0;
+
+  page.on('request', (request) => {
+    if (request.url().endsWith('/passkeys/registration/verify')) {
+      verifies++;
+    }
+  });
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+
+    await expect(button).toBeEnabled();
+
+    await expect(cancel).toBeVisible();
+
+    const primary = await button.boundingBox();
+    const secondary = await cancel.boundingBox();
+
+    expect(secondary!.y).toBeGreaterThanOrEqual(primary!.y + primary!.height + 12);
+
+    await page.screenshot({
+      path: info.outputPath(`enroll-idle-${viewport.width}x${viewport.height}.png`),
+      animations: 'disabled',
+    });
+  }
+
+  await button.press('Enter');
+
+  await expect(alert).toContainText('This device already has a passkey for this account.');
+
+  await expect(alert).toBeFocused();
+
+  expect(verifies).toBe(0);
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+
+    await expect(alert).toHaveCSS('border-top-width', '1px');
+
+    await page.screenshot({
+      path: info.outputPath(`enroll-error-${viewport.width}x${viewport.height}.png`),
+      animations: 'disabled',
+    });
+  }
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+
+  await expect(page.locator('.dark').first()).toBeAttached();
+
+  await page.screenshot({ path: info.outputPath('enroll-error-dark-375x812.png'), animations: 'disabled' });
+
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+
+  const newDevice = await virtualPasskey(page, false);
+
+  await button.click();
+
+  await expect(page).toHaveURL(appPage('/en/security/passkeys'));
+
+  await expect(newDevice.credentialIds()).resolves.toHaveLength(1);
+
+  expect(verifies).toBe(1);
 });

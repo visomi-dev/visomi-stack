@@ -3,9 +3,9 @@ import {
   startRegistration,
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
-  WebAuthnError,
 } from '@simplewebauthn/browser';
 import { VaultError } from '@visomi-stack/shared-db';
+import { vaultPasskeyError } from '@visomi-stack/web-frontend-db';
 
 import type { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
 
@@ -50,14 +50,7 @@ export async function enrollVaultPasskey(view: Window, signal: AbortSignal): Pro
   signal.throwIfAborted();
 
   const response = await startRegistration({ optionsJSON: options }).catch((error: unknown) => {
-    if (
-      error instanceof WebAuthnError &&
-      (error.code === 'ERROR_CEREMONY_ABORTED' || error.name === 'NotAllowedError')
-    ) {
-      throw new VaultError('cancelled');
-    }
-
-    throw error;
+    throw vaultPasskeyError(error, signal, 'create');
   });
 
   signal.throwIfAborted();

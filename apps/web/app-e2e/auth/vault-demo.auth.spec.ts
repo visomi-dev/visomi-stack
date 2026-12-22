@@ -7,7 +7,6 @@ import {
   openAccount,
   authClientHeaders,
   saveRecoveryKey,
-  observeBrowserActivities,
   expect,
   expireSession,
   logout,
@@ -18,6 +17,8 @@ import {
   vaultUnlockUrl,
   virtualPasskey,
 } from './support/fixtures';
+
+import { browserConsentKey } from '@visomi-stack/web-shared-observability';
 
 async function expectCenteredCard(card: Locator): Promise<void> {
   await expect(card).toBeVisible();
@@ -318,7 +319,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await passkey.click();
 
-    await expect(page.getByRole('status').filter({ hasText: /Unlock canceled/ })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('The passkey request didn’t complete.');
 
     await page.goto(directory);
 
@@ -343,9 +344,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await saveRecoveryKey(page);
 
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Private storage is unavailable on this device.' }),
-    ).toBeVisible();
+    await expect(page.getByText('Private storage is unavailable on this device.', { exact: false })).toBeVisible();
 
     await expect(note).toHaveCount(0);
 
@@ -481,7 +480,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
       await passkey.click();
 
-      await expect(page.getByRole('status').filter({ hasText: /Unlock canceled/ })).toBeVisible();
+      await expect(page.getByRole('alert')).toContainText('The passkey request didn’t complete.');
 
       const afterCancellation = await credentialIds();
 
@@ -534,10 +533,10 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
     },
   );
 
-  test('offers PIN after a vault registration on an authenticator without PRF', async ({ page }) => {
+  test('offers PIN after a vault registration on an authenticator without PRF', async ({ page }, info) => {
     const { credentialIds } = await virtualPasskey(page, false);
 
-    await passkeySignup(page);
+    await passkeySignup(page, 'vault-setup-fixture@example.test');
 
     await page.goto(vaultPage('/en/'));
 
@@ -546,8 +545,23 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
     await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
 
     const pinOption = page.getByRole('button', { name: 'Use a PIN on this device', exact: true });
+    const step = page.getByRole('region', { name: 'Choose an unlock method', exact: true });
 
     await expect(pinOption).toBeVisible();
+
+    await expect(step.getByRole('alert')).toHaveText('This passkey can’t unlock the vault on this device.');
+
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+
+      await page.screenshot({
+        path: info.outputPath(`vault-setup-fallback-${viewport.width}x${viewport.height}.png`),
+        animations: 'disabled',
+      });
+    }
 
     const endpoint = new URL('/api/auth/passkeys/vault-credentials', page.url());
     const response = await page.request.get(endpoint.href);
@@ -581,9 +595,25 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
       prfSent ||= /"prf"\s*:/.test(request.postData() ?? '');
     });
 
-    const activities = await observeBrowserActivities(page);
-
     await passkeySignup(page);
+
+    const vaultOrigin = vaultPage('/');
+    let telemetryRequests = 0;
+
+    await page.addInitScript(
+      ({ origin, key }) => {
+        if (location.origin === origin) {
+          localStorage.setItem(key, 'accept:0-0-0-1');
+        }
+      },
+      { key: browserConsentKey, origin: new URL(vaultOrigin).origin },
+    );
+
+    page.on('request', (request) => {
+      if (/(?:^|\/)telemetry(?:\/|$)/.test(new URL(request.url()).pathname)) {
+        telemetryRequests++;
+      }
+    });
 
     const registered = await credentialIds();
 
@@ -698,11 +728,22 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
     const afterUnlock = await credentialIds();
 
     expect(afterUnlock).toEqual(afterSetup);
-    expect(
-      activities.filter(
-        (activity) => activity.kind === 'vault_phase' || (activity.kind === 'flow' && activity.flow === 'vault_unlock'),
-      ),
-    ).toEqual([]);
+
+    await page.getByRole('button', { name: 'Lock vault now', exact: true }).click();
+
+    await expect(usePasskey).toBeEnabled();
+
+    expect(assertions).toEqual([unlockId, unlockId]);
+
+    await usePasskey.click();
+
+    await expect(page.getByLabel('Your note', { exact: true })).toBeEditable();
+
+    expect(assertions).toEqual([unlockId, unlockId, unlockId]);
+
+    await expect(page.locator('app-consent-notice, app-browser-privacy')).toHaveCount(0);
+
+    expect(telemetryRequests).toBe(0);
 
     expect(prfSent).toBe(false);
   });
