@@ -265,6 +265,8 @@ export const noE2e = [
   '.env.example',
   '**/eslint.config.{js,cjs,mjs,ts,cts,mts}',
   'libs/tooling/**',
+  // The manual storage reset and its isolated tests exercise an operator command.
+  'tools/deployment/reset-all-data{,.spec,.integration}.mjs',
 ] as const;
 
 export const ciWorkflow = '.github/workflows/ci.yml';

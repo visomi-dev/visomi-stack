@@ -24,7 +24,7 @@ function select(file: string, sources: Record<string, string>) {
   });
 }
 
-describe('selection rules for startup specs and lint configuration', () => {
+describe('selection rules for startup specs and tooling', () => {
   test.each([
     'apps/web/realtime/src/app.spec.ts',
     'apps/web/realtime/src/devices/approval.spec.ts',
@@ -49,15 +49,20 @@ describe('selection rules for startup specs and lint configuration', () => {
     expect(plan.reasons).toEqual([`spec ${smoke} via import graph ${unit} -> ${smoke}`]);
   });
 
-  test.each(['apps/web/app/eslint.config.mjs', 'libs/backend/db/eslint.config.mjs', 'eslint.config.mjs'])(
-    'omits flat lint configuration at %s',
-    (file) => {
-      const plan = planSelection([file]);
+  test.each([
+    'apps/web/app/eslint.config.mjs',
+    'libs/backend/db/eslint.config.mjs',
+    'eslint.config.mjs',
+    'tools/deployment/reset-all-data.mjs',
+    'tools/deployment/reset-all-data.spec.mjs',
+    'tools/deployment/reset-all-data.integration.mjs',
+  ])('omits tooling files at %s', (file) => {
+    const plan = planSelection([file]);
 
-      expect(plan.full).toBe(false);
-      expect(plan.reasons.join(' ')).toContain('no E2E:');
-    },
-  );
+    expect(plan.full).toBe(false);
+    expect(plan.reasons.join(' ')).toContain('no E2E:');
+    expect(plan.tags.size + plan.specs.size + plan.projects.size).toBe(0);
+  });
 });
 
 describe('compiled API import in the inherited authentication spec', () => {
