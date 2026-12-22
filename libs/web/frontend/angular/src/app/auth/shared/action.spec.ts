@@ -35,6 +35,19 @@ it('distinguishes network failures from server unavailability without exposing i
   );
 });
 
+it.each([
+  ['InvalidStateError', 'This device already has a passkey for this account.'],
+  ['NotAllowedError', 'The passkey request didn’t complete.'],
+  ['AbortError', 'The request was canceled.'],
+  ['NotSupportedError', 'You can’t use a passkey in this browser or at this address.'],
+  ['SecurityError', 'You can’t use a passkey in this browser or at this address.'],
+])('maps %s to a safe passkey message', (name, message) => {
+  const error = new DOMException('Synthetic private diagnostic', name);
+
+  expect(errorMessage(error)).toContain(message);
+  expect(errorMessage(error)).not.toContain(error.message);
+});
+
 beforeEach(() => {
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: Session, useValue: { full: () => true } }],

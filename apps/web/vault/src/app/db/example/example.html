@@ -13,6 +13,12 @@
   [attr.aria-busy]="workspace.busy() && !recoveryUrl && !(workspace.backedSample && workspace.vaultReady())"
 >
   @let configuredVaultLocked = workspace.enrolled() && workspace.hasBinding() && !workspace.vaultReady();
+  @let choosingUnlockMethod =
+    workspace.backedSample &&
+    workspace.canUnlockPin() &&
+    workspace.canInitialize() &&
+    workspace.target() &&
+    !recoveryUrl;
   @if (!workspace.backedSample && !configuredVaultLocked) {
     <header class="space-y-3">
       <h1 appUI appNavigationHeading i18n="@@persistenceExampleHeading">Hybrid persistence example</h1>
@@ -282,7 +288,7 @@
     <div aria-busy="true" class="grid gap-3">
       <app-skeleton shape="card" class="min-h-52" />
     </div>
-  } @else if (workspace.backedSample && workspace.canInitialize()) {
+  } @else if (choosingUnlockMethod) {
     <section appUI="card" aria-labelledby="vault-setup-heading">
       <p appUI tone="muted" i18n="@@vaultSetupProgressMethod">Step 1 of 3</p>
 
@@ -295,9 +301,13 @@
         }
       </h2>
 
+      @if (workspace.notice(); as notice) {
+        <div appUI="alert" tone="warning" role="alert">{{ notice }}</div>
+      }
+
       @if (workspace.showPrf() && !enteringPin) {
         <p appUI tone="muted" id="vault-passkey-help" i18n="@@vaultSetupConfirm">
-          Use a passkey already registered to this account.
+          Set up a passkey to unlock this vault on this device.
         </p>
 
         <button
@@ -307,6 +317,7 @@
           #passkeySetupButton
           aria-describedby="vault-passkey-help"
           [disabled]="workspace.busy()"
+          [busy]="workspace.interactiveBusy()"
           (click)="workspace.unlock(true)"
           i18n="@@vaultPrfSetup"
         >
@@ -334,7 +345,7 @@
           </button>
         }
       } @else if (workspace.showPin()) {
-        @if (workspace.capabilities.prf() === 'unavailable') {
+        @if (workspace.capabilities.prf() === 'unavailable' && !workspace.notice()) {
           <p appUI tone="muted" i18n="@@vaultSetupPrfUnavailable">Passkey unlock is unavailable here.</p>
         }
 
@@ -819,7 +830,7 @@
     </section>
   }
 
-  @if (workspace.notice()) {
+  @if (!choosingUnlockMethod && workspace.notice()) {
     <p role="status" aria-live="polite">{{ workspace.notice() }}</p>
   }
 </section>

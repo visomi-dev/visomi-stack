@@ -216,7 +216,7 @@ test(
 
     await unlock.click();
 
-    await expect(page.getByRole('status').filter({ hasText: 'Unlock canceled.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'The passkey request didn’t complete.' })).toBeVisible();
 
     await expect(page).toHaveURL(unlockUrl);
 

@@ -726,7 +726,9 @@ test(
 
       await peer.getByRole('button', { name: 'Continue with your passkey', exact: true }).click();
 
-      await expect(peer.getByRole('status').filter({ hasText: 'Unlock canceled' })).toBeVisible({ timeout: 30_000 });
+      await expect(peer.getByRole('status').filter({ hasText: 'The passkey request didn’t complete.' })).toBeVisible({
+        timeout: 30_000,
+      });
 
       const afterCreate = await credentialIds();
 

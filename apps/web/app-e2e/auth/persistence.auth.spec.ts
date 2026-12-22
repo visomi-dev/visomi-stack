@@ -452,7 +452,7 @@ test(
 
       await requestPasskey.click();
 
-      await expect(recipient.getByRole('status')).toContainText(['Unlock canceled.']);
+      await expect(recipient.getByRole('status')).toContainText(['The passkey request didn’t complete.']);
 
       await expect(recipient.getByLabel('Local unlock PIN', { exact: true })).toHaveCount(0);
 

@@ -22,13 +22,13 @@ const vaultQuota = () => $localize`:@@vaultQuota:You’ve reached a storage or e
 const vaultRecovery = () =>
   $localize`:@@vaultRecovery:This device doesn’t have a usable key. Use the product’s recovery or device approval process. Resetting a password won’t recover private data.`;
 const vaultUnlockToUpdate = () => $localize`:@@vaultUnlockToUpdate:Unlock with your passkey to update this device.`;
-const vaultNoPrf = () =>
-  $localize`:@@vaultNoPrf:This credential or browser can’t unlock private resources. Use a compatible device. The server can’t unlock this resource.`;
+const vaultNoPrf = () => $localize`:@@vaultNoPrf:This passkey can’t unlock the vault on this device.`;
 const vaultPasskeyNotRegistered = () =>
   $localize`:@@vaultPasskeyNotRegistered:Use a passkey registered to this account. You can manage your passkeys in Security.`;
-const vaultCancelled = () => $localize`:@@vaultCancelled:Unlock canceled. Your private resources are still locked.`;
+const vaultCancelled = () =>
+  $localize`:@@vaultCancelled:The passkey request didn’t complete. Your private resources are still locked. Try again.`;
 const vaultOrigin = () =>
-  $localize`:@@vaultOrigin:This credential belongs to a different site. Go back to the site where you set it up.`;
+  $localize`:@@vaultOrigin:This passkey can’t be used at this address. Open the vault at the address where you set it up.`;
 const vaultConflict = () =>
   $localize`:@@vaultConflict:There’s a newer encrypted change. Sync and resolve the conflict before trying again.`;
 
@@ -68,6 +68,10 @@ const messages = new Map<string, () => string>([
   ['unlock-to-update', vaultUnlockToUpdate],
   ['unsupported-prf', vaultNoPrf],
   ['passkey-not-registered', vaultPasskeyNotRegistered],
+  [
+    'passkey-already-registered',
+    () => $localize`:@@vaultPasskeyAlreadyRegistered:This device already has a passkey for this account.`,
+  ],
   ['cancelled', vaultCancelled],
   ['origin-mismatch', vaultOrigin],
   ['revision-conflict', vaultConflict],

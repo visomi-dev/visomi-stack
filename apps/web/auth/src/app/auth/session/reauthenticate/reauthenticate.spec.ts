@@ -66,7 +66,7 @@ it('confirms in place only after a successful assertion, allowing a cancelled pr
 
   expect(completed).not.toHaveBeenCalled();
   expect(complete).not.toHaveBeenCalled();
-  expect(page.action.error()).toContain('The request was canceled');
+  expect(page.action.error()).toContain('The passkey request didn’t complete');
   page.passkey();
 
   await fixture.whenStable();

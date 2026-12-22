@@ -232,6 +232,25 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
 
     expect(stored).toMatchObject({ purpose: 'vault-unlock', rpId: vaultRpId, userId: user.id });
 
+    for (const purpose of ['sign-in', 'vault-unlock'] as const) {
+      await resource.db.insert(credentials).values({
+        id: randomUUID(),
+        userId: user.id,
+        credentialId: `synthetic-legacy-${purpose}`,
+        publicKey: stored.publicKey,
+        backupEligible: false,
+        backupState: false,
+        rpId: 'stack.visomi.dev',
+        purpose,
+      });
+    }
+
+    const [signIn] = await resource.db.select().from(credentials).where(eq(credentials.id, owner.user.credentialId));
+    const enrollment = await setup.registrationOptions(owner.sid, user);
+
+    expect(enrollment.options.rp.id).toBe(config.rpId);
+    expect(enrollment.options.excludeCredentials?.map(({ id }) => id)).toEqual([signIn.credentialId]);
+
     await expect(setup.vaultCredentialIds(user)).resolves.toEqual([created.id]);
 
     await expect(setup.vaultCredentialIds(foreign)).resolves.toEqual([]);
@@ -241,6 +260,7 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
     const authentication = await setup.authenticationOptions(owner.sid);
 
     expect(authentication.options.extensions).toBeUndefined();
+    expect(authentication.options.allowCredentials ?? []).toEqual([]);
 
     await expect(
       setup.authenticate(
@@ -357,7 +377,7 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
 
     await resource.db
       .update(credentials)
-      .set({ rpId: 'other.example.test' })
+      .set({ rpId: 'stack.visomi.dev' })
       .where(eq(credentials.id, f.user.credentialId));
 
     await expect(

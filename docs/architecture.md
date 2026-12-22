@@ -269,6 +269,11 @@ handles authentication mail. The Vault example uses an optional S3-compatible
 object store, including MinIO in local Compose. See
 [Vault and Cloud examples](persistence-examples.md).
 
+Run `pnpm nx run nx-stack:stack-check` to check this repository against Stack v0.
+The [checker README](../libs/tooling/nx-stack/README.md) documents the rules,
+baseline, and exceptions. The accepted design is in the
+[Stack conformance ADR](architecture/adr/stack-conformance.md).
+
 ## Decisions still open
 
 - Product-specific authentication rules, authorization policies, and tenant boundaries.

@@ -212,3 +212,49 @@ for (const primary of ['PIN', 'passkey']) {
     },
   );
 }
+
+test(
+  'offers PIN when a registered vault passkey returns no PRF output on assertion',
+  { tag: '@vault-setup' },
+  async ({ page, browserName }) => {
+    // eslint-disable-next-line playwright/no-skipped-test
+    test.skip(browserName !== 'chromium', 'Requires Chromium virtual WebAuthn PRF');
+
+    const { cdp } = await virtualPasskey(page);
+
+    await passkeySignup(page);
+
+    await page.goto(vaultPage('/en/'));
+
+    await page.getByRole('button', { name: 'Set up my vault', exact: true }).click();
+
+    await page.evaluate(() => {
+      const get = navigator.credentials.get.bind(navigator.credentials);
+
+      navigator.credentials.get = async (options) => {
+        const credential = await get(options);
+
+        if (credential instanceof PublicKeyCredential) {
+          credential.getClientExtensionResults = () => ({});
+        }
+
+        return credential;
+      };
+    });
+
+    const assertion = new Promise<void>((resolve) => cdp.once('WebAuthn.credentialAsserted', () => resolve()));
+    const registered = page.waitForResponse('**/passkeys/vault/registration/verify');
+
+    await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
+
+    const registration = await registered;
+
+    expect(registration.ok()).toBe(true);
+
+    await assertion;
+
+    await expect(page.getByRole('alert')).toHaveText('This passkey can’t unlock the vault on this device.');
+
+    await expect(page.getByRole('button', { name: 'Use a PIN on this device', exact: true })).toBeEnabled();
+  },
+);
