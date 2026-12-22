@@ -1,6 +1,43 @@
 {
   "name": "@visomi/stack",
   "version": "0.1.0",
+  "description": "Stack conformance specification, repository checker, and ESLint rules.",
+  "license": "MIT",
   "type": "module",
-  "private": true
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/visomi-dev/visomi-stack.git",
+    "directory": "libs/tooling/nx-stack"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "index.mjs",
+    "main.mjs",
+    "eslint.mjs",
+    "chunks/",
+    "types/",
+    "stack.schema.json"
+  ],
+  "bin": {
+    "stack-check": "./main.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./index.mjs"
+    },
+    "./stack.schema.json": "./stack.schema.json",
+    "./eslint": "./eslint.mjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "typescript": "~6.0.3",
+    "yaml": "2.9.0",
+    "zod": "4.6.6"
+  }
 }

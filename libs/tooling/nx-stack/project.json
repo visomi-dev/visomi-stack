@@ -5,6 +5,20 @@
   "projectType": "library",
   "tags": ["scope:tooling", "type:util"],
   "targets": {
+    "build": {
+      "inputs": ["...", { "externalDependencies": ["rolldown", "typescript"] }],
+      "options": {
+        "command": "rolldown -c rolldown.config.mts && tsc -p tsconfig.lib.json --emitDeclarationOnly --declarationDir ../../../dist/libs/tooling/nx-stack/types"
+      }
+    },
+    "pack": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "outputs": ["{workspaceRoot}/dist/libs/tooling/nx-stack-release"],
+      "options": {
+        "command": "node libs/tooling/nx-stack/pack.mjs"
+      }
+    },
     "lint": {
       "options": {
         "cwd": ".",

@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { baselineFile, checkRepository, parseBaseline, type BaselineMode, type Report } from './check';
 import { humanReport, sarifReport } from './report';
 import type { Snapshot } from './snapshot';
+import { spec } from './spec/spec';
 
 function snapshotAt(root: string): Snapshot {
   const listed = execFileSync(
@@ -31,6 +32,8 @@ function snapshotAt(root: string): Snapshot {
 }
 
 const options = {
+  help: { type: 'boolean' },
+  version: { type: 'boolean' },
   json: { type: 'boolean' },
   sarif: { type: 'string' },
   'init-baseline': { type: 'boolean' },
@@ -78,6 +81,19 @@ export function runCli(args: string[], root: string): { code: number; output: st
 
   try {
     ({ values } = parseArgs({ args, options }));
+
+    if (values.help) {
+      return {
+        code: 0,
+        output:
+          'Usage: stack-check [--json] [--sarif <file>] [--init-baseline | --update-baseline | --base-baseline <file>] [--help | --version]\n',
+      };
+    }
+
+    if (values.version) {
+      return { code: 0, output: `${spec.version}\n` };
+    }
+
     report = executeCheck(values, root);
   } catch (error) {
     report = { findings: [], problems: [error instanceof Error ? error.message : String(error)], failed: true };

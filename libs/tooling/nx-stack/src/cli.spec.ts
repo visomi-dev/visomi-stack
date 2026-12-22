@@ -42,6 +42,13 @@ beforeEach(() => {
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+it('prints help and version without scanning the repository', () => {
+  const missing = join(root, 'missing');
+
+  expect(runCli(['--help'], missing)).toEqual({ code: 0, output: expect.stringMatching(/^Usage: stack-check/u) });
+  expect(runCli(['--version'], missing)).toEqual({ code: 0, output: `${spec.version}\n` });
+});
+
 it('returns exit 0 on a conforming repository and exit 1 on a new error', () => {
   expect(runCli([], root)).toEqual({ code: 0, output: 'Stack check passed.\n' });
   write('package.json', JSON.stringify(pkg));

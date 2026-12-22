@@ -59,6 +59,23 @@ function config(edits: Record<string, unknown>) {
   return JSON.stringify({ ...stackConfigSchema.parse(JSON.parse(files['stack.json'])), ...edits });
 }
 
+function ciWorkflow(...scripts: string[]) {
+  return JSON.stringify({ jobs: { verify: { steps: scripts.map((run) => ({ run })) } } });
+}
+
+it('keeps the published package aligned with the spec and workspace dependencies', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const workspace = JSON.parse(readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'));
+
+  expect(manifest.version).toBe(spec.version);
+  expect(manifest.engines.node).toBe(spec.tools.node);
+  expect(manifest.dependencies).toEqual({
+    typescript: workspace.devDependencies.typescript,
+    yaml: workspace.dependencies.yaml,
+    zod: workspace.dependencies.zod,
+  });
+});
+
 const drift: BaselineEntry = { rule: 'layout/app-path', path: 'apps/worker' };
 const worker = { 'apps/worker/project.json': '{"name":"worker"}' };
 const exception = {
@@ -135,12 +152,68 @@ describe('v0 rules', () => {
     expect(checkRepository(snapshot).report.findings).toEqual([]);
   });
 
+  it('accepts the README CI snippet as the only stack-check invocation', () => {
+    const docs = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const script = /^## CI\n[\s\S]*?^```bash\n([\s\S]+?)^```$/mu.exec(docs)?.[1];
+
+    expect(script).toBeDefined();
+    const snapshot = fixture({
+      '.github/workflows/verify.yml': ciWorkflow('pnpm nx run-many -t lint typecheck test build', script ?? ''),
+    });
+
+    expect(checkRepository(snapshot).report.findings).toEqual([]);
+  });
+
+  it.each(['stack-check', 'pnpm exec stack-check --json', 'npx stack-check # use --help for options'])(
+    'accepts %s as a CI conformance check',
+    (script) => {
+      const snapshot = fixture({
+        '.github/workflows/verify.yml': ciWorkflow('pnpm nx run-many -t lint typecheck test build', script),
+      });
+
+      expect(checkRepository(snapshot).report.findings).toEqual([]);
+    },
+  );
+
+  it.each([
+    'echo stack-check',
+    '# pnpm exec stack-check',
+    'pnpm exec stack-check --help',
+    'npx stack-check --json --version',
+  ])('ignores %s as a CI conformance check', (script) => {
+    const snapshot = fixture({
+      '.github/workflows/verify.yml': ciWorkflow('pnpm nx run-many -t lint typecheck test build', script),
+    });
+
+    expect(checkRepository(snapshot).report.findings).toEqual([
+      expect.objectContaining({
+        rule: 'automation/ci-steps',
+        message: 'Run these checks in CI: stack-check (CLI or Nx target).',
+      }),
+    ]);
+  });
+
+  it('still requires Nx for lint, typecheck, test, and build', () => {
+    const snapshot = fixture({
+      '.github/workflows/verify.yml': ciWorkflow('lint\ntypecheck\ntest\nbuild\npnpm exec stack-check'),
+    });
+
+    expect(checkRepository(snapshot).report.findings).toEqual([
+      expect.objectContaining({
+        rule: 'automation/ci-steps',
+        message: 'Run these checks in CI: Nx lint, Nx typecheck, Nx test, Nx build.',
+      }),
+    ]);
+  });
+
   it('ignores disabled workflow steps and rejects malformed workflows', () => {
     const disabled =
       'jobs: { verify: { if: false, steps: [{ run: "nx run-many -t lint typecheck test build stack-check" }] }, other: { steps: [{ if: "${{ false }}", run: "nx run-many -t lint typecheck test build stack-check" }] } }';
     const { report } = checkRepository(fixture({ '.github/workflows/verify.yml': disabled }));
 
-    expect(report.findings[0]?.message).toContain('lint, typecheck, test, build, stack-check');
+    expect(report.findings[0]?.message).toBe(
+      'Run these checks in CI: Nx lint, Nx typecheck, Nx test, Nx build, stack-check (CLI or Nx target).',
+    );
     const broken = fixture({ '.github/workflows/verify.yml': 'jobs: [' });
 
     expect(() => checkRepository(broken)).toThrow('is not a valid workflow');

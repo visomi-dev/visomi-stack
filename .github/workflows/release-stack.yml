@@ -1,0 +1,182 @@
+name: Release @visomi/stack
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-stack
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PACKAGE: '@visomi/stack'
+  NPM_REGISTRY: https://registry.npmjs.org
+  NX_DAEMON: 'false'
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      tag-exists: ${{ steps.version.outputs.tag-exists }}
+      npm-exists: ${{ steps.version.outputs.npm-exists }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Check the npm version and Git tag
+        id: version
+        working-directory: libs/tooling/nx-stack
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="stack-v$version"
+
+          if git ls-remote --exit-code --refs origin "refs/tags/$tag" >/dev/null; then
+            tag_exists=true
+          elif [ "$?" -eq 2 ]; then
+            tag_exists=false
+          else
+            exit 1
+          fi
+
+          if result=$(npm view "$PACKAGE@$version" version --json --registry="$NPM_REGISTRY"); then
+            if ! jq -e --arg version "$version" '. == $version or . == [$version]' <<< "$result" >/dev/null; then
+              echo "::error::npm view returned an unexpected version for $PACKAGE@$version"
+              exit 1
+            fi
+            npm_exists=true
+          elif jq -e '.error.code == "E404"' <<< "$result" >/dev/null; then
+            npm_exists=false
+          else
+            echo "::error::Could not check $PACKAGE@$version on npm"
+            exit 1
+          fi
+
+          printf 'version=%s\ntag=%s\ntag-exists=%s\nnpm-exists=%s\n' \
+            "$version" "$tag" "$tag_exists" "$npm_exists" >> "$GITHUB_OUTPUT"
+
+  stage:
+    needs: check
+    if: github.ref == 'refs/heads/main' && needs.check.outputs.npm-exists == 'false'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      NPM_TARBALL: ${{ github.workspace }}/dist/libs/tooling/nx-stack-release/visomi-stack-${{ needs.check.outputs.version }}.tgz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t lint,typecheck,typecheck-tests,test,pack -p nx-stack --parallel=2
+      - name: Stage on npm
+        working-directory: libs/tooling/nx-stack
+        run: |
+          npm_version=$(npm --version)
+          if dpkg --compare-versions "$npm_version" lt 11.15.0; then
+            npm_tools="$RUNNER_TEMP/stack-npm"
+            npm install --prefix "$npm_tools" --ignore-scripts --no-audit --no-fund npm@11.15.0 --registry="$NPM_REGISTRY"
+            export PATH="$npm_tools/node_modules/.bin:$PATH"
+          fi
+          npm stage publish "$NPM_TARBALL" --access public --provenance --registry="$NPM_REGISTRY"
+          {
+            printf 'Approve **%s %s** with 2FA in [Staged Packages on npmjs.com](https://www.npmjs.com/package/@visomi/stack) or with `npm stage approve <stage-id>`. The stage ID is in the step log.\n\n' "$PACKAGE" "$VERSION"
+            printf 'After approval, dispatch this workflow again from `main` to create the tag and GitHub release.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    needs: check
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.check.outputs.npm-exists == 'true' &&
+      needs.check.outputs.tag-exists == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Resolve the published source commit
+        id: provenance
+        env:
+          SOURCE_REPOSITORY: https://github.com/visomi-dev/visomi-stack
+          SOURCE_WORKFLOW: .github/workflows/release-stack.yml
+        run: |
+          if ! dist=$(npm view "$PACKAGE@$VERSION" dist --json --registry="$NPM_REGISTRY" |
+            jq -ce 'if type == "array" then select(length == 1) | .[0] else . end | objects'); then
+            echo "::error::Could not read npm dist metadata for $PACKAGE@$VERSION"
+            exit 1
+          fi
+          if ! url=$(jq -er '
+            .attestations
+            | select(.provenance.predicateType == "https://slsa.dev/provenance/v1")
+            | .url | strings
+            | select(startswith("https://registry.npmjs.org/-/npm/v1/attestations/"))
+          ' <<< "$dist"); then
+            echo "::error::No npm SLSA provenance for $PACKAGE@$VERSION from $SOURCE_WORKFLOW"
+            exit 1
+          fi
+
+          integrity=$(jq -er '.integrity | strings | select(test("\\Asha512-[A-Za-z0-9+/]{86}==\\z"))' <<< "$dist")
+          digest=$(node -p 'Buffer.from(process.argv[1].slice("sha512-".length), "base64").toString("hex")' "$integrity")
+          if ! commit=$(
+            curl --fail --silent --show-error "$url" |
+              jq -er --arg repository "$SOURCE_REPOSITORY" --arg workflow "$SOURCE_WORKFLOW" --arg digest "$digest" '
+                [
+                  .attestations[]
+                  | select(.predicateType == "https://slsa.dev/provenance/v1")
+                  | .bundle.dsseEnvelope
+                  | select(.payloadType == "application/vnd.in-toto+json")
+                  | .payload | @base64d | fromjson
+                  | select(.predicateType == "https://slsa.dev/provenance/v1" and any(.subject[]; .digest.sha512 == $digest))
+                  | .predicate.buildDefinition
+                  | select(.externalParameters.workflow.repository == $repository and .externalParameters.workflow.path == $workflow)
+                  | .resolvedDependencies[]
+                  | select(.uri == "git+\($repository)@refs/heads/main")
+                  | .digest.gitCommit | strings | select(test("\\A[0-9a-f]{40}\\z"))
+                ]
+                | select(length == 1) | .[0]
+              '
+          ); then
+            echo "::error::Expected npm provenance for $PACKAGE@$VERSION from $SOURCE_REPOSITORY ($SOURCE_WORKFLOW on main) with one source commit"
+            exit 1
+          fi
+          printf 'commit=%s\nintegrity=%s\n' "$commit" "$integrity" >> "$GITHUB_OUTPUT"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ steps.provenance.outputs.commit }}
+          REGISTRY_INTEGRITY: ${{ steps.provenance.outputs.integrity }}
+        run: |
+          download=$(mktemp -d "$RUNNER_TEMP/stack-release.XXXXXX")
+          tarball="$download/visomi-stack-$VERSION.tgz"
+          npm pack "$PACKAGE@$VERSION" --ignore-scripts --registry="$NPM_REGISTRY" --pack-destination="$download"
+          integrity=$(node -p '"sha512-" + require("node:crypto").createHash("sha512").update(require("node:fs").readFileSync(process.argv[1])).digest("base64")' "$tarball")
+          if [[ "$integrity" != "$REGISTRY_INTEGRITY" ]]; then
+            echo "::error::Downloaded tarball does not match npm dist.integrity for $PACKAGE@$VERSION"
+            exit 1
+          fi
+          gh release create "$TAG" "$tarball" --target "$SOURCE_COMMIT" --title "$PACKAGE $VERSION" --generate-notes

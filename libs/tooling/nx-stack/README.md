@@ -1,53 +1,104 @@
-# Stack conformance
+# @visomi/stack
 
-This private Nx library defines Stack v0.1.0 and checks a repository against it.
-Run these commands from the repository root.
+Stack defines repository conventions and checks them with `stack-check`. Version
+0.1.0 includes the spec API, the `stack.json` schema, the CLI, and two custom
+ESLint rules. The release excludes an Nx plugin, preset, generators, migrations,
+and automatic fixes. The checker runs with Node.js 24 and Git.
+
+## Install and configure
 
 ```sh
-pnpm nx run nx-stack:stack-check
-pnpm nx run nx-stack:stack-schema
-pnpm exec tsx libs/tooling/nx-stack/src/main.ts --json
-pnpm nx run nx-stack:stack-check --sarif stack-results.sarif
+pnpm add -D -E @visomi/stack@0.1.0
+```
+
+Add `stack.json` at the Git repository root.
+
+```json
+{
+  "$schema": "./node_modules/@visomi/stack/stack.schema.json",
+  "stack": "0.1.0",
+  "profiles": ["cli"],
+  "deployables": [],
+  "exceptions": []
+}
+```
+
+Select the profiles that match your repository and list each deployable with
+its `name`, `projects`, and `image` (the Dockerfile path). The checker applies
+the union of the selected rules. `web` includes Angular version alignment.
+`jobs`, `cli`, and `game` use the common rules in 0.1.0. Image rules apply to
+all declared deployables.
+
+Run the checker from the Git repository root.
+
+```sh
+pnpm exec stack-check
+pnpm exec stack-check --json
+pnpm exec stack-check --sarif stack-results.sarif
 ```
 
 The checker reads tracked and unignored files from the Git working tree,
 including untracked edits. It reports open, baselined, and excepted findings.
 An open error, stale suppression, invalid configuration, or baseline growth
 gives exit code 1. Open warnings are reported with exit code 0 when there are no
-blocking problems. Use the direct CLI invocation for machine-readable stdout.
-
-`stack.json` selects the spec release and profiles, declares deployable images,
-and lists exceptions. The generated [JSON Schema](stack.schema.json) describes
-the file format. The checker applies the union of rules selected by the
-profiles. `web` includes Angular version alignment. `jobs`, `cli`, and `game`
-use the common rules in v0. Image rules apply to all declared deployables.
-
-## Shared ESLint plugin
-
-The root ESLint config imports the plugin and script config from
-[`src/eslint/index.mjs`](src/eslint/index.mjs). The colocated regression specs
-run with `pnpm nx run nx-stack:test`, and the rules are included in that target's
-coverage report.
+blocking problems. The ESM spec API exports `spec`, `stackConfigSchema`, and
+`baselineSchema` from `@visomi/stack`.
 
 ## Baseline and exceptions
 
 Initialize `stack-baseline.json` once with
-`pnpm nx run nx-stack:stack-check --init-baseline`. The command requires that
-the file be absent and records the current findings that lack exceptions.
-Entries identify findings by the rule ID and exact repository-relative path.
+`pnpm exec stack-check --init-baseline`. The command requires that the file be
+absent and records the current findings that lack exceptions. Entries identify
+findings by the rule ID and exact repository-relative path.
 
 When you fix a finding, remove its entry or run
-`pnpm nx run nx-stack:stack-check --update-baseline`. The update only removes
-entries for findings that disappeared. CI must reject baseline growth. On pull
-requests, extract the target branch's baseline and pass its path as
-`--base-baseline <file>`. CI uses the pull request base commit. When the base
-has no baseline, CI prints a notice, skips the growth comparison, and runs the
-full conformance check.
+`pnpm exec stack-check --update-baseline`. The update only removes entries for
+findings that disappeared. Commit the baseline with the repository.
 
 An exception names one exceptable rule, one or more exact finding paths, a
 nonblank reason, and an ADR link. Use a repository-relative Markdown link or an
 HTTP(S) URL for the decision. Remove the exception when it covers no findings.
 Security and privacy rules cannot be excepted.
+
+## CI
+
+Run `pnpm exec stack-check` after installing dependencies. On pull requests,
+compare against the baseline at the target branch's base commit so CI rejects
+baseline growth. Fetch that commit and set `BASE_SHA` to its SHA before running
+this step.
+
+```bash
+if git cat-file -e "$BASE_SHA:stack-baseline.json"; then
+  baseline=$(mktemp)
+  trap 'rm -f "$baseline"' EXIT
+  git show "$BASE_SHA:stack-baseline.json" > "$baseline"
+  pnpm exec stack-check --base-baseline "$baseline"
+else
+  pnpm exec stack-check
+fi
+```
+
+## ESLint rules
+
+Import the custom rules plugin into an ESLint flat config and enable the rules
+for the files your parsers handle. `max-logical-nesting` limits nesting across
+different logical operators. `template-sibling-newlines` separates multiline
+template siblings with a blank line.
+
+```js
+import stack from '@visomi/stack/eslint';
+
+export default [
+  {
+    files: ['**/*.js'],
+    plugins: { stack },
+    rules: { 'stack/max-logical-nesting': 'error' },
+  },
+];
+```
+
+Register the same plugin in your template config to enable
+`stack/template-sibling-newlines` with your template parser.
 
 ## Rules
 
@@ -110,11 +161,12 @@ checker's spec. Use a three-part stable version.
 
 ### Automation ci steps
 
-`automation/ci-steps` looks for Nx invocations of lint, typecheck, test, build,
-and stack-check in workflow job steps. It recognizes individual Nx targets and
-target lists in `affected` and `run-many`, including the workspace's
-`NX_TASK_COMMAND` selector. The checker inspects shell lines in YAML `run`
-steps and does not execute CI scripts.
+`automation/ci-steps` requires Nx invocations of lint, typecheck, test, and
+build in workflow job steps. For `stack-check`, it accepts an Nx target or a
+CLI command such as `pnpm exec stack-check` or `npx stack-check`. Help and
+version commands do not count. The checker inspects shell lines in YAML `run`
+steps and recognizes individual Nx targets, target lists in `affected` and
+`run-many`, and the `NX_TASK_COMMAND` selector.
 
 ### Automation git hooks
 
@@ -145,6 +197,4 @@ numeric UID. This security rule cannot be excepted.
 `images/healthcheck` requires a `/healthz` probe in the final Dockerfile stage
 or inherited from a named stage. A static `healthcheckPath: '/healthz'` in
 `.railway/railway.ts` is equivalent when the Railway service name and
-`dockerfilePath` match the deployable. The repository declares one shared
-`web-gateway` image for the gateway and worker. Its HTTP probe checks the
-gateway, while the worker uses the same image with a different entrypoint.
+`dockerfilePath` match the deployable.

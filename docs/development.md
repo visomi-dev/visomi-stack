@@ -132,6 +132,72 @@ to the same Angular state group, before computed properties. Configuration tests
 verify this ordering from both the workspace root and the application directory.
 The shared ESLint plugin and its regression specs live in
 `libs/tooling/nx-stack/src/eslint`. Run the specs with `pnpm nx run nx-stack:test`.
+The root ESLint config also imports the workspace-specific `script-config.mjs`
+from that directory.
+
+## Stack conformance
+
+Run `pnpm nx run nx-stack:stack-check` from the repository root. Use
+`pnpm exec tsx libs/tooling/nx-stack/src/main.ts --json` for machine-readable
+stdout, or pass `--sarif stack-results.sarif` to the Nx target. Regenerate the
+schema with `pnpm nx run nx-stack:stack-schema` after editing its definition.
+The [package README](../libs/tooling/nx-stack/README.md) documents the rules,
+baseline, and exceptions. CI compares the baseline against the pull request
+base commit. When that commit has no baseline, CI reports it and runs the full
+conformance check.
+
+The `web-gateway` deployable shares an image with the worker. Its HTTP probe
+checks the gateway. The worker uses the same image with a different entrypoint.
+
+## Release @visomi/stack
+
+1. Bump `libs/tooling/nx-stack/package.json` and the spec version in
+   `libs/tooling/nx-stack/src/spec/spec.ts` together. Update the repository's
+   `stack.json` and the package README examples to match. Merge into `main`.
+2. Dispatch [Release @visomi/stack](../.github/workflows/release-stack.yml) from
+   `main`. The workflow checks and packs the package, then stages it on npm.
+3. Approve the staged version with 2FA in Staged Packages on npmjs.com or with
+   `npm stage approve <stage-id>`. Find the stage ID in the workflow log or with
+   `npm stage list @visomi/stack`.
+4. Dispatch the workflow again from `main`. It tags the commit named by the
+   published npm provenance and attaches the npm tarball to the GitHub release.
+
+### One-time npm setup
+
+1. Create the GitHub Actions environment `npm` and limit deployment to `main`.
+2. Build the tarball with `pnpm nx run nx-stack:pack`. From a terminal signed in
+   to npm with npm CLI 11.15.0 or later, stage the tarball once. Run npm from the
+   package directory, since the workspace root requires pnpm.
+
+   ```sh
+   cd libs/tooling/nx-stack
+   npm stage publish ../../../dist/libs/tooling/nx-stack-release/visomi-stack-0.1.0.tgz --access public
+   npm stage list @visomi/stack
+   npm stage reject <stage-id>
+   ```
+
+   Staging a new package creates the public placeholder `0.0.0-stage`, so the
+   package exists before adding a trusted publisher. Once you reject the initial
+   stage, CI can stage the same 0.1.0 version with provenance.
+   [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
+
+3. Open the new package's **Settings → Trusted publishing** on npmjs.com and add
+   a GitHub Actions trusted publisher. Set the owner to `visomi-dev`, repository
+   to `visomi-stack`, workflow to `release-stack.yml`, and environment to `npm`.
+   These fields are case-sensitive and fixed once saved. `npm stage publish` is
+   always allowed. Leave `npm publish` unchecked.
+   [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+
+   You can also add the trusted publisher from the package directory with npm
+   11.15.0 or later and 2FA. [npm trust CLI](https://docs.npmjs.com/cli/v11/commands/npm-trust/)
+
+   ```sh
+   npm trust github @visomi/stack --file release-stack.yml --repo visomi-dev/visomi-stack --env npm --allow-stage-publish
+   ```
+
+4. Dispatch the workflow from `main` and approve its staged version within two
+   days of creating the trusted publisher. The configuration expires if its
+   first successful publish takes longer.
 
 ## Checkout ports
 
