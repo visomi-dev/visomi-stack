@@ -9,12 +9,24 @@ export default defineConfig({
     watch: false,
     globals: true,
     environment: 'node',
+    projects: [
+      { extends: true, test: { name: 'nx-stack', include: ['src/**/*.spec.ts'] } },
+      {
+        extends: true,
+        test: {
+          name: 'nx-stack-eslint',
+          include: ['src/eslint/**/*.spec.mjs'],
+          // ESLint imports flat config natively. Map V8 coverage against that same source.
+          experimental: { viteModuleRunner: false },
+        },
+      },
+    ],
     coverage: {
       enabled: true,
       reportsDirectory: '../../../coverage/libs/tooling/nx-stack',
       provider: 'v8',
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/*.spec.ts'],
+      include: ['src/**/*.{ts,mjs}'],
+      exclude: ['src/**/*.spec.{ts,mjs}'],
       reporter: ['text', 'json', 'json-summary', 'html', 'lcov'],
       thresholds: { statements: 100, branches: 99, functions: 100, lines: 100 },
     },

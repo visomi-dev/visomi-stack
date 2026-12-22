@@ -9,16 +9,7 @@ import perfectionist from 'eslint-plugin-perfectionist';
 import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 
-import maxLogicalNesting from './tools/lint-rules/max-logical-nesting.mjs';
-import { scriptFiles, scriptLintConfig } from './tools/lint-rules/script-config.mjs';
-import templateSiblingNewlines from './tools/lint-rules/template-sibling-newlines.mjs';
-
-const workspacePlugin = {
-  rules: {
-    'max-logical-nesting': maxLogicalNesting,
-    'template-sibling-newlines': templateSiblingNewlines,
-  },
-};
+import { scriptFiles, scriptLintConfig, workspacePlugin } from './libs/tooling/nx-stack/src/eslint/index.mjs';
 
 const functionOrClassDeclaration = {
   selector:

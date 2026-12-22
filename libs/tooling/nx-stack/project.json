@@ -5,6 +5,36 @@
   "projectType": "library",
   "tags": ["scope:tooling", "type:util"],
   "targets": {
+    "lint": {
+      "options": {
+        "cwd": ".",
+        "command": "eslint libs/tooling/nx-stack lint-staged.config.mjs"
+      },
+      "inputs": [
+        "default",
+        "^default",
+        "sharedEslint",
+        "{workspaceRoot}/lint-staged.config.mjs",
+        { "externalDependencies": ["eslint"] }
+      ]
+    },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        { "fileset": "{projectRoot}/tsconfig.spec.json", "dependencies": true },
+        { "externalDependencies": ["vitest"] },
+        { "env": "CI" },
+        { "dependentTasksOutputFiles": "**/*.js", "transitive": true },
+        "sharedEslint",
+        "{workspaceRoot}/**/project.json",
+        "{workspaceRoot}/{apps,libs}/**/eslint.config.mjs",
+        "{workspaceRoot}/libs/web/frontend/angular/src/app/shared/navigation.ts",
+        "{workspaceRoot}/.prettierrc.json",
+        "{workspaceRoot}/.vscode/settings.json",
+        "{workspaceRoot}/lint-staged.config.mjs"
+      ]
+    },
     "typecheck-tests": {
       "executor": "nx:run-commands",
       "options": {
