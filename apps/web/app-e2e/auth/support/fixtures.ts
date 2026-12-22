@@ -269,15 +269,7 @@ export async function openAccount(page: Page): Promise<Locator> {
 }
 
 export async function logout(page: Page): Promise<void> {
-  const vault = page.locator('app-vault-layout');
-  const isVault = await vault.isVisible();
-  let account = vault;
-
-  if (!isVault) {
-    const appAccount = await openAccount(page);
-
-    account = appAccount;
-  }
+  const account = await openAccount(page);
 
   await account.getByRole('button', { name: 'Sign out', exact: true }).click();
 

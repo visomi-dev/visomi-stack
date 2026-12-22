@@ -10,20 +10,16 @@
     navigation-id="workspace-sidebar-navigation"
     class="lg:gap-4 lg:p-3"
   >
-    <a
-      data-slot="brand"
-      routerLink="/home"
-      class="inline-flex min-h-11 items-center rounded-lg px-1 ui-focus-ring"
-      [class.justify-center]="sidebarCompact()"
-    >
-      <img
-        [src]="sidebarCompact() ? '/brand/isotype.svg' : '/brand/logotype-stack.svg'"
-        alt="Visomi Stack"
-        [attr.width]="sidebarCompact() ? 36 : 175"
-        height="36"
-        class="h-9 max-w-full object-contain dark:invert"
+    <ng-container ngProjectAs="[data-slot=brand]">
+      <ng-container
+        [ngTemplateOutlet]="brandLink"
+        [ngTemplateOutletContext]="{
+          image: sidebarLogo,
+          classes: 'inline-flex min-h-11 items-center rounded-lg px-1 ui-focus-ring',
+          centered: sidebarCompact(),
+        }"
       />
-    </a>
+    </ng-container>
 
     @if (sidebarCompact()) {
       <div class="space-y-1">
@@ -117,7 +113,7 @@
         <ng-container [ngTemplateOutlet]="accountLinks" [ngTemplateOutletContext]="{ desktop: true }" />
       </section>
 
-      <app-privacy-link placement="sidebar" [compact]="sidebarCompact()" />
+      <app-privacy-link placement="sidebar" [compact]="sidebarCompact()" [destination]="privacySettings()" />
     </footer>
   </app-sidebar>
 
@@ -140,25 +136,19 @@
       </svg>
     </button>
 
-    <a
-      data-slot="title"
-      routerLink="/home"
-      class="mobile-brand inline-flex min-h-11 items-center rounded-lg ui-focus-ring lg:hidden"
-    >
-      <picture>
-        <source media="(min-width: 640px)" srcset="/brand/logotype-stack.svg" />
-
-        <img
-          src="/brand/isotype.svg"
-          alt="Visomi Stack"
-          width="175"
-          height="36"
-          class="h-9 w-9 object-contain sm:w-[175px] dark:invert"
-        />
-      </picture>
-    </a>
+    <ng-container ngProjectAs="[data-slot=title]">
+      <ng-container
+        [ngTemplateOutlet]="brandLink"
+        [ngTemplateOutletContext]="{
+          image: topbarLogo,
+          classes: 'mobile-brand inline-flex min-h-11 items-center rounded-lg ui-focus-ring lg:hidden',
+        }"
+      />
+    </ng-container>
 
     <div data-slot="actions" class="flex flex-wrap items-center gap-2 sm:gap-4">
+      <ng-container [ngTemplateOutlet]="actions() ?? null" />
+
       <app-browser-privacy />
 
       <app-language-switcher />
@@ -176,9 +166,15 @@
       </div>
     }
 
-    <app-consent-notice placement="inline" class="contents lg:mx-auto lg:w-full lg:max-w-xl" />
+    <app-consent-notice
+      placement="inline"
+      class="contents lg:mx-auto lg:w-full lg:max-w-xl"
+      [class.vault-consent-column]="vaultActive()"
+    />
 
     @if (session.full()) {
+      <ng-container [ngTemplateOutlet]="notices() ?? null" />
+
       @for (user of [session.user()]; track user?.id) {
         <router-outlet class="hidden" />
       }
@@ -193,43 +189,7 @@
 
   <nav appUI="navbar" aria-label="Primary navigation" i18n-aria-label="@@shellPrimary">
     @for (item of navbarItems; track item.path) {
-      @if (item.external) {
-        <a appUI="nav-item" placement="navbar" [href]="navigation.link('vault', item.path)">
-          <svg
-            data-slot="icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            aria-hidden="true"
-          >
-            <path [attr.d]="item.icon" />
-          </svg>
-
-          <span>{{ item.label }}</span>
-        </a>
-      } @else {
-        <a
-          appUI="nav-item"
-          placement="navbar"
-          [routerLink]="item.path"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-        >
-          <svg
-            data-slot="icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            aria-hidden="true"
-          >
-            <path [attr.d]="item.icon" />
-          </svg>
-
-          <span>{{ item.label }}</span>
-        </a>
-      }
+      <ng-container [ngTemplateOutlet]="workspaceLink" [ngTemplateOutletContext]="{ item, placement: 'navbar' }" />
     }
 
     <button
@@ -273,60 +233,19 @@
       </svg>
     </button>
 
-    <a
-      routerLink="/home"
-      (click)="mobileMenu.close()"
-      class="inline-flex min-h-11 items-center rounded-lg ui-focus-ring"
-    >
-      <img
-        src="/brand/logotype-stack.svg"
-        alt="Visomi Stack"
-        width="175"
-        height="36"
-        class="h-9 w-[175px] object-contain dark:invert"
-      />
-    </a>
+    <ng-container
+      [ngTemplateOutlet]="brandLink"
+      [ngTemplateOutletContext]="{
+        image: drawerLogo,
+        classes: 'inline-flex min-h-11 items-center rounded-lg ui-focus-ring',
+        drawer: true,
+      }"
+    />
   </header>
 
   <nav class="space-y-2" aria-label="Primary navigation" i18n-aria-label="@@shellPrimary">
     @for (item of primaryItems(); track item.path) {
-      @if (item.external) {
-        <a appUI="nav-item" [href]="navigation.link('vault', item.path)" (click)="mobileMenu.close()">
-          <svg
-            data-slot="icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            aria-hidden="true"
-          >
-            <path [attr.d]="item.icon" />
-          </svg>
-
-          <span>{{ item.label }}</span>
-        </a>
-      } @else {
-        <a
-          appUI="nav-item"
-          [routerLink]="item.path"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          (click)="mobileMenu.close()"
-        >
-          <svg
-            data-slot="icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            aria-hidden="true"
-          >
-            <path [attr.d]="item.icon" />
-          </svg>
-
-          <span>{{ item.label }}</span>
-        </a>
-      }
+      <ng-container [ngTemplateOutlet]="workspaceLink" [ngTemplateOutletContext]="{ item, drawer: true }" />
     }
   </nav>
 
@@ -358,23 +277,84 @@
       <ng-container [ngTemplateOutlet]="accountLinks" [ngTemplateOutletContext]="{ desktop: false }" />
     </details>
 
-    <app-privacy-link class="block" placement="sidebar" />
+    <app-privacy-link class="block" placement="sidebar" [destination]="privacySettings()" />
   </footer>
 </dialog>
 
-<ng-template #workspaceLink let-item="item" let-compact="compact">
-  @if (item.external) {
+<ng-template #brandLink let-image="image" let-classes="classes" let-centered="centered" let-drawer="drawer">
+  @if (surface() === 'vault') {
+    <a [href]="navigation.link('app', '/home')" [class]="classes" [class.justify-center]="centered">
+      <ng-container [ngTemplateOutlet]="image" />
+    </a>
+  } @else {
+    <a
+      routerLink="/home"
+      [class]="classes"
+      [class.justify-center]="centered"
+      (click)="drawer && closeMobileNavigation()"
+    >
+      <ng-container [ngTemplateOutlet]="image" />
+    </a>
+  }
+</ng-template>
+
+<ng-template #sidebarLogo>
+  <img
+    [src]="sidebarCompact() ? '/brand/isotype.svg' : '/brand/logotype-stack.svg'"
+    alt="Visomi Stack"
+    [attr.width]="sidebarCompact() ? 36 : 175"
+    height="36"
+    class="h-9 max-w-full object-contain dark:invert"
+  />
+</ng-template>
+
+<ng-template #topbarLogo>
+  <picture>
+    <source media="(min-width: 640px)" srcset="/brand/logotype-stack.svg" />
+
+    <img
+      src="/brand/isotype.svg"
+      alt="Visomi Stack"
+      width="175"
+      height="36"
+      class="h-9 w-9 object-contain sm:w-[175px] dark:invert"
+    />
+  </picture>
+</ng-template>
+
+<ng-template #drawerLogo>
+  <img
+    src="/brand/logotype-stack.svg"
+    alt="Visomi Stack"
+    width="175"
+    height="36"
+    class="h-9 w-[175px] object-contain dark:invert"
+  />
+</ng-template>
+
+<ng-template #workspaceLink let-item="item" let-compact="compact" let-placement="placement" let-drawer="drawer">
+  @if (item.surface !== surface()) {
     <a
       appUI="nav-item"
-      [href]="navigation.link('vault', item.path)"
+      [href]="navigation.link(item.surface, item.path)"
+      [placement]="placement ?? 'sidebar'"
       [compact]="compact"
       [attr.title]="compact ? item.label : null"
     >
-      <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path [attr.d]="item.icon" />
-      </svg>
-
-      <span data-slot="label" class="min-w-0 truncate">{{ item.label }}</span>
+      <ng-container [ngTemplateOutlet]="workspaceLabel" [ngTemplateOutletContext]="{ item }" />
+    </a>
+  } @else if (item.surface === 'vault') {
+    <a
+      appUI="nav-item"
+      [routerLink]="item.path"
+      [attr.aria-current]="vaultActive() ? 'page' : null"
+      [class.active]="vaultActive()"
+      [placement]="placement ?? 'sidebar'"
+      [compact]="compact"
+      [attr.title]="compact ? item.label : null"
+      (click)="drawer && closeMobileNavigation()"
+    >
+      <ng-container [ngTemplateOutlet]="workspaceLabel" [ngTemplateOutletContext]="{ item }" />
     </a>
   } @else {
     <a
@@ -382,16 +362,22 @@
       [routerLink]="item.path"
       routerLinkActive="active"
       ariaCurrentWhenActive="page"
+      [placement]="placement ?? 'sidebar'"
       [compact]="compact"
       [attr.title]="compact ? item.label : null"
+      (click)="drawer && closeMobileNavigation()"
     >
-      <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path [attr.d]="item.icon" />
-      </svg>
-
-      <span data-slot="label" class="min-w-0 truncate">{{ item.label }}</span>
+      <ng-container [ngTemplateOutlet]="workspaceLabel" [ngTemplateOutletContext]="{ item }" />
     </a>
   }
+</ng-template>
+
+<ng-template #workspaceLabel let-item="item">
+  <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path [attr.d]="item.icon" />
+  </svg>
+
+  <span data-slot="label" class="min-w-0 truncate">{{ item.label }}</span>
 </ng-template>
 
 <ng-template #accountAvatar>
@@ -408,34 +394,36 @@
 
 <ng-template #accountLinks let-desktop="desktop">
   <nav class="space-y-1" [attr.aria-label]="accountMenu">
-    <a
-      appUI="nav-item"
-      routerLink="/account"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      (click)="closeAccount(desktop)"
-    >
-      <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path d="M20 21v-2a7 7 0 0 0-14 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" />
-      </svg>
+    @if (surface() === 'vault') {
+      <a appUI="nav-item" [href]="navigation.link('app', '/account')">
+        <ng-container [ngTemplateOutlet]="accountLabel" />
+      </a>
 
-      <span i18n="@@authAccount">Account</span>
-    </a>
+      <a appUI="nav-item" [href]="navigation.link('app', '/security')">
+        <ng-container [ngTemplateOutlet]="securityLabel" />
+      </a>
+    } @else {
+      <a
+        appUI="nav-item"
+        routerLink="/account"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="closeAccount(desktop)"
+      >
+        <ng-container [ngTemplateOutlet]="accountLabel" />
+      </a>
 
-    <a
-      appUI="nav-item"
-      routerLink="/security"
-      [routerLinkActiveOptions]="{ exact: true }"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      (click)="closeAccount(desktop)"
-    >
-      <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z" />
-      </svg>
-
-      <span i18n="@@authSecurity">Security</span>
-    </a>
+      <a
+        appUI="nav-item"
+        routerLink="/security"
+        [routerLinkActiveOptions]="securityMatch"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="closeAccount(desktop)"
+      >
+        <ng-container [ngTemplateOutlet]="securityLabel" />
+      </a>
+    }
 
     <details
       class="group/security space-y-1"
@@ -469,15 +457,19 @@
 
       <div class="ms-3 border-s border-zinc-200 ps-2 dark:border-zinc-700">
         @for (item of securityItems; track item.path) {
-          <a
-            appUI="nav-item"
-            [routerLink]="item.path"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            (click)="closeAccount(desktop)"
-          >
-            {{ item.label }}
-          </a>
+          @if (surface() === 'vault') {
+            <a appUI="nav-item" [href]="navigation.link('app', item.path)">{{ item.label }}</a>
+          } @else {
+            <a
+              appUI="nav-item"
+              [routerLink]="item.path"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              (click)="closeAccount(desktop)"
+            >
+              {{ item.label }}
+            </a>
+          }
         }
       </div>
     </details>
@@ -515,4 +507,20 @@
       }
     </span>
   </div>
+</ng-template>
+
+<ng-template #accountLabel>
+  <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path d="M20 21v-2a7 7 0 0 0-14 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" />
+  </svg>
+
+  <span i18n="@@authAccount">Account</span>
+</ng-template>
+
+<ng-template #securityLabel>
+  <svg data-slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z" />
+  </svg>
+
+  <span i18n="@@authSecurity">Security</span>
 </ng-template>

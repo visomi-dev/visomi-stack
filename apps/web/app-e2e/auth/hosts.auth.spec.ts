@@ -1,6 +1,6 @@
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { test, expect, authPage, sitePage, password, signup } from './support/fixtures';
+import { test, expect, authPage, sitePage, password, signup, openAccount } from './support/fixtures';
 
 function hostOf(url: string, surface: string): string {
   const origin = new URL(url);
@@ -74,14 +74,53 @@ test(
     const markup = await vaultDocument.text();
     const nonce = markup.match(/ngcspnonce="([^"]+)"/i)?.[1];
 
-    expect(markup).toContain('<app-vault-layout');
+    expect(markup).toContain('<app-authenticated-shell');
+    expect(markup).toContain('href="/en/"');
+    expect(markup).toContain(`href="${app}/en/home"`);
+    expect(vaultPolicy).toContain("img-src 'self' data: blob:");
     expect(markup).not.toContain('__VISOMI_CSP_NONCE__');
     expect(nonce).toBeTruthy();
     expect(vaultPolicy).toContain(`'nonce-${nonce}'`);
 
     await expect(page).toHaveURL(`${vault}/en/`);
 
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    const shell = page.locator('app-authenticated-shell');
+    const primary = shell.getByRole('navigation', { name: 'Primary navigation', exact: true });
+    const activeVault = primary.getByRole('link', { name: 'Vault example', exact: true });
+
+    await expect(activeVault).toHaveAttribute('href', '/en/');
+
+    await expect(activeVault).toHaveAttribute('aria-current', 'page');
+
+    await expect(primary.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', `${app}/en/home`);
+
+    await expect(primary.getByRole('link', { name: 'Cloud example', exact: true })).toHaveAttribute(
+      'href',
+      `${app}/en/db-example/cloud`,
+    );
+
+    const brand = shell.getByRole('img', { name: 'Visomi Stack' });
+
+    await expect(brand).toBeVisible();
+
+    await expect(brand).toHaveJSProperty('currentSrc', `${vault}/brand/logotype-stack.svg`);
+
+    await expect.poll(() => brand.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+    const isotype = await page.request.get(`${vault}/brand/isotype.svg`);
+
+    expect(isotype.ok()).toBe(true);
+
+    const menu = await openAccount(page);
+
+    await expect(menu.getByRole('link', { name: 'Account', exact: true })).toHaveAttribute('href', `${app}/en/account`);
+
+    await expect(menu.getByRole('link', { name: 'Security', exact: true })).toHaveAttribute(
+      'href',
+      `${app}/en/security`,
+    );
+
+    await expect(menu.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 
     const [telemetry, foreign, cloud] = await Promise.all([
       page.request.get(`${vault}/telemetry/config`),
@@ -146,7 +185,7 @@ test(
 
     expect(rawTemplate.status()).toBe(404);
 
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await menu.getByRole('button', { name: 'Sign out', exact: true }).click();
 
     await expect(page).toHaveURL(`${auth}/en/sign-in?signedOut=1`);
 

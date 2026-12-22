@@ -76,7 +76,7 @@ export async function expectAuthenticatedDocument(
     expect(first.headers()['cache-control']).toBe('no-store');
     expect(hasSessionCookie).toBe(true);
     expect(ssr).toBe('full');
-    expect(html).toContain(home ? '<app-authenticated-layout' : '<app-vault-layout');
+    expect(html).toContain('<app-authenticated-shell');
     expect(html.includes(note)).toBe(false);
 
     const browser = await hydrationSession(page);
