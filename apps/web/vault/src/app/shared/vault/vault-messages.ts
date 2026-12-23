@@ -45,7 +45,7 @@ const messages = new Map<string, () => string>([
   [
     'policy_migration_required',
     () =>
-      $localize`:@@vaultPolicyMigrationRequired:This vault uses an older policy. Return to the Vault example to set up a new vault. Keep any encrypted copies and recovery files from the old vault.`,
+      $localize`:@@vaultPolicyMigrationRequired:This vault uses an older policy. Return to the Vault example to set up a new vault. Keep any encrypted copies from the old vault.`,
   ],
   ['pin-invalid', vaultPinInvalid],
   [

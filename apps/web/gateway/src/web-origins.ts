@@ -191,6 +191,7 @@ function safeReturnQuery(path: string, value: string): string {
   const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
   let keys: string[];
   let backup = false;
+  let recovering = false;
 
   switch (route) {
     case '/security/devices/review':
@@ -204,6 +205,8 @@ function safeReturnQuery(path: string, value: string): string {
       keys = ['tenantId', 'scopeId', 'objectId'];
       backup = searchParams.get('sample') === 'vault-backup';
 
+      recovering = backup && !searchParams.has('requestId') && searchParams.get('recover') === 'words';
+
       if (backup && searchParams.has('requestId')) {
         keys.push('requestId');
       }
@@ -213,7 +216,7 @@ function safeReturnQuery(path: string, value: string): string {
       return path;
   }
 
-  return searchParams.size === keys.length + Number(backup) &&
+  return searchParams.size === keys.length + Number(backup) + Number(recovering) &&
     keys.every((key) => uuid.test(searchParams.get(key) ?? ''))
     ? value
     : path;

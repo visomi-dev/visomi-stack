@@ -15,7 +15,7 @@ import { KeyDevices } from '../../src/db/devices';
 import { OpaqueSync } from '../../src/db/opaque';
 import { PersistenceMaintenance } from '../../src/db/maintenance';
 
-import { fixture, policy, resource } from './support/persistence';
+import { authRuntime, fixture, policy, resource } from './support/persistence';
 import {
   bootstrapBody,
   deliver,
@@ -30,7 +30,7 @@ import {
 
 it('authenticates the last signed state after recovery-key enrollment and rotation following device loss', async () => {
   const { owner } = await fixture();
-  const { actor } = owner;
+  const actor = { ...owner.actor, principal: { ...owner.actor.principal, secondFactor: 'email' as const } };
   const configured = structuredClone(policy);
 
   Object.assign(configured.domains[1], { recovery: 'user-held-recovery-key' });
@@ -38,7 +38,7 @@ it('authenticates the last signed state after recovery-key enrollment and rotati
   const access = new Access(resource.db, configured);
   const tenant = await access.createTenant(actor);
   const target = await access.createScope(actor, tenant, { kind: 'resource' });
-  const devices = new KeyDevices(access);
+  const devices = new KeyDevices(access, authRuntime.config);
   const sync = new OpaqueSync(access);
   const lost = identity();
   const recovery = identity(lost.encryption);

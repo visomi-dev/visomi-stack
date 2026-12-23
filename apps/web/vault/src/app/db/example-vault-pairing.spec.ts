@@ -19,6 +19,7 @@ import { ExampleVaultPairing } from './example-vault-pairing';
 import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 
 const id = (last: number) => `00000000-0000-4000-8000-00000000000${last}`;
 const bytes = (length: number) => encodeBytes(new Uint8Array(length));
@@ -61,6 +62,7 @@ it('matches the inbox review URL when the requesting device opened a different n
 async function setup(recipient = false) {
   const cancellation = new AbortController();
   const api = { vault: vi.fn().mockResolvedValue(proof) };
+  const openAuth = vi.fn();
 
   const roster = vi.spyOn(ExamplePairingEnrollment.prototype, 'roster').mockResolvedValue({
     key: proof.key,
@@ -98,6 +100,7 @@ async function setup(recipient = false) {
     providers: [
       provideRouter([]),
       ExampleVaultPairing,
+      { provide: AuthNavigation, useValue: { openAuth } },
       { provide: AuthHttp, useValue: { request: vi.fn().mockResolvedValue({ credentialIds: [] }) } },
       { provide: DatabaseHttp, useValue: api },
       { provide: ClientDatabase, useValue: { replica: vi.fn().mockResolvedValue({ close: vi.fn() }) } },
@@ -124,7 +127,7 @@ async function setup(recipient = false) {
 
   await pairing.initialize(target, 'localhost', true);
 
-  return { pairing, api, roster };
+  return { pairing, api, roster, openAuth };
 }
 
 it('opens the local approver view without downloading a roster before approval', async () => {
@@ -134,22 +137,104 @@ it('opens the local approver view without downloading a roster before approval',
   expect(roster).not.toHaveBeenCalled();
 });
 
+it.each(['idle', 'pagehide'] as const)(
+  'clears typed recovery words on %s and starts a new ceremony',
+  async (trigger) => {
+    const { pairing } = await setup(true);
+
+    vi.useFakeTimers();
+
+    try {
+      await pairing.selectRecovery();
+
+      const first = pairing.recoveryInputCancellation();
+
+      pairing.recoveryWords.set('abacus');
+
+      if (trigger === 'idle') {
+        vi.advanceTimersByTime(300_000);
+      } else {
+        window.dispatchEvent(new Event('pagehide'));
+      }
+
+      expect(first?.aborted).toBe(true);
+      expect(pairing.recoveryWords()).toBe('');
+      expect(pairing.recoveryMode()).toBe(false);
+
+      await pairing.selectRecovery();
+
+      const next = pairing.recoveryInputCancellation();
+
+      expect(next).not.toBe(first);
+      expect(next?.aborted).toBe(false);
+      pairing.recoveryWords.set('abacus');
+      window.dispatchEvent(new Event('pagehide'));
+      expect(next?.aborted).toBe(true);
+      expect(pairing.recoveryWords()).toBe('');
+      expect(pairing.recoveryMode()).toBe(false);
+    } finally {
+      await pairing.selectRecovery(false);
+
+      vi.useRealTimers();
+    }
+  },
+);
+
+it('returns to the same vault recovery after approval asks for reauthentication', async () => {
+  const { pairing, openAuth } = await setup(true);
+  const draft = pairing.pending()!;
+  const open = vi.spyOn(ExamplePairingDraft.prototype, 'openRequest');
+  const recover = vi
+    .spyOn(ExamplePairingEnrollment.prototype, 'recover')
+    .mockRejectedValue(new HttpErrorResponse({ status: 401, error: { error: 'reauthentication_required' } }));
+
+  open.mockResolvedValue({
+    ...draft,
+    custody: { ready: false },
+    enrolled: false,
+    authority: {},
+  } as unknown as Awaited<ReturnType<ExamplePairingDraft['openRequest']>>);
+
+  pairing.pending.set(null);
+
+  await pairing.selectRecovery();
+
+  pairing.recoveryWords.set(Array<string>(12).fill('abacus').join(' '));
+
+  await pairing.request();
+
+  expect(recover).toHaveBeenCalledOnce();
+  expect(pairing.recoveryMode()).toBe(true);
+  expect(pairing.recoveryVerified()).toBe(false);
+  expect(pairing.recoveryReauth()).toBe(true);
+  expect(pairing.recoveryWords()).toBe('');
+
+  pairing.reauthenticateRecovery();
+  const query = new URLSearchParams({ ...target, sample: 'vault-backup', recover: 'words' });
+
+  expect(openAuth).toHaveBeenCalledExactlyOnceWith('/reauthenticate', `/security?${query}`);
+});
+
 it.each([
-  { source: 'file', input: new File(['synthetic invalid recovery'], 'recovery.txt', { type: 'text/plain' }) },
-  { source: 'pasted text', input: 'synthetic invalid recovery' },
-])('rejects malformed recovery $source before consulting the roster or provisioning custody', async ({ input }) => {
+  ['one two', 'Enter all 12 recovery words.'],
+  [
+    'abacus abacus ! abacus abacus abacus abacus abacus abacus abacus abacus abacus',
+    'Word 3 isn’t on the recovery word list.',
+  ],
+])('rejects malformed words before consulting the roster or provisioning custody', async (words, message) => {
   const { pairing, api, roster } = await setup(true);
+
+  pairing.restartRequest();
+
+  await pairing.selectRecovery();
 
   roster.mockClear();
   api.vault.mockClear();
-  pairing.recoveryInput.set(input);
-  pairing.restartRequest();
-  pairing.pin.set('104608');
-  pairing.confirmPin.set('104608');
+  pairing.recoveryWords.set(words);
 
   await pairing.request(true);
 
-  expect(pairing.message()).toContain('This device doesn’t have a usable key');
+  expect(pairing.message()).toBe(message);
   expect(roster).not.toHaveBeenCalled();
   expect(api.vault).not.toHaveBeenCalled();
 });

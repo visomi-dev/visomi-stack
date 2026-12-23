@@ -92,7 +92,7 @@ export async function expireEmailVerification(email: string): Promise<void> {
   }
 }
 
-export async function expireAuthentication(email: string): Promise<void> {
+export async function expireAuthentication(email: string, multipleSessions = false): Promise<void> {
   const pool = await isolatedPool();
 
   try {
@@ -101,27 +101,38 @@ export async function expireAuthentication(email: string): Promise<void> {
       [Date.now() - 600000, email],
     );
 
-    expect(result.rowCount).toBe(1);
+    if (multipleSessions) {
+      expect(result.rowCount).toBeGreaterThan(0);
+    } else {
+      expect(result.rowCount).toBe(1);
+    }
   } finally {
     await pool.end();
   }
 }
 
-export async function saveRecoveryKey(page: Page) {
-  const link = page
-    .getByRole('link', { name: 'Download recovery key (.txt)', exact: true })
-    .and(page.locator('a[href^="blob:"][download]'));
+export async function saveRecoveryWords(page: Page): Promise<string> {
+  const words = page.locator('[data-vault-recovery-words] li');
 
-  // Recovery key creation follows intentionally slow vault key derivation.
-  await expect(link).toBeVisible({ timeout: 45_000 });
+  await expect(words).toHaveCount(12, { timeout: 45_000 });
 
-  const [file] = await Promise.all([page.waitForEvent('download'), link.press('Enter')]);
+  const text = await words.allTextContents();
+  const phrase = text.map((word) => word.trim()).join(' ');
+  const confirm = page.getByRole('button', { name: 'Confirm vault backup', exact: true });
 
-  expect(file.suggestedFilename()).toMatch(/^vault-recovery-[a-f0-9-]+\.txt$/);
+  await expect(confirm).toBeDisabled();
 
-  await page.getByRole('button', { name: 'I saved my recovery key', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'I saved all 12 words', exact: true }).check();
 
-  return file;
+  await confirm.click();
+
+  return phrase;
+}
+
+export async function startVaultRecovery(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Recover with 12 words', exact: true }).click();
+
+  await expect(page.getByLabel('Recovery words', { exact: true })).toBeVisible();
 }
 
 export function vaultUnlockUrl(workspace: string | URL): string {
@@ -240,7 +251,12 @@ export async function signup(page: Page, email = address(), returnTo?: string): 
 }
 
 export async function openAccount(page: Page): Promise<Locator> {
-  const desktop = await page.locator('app-sidebar').isVisible();
+  const sidebar = page.locator('app-sidebar');
+  const navbar = page.locator('nav[appUI="navbar"]');
+
+  await expect(sidebar.or(navbar).filter({ visible: true }).first()).toBeVisible();
+
+  const desktop = await sidebar.isVisible();
 
   if (desktop) {
     await page.getByRole('button', { name: /^(Account menu|Menú de cuenta)$/ }).click();
@@ -252,10 +268,7 @@ export async function openAccount(page: Page): Promise<Locator> {
   const drawerOpen = await drawer.isVisible();
 
   if (!drawerOpen) {
-    await page
-      .locator('nav[appUI="navbar"]')
-      .getByRole('button', { name: /^(Menu|Menú)$/ })
-      .click();
+    await navbar.getByRole('button', { name: /^(Menu|Menú)$/ }).click();
   }
 
   const details = drawer.locator('footer > details');

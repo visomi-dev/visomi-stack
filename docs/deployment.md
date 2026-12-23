@@ -141,8 +141,8 @@ auth and vault origins. Railway declares the same values as `AUTH_RP_ID`
 (`auth-stack.visomi.dev`) and `VAULT_RP_ID` (`vault-stack.visomi.dev`).
 Account sign-in, passkey enrollment and step-up run on auth. Vault passkeys run
 on vault and can evaluate PRF to open local custody. An existing vault needs
-re-enrollment on the vault host using a recovery file or pairing. There is no
-automatic custody migration.
+re-enrollment on the vault host through pairing. Local custody and recovery
+copies are bound to the original origin.
 
 Provision a private PostgreSQL service and supply its connection through
 `DATABASE_URL`. Supply a random `SESSION_SECRET` of at least 32 bytes. Auth
@@ -215,10 +215,29 @@ provision the restricted role and grant that login membership with
    enroll a replacement passkey.
 3. Everyone signs in again. The split hosts use new host-only cookie names, so
    the old `__Host-visomi.sid` cookie cannot restore a session after the move.
-4. Re-enroll existing vaults on the vault host using a recovery file or by pairing
-   with a device that can already approve on the vault host.
+4. Re-enroll existing vaults on the vault host by pairing with a device that can
+   already approve on the vault host.
+
+## Vault recovery rollout
+
+Apply the generated `vault_recovery_copies` migration before deploying the
+gateway that serves 12-word recovery. The migration adds a table, a scoped
+foreign key, a size check, and cleanup triggers. Old gateways can keep writing
+membership on the expanded schema, and their revocations and vault deletions
+still remove copies. Old gateways reject enrollment requests containing
+`recoveryCopy`. Clients confirm a backup only after verifying the committed
+approval and finding the stored copy in the roster. A tab still running the old
+client may need a reload once the new roster includes recovery-copy availability.
+
+The words stay on the vault origin. Recent authentication happens on the auth
+host and returns through the allowlisted continuation. A vault without a copy
+can still unlock with existing local custody and can save its first words after
+unlocking. This release removes TXT recovery. Provider database backups and WAL
+can retain deleted copies until their retention windows expire.
 
 ## Full data reset
+
+The wipe inventory includes `vault_recovery_copies`.
 
 **Irreversible. Owner only.** Schedule downtime and stop the gateway, workers,
 deploy and migration jobs, and any other writers before applying the reset.

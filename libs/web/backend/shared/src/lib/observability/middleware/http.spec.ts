@@ -118,12 +118,17 @@ describe('HTTP observability adapter', () => {
   });
 });
 
-it('passes the static label set after starting the request', () => {
+it.each([
+  'vault.devices.request',
+  'vault.recovery.authenticate',
+  'vault.recovery.copies',
+  'vault.devices.replace_recovery',
+])('passes the static label %s set after starting the request', (operation) => {
   const f = fixture(401);
 
   f.invoke();
-  setHttpOperation(f.response as unknown as Response, 'vault.devices.request');
+  setHttpOperation(f.response as unknown as Response, operation);
   f.response.emit('finish');
 
-  expect(f.finish).toHaveBeenCalledExactlyOnceWith('client_error', 401, 'vault.devices.request');
+  expect(f.finish).toHaveBeenCalledExactlyOnceWith('client_error', 401, operation);
 });

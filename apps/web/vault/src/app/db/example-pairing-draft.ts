@@ -33,7 +33,7 @@ import type { ExamplePairingEnrollment } from './example-pairing-enrollment';
 import type { ExamplePairingPasskey } from './example-pairing-passkey';
 import type { ExampleRoster } from './example-membership';
 import { requestPairingProof, refreshPairingProof } from './example-pairing-proof';
-import { readRecovery, requireRecoveryGeneration } from './example-vault-recovery';
+import { readRecoveryWords, requireRecoveryGeneration } from './example-vault-recovery';
 import { registeredVaultMethod } from './example-vault-enrollment';
 import { exampleLocalKey, examplePrivatePath, vaultReviewParams, type ExampleTarget } from './example-contracts';
 
@@ -76,14 +76,26 @@ export class ExamplePairingDraft {
     usePin: boolean;
     createNew: boolean;
     supplied?: Uint8Array;
-    recovery: File | string | null;
+    recovery: string;
     signal: AbortSignal;
     preparing: () => void;
     ceremony?: VaultCeremony;
   }) {
     const { enrollment, passkey, ownerId, backed, usePin, recovery, signal: abortSignal } = options;
-    const authority = await this.recoveryAuthority(recovery, ownerId);
     const cached = this.preparedForRequest(options);
+    const opening = recovery
+      ? readRecoveryWords(
+          this.api,
+          examplePrivatePath(this.target),
+          { key: exampleLocalKey(this.target), ownerId, origin: this.view.location.origin },
+          recovery,
+          abortSignal,
+        )
+      : undefined;
+
+    options.recovery = '';
+
+    const authority = await opening;
     const registry = await (cached?.roster ?? this.freshRoster(enrollment, ownerId, abortSignal));
 
     if (authority) {
@@ -290,7 +302,7 @@ export class ExamplePairingDraft {
     createNew,
   }: {
     ownerId: string;
-    recovery: File | string | null;
+    recovery: string;
     usePin: boolean;
     createNew: boolean;
   }) {
@@ -310,12 +322,6 @@ export class ExamplePairingDraft {
     }
 
     return roster;
-  }
-
-  private recoveryAuthority(recovery: File | string | null, ownerId: string) {
-    return recovery
-      ? readRecovery(recovery, exampleLocalKey(this.target), ownerId, this.view.location.origin)
-      : undefined;
   }
 
   private async proofFor(

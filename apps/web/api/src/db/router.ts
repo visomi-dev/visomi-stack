@@ -76,6 +76,7 @@ export function createPersistenceRouter(
     [
       '/tenants/:tenantId/scopes/:scopeId/domains/:domain/sync',
       '/tenants/:tenantId/scopes/:scopeId/domains/:domain/devices',
+      '/tenants/:tenantId/scopes/:scopeId/domains/:domain/recovery-copies',
     ],
     json({ limit: '2mb' }),
   );
@@ -248,7 +249,7 @@ export function createPersistenceRouter(
         },
       },
     ]);
-    registerVaultRoutes(router, access, objects, auth.realtimePublisher);
+    registerVaultRoutes(router, access, auth, objects, auth.realtimePublisher);
   }
 
   router.use(errors);

@@ -172,3 +172,12 @@ it('redirects an unavailable former full session to sign-in instead of looping t
 
   expect(router.serializeUrl(result as ReturnType<Router['parseUrl']>)).toBe('/sign-in?returnTo=%2Fhome');
 });
+
+it('allows the vault recovery screen and rejects additional continuation parameters', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const target = `/security?sample=vault-backup&tenantId=${id}&scopeId=${id}&objectId=${id}&recover=words`;
+
+  expect(safeReturnTo(target, '/es/')).toBe(target);
+  expect(safeReturnTo(`${target}&phrase=abacus`, '/es/')).toBeNull();
+  expect(safeReturnTo(target.replace('recover=words', 'recover=phrase'), '/es/')).toBeNull();
+});

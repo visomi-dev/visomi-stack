@@ -17,3 +17,5 @@ export { createPrfCredential } from './lib/vault/prf-credential';
 export { DeviceCustody, deviceCustodyContext } from './lib/vault/device-custody';
 export { PinUnlock, createPinMethodId, isVaultPin, pinMethod } from './lib/vault/pin';
 export { vaultFailureState, vaultPasskeyError } from './lib/vault/vault-failure';
+export { readRecoveryCopy, writeRecoveryCopy } from './lib/vault/recovery-copy';
+export { checkRecoveryWords } from './lib/vault/recovery-phrase';

@@ -101,3 +101,7 @@ export function requireDeviceApprovalProof(user: Express.User, config: AuthConfi
     throw new AuthHttpError(401, 'reauthentication_required');
   }
 }
+
+export function requireRecoveryAuthentication(user: Express.User, config: AuthConfig): void {
+  requireDeviceApprovalProof(user, config);
+}

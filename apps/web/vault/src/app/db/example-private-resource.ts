@@ -100,7 +100,12 @@ export class ExamplePrivateResource {
 
   readonly ready = computed(() => this.vault.ready() && !this.generationUpdateState() && !this.verifyingUnlock());
 
-  readonly recovery = new ExampleRecoverySetup(this.api, this.vault, this.database);
+  readonly recovery = new ExampleRecoverySetup(
+    this.api,
+    this.vault,
+    this.database,
+    () => this.document.defaultView?.sessionStorage,
+  );
   readonly pending = this.pendingState.asReadonly();
   readonly synchronized = this.synchronizedState.asReadonly();
   readonly conflict = this.conflictState.asReadonly();
@@ -108,12 +113,13 @@ export class ExamplePrivateResource {
   readonly membership = this.membershipState.asReadonly();
   readonly writerReadOnly = this.writerReadOnlyState.asReadonly();
 
-  async enrollWithMethod(target: ExampleTarget, method?: WrappingContext['method']) {
+  async enrollWithMethod(target: ExampleTarget, method?: WrappingContext['method'], oldId?: string) {
     const access = this.active(target);
 
     this.vault.requirePrimary(access.binding);
 
-    const committed = await this.recovery.enroll(examplePrivatePath(target), access, method);
+    const path = examplePrivatePath(target);
+    const committed = await this.recovery.enroll(path, access, method);
 
     this.current(access.signal);
 
@@ -122,9 +128,30 @@ export class ExamplePrivateResource {
 
     const { registry } = await this.refreshMembership(target, committed);
 
-    this.openingRegistry = registry;
+    if (oldId) {
+      const replaced = await updateVaultMembership(
+        this.api,
+        path,
+        this.active(target),
+        {
+          recoveryReplacement: {
+            oldId,
+            newId: committed.recoveryDeviceId,
+            checkpoint: committed.verified.head.pin.checkpoint,
+          },
+        },
+        (latest) => this.refreshMembership(target, latest),
+      );
 
-    await this.synchronize(target, false);
+      this.openingRegistry = this.ready() ? replaced : undefined;
+      this.recovery.status.replaceReady();
+    } else {
+      this.openingRegistry = registry;
+    }
+
+    if (this.ready()) {
+      await this.synchronize(target, false);
+    }
   }
 
   async watchProof(target: ExampleTarget) {
@@ -518,6 +545,11 @@ export class ExamplePrivateResource {
       return;
     }
 
+    const setupSignal = AbortSignal.any([abortSignal, this.session.cancellation(), this.vault.cancellation()]);
+    const currentSetup = () => {
+      setupSignal.throwIfAborted();
+      this.current(abortSignal);
+    };
     const { binding, custody, registry, anchor } = await initializeExampleVault({
       path: examplePrivatePath(target),
       target,
@@ -531,8 +563,8 @@ export class ExamplePrivateResource {
       backedSample: this.backupPage,
       ceremony,
       recovery: this.recovery,
-      signal: AbortSignal.any([abortSignal, this.session.cancellation()]),
-      current: () => this.current(abortSignal),
+      signal: setupSignal,
+      current: currentSetup,
     });
     const { storage, verified } = await pinInitializedVault({
       database: this.database,
@@ -543,8 +575,8 @@ export class ExamplePrivateResource {
       custody,
       registry,
       anchor,
-      abortSignal,
-      current: () => this.current(abortSignal),
+      abortSignal: setupSignal,
+      current: currentSetup,
     });
 
     this.temperature = 'cold';
@@ -633,6 +665,8 @@ export class ExamplePrivateResource {
     const { registry, verified } = access;
 
     this.current(abortSignal);
+    this.recovery.status.resume(path, binding.ownerId);
+    this.recovery.status.confirm(path, binding.ownerId, access);
 
     if (!access.binding) {
       this.vault.lockContext(binding);

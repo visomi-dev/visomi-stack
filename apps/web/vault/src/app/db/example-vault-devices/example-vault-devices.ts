@@ -1,6 +1,7 @@
 import type { ElementRef } from '@angular/core';
 import {
   Component,
+  DestroyRef,
   afterNextRender,
   afterRenderEffect,
   computed,
@@ -12,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { WrappingContext } from '@visomi-stack/shared-db';
 
 import { VaultSession } from '../../shared/vault/vault-session';
@@ -67,6 +68,8 @@ import {
 })
 export class ExampleVaultDevices {
   private readonly notices = inject(ExampleVaultPairingNotices, { optional: true });
+  private readonly destroy = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
   private readonly session = inject(Session);
   private readonly navigation = inject(Navigation);
@@ -75,6 +78,8 @@ export class ExampleVaultDevices {
   private readonly methodsRendered = signal(false);
   private readonly methodBinding = signal<WrappingContext | undefined>(undefined);
 
+  private readonly recoveryWordsControl = viewChild<ElementRef<HTMLTextAreaElement>>('recoveryWordsControl');
+  private readonly recoveryReauthControl = viewChild<ElementRef<HTMLButtonElement>>('recoveryReauthControl');
   private readonly reviewOutcome = viewChild<ElementRef<HTMLElement>>('reviewOutcome');
   private readonly passkeyContinuation = viewChild<ElementRef<HTMLButtonElement>>('passkeyContinuation');
 
@@ -238,6 +243,19 @@ export class ExampleVaultDevices {
     }
   }
 
+  private async initializePairing(): Promise<void> {
+    await this.pairing.initialize(this.target(), this.rpId(), this.backed());
+
+    if (
+      !this.destroy.destroyed &&
+      this.backed() &&
+      this.route.snapshot.queryParamMap.get('recover') === 'words' &&
+      !this.pairing.existing()
+    ) {
+      await this.pairing.selectRecovery();
+    }
+  }
+
   private readonly initializeMethods = afterNextRender(() => this.methodsRendered.set(true));
 
   private readonly loadMethods = effect((cleanup) => {
@@ -271,9 +289,26 @@ export class ExampleVaultDevices {
     }
   });
 
-  private readonly initialize = afterNextRender(
-    () => void this.pairing.initialize(this.target(), this.rpId(), this.backed()),
-  );
+  private readonly initialize = afterNextRender(() => void this.initializePairing());
+
+  private readonly focusRecovery = afterRenderEffect({
+    write: (cleanup) => {
+      const words = this.recoveryWordsControl()?.nativeElement;
+      const lifetime = words && this.pairing.recoveryInputCancellation();
+      const control = words ?? this.recoveryReauthControl()?.nativeElement;
+
+      if (words && lifetime) {
+        const clear = () => (words.value = '');
+
+        lifetime.addEventListener('abort', clear, { once: true });
+        cleanup(() => lifetime.removeEventListener('abort', clear));
+      }
+
+      if (control && !this.pairing.busy()) {
+        control.focus();
+      }
+    },
+  });
 
   private readonly loadReview = effect((cleanup) => {
     const requestId = this.review();

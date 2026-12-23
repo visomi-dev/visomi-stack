@@ -13,6 +13,7 @@ import { membershipCrypto } from '../../src/db/device-proof';
 import { KeyDevices } from '../../src/db/devices';
 
 import {
+  authRuntime,
   base,
   client,
   fixture,
@@ -127,7 +128,7 @@ it('denies recovery without the manifest grant and lets an old Vault owner set u
   const access = new Access(resource.db, legacy);
   const setup = await access.startExampleVault(owner.actor);
   const target = exampleWorkspaceTargetSchema.parse(setup);
-  const devices = new KeyDevices(access);
+  const devices = new KeyDevices(access, authRuntime.config);
   const primaryDevice = identity();
   const recoveryDevice = identity(primaryDevice.encryption);
   const challenge = async (device: typeof primaryDevice) => {

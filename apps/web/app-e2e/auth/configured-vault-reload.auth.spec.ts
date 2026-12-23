@@ -3,7 +3,7 @@ import type { Page, Request, Response, TestInfo } from '@playwright/test';
 import {
   authClientHeaders,
   authPage,
-  saveRecoveryKey,
+  saveRecoveryWords,
   expect,
   expireSession,
   passkeySignup,
@@ -92,7 +92,7 @@ async function setupPinVault(page: Page) {
 
   await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
-  await saveRecoveryKey(page);
+  await saveRecoveryWords(page);
 
   await expect(page.getByLabel('Your note', { exact: true })).toBeVisible();
 }
@@ -150,7 +150,7 @@ test(
 
     await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     await saveNote(page);
 
@@ -313,7 +313,7 @@ test(
 
     await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     await saveNote(page);
 

@@ -297,19 +297,28 @@ it('authenticates the checkpoint after recovery enrollment and rotation and reje
     methodId: 'AQ',
     origin: 'https://vault.example.test',
   } as const;
-  const { file, record } = await prepareCheckpointRecovery(api as DatabaseHttp, '/synthetic', {} as VaultSession, {
-    binding,
-    custody: custody as DeviceCustody,
-    head: genesis,
-    signal: new AbortController().signal,
-    initialKey: new Uint8Array(32),
-  });
+  const { copy, passphrase, record } = await prepareCheckpointRecovery(
+    api as DatabaseHttp,
+    '/synthetic',
+    {} as VaultSession,
+    {
+      binding,
+      custody: custody as DeviceCustody,
+      head: genesis,
+      signal: new AbortController().signal,
+      initialKey: new Uint8Array(32),
+    },
+  );
   const head = await verifyMembershipRecord(runtime, record, genesis);
-  const text = await file.text();
 
-  expect(file.type).toBe('text/plain');
-  expect(text).toContain('Format: visomi.vault-recovery.v3\n');
-  expect(text).toContain(`Generation: 1\nCheckpoint: ${head.pin.checkpoint}\nEpoch: 2\n`);
+  expect(copy).toMatchObject({
+    format: 'visomi.vault-recovery-copy',
+    version: 1,
+    recipient: { key: { generation: 1 } },
+    membership: head.pin,
+  });
+
+  expect(passphrase.split(' ')).toHaveLength(12);
 
   const recovery = record.payload.change;
 

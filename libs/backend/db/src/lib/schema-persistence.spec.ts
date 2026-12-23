@@ -9,6 +9,7 @@ import {
   backupStaging,
   keyChallenges,
   keyDevices,
+  recoveryCopies,
   keyMembership,
   keyScopes,
   opaqueCommands,
@@ -18,6 +19,21 @@ import {
 } from './schema-vault';
 
 describe('persistence database security boundaries', () => {
+  it('cascades recovery copies with their scoped device identities', () => {
+    const config = getTableConfig(recoveryCopies);
+    const identity = config.foreignKeys[0];
+
+    expect(identity.reference().foreignTable).toBe(keyDevices);
+    expect(identity.onDelete).toBe('cascade');
+    expect(identity.reference().columns.map(({ name }) => name)).toEqual([
+      'tenant_id',
+      'scope_id',
+      'domain',
+      'device_id',
+    ]);
+    expect(config.checks.map(({ name }) => name)).toContain('vault_recovery_copy_size');
+  });
+
   it('keeps persisted capabilities keyed and same-tenant references composite', () => {
     for (const table of [
       tenants,
@@ -29,6 +45,7 @@ describe('persistence database security boundaries', () => {
       commands,
       keyChallenges,
       keyDevices,
+      recoveryCopies,
       keyScopes,
       opaqueCommands,
       opaqueEvents,

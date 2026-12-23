@@ -207,14 +207,11 @@ supplies the surviving recipients for the rotation.
   OPAQUE server identifier, alongside the existing approver identity. The
   approver supplies those values from its verified local membership state. The
   recipient checks the OPAQUE exchange before pinning the authenticated values.
-- Recovery TXT v3 adds `Checkpoint:` and `Epoch:` to the recovery data section.
-  The file pins the checkpoint that enrolled its recovery identity. Recovery
-  validates the file's scope and identity, verifies membership from that pin,
-  and requires the identity to be active at the verified head. If the identity
-  stays active through later rotations, any subsequent current-generation
-  delivery is verified against the signed log. History grants are taken from the
-  verified approvals and rotations for that identity. Recovery grants the new
-  device the current DEK and the history needed for authenticated replay.
+- The encrypted recovery copy authenticates the checkpoint and epoch of the signed
+  approval, the recipient challenge, and the original approver’s signing key.
+  Recovery verifies the approval against that pin and requires an active recovery
+  identity at the verified head. Verified approved and rotated deliveries supply
+  the current DEK and the historical grants needed for authenticated replay.
 
 The client reconstructs membership in log order and recomputes the checkpoints,
 including the checkpoint matching its pin. It checks the epoch, predecessor,
@@ -239,12 +236,12 @@ verification against the advanced pin.
 ### Supported vault data
 
 Every vault starts at generation one and epoch one with a signed `bootstrap`
-genesis. Vault data predating signed membership is unsupported. Recovery files
-must use TXT v3 and include the signed membership checkpoint and epoch.
+genesis. Vault data predating signed membership is unsupported. Recovery copies use version 1 of `visomi.vault-recovery-copy`. Existing enrolled devices can
+unlock vaults without a copy and can set up a backup while unlocked.
 
 ### Security review
 
-The PAKE and recovery file anchors authenticate the member set at the pinned
+The PAKE and encrypted recovery copy anchors authenticate the member set at the pinned
 checkpoint. Replacing an earlier log with one rooted in a server-controlled
 device changes that checkpoint, even if the server replays the genuine approval.
 Canonical member kinds and signed removals prevent the server from changing a
@@ -264,11 +261,10 @@ membership decisions against an honest server. A pin is a freshness floor. A
 malicious server could withhold a revoke and collude with the revoked device to
 induce a stale member to deliver a later key on a fork that still includes it.
 Closing that risk requires independent authenticated freshness evidence.
-A fresh profile using an old recovery file can be shown the earlier prefix in
+A fresh profile using a retained encrypted copy and its words can be shown the earlier prefix in
 which its identity was active. It can recover previously granted keys if the
-server supplies the old deliveries. Once a client verifies a file’s revocation,
-recovery requires a new
-identity and file. Revoked identities lack the DEK installed by the genuine
+server supplies the old deliveries. Once a client verifies revocation of the recovery identity,
+recovery requires an active identity and its words. Revoked identities lack the DEK installed by the genuine
 rotation. Data produced by a stale client still using the old DEK retains the
 old key's exposure.
 
@@ -476,5 +472,5 @@ A data-key-only wrapper restores decryption access. Cloud device enrollment
 after total signing-device loss requires surviving signing custody or an
 enrolled recovery identity. The inline fixture uses `recovery: none`. The
 manifest opts object-backed scopes into `objectBackedRecovery: user-held-recovery-key`.
-The backed Vault Example enrolls a recovery identity and gives its owner a
-[bearer recovery file](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
+The backed Vault Example enrolls a separate recovery identity and stores its encrypted copy.
+The owner holds the [12 recovery words](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).

@@ -5,7 +5,7 @@ import {
   authClientHeaders,
   expect,
   passkeySignup,
-  saveRecoveryKey,
+  saveRecoveryWords,
   signup,
   test,
   virtualPasskey,
@@ -80,7 +80,7 @@ async function setUpVault(page: Page, pinPrimary: boolean) {
     await page.getByRole('button', { name: 'Set up with a passkey', exact: true }).click();
   }
 
-  await saveRecoveryKey(page);
+  await saveRecoveryWords(page);
 
   await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText(synced);
 }
@@ -165,9 +165,9 @@ for (const primary of ['PIN', 'passkey']) {
 
       await publish(page, alternateEdit);
 
-      await page.getByText('Manage recovery key', { exact: true }).click();
+      await page.getByText('Manage recovery words', { exact: true }).click();
 
-      await page.getByRole('button', { name: 'Set up a recovery key', exact: true }).click();
+      await page.getByRole('button', { name: 'Save new recovery words', exact: true }).click();
 
       const prompt = `Lock the vault and unlock with your primary ${primary} to continue.`;
 

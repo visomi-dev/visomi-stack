@@ -89,6 +89,7 @@ export const rosterSchema = z.object({
       revokedAt: z.string().nullable(),
       removalRequested: z.boolean().optional(),
       approvedAt: z.iso.datetime().optional(),
+      recoveryCopyAvailable: z.literal(true).optional(),
     }),
   ),
 });

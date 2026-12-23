@@ -17,7 +17,7 @@ import { io } from 'socket.io-client';
 import {
   vaultPage,
   authClientHeaders,
-  saveRecoveryKey,
+  saveRecoveryWords,
   expect,
   test,
   signup,
@@ -201,7 +201,7 @@ test(
 
     await panel.getByRole('button', { name: 'Set up with PIN' }).click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     const workspace = new URL(page.url());
     const objectId = workspace.searchParams.get('objectId')!;

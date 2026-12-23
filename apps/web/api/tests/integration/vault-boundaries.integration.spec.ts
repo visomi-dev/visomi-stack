@@ -18,7 +18,7 @@ import { OpaqueSync } from '../../src/db/opaque';
 import { VaultAccess } from '../../src/db/vault-access';
 import { createVaultWatch } from '../../src/db/vault-watch';
 
-import { base, fixture, grant, resource } from './support/persistence';
+import { authRuntime, base, fixture, grant, resource } from './support/persistence';
 import {
   authorize,
   boot,
@@ -71,7 +71,7 @@ describe('ciphertext API authorization and bounded failure states', () => {
     const scopes = { tenant, group, resource: child };
     const target = scopes[scope];
     const keyTarget = scopes[keyScope];
-    const devices = new KeyDevices(access);
+    const devices = new KeyDevices(access, authRuntime.config);
     const device = identity();
     const challenge = await devices.request(f.owner.actor, keyTarget, domain, {
       deviceId: device.id,
@@ -532,7 +532,7 @@ describe('ciphertext API authorization and bounded failure states', () => {
     const access = new Access(resource.db, policy);
     const tenant = await access.createTenant(f.owner.actor);
     const target = await access.createScope(f.owner.actor, tenant, { kind: 'resource' });
-    const devices = new KeyDevices(access);
+    const devices = new KeyDevices(access, authRuntime.config);
     const sync = new OpaqueSync(access);
     const first = identity();
     const challenge = await devices.request(f.owner.actor, target, domain, { deviceId: first.id, keys: first.keys });

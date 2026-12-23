@@ -6,21 +6,29 @@ import {
   deviceProofMessage,
   keyDomainId,
   membershipRecordSchema,
+  recoveryApprovalSchema,
   type MembershipPayload,
   protocolIdSchema,
   type PairingCodeMessage,
   type DeviceProof,
 } from '@visomi-stack/shared-db';
-import { HttpError } from '@visomi-stack/web-backend-shared';
+import { AuthHttpError, HttpError } from '@visomi-stack/web-backend-shared';
 import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { input, type Access, type ScopeAccess, type SessionActor } from '../access/service';
+import type { AuthConfig } from '../auth/shared/config';
 
 import { verifyDeviceProof } from './device-proof';
 import { keyPredicate, VaultAccess } from './vault-access';
 import { requiredHistoryGenerations } from './device-history';
-import { appendMembership, membershipRows } from './membership';
+import {
+  appendMembership,
+  committedMembership,
+  membershipRows,
+  requireMembershipSignerAuthentication,
+} from './membership';
 import { bootstrapSchema, enrollmentRequestSchema } from './device-schemas';
+import { recoveryCopyIds } from './recovery-copies';
 
 const { keyScopes, keyDevices, keyChallenges } = vaultSchema;
 
@@ -28,7 +36,10 @@ const { keyScopes, keyDevices, keyChallenges } = vaultSchema;
 export class KeyDevices {
   private readonly vault: VaultAccess;
 
-  constructor(private readonly access: Access) {
+  constructor(
+    private readonly access: Access,
+    private readonly auth: AuthConfig,
+  ) {
     this.vault = new VaultAccess(access);
   }
 
@@ -165,12 +176,12 @@ export class KeyDevices {
     });
   }
 
-  async bootstrap(actor: SessionActor, target: unknown, domain: string, raw: unknown) {
-    const { primary, recovery } = input(bootstrapSchema, raw);
+  async bootstrap(actor: SessionActor, target: unknown, domain: string, raw: unknown, origin = '') {
+    const { primary, recovery, recoveryCopy } = input(bootstrapSchema, raw);
     const first = primary.payload.change;
     const second = recovery?.payload.change;
 
-    if (first.kind !== 'bootstrap') {
+    if (first.kind !== 'bootstrap' || (recoveryCopy && !recovery)) {
       throw new HttpError(400, 'device_proof_invalid');
     }
 
@@ -206,11 +217,18 @@ export class KeyDevices {
         .insert(keyScopes)
         .values({ ...context.target, domain })
         .returning();
-      const begun = await appendMembership(this.access, context, key, primary, initial);
+      const begun = await appendMembership(this.access, this.auth, context, key, {
+        record: primary,
+        registry: initial,
+      });
       let final = begun;
 
       if (recovery) {
-        const completed = await appendMembership(this.access, context, key, recovery, begun);
+        const completed = await appendMembership(this.access, this.auth, context, key, {
+          record: recovery,
+          registry: begun,
+          backup: recoveryCopy ? { copy: recoveryCopy, origin } : undefined,
+        });
 
         final = completed;
       }
@@ -219,8 +237,9 @@ export class KeyDevices {
     });
   }
 
-  async approve(actor: SessionActor, target: unknown, domain: string, raw: unknown) {
-    const record = input(membershipRecordSchema, raw);
+  async approve(actor: SessionActor, target: unknown, domain: string, raw: unknown, origin = '') {
+    const { recoveryCopy, ...record } = input(recoveryApprovalSchema, raw);
+    const backup = recoveryCopy ? { copy: recoveryCopy, origin } : undefined;
     const { change } = record.payload;
 
     if (change.kind !== 'approve') {
@@ -228,19 +247,55 @@ export class KeyDevices {
     }
 
     const { proof } = change;
+    const action = proof.ownerId === actor.principal.id ? 'read' : 'share';
+    const policy = this.vault.policy(domain);
+    const result = await this.access.withScope(actor, target, action, async (context) => {
+      const challengeKey = this.vault.key(context, policy, proof.key.generation, true);
+      const rows = await membershipRows(context, domain);
 
-    await this.consume(actor, target, domain, proof);
+      requireMembershipSignerAuthentication(context, committedMembership(rows), record.payload.signer, this.auth);
 
-    verifyDeviceProof(proof);
+      const accepted = await this.consumeChallenge(context, challengeKey, proof);
 
-    const approval = await this.access.withScope(actor, target, 'share', async (context) => {
-      const { key, registry } = await this.vault.registry(context, this.vault.policy(domain), true);
-      const final = await appendMembership(this.access, context, key, record, registry);
+      if (!accepted) {
+        return { error: new HttpError(400, 'device_challenge_invalid') };
+      }
 
-      return { generation: final.generation, epoch: final.epoch };
+      try {
+        verifyDeviceProof(proof);
+
+        if (!context.actions.includes('share')) {
+          throw new HttpError(403, 'scope_access_denied');
+        }
+
+        const approval = await context.tx.transaction(async (tx) => {
+          const scoped = { ...context, tx };
+          const { key, registry } = await this.vault.registry(scoped, policy, true);
+          const final = await appendMembership(this.access, this.auth, scoped, key, {
+            record,
+            registry,
+            backup,
+          });
+
+          return { generation: final.generation, epoch: final.epoch };
+        });
+
+        return { approval, ownerId: proof.ownerId };
+      } catch (error) {
+        // The challenge remains single use on failure, except when authentication expires in flight.
+        if (error instanceof AuthHttpError) {
+          throw error;
+        }
+
+        return { error };
+      }
     });
 
-    return { approval, ownerId: proof.ownerId };
+    if ('error' in result) {
+      throw result.error;
+    }
+
+    return result;
   }
 
   async roster(actor: SessionActor, target: unknown, domain: string) {
@@ -263,6 +318,7 @@ export class KeyDevices {
       const log = await membershipRows(context, domain);
       const genesis = log[0].record.payload;
 
+      const copies = await recoveryCopyIds(context, domain);
       const approvedAt = new Map<string, string>();
 
       for (const { record, approvedAt: date } of log) {
@@ -284,6 +340,7 @@ export class KeyDevices {
         devices: devices.map((device) => ({
           ...device,
           approvedAt: approvedAt.get(device.id),
+          ...(copies.has(device.id) ? { recoveryCopyAvailable: true as const } : {}),
         })),
         ...(context.scope.objectBackup ? { objectBackup: true } : {}),
       };
@@ -342,7 +399,7 @@ export class KeyDevices {
     return this.access.withScope(actor, target, 'share', async (context) => {
       const { key, registry } = await this.vault.registry(context, this.vault.policy(domain), true);
 
-      const final = await appendMembership(this.access, context, key, record, registry);
+      const final = await appendMembership(this.access, this.auth, context, key, { record, registry });
       const state = { generation: final.generation, epoch: final.epoch, phase: final.phase };
 
       const response =
@@ -397,34 +454,39 @@ export class KeyDevices {
       actor,
       target,
       proof.ownerId === actor.principal.id ? 'read' : 'share',
-      async (context) => {
+      (context) => {
         const key = this.vault.key(context, policy, proof.key.generation, true);
-        const [challenge] = await context.tx
-          .update(keyChallenges)
-          .set({ consumedAt: new Date() })
-          .where(
-            and(
-              eq(keyChallenges.tenantId, key.scope.tenantId),
-              eq(keyChallenges.scopeId, context.scope.id),
-              eq(keyChallenges.domain, domain),
-              eq(keyChallenges.id, proof.requestId),
-              isNull(keyChallenges.consumedAt),
-              gt(keyChallenges.expiresAt, new Date()),
-            ),
-          )
-          .returning();
 
-        return (
-          challenge &&
-          deviceProofMessage(challenge.value) === deviceProofMessage(proof) &&
-          deviceProofMessage({ ...proof, key }) === deviceProofMessage(proof)
-        );
+        return this.consumeChallenge(context, key, proof);
       },
     );
 
     if (!accepted) {
       throw new HttpError(400, 'device_challenge_invalid');
     }
+  }
+
+  private async consumeChallenge(context: ScopeAccess, key: DeviceProof['key'], proof: DeviceProof) {
+    const [challenge] = await context.tx
+      .update(keyChallenges)
+      .set({ consumedAt: new Date() })
+      .where(
+        and(
+          eq(keyChallenges.tenantId, key.scope.tenantId),
+          eq(keyChallenges.scopeId, context.scope.id),
+          eq(keyChallenges.domain, key.domain),
+          eq(keyChallenges.id, proof.requestId),
+          isNull(keyChallenges.consumedAt),
+          gt(keyChallenges.expiresAt, new Date()),
+        ),
+      )
+      .returning();
+
+    return (
+      challenge &&
+      deviceProofMessage(challenge.value) === deviceProofMessage(proof) &&
+      deviceProofMessage({ ...proof, key }) === deviceProofMessage(proof)
+    );
   }
 
   private deviceScope(context: ScopeAccess, domain: string) {

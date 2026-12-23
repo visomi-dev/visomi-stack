@@ -52,6 +52,7 @@ test('classifies every schema table and retains the migration journal and blog',
     'public.vault_opaque_events',
     'public.vault_opaque_streams',
     'public.vault_opaque_units',
+    'public.vault_recovery_copies',
   ]);
   deepEqual(classifyTables([...retained, ...wipe]), wipe);
   throws(() => classifyTables([...retained, ...wipe, table('future.users')]), /future\.users/);

@@ -89,12 +89,14 @@ function accountReturn(path: string, pathname: string): string | null {
     const keys = ['tenantId', 'scopeId', 'objectId'];
     const backed = url.searchParams.get('sample') === 'vault-backup';
 
+    const recovering = backed && !url.searchParams.has('requestId') && url.searchParams.get('recover') === 'words';
+
     if (backed && url.searchParams.has('requestId')) {
       keys.push('requestId');
     }
 
     return !url.hash &&
-      url.searchParams.size === keys.length + Number(backed) &&
+      url.searchParams.size === keys.length + Number(backed) + Number(recovering) &&
       keys.every((key) => vaultReturnUuid.test(url.searchParams.get(key) ?? ''))
       ? pathname + url.search
       : null;

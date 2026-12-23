@@ -91,6 +91,18 @@ function accountApi(method: string, path: string): boolean {
 }
 
 function vaultApi(method: string, path: string): boolean {
+  if (path === '/example/vault/recovery-authentication') {
+    return method === 'GET';
+  }
+
+  if (
+    /^\/example\/vault\/tenants\/[^/]+\/scopes\/[^/]+\/domains\/[^/]+\/(?:recovery-copies|devices\/replace-recovery)$/.test(
+      path,
+    )
+  ) {
+    return method === 'POST';
+  }
+
   if (/^\/example\/vault(?:\/|$)/.test(path)) {
     return true;
   }

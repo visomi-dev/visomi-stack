@@ -1,9 +1,10 @@
 /* eslint-disable max-lines -- Keep vault operation lifecycle and its terminal telemetry in one owner. */
+import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, Location } from '@angular/common';
 import { DestroyRef, Service, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { VaultError, deviceProofSchema, type DeviceProof, type WrappingContext } from '@visomi-stack/shared-db';
-import { isVaultPin, type PreparedKeyWrap } from '@visomi-stack/web-frontend-db';
+import { checkRecoveryWords, isVaultPin, type PreparedKeyWrap } from '@visomi-stack/web-frontend-db';
 
 import { vaultCeremony, vaultPhase } from '../observability/vault-activity';
 import { ClientDatabase } from '../shared/db/database';
@@ -11,17 +12,20 @@ import { UnlockCapabilities } from '../shared/vault/unlock-capabilities';
 import { VaultSession } from '../shared/vault/vault-session';
 import { vaultPrimaryMessage, vaultMessage } from '../shared/vault/vault-messages';
 import { listVaultPasskeyIds } from '../shared/vault/unlock-passkeys';
+import { watchVaultActivity } from '../shared/vault/vault-auto-lock';
 
 import { ExamplePairingEnrollment, withPairingPin } from './example-pairing-enrollment';
 import { ExamplePairingDraft } from './example-pairing-draft';
 import { ExamplePairingPasskey } from './example-pairing-passkey';
 import type { ApproverPairingCode } from './example-pairing-code';
 import { ExamplePairingExchange, PairingCodeReadUnavailable } from './example-pairing-exchange';
+import { RecoveryCopiesRateLimited, RecoveryWordsRejected } from './example-vault-recovery';
 import { examplePrivatePath, type ExampleTarget } from './example-contracts';
 
 import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
 import { BrowserTelemetry, activityFailure } from '@visomi-stack/web-angular/app/observability/browser-telemetry';
 import type { BrowserOutcome } from '@visomi-stack/web-shared-observability';
@@ -38,17 +42,19 @@ type PendingPairing = {
 @Service({ autoProvided: false })
 export class ExampleVaultPairing {
   private readonly telemetry = inject(BrowserTelemetry, { optional: true });
+  private readonly navigation = inject(AuthNavigation);
   private readonly auth = inject(AuthHttp);
   private readonly api = inject(DatabaseHttp);
   private readonly database = inject(ClientDatabase);
   private readonly session = inject(Session);
   private readonly vault = inject(VaultSession);
-  private readonly view = inject(DOCUMENT).defaultView!;
+  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly realtime = inject(BrowserRealtimeSession, { optional: true });
 
   private readonly lifetime = new AbortController();
+  private readonly view = this.document.defaultView!;
   private readonly exchange = new ExamplePairingExchange(
     this.view,
     (proof, abortSignal, message) =>
@@ -69,6 +75,7 @@ export class ExampleVaultPairing {
   private readonly cleanup = inject(DestroyRef).onDestroy(() => {
     this.finishPairing('cancelled');
     this.lifetime.abort();
+    this.clearRecovery();
     this.exchange.clearRecipient();
     const pending = this.pending();
 
@@ -81,6 +88,7 @@ export class ExampleVaultPairing {
     this.phase.set(prompted ? 'passkey' : null),
   );
 
+  private recoveryInputLifetime?: AbortController;
   private pairingFlow?: ReturnType<BrowserTelemetry['timer']>;
   private approvalPhase?: ReturnType<typeof vaultPhase>;
   private reviewSignal?: AbortSignal;
@@ -93,12 +101,15 @@ export class ExampleVaultPairing {
 
   readonly capabilities = inject(UnlockCapabilities);
 
+  readonly recoveryWords = signal('');
   readonly busy = signal(false);
   readonly message = signal('');
   readonly phase = signal<'preparing' | 'passkey' | 'code' | 'delivering' | 'installing' | null>(null);
   readonly existing = signal<WrappingContext | null>(null);
   readonly pinSelected = signal(false);
-  readonly recoveryInput = signal<File | string | null>(null);
+  readonly recoveryMode = signal(false);
+  readonly recoveryVerified = signal(false);
+  readonly recoveryReauth = signal(false);
   readonly ready = signal(false);
   readonly paired = signal(false);
   readonly approverFingerprint = signal('');
@@ -208,13 +219,69 @@ export class ExampleVaultPairing {
     this.reviewFailure.set(typeof review === 'string' ? review : null);
   }
 
+  async selectRecovery(active = true): Promise<void> {
+    this.clearRecovery();
+    this.pinSelected.set(false);
+    this.pin.set('');
+    this.confirmPin.set('');
+    this.message.set('');
+
+    if (!active) {
+      return;
+    }
+
+    const lifetime = new AbortController();
+    const cancellation = AbortSignal.any([
+      this.lifetime.signal,
+      this.vault.cancellation(),
+      this.session.cancellation(),
+    ]);
+
+    if (cancellation.aborted) {
+      return;
+    }
+
+    this.recoveryInputLifetime = lifetime;
+    this.recoveryMode.set(true);
+    const clear = () => this.clearRecovery();
+    const stop = watchVaultActivity(this.document, clear);
+
+    cancellation.addEventListener('abort', clear, { once: true, signal: lifetime.signal });
+    lifetime.signal.addEventListener('abort', stop, { once: true });
+
+    await this.run(async (abortSignal) => {
+      await this.api.vault('/recovery-authentication', undefined, abortSignal);
+
+      abortSignal.throwIfAborted();
+      this.recoveryVerified.set(true);
+    });
+  }
+
+  recoveryInputCancellation(): AbortSignal | undefined {
+    return this.recoveryInputLifetime?.signal;
+  }
+
+  reauthenticateRecovery(): void {
+    this.recoveryWords.set('');
+    const query = new URLSearchParams({ ...this.target, sample: 'vault-backup', recover: 'words' });
+
+    this.navigation.openAuth('/reauthenticate', `/security?${query}`);
+  }
+
   async request(usePin = false, createNew = false): Promise<void> {
+    let recovery = this.validatedRecoveryWords();
+
+    if (recovery === undefined) {
+      return;
+    }
+
     const supplied = this.takePin(usePin, true);
 
     if (usePin && !supplied?.length) {
       return;
     }
 
+    this.recoveryWords.set('');
     let prepared: PreparedKeyWrap | undefined;
 
     try {
@@ -226,7 +293,7 @@ export class ExampleVaultPairing {
 
           this.pairingFlow = this.telemetry?.timer();
           const ceremony = this.telemetry ? vaultCeremony(this.telemetry) : undefined;
-          const request = await this.drafts.openRequest({
+          const opening = this.drafts.openRequest({
             auth: this.auth,
             enrollment: this.enrollment,
             passkey: this.passkey,
@@ -237,12 +304,15 @@ export class ExampleVaultPairing {
             usePin,
             createNew,
             supplied,
-            recovery: this.recoveryInput(),
+            recovery: recovery ?? '',
             signal: abortSignal,
             preparing: () => this.phase.set('preparing'),
             ceremony,
           });
 
+          recovery = '';
+
+          const request = await opening;
           const { context, custody, proof, fingerprint, authority } = request;
 
           prepared = request.prepared;
@@ -549,7 +619,7 @@ export class ExampleVaultPairing {
     }
 
     this.pending.set(null);
-    this.recoveryInput.set(null);
+    this.clearRecovery();
     this.paired.set(true);
     this.message.set($localize`:@@vaultDevicesPaired:Device paired. You can open the test private resource here.`);
   }
@@ -558,6 +628,15 @@ export class ExampleVaultPairing {
     this.message.set(
       $localize`:@@vaultDevicesFingerprintMismatch:The fingerprints don’t match. Check the fingerprint on the other device.`,
     );
+  }
+
+  private clearRecovery(): void {
+    this.recoveryInputLifetime?.abort();
+    this.recoveryInputLifetime = undefined;
+    this.recoveryWords.set('');
+    this.recoveryMode.set(false);
+    this.recoveryVerified.set(false);
+    this.recoveryReauth.set(false);
   }
 
   private path(): string {
@@ -586,6 +665,70 @@ export class ExampleVaultPairing {
     return pin;
   }
 
+  private validatedRecoveryWords(): string | undefined {
+    if (!this.recoveryMode()) {
+      return '';
+    }
+
+    if (!this.recoveryVerified()) {
+      return;
+    }
+
+    const checked = checkRecoveryWords(this.recoveryWords());
+
+    switch (checked.kind) {
+      case 'valid':
+        return checked.normalized;
+      case 'count':
+        this.message.set($localize`:@@vaultRecoveryWordsCount:Enter all 12 recovery words.`);
+
+        return;
+      case 'word':
+        this.message.set(
+          $localize`:@@vaultRecoveryWordUnknown:Word ${checked.position}:position: isn’t on the recovery word list.`,
+        );
+
+        return undefined;
+    }
+  }
+
+  private showFailure(error: unknown, probe: boolean): void {
+    if (
+      this.recoveryMode() &&
+      error instanceof HttpErrorResponse &&
+      error.status === 401 &&
+      error.error?.error === 'reauthentication_required'
+    ) {
+      this.recoveryVerified.set(false);
+      this.recoveryReauth.set(true);
+      this.recoveryWords.set('');
+
+      return;
+    }
+
+    if (error instanceof RecoveryCopiesRateLimited) {
+      this.message.set($localize`:@@vaultRecoveryCopiesRateLimited:Wait ten minutes before trying again.`);
+
+      return;
+    }
+
+    if (error instanceof RecoveryWordsRejected) {
+      this.message.set(
+        $localize`:@@vaultRecoveryWordsRetry:We couldn’t use those words. Check the order and spelling, then try again.`,
+      );
+
+      return;
+    }
+
+    const code = error instanceof VaultError ? error.code : 'unavailable';
+
+    if (probe && code === 'unsupported-prf') {
+      this.capabilities.unavailable();
+    }
+
+    this.message.set(vaultMessage(code));
+  }
+
   private async run(
     action: (signal: AbortSignal, ownerId: string) => Promise<void>,
     probe = false,
@@ -606,6 +749,10 @@ export class ExampleVaultPairing {
       signals.push(this.vault.cancellation());
     }
 
+    if (this.recoveryInputLifetime) {
+      signals.push(this.recoveryInputLifetime.signal);
+    }
+
     const abortSignal = AbortSignal.any(signals);
 
     this.busy.set(true);
@@ -620,13 +767,7 @@ export class ExampleVaultPairing {
       onFailure?.(activityFailure(error, abortSignal));
 
       if (!abortSignal.aborted) {
-        const code = error instanceof VaultError ? error.code : 'unavailable';
-
-        if (probe && code === 'unsupported-prf') {
-          this.capabilities.unavailable();
-        }
-
-        this.message.set(vaultMessage(code));
+        this.showFailure(error, probe);
       }
     } finally {
       this.operation = undefined;
