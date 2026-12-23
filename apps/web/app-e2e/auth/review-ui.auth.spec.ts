@@ -45,7 +45,7 @@ test(
 
     await expect(brand).toHaveAttribute('href', '/en/home');
 
-    await expect(navigation.getByRole('link')).toHaveText(['Home', 'Cloud example', 'Vault example']);
+    await expect(navigation.getByRole('link')).toHaveText(['Home', 'Vault example', 'Cloud example']);
 
     await expect(navigation.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 
@@ -232,6 +232,7 @@ test(
     const disclosure = drawer.locator('footer > details');
     const summary = disclosure.locator(':scope > summary');
     const accountLink = disclosure.getByRole('link', { name: 'Cuenta', exact: true });
+    const mobileCloud = drawer.getByRole('link', { name: 'Ejemplo en la nube', exact: true });
     const mobilePrivacy = drawer.getByRole('link', { name: 'Privacidad', exact: true });
     const backgrounds = new Set<string>();
 
@@ -255,6 +256,10 @@ test(
       backgrounds.add(disclosureBackground);
 
       await drawer.getByRole('link', { name: 'Ejemplo de bóveda' }).focus();
+
+      await page.keyboard.press('Tab');
+
+      await expect(mobileCloud).toBeFocused();
 
       await page.keyboard.press('Tab');
 

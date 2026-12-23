@@ -1,14 +1,5 @@
 import type { ElementRef } from '@angular/core';
-import {
-  afterNextRender,
-  afterRenderEffect,
-  Component,
-  computed,
-  inject,
-  signal,
-  viewChild,
-  viewChildren,
-} from '@angular/core';
+import { afterRenderEffect, Component, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
@@ -81,7 +72,6 @@ export class DatabaseExample {
   protected readonly decision = signal<{ ids: string[]; affected: string[]; checkpoint: string } | null>(null);
   protected readonly accessError = signal(false);
   protected readonly accessSubmitting = signal(false);
-  protected readonly prefersRecoveryCopy = signal(false);
 
   readonly workspace = inject(ExampleWorkspace);
   protected readonly canEnrollRecovery = computed(
@@ -105,17 +95,10 @@ export class DatabaseExample {
         ) ?? []
     );
   });
-  protected readonly recoveryMember = computed(() => this.accessMembers().find(({ kind }) => kind === 'recovery'));
-  protected readonly needsRecoveryFile = computed(() => {
-    const head = this.workspace.privateResource.membership()?.verified.head;
-
-    return Boolean(
-      head &&
-      head.key.generation > 1 &&
-      !head.rotating &&
-      [...head.members.values()].every(({ memberKind }) => !(memberKind === 'recovery')),
-    );
-  });
+  protected readonly recoveryMembers = computed(() => this.accessMembers().filter(({ kind }) => kind === 'recovery'));
+  protected readonly needsRecoveryWords = computed(() =>
+    this.recoveryMembers().every(({ recoveryCopyAvailable }) => !recoveryCopyAvailable),
+  );
   protected readonly autoUnlockPin = computed(() => !this.workspace.backedSample && this.workspace.hasBinding());
 
   protected reviewAccess(invoker: HTMLButtonElement, deviceId?: string): void {
@@ -183,7 +166,7 @@ export class DatabaseExample {
     const done = await this.workspace
       .changeMembership(
         decision,
-        $localize`:@@vaultRotationComplete:Vault secured. Save a new recovery file. Earlier recovery files no longer work.`,
+        $localize`:@@vaultRotationComplete:Vault secured. Save new recovery words. Earlier recovery words no longer work.`,
       )
       .finally(() => this.accessSubmitting.set(false));
 
@@ -194,13 +177,12 @@ export class DatabaseExample {
     }
   }
 
-  protected copyRecoveryKey(): void {
-    void this.workspace.privateResource.recovery.copyRecoveryKey(this.document.defaultView?.navigator.clipboard);
+  protected copyWords(): void {
+    void this.workspace.privateResource.recovery.copyWords(this.document.defaultView?.navigator.clipboard);
   }
 
   protected confirmRecovery(): void {
-    this.focusRecoveryResult = this.workspace.backedSample;
-    this.workspace.privateResource.recovery.confirmRecovery();
+    this.focusRecoveryResult = this.workspace.privateResource.recovery.confirmRecovery() && this.workspace.backedSample;
   }
 
   protected choosePinSetup(): void {
@@ -214,12 +196,6 @@ export class DatabaseExample {
     this.workspace.pinConfirmation.set('');
     this.setupFocus.set('passkey');
   }
-
-  private readonly detectRecoveryCopyPreference = afterNextRender(() => {
-    this.prefersRecoveryCopy.set(
-      this.document.defaultView?.matchMedia?.('(pointer: coarse) and (hover: none)').matches ?? false,
-    );
-  });
 
   private readonly focusSetupMethod = afterRenderEffect({
     write: () => {

@@ -495,8 +495,28 @@ enrollment after total signing-device loss requires surviving signing custody
 or an enrolled recovery identity. The synthetic inline fixture uses
 `recovery: none`. For object-backed scopes the manifest declares
 `objectBackedRecovery: user-held-recovery-key`. The backed Vault Example enrolls
-a separate recovery identity and gives its owner a
-[bearer recovery file](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
+a separate recovery identity and gives its owner
+[12 recovery words](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
+
+### Encrypted recovery copy
+
+`visomi.vault-recovery-copy` version 1 encrypts the existing framed private
+recovery identity using AES-256-GCM. The client samples 12 independent EFF large
+wordlist entries uniformly with rejection sampling. It uses UTF-8 after trimming,
+lowercasing, and collapsing whitespace to single spaces. Argon2id v19 uses
+64 MiB, three iterations, one lane, a fresh 16-byte salt, and a 32-byte output.
+Each encryption uses a fresh 12-byte nonce and a 16-byte authentication tag.
+
+The AAD is UTF-8 of the compact JSON array returned by `recoveryCopyAad`. The
+array contains format, version, origin, `deviceDeliveryLabel(recipient)`, signer
+device ID, signer public signing key, membership epoch, checkpoint, identity byte
+length, salt, and nonce in that order. The delivery label binds the owner, key scope/domain/generation,
+recipient device, enrollment request and challenge, fingerprint, and encryption
+key. The copy uses canonical unpadded base64url for salt, nonce, and ciphertext
+with the tag appended. Identity plaintext is capped at 8192 bytes.
+The server stores ciphertext and authenticated metadata. Database compromise
+plus the words gives access to the stored recovery identity and its available
+deliveries. [Recovery copy framing](../../../libs/shared/db/src/lib/recovery-copy.ts).
 
 [crypto-contract]: ../../../libs/shared/db/src/lib/crypto-contract.ts
 [device-contract]: ../../../libs/shared/db/src/lib/device-contract.ts

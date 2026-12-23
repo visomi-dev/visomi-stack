@@ -1,4 +1,3 @@
-import { buffer as readStream } from 'node:stream/consumers';
 import { randomUUID } from 'node:crypto';
 
 import type { Page } from '@playwright/test';
@@ -9,7 +8,8 @@ import {
   authClientHeaders,
   expect,
   passwordStart,
-  saveRecoveryKey,
+  saveRecoveryWords,
+  startVaultRecovery,
   signup,
   test,
   virtualPasskey,
@@ -33,6 +33,16 @@ async function chooseRecoveryPin(page: Page) {
   }
 }
 
+async function selectRecover(peer: Page, words: string, peerPin: string) {
+  await peer.getByLabel('Recovery words', { exact: true }).fill(words);
+
+  await localPin(peer).fill(peerPin);
+
+  await confirmPin(peer).fill(peerPin);
+
+  await peer.getByRole('button', { name: 'Recover with PIN', exact: true }).click();
+}
+
 async function beginVault(page: Page, label: string) {
   await page.goto(directory);
 
@@ -47,15 +57,15 @@ async function beginVault(page: Page, label: string) {
   await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
   // PIN derivation and enrollment challenges finish before the recovery key can be saved.
-  await page.getByRole('heading', { name: 'Save your recovery key', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Save your 12 words', exact: true }).waitFor({ timeout: 45_000 });
 
-  await expect(page.getByRole('button', { name: 'I saved my recovery key', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Confirm vault backup', exact: true })).toBeDisabled();
 }
 
 async function makeVault(page: Page, label: string, note: string) {
   await beginVault(page, label);
 
-  const download = await saveRecoveryKey(page);
+  const words = await saveRecoveryWords(page);
 
   await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
 
@@ -68,15 +78,7 @@ async function makeVault(page: Page, label: string, note: string) {
 
   await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
 
-  const stream = await download.createReadStream();
-  const buffer = await readStream(stream);
-  const text = buffer.toString('utf8');
-
-  expect(text.startsWith('# Visomi Vault recovery key\n')).toBe(true);
-  expect(text).toContain('\nProduct: visomi-stack\n');
-  expect(text).not.toContain('synthetic');
-
-  return { url: page.url(), file: { name: download.suggestedFilename(), mimeType: 'text/plain', buffer } };
+  return { url: page.url(), words };
 }
 
 test(
@@ -171,15 +173,6 @@ test(
 
       await expect(page.getByLabel('Your note', { exact: true })).toHaveValue(oldNote);
     };
-    const selectRecover = async (peer: Page, file: typeof owner.file, peerPin: string) => {
-      await peer.getByLabel('Vault recovery key file', { exact: true }).setInputFiles(file);
-
-      await localPin(peer).fill(peerPin);
-
-      await confirmPin(peer).fill(peerPin);
-
-      await peer.getByRole('button', { name: 'Recover with PIN', exact: true }).click();
-    };
 
     try {
       const revoked = await spawnProfile();
@@ -188,7 +181,7 @@ test(
 
       const access = page.getByRole('region', { name: 'Vault access', exact: true });
       const members = access.getByRole('listitem');
-      const memberLabels = ['This device (this browser)', 'Another device', 'Recovery key'];
+      const memberLabels = ['This device (this browser)', 'Another device', 'Recovery words'];
 
       await expect(members).toHaveCount(memberLabels.length);
 
@@ -203,7 +196,12 @@ test(
         await expect(id).toHaveCSS('text-overflow', 'ellipsis');
       }
 
-      await expect(members.last().getByText('Manage recovery key', { exact: true })).toBeVisible();
+      await expect(members.last().getByText('Manage recovery words', { exact: true })).toBeVisible();
+
+      const oldRecoveryId = await members
+        .last()
+        .getByTitle(/^[\da-f-]{36}$/i)
+        .innerText();
 
       const revoke = page.getByRole('button', { name: 'Revoke device', exact: true });
       const dialog = page.getByRole('dialog', { name: 'Secure this vault', exact: true });
@@ -222,13 +220,9 @@ test(
 
       await revoke.press('Enter');
 
-      const oldRecoveryId = /^Recipient device: (.+)$/m.exec(owner.file.buffer.toString('utf8'))?.[1] ?? '';
-
-      expect(oldRecoveryId).toBeTruthy();
-
       await expect(dialog.getByText(oldRecoveryId, { exact: true })).toBeVisible();
 
-      await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Confirm', exact: true }).press('Enter');
 
       await expect(dialog).toBeHidden();
 
@@ -236,35 +230,31 @@ test(
 
       await expect(revoke).toHaveCount(0);
 
-      await expect(page.getByRole('status').filter({ hasText: 'Earlier files no longer work' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Earlier recovery words no longer work' })).toBeVisible();
 
       // Model time passing between sessions so one per-minute address limit does not span the whole lifecycle.
       await page.context().setExtraHTTPHeaders(authClientHeaders());
 
       await page.getByLabel('Confirm local PIN', { exact: true }).fill(pin);
 
-      const recoverySetup = access.getByRole('button', { name: 'Set up a recovery key', exact: true });
+      const recoverySetup = access.getByRole('button', { name: 'Set up a vault backup', exact: true });
 
       await expect(recoverySetup).toBeEnabled();
 
       // Firefox can deliver pointerup without activating the button.
       await recoverySetup.press('Enter');
 
-      const download = await saveRecoveryKey(page);
-      const stream2 = await download.createReadStream();
+      const [approval, newWords] = await Promise.all([
+        page.waitForResponse('**/devices/approve'),
+        saveRecoveryWords(page),
+      ]);
 
-      const buffer = await readStream(stream2);
-      const text = buffer.toString('utf8');
-      const legacyFile = {
-        name: download.suggestedFilename(),
-        mimeType: 'text/plain',
-        buffer: Buffer.from(text.replace('Product: visomi-stack', 'Product: synthetic-example')),
-      };
+      expect(approval.ok()).toBe(true);
+      expect(approval.request().postDataJSON()).toMatchObject({
+        recoveryCopy: { format: 'visomi.vault-recovery-copy', version: 1, recipient: { key: { generation: 2 } } },
+      });
 
-      expect(text).toMatch(/Format: visomi.vault-recovery.v3[\s\S]*Generation: 2\nCheckpoint: [\w-]+\nEpoch: \d+/);
-      expect(text).toContain('\nProduct: visomi-stack\n');
-
-      await expect(page.getByRole('status').filter({ hasText: 'Your recovery key is ready to use.' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Your vault backup is ready to use.' })).toBeVisible();
 
       await page.goto(newNoteUrl.href);
 
@@ -298,20 +288,20 @@ test(
 
       await recovered.getByRole('link', { name: 'Link a device', exact: true }).click();
 
-      await recovered.getByText('Recover with a saved key', { exact: true }).click();
+      await startVaultRecovery(recovered);
 
       await chooseRecoveryPin(recovered);
 
-      await selectRecover(recovered, owner.file, '371054');
+      await selectRecover(recovered, owner.words, '371054');
 
       // Argon2id derivation and network round trips can exceed the default timeout on CI.
-      await expect(
-        recovered.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' }),
-      ).toBeVisible({ timeout: 30_000 });
+      await expect(recovered.getByRole('status').filter({ hasText: 'We couldn’t use those words' })).toBeVisible({
+        timeout: 30_000,
+      });
 
-      await selectRecover(recovered, legacyFile, '371054');
+      await selectRecover(recovered, newWords, '371054');
 
-      await recovered.getByRole('link', { name: 'Open vault note', exact: true }).click();
+      await recovered.getByRole('link', { name: 'Open vault note', exact: true }).click({ timeout: 45_000 });
 
       await expect(recovered.getByLabel('Your note', { exact: true })).toHaveValue(oldNote);
 
@@ -359,10 +349,6 @@ test(
     try {
       const peer = await fresh.newPage();
 
-      const identity = /^Identity: (.+)$/m.exec(first.file.buffer.toString('utf8'))?.[1] ?? '';
-
-      expect(identity.length).toBeGreaterThan(0);
-
       let sentPrivateMaterial = false;
 
       peer.on('request', (request) => {
@@ -370,8 +356,9 @@ test(
 
         if (
           body &&
-          (body.includes(identity) ||
-            /visomi\.vault-recovery\.v[23]|"048261"|Synthetic first vault note|Synthetic independent note/.test(body))
+          (body.includes(first.words) ||
+            body.includes(other.words) ||
+            /"048261"|Synthetic first vault note|Synthetic independent note/.test(body))
         ) {
           sentPrivateMaterial = true;
         }
@@ -394,26 +381,16 @@ test(
 
       await peer.getByRole('link', { name: 'Link a device', exact: true }).click();
 
-      await peer.getByText('Recover with a saved key', { exact: true }).click();
+      await startVaultRecovery(peer);
 
-      const file = peer.getByLabel('Vault recovery key file', { exact: true });
+      const words = peer.getByLabel('Recovery words', { exact: true });
       const recover = peer.getByRole('button', { name: 'Recover with PIN', exact: true });
 
-      await file.setInputFiles({ ...first.file, buffer: Buffer.from('{"format":"visomi.vault-recovery.v1"}') });
+      await words.fill(`! ${first.words.split(' ').slice(1).join(' ')}`);
 
       await chooseRecoveryPin(peer);
 
-      await localPin(peer).fill(pin);
-
-      await confirmPin(peer).fill(pin);
-
-      await recover.click();
-
-      await expect(peer.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' })).toBeVisible({
-        timeout: 30_000,
-      });
-
-      await file.setInputFiles(other.file);
+      await expect(recover).toBeVisible();
 
       await localPin(peer).fill(pin);
 
@@ -421,11 +398,23 @@ test(
 
       await recover.click();
 
-      await expect(peer.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' })).toBeVisible({
+      await expect(
+        peer.getByRole('status').filter({ hasText: 'Word 1 isn’t on the recovery word list.' }),
+      ).toBeVisible();
+
+      await words.fill(other.words);
+
+      await localPin(peer).fill(pin);
+
+      await confirmPin(peer).fill(pin);
+
+      await recover.click();
+
+      await expect(peer.getByRole('status').filter({ hasText: 'We couldn’t use those words' })).toBeVisible({
         timeout: 30_000,
       });
 
-      await file.setInputFiles(first.file);
+      await words.fill(first.words);
 
       // The server commits the approval, but the recipient never gets its reply.
       let approvalInterrupted!: () => void;
@@ -463,6 +452,8 @@ test(
         timeout: 30_000,
       });
 
+      await words.fill(first.words);
+
       await localPin(peer).fill('371054');
 
       await confirmPin(peer).fill('371054');
@@ -477,7 +468,9 @@ test(
         timeout: 30_000,
       });
 
-      await test.step('Retry committed recovery and open the restored note', async () => {
+      await test.step('Resume committed recovery and open the restored note', async () => {
+        await words.fill(first.words);
+
         await localPin(peer).fill(pin);
 
         await confirmPin(peer).fill(pin);
@@ -544,7 +537,7 @@ test(
 );
 
 test(
-  're-enrolls a vault from its recovery file with a vault-host passkey',
+  're-enrolls a vault from its recovery words with a vault-host passkey',
   { tag: '@recovery' },
   async ({ page, browser, browserName }, info) => {
     // eslint-disable-next-line playwright/no-skipped-test
@@ -568,15 +561,30 @@ test(
 
     const vault = await makeVault(page, 'Set up my vault', 'Synthetic legacy note');
 
-    await page.getByText('Manage recovery key', { exact: true }).click();
+    // The old client did not stage any word enrollment metadata.
+    await page.evaluate(() => {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith('vault-recovery-enrollment:')) {
+          sessionStorage.removeItem(key);
+        }
+      }
+    });
+
+    await page.reload();
+
+    await expect(page).toHaveURL(vaultUnlockUrl(vault.url));
+
+    await localPin(page).fill(pin);
+
+    await expect(page.getByLabel('Your note', { exact: true })).toHaveValue('Synthetic legacy note');
 
     await page.getByLabel('Confirm local PIN', { exact: true }).fill(pin);
 
-    await page.getByRole('button', { name: 'Set up a recovery key', exact: true }).click();
+    await page.getByRole('button', { name: 'Set up a vault backup', exact: true }).click();
 
-    const saved = await saveRecoveryKey(page);
+    const saved = await saveRecoveryWords(page);
 
-    await expect(page.getByText('Your recovery key is ready to use.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your vault backup is ready to use.', { exact: true })).toBeVisible();
 
     const updated = 'Synthetic edit after enrolling recovery';
     const [publication] = await Promise.all([
@@ -587,9 +595,6 @@ test(
     expect(publication.ok()).toBe(true);
 
     await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
-
-    const stream = await saved.createReadStream();
-    const buffer = await readStream(stream);
 
     await page.context().close();
 
@@ -616,15 +621,13 @@ test(
 
       await peer.getByRole('link', { name: 'Link a device', exact: true }).click();
 
-      await peer.getByText('Recover with a saved key', { exact: true }).click();
+      await startVaultRecovery(peer);
 
-      await peer
-        .getByLabel('Vault recovery key file', { exact: true })
-        .setInputFiles({ name: 'synthetic-recovery.txt', mimeType: 'text/plain', buffer });
+      await peer.getByLabel('Recovery words', { exact: true }).fill(saved);
 
       await peer.getByRole('button', { name: 'Recover with a passkey', exact: true }).click();
 
-      await peer.getByRole('link', { name: 'Open vault note', exact: true }).click();
+      await peer.getByRole('link', { name: 'Open vault note', exact: true }).click({ timeout: 45_000 });
 
       await expect(peer.getByLabel('Your note', { exact: true })).toHaveValue(updated);
 
@@ -671,7 +674,7 @@ test(
 
       expect(peer.url()).toBe(page.url());
 
-      const winner = await saveRecoveryKey(page);
+      const winner = await saveRecoveryWords(page);
 
       await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
 
@@ -688,7 +691,7 @@ test(
 
       const [loser] = await Promise.all([
         peer.waitForResponse((response) => response.url().endsWith('/devices/bootstrap')),
-        saveRecoveryKey(peer),
+        saveRecoveryWords(peer),
       ]);
 
       expect(loser.status()).toBe(409);
@@ -701,16 +704,11 @@ test(
 
       await peer.goto(new URL(security!, peer.url()).href);
 
-      await peer.getByText('Recover with a saved key', { exact: true }).click();
+      await startVaultRecovery(peer);
 
-      const stream = await winner.createReadStream();
-      const recoveryBytes = await readStream(stream);
+      const words = peer.getByLabel('Recovery words', { exact: true });
 
-      await peer.getByLabel('Vault recovery key file', { exact: true }).setInputFiles({
-        name: 'synthetic-recovery.txt',
-        mimeType: 'text/plain',
-        buffer: recoveryBytes,
-      });
+      await words.fill(winner);
 
       await peer.getByText('Other passkey options', { exact: true }).click();
 
@@ -741,11 +739,13 @@ test(
 
       expect(afterCreate).toHaveLength(1);
 
+      await words.fill(winner);
+
       await peer.getByRole('button', { name: 'Continue with this device’s passkey', exact: true }).click();
 
       await peer.getByRole('button', { name: 'Finish linking with a passkey', exact: true }).click();
 
-      await peer.getByRole('link', { name: 'Open vault note', exact: true }).click();
+      await peer.getByRole('link', { name: 'Open vault note', exact: true }).click({ timeout: 45_000 });
 
       await expect(peer.getByLabel('Your note', { exact: true })).toHaveValue(note);
 

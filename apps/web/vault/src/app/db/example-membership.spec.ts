@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   membershipRecipient,
   membershipRecordSchema,
+  recoveryApprovalSchema,
   verifyMembershipRecord,
   type DeliveryBinding,
   type DeviceChallenge,
@@ -13,6 +14,7 @@ import type { IndexedDbReplicaStorage } from '@visomi-stack/web-frontend-db/stor
 
 import type { ClientDatabase } from '../shared/db/database';
 import type { VaultSession } from '../shared/vault/vault-session';
+import { watchVaultActivity } from '../shared/vault/vault-auto-lock';
 
 import { exampleLocalKey, examplePrivatePath } from './example-contracts';
 import {
@@ -103,10 +105,13 @@ async function fixture(enrolled: boolean, method: WrappingContext['method'] = 'p
   } as unknown as IndexedDbReplicaStorage;
   const custody = {
     publicKeys: async () => keys,
+    prove: devices.prove.bind(devices, identity),
     signMembership: devices.signMembership.bind(devices, identity),
     openMembership: devices.open.bind(devices, identity.encryption.privateKey),
   } as unknown as DeviceCustody;
+  const lock = new AbortController();
   const vault = {
+    cancellation: () => lock.signal,
     canResume: () => true,
     requirePrimary: vi.fn(),
     resume: () => true,
@@ -126,7 +131,26 @@ async function fixture(enrolled: boolean, method: WrappingContext['method'] = 'p
         return { ...challenge(requested.deviceId), keys: requested.keys };
       }
 
-      const record = membershipRecordSchema.parse(body);
+      const { recoveryCopy, ...record } = recoveryApprovalSchema.parse(body);
+
+      if (recoveryCopy && record.payload.change.kind === 'approve') {
+        const { proof } = record.payload.change;
+
+        records.push(record);
+        roster.epoch = record.payload.epoch;
+        roster.devices.push(
+          Object.assign(
+            {
+              id: proof.deviceId,
+              ownerId: proof.ownerId,
+              ...proof.keys,
+              revokedAt: null,
+            },
+            { recoveryCopyAvailable: true },
+          ),
+        );
+      }
+
       const state = { generation: record.payload.key.generation, epoch: record.payload.epoch };
 
       return record.payload.change.kind === 'revoke'
@@ -142,7 +166,7 @@ async function fixture(enrolled: boolean, method: WrappingContext['method'] = 'p
       committed,
     });
 
-  return { api, vault, target, path, context, peer, head, refresh, roster };
+  return { api, vault, lock, target, path, context, peer, head, refresh, roster };
 }
 
 it('rejects a roster without signed membership before advancing the local pin', async () => {
@@ -251,64 +275,41 @@ it('rotates an exhausted generation with signed deliveries for the entire curren
   expect(wasBudgetRotated({ head, records: registry.membership.records }, 1)).toBe(true);
 });
 
-it('enables confirmation after copying and updates recovery enrollment from one verified roster', async () => {
+it('copies the words and requires separate confirmation before committing', async () => {
   const { api, vault, path, context, head, refresh } = await fixture(false);
   const recovery = new ExampleRecoverySetup(
     api as unknown as DatabaseHttp,
     vault as unknown as VaultSession,
     {} as ClientDatabase,
   );
+  const issue = recovery.enroll(path, context);
 
-  vi.stubGlobal(
-    'URL',
-    class extends URL {
-      static override createObjectURL = vi.fn(recoveryAssetUrl);
-      static override revokeObjectURL = vi.fn();
-    },
-  );
+  await vi.waitFor(() => expect(recovery.passphrase().split(' ')).toHaveLength(12), { timeout: 10_000 });
 
-  try {
-    const issue = recovery.enroll(path, context);
+  const words = recovery.passphrase();
+  const writeText = vi.fn().mockResolvedValue(undefined);
 
-    await vi.waitFor(() => expect(recovery.recoveryDownload()).toBe('blob:synthetic-recovery-key'), { timeout: 4_000 });
+  await recovery.copyWords({ writeText });
 
-    expect(recovery.recoverySaved()).toBe(false);
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(words);
+  expect(recovery.copyStatus()).toBe('copied');
+  expect(recovery.confirmRecovery()).toBe(false);
+  expect(api.vault.mock.calls.map(([request]) => request)).toEqual([`${path}/devices`, `${path}/devices/request`]);
 
-    const write = deferredWrite();
-    const writeText = vi.fn(() => write.promise);
-    const copying = recovery.copyRecoveryKey({ writeText });
+  recovery.wordsSaved.set(true);
+  expect(recovery.confirmRecovery()).toBe(true);
 
-    expect(writeText).toHaveBeenCalledOnce();
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^# Visomi Vault recovery key\n/));
-    expect(recovery.recoverySaved()).toBe(false);
+  const committed = await issue;
+  const applied = await refresh(committed);
+  const request = api.vault.mock.calls.find(([url]) => url.endsWith('/devices/approve'));
 
-    write.resolve();
-
-    await copying;
-
-    expect(recovery.recoverySaved()).toBe(true);
-    expect(recovery.copyStatus()).toBe('copied');
-
-    recovery.confirmRecovery();
-
-    const committed = await issue;
-    const applied = await refresh(committed);
-
-    expect(applied.verified.head.pin.epoch).toBe(head.pin.epoch + 1);
-    expect(applied.registry.devices).toHaveLength(2);
-    expect(applied.verified.head.members.get(applied.registry.devices[1].id)?.memberKind).toBe('recovery');
-    expect(recovery.recoverySaved()).toBe(false);
-    expect(recovery.copyStatus()).toBeNull();
-    expect(recovery.recoveryDownload()).toBe('');
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-recovery-key');
-    expect(api.vault.mock.calls.map(([request]) => request)).toEqual([
-      `${path}/devices`,
-      `${path}/devices/request`,
-      `${path}/devices/approve`,
-    ]);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  expect(JSON.stringify(request).includes(words)).toBe(false);
+  expect(applied.verified.head.pin.epoch).toBe(head.pin.epoch + 1);
+  expect(applied.registry.devices).toHaveLength(2);
+  expect(applied.registry.devices[1].recoveryCopyAvailable).toBe(true);
+  expect(recovery.wordsSaved()).toBe(false);
+  expect(recovery.copyStatus()).toBeNull();
+  expect(recovery.passphrase()).toBe('');
 });
 
 it('keeps confirmation disabled after a clipboard failure and ignores a copy completed after cancellation', async () => {
@@ -323,18 +324,18 @@ it('keeps confirmation disabled after a clipboard failure and ignores a copy com
   const cancelled = expect(issue).rejects.toMatchObject({ code: 'cancelled' });
 
   try {
-    await vi.waitFor(() => expect(Boolean(recovery.recoveryDownload())).toBe(true), { timeout: 4_000 });
+    await vi.waitFor(() => expect(Boolean(recovery.passphrase())).toBe(true), { timeout: 10_000 });
 
     const failing = { writeText: vi.fn().mockRejectedValue(new DOMException('Denied', 'NotAllowedError')) };
 
-    await recovery.copyRecoveryKey(failing);
+    await recovery.copyWords(failing);
 
     expect(recovery.copyStatus()).toBe('failed');
-    expect(recovery.recoverySaved()).toBe(false);
-    expect(Boolean(recovery.recoveryDownload())).toBe(true);
+    expect(recovery.wordsSaved()).toBe(false);
+    expect(Boolean(recovery.passphrase())).toBe(true);
 
     const write = deferredWrite();
-    const late = recovery.copyRecoveryKey({ writeText: () => write.promise });
+    const late = recovery.copyWords({ writeText: () => write.promise });
 
     lifetime.abort();
 
@@ -344,11 +345,87 @@ it('keeps confirmation disabled after a clipboard failure and ignores a copy com
 
     await late;
 
-    expect(recovery.recoveryDownload()).toBe('');
-    expect(recovery.recoverySaved()).toBe(false);
+    expect(recovery.passphrase()).toBe('');
+    expect(recovery.wordsSaved()).toBe(false);
     expect(recovery.copyStatus()).toBeNull();
   } finally {
     lifetime.abort();
+
+    await cancelled;
+  }
+});
+
+it.each(['idle', 'pagehide', 'explicit lock'] as const)(
+  'clears generated replacement words on %s before submitting approval',
+  async (trigger) => {
+    const { api, vault, lock, path, context } = await fixture(false);
+    const recovery = new ExampleRecoverySetup(
+      api as unknown as DatabaseHttp,
+      vault as unknown as VaultSession,
+      {} as ClientDatabase,
+    );
+
+    vi.useFakeTimers();
+    const stop = watchVaultActivity(document, () => lock.abort());
+    const issue = recovery.enroll(path, context);
+    const cancelled = expect(issue).rejects.toMatchObject({ code: 'cancelled' });
+
+    try {
+      await vi.waitFor(() => expect(recovery.passphrase().split(' ')).toHaveLength(12), { timeout: 10_000 });
+
+      recovery.wordsSaved.set(true);
+
+      if (trigger === 'idle') {
+        vi.advanceTimersByTime(300_000);
+      } else if (trigger === 'pagehide') {
+        window.dispatchEvent(new Event('pagehide'));
+      } else {
+        lock.abort();
+      }
+
+      expect(recovery.passphrase()).toBe('');
+      expect(recovery.wordsSaved()).toBe(false);
+      expect(recovery.confirmRecovery()).toBe(false);
+
+      await cancelled;
+
+      expect(api.vault.mock.calls.map(([url]) => url)).toEqual([`${path}/devices`, `${path}/devices/request`]);
+    } finally {
+      lock.abort();
+      stop();
+      vi.useRealTimers();
+
+      await cancelled;
+    }
+  },
+);
+
+it('ends the first setup confirmation on pagehide before staging or posting bootstrap', async () => {
+  const { api, vault, lock, path, context } = await fixture(false);
+  const replica = vi.fn();
+  const recovery = new ExampleRecoverySetup(
+    api as unknown as DatabaseHttp,
+    vault as unknown as VaultSession,
+    { replica } as unknown as ClientDatabase,
+  );
+  const stop = watchVaultActivity(document, () => lock.abort());
+  const issue = recovery.bootstrap(path, context.binding, context.custody, { abortSignal: lock.signal, backed: true });
+  const cancelled = expect(issue).rejects.toMatchObject({ code: 'cancelled' });
+
+  try {
+    await vi.waitFor(() => expect(recovery.passphrase().split(' ')).toHaveLength(12), { timeout: 10_000 });
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(recovery.passphrase()).toBe('');
+
+    await cancelled;
+
+    expect(replica).not.toHaveBeenCalled();
+    expect(api.vault.mock.calls.map(([url]) => url)).toEqual([`${path}/devices/request`, `${path}/devices/request`]);
+  } finally {
+    lock.abort();
+    stop();
 
     await cancelled;
   }
@@ -394,8 +471,6 @@ it('defers a signed passkey rotation during refresh and applies it on explicit u
     true,
   );
 });
-
-const recoveryAssetUrl = () => 'blob:synthetic-recovery-key';
 
 function deferredWrite() {
   let resolve!: () => void;

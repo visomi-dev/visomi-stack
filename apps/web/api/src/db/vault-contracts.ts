@@ -6,6 +6,8 @@ import {
   keyDomainSchema,
   membershipLogSchema,
   membershipRecordSchema,
+  recoveryApprovalSchema,
+  recoveryCopiesSchema,
   membershipRevocationReceiptSchema,
   pairingCodeExchangeSchema,
   pairingCodeMessageSchema,
@@ -22,7 +24,7 @@ import { z } from 'zod';
 import { targetSchema } from '../access/contracts';
 import { commonErrors, cookieSecurity, csrfSecurity } from '../auth/shared/contracts';
 
-import { bootstrapSchema, enrollmentRequestSchema } from './device-schemas';
+import { bootstrapSchema, enrollmentRequestSchema, recoveryReplacementSchema } from './device-schemas';
 
 const params = targetSchema.extend({ domain: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) });
 const path = '/tenants/:tenantId/scopes/:scopeId/domains/:domain';
@@ -44,6 +46,25 @@ const base = {
 };
 
 export const vaultContracts = {
+  recoveryAuthentication: defineRoute({
+    ...base,
+    security: cookieSecurity,
+    method: 'get',
+    path: '/recovery-authentication',
+    operationId: 'vault_recovery_authentication',
+    summary: 'Check recent authentication before vault recovery',
+    request: z.object({}),
+    responses: response(z.strictObject({ confirmed: z.literal(true) })),
+  }),
+  recoveryCopies: defineRoute({
+    ...base,
+    method: 'post',
+    path: `${path}/recovery-copies`,
+    operationId: 'vault_recovery_copies',
+    summary: 'Read encrypted recovery copies owned by the recently verified account',
+    request: z.object({ params, body: z.strictObject({}) }),
+    responses: response(recoveryCopiesSchema),
+  }),
   pairings: defineRoute({
     ...base,
     security: cookieSecurity,
@@ -125,7 +146,7 @@ export const vaultContracts = {
     path: `${path}/devices/approve`,
     operationId: 'vault_device_approve',
     summary: 'Approve a proved recipient with an authorized device signature',
-    request: z.object({ params, body: membershipRecordSchema }),
+    request: z.object({ params, body: recoveryApprovalSchema }),
     responses: response(state),
   }),
   roster: defineRoute({
@@ -153,6 +174,7 @@ export const vaultContracts = {
             revokedAt: z.string().nullable(),
             removalRequested: z.boolean(),
             approvedAt: z.iso.datetime().optional(),
+            recoveryCopyAvailable: z.literal(true).optional(),
           }),
         ),
       }),
@@ -184,6 +206,15 @@ export const vaultContracts = {
     operationId: 'vault_device_rotate',
     summary: 'Atomically install a generation for every remaining active device',
     request: z.object({ params, body: membershipRecordSchema }),
+    responses: response(state),
+  }),
+  replaceRecovery: defineRoute({
+    ...base,
+    method: 'post',
+    path: `${path}/devices/replace-recovery`,
+    operationId: 'vault_device_replace_recovery',
+    summary: 'Revoke one owned recovery identity and rotate in a single transaction',
+    request: z.object({ params, body: recoveryReplacementSchema }),
     responses: response(state),
   }),
   pull: defineRoute({

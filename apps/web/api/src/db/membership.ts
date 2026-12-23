@@ -7,15 +7,19 @@ import {
   type MembershipHead,
   type MembershipMember,
   type MembershipRecord,
+  type RecoveryCopy,
 } from '@visomi-stack/shared-db';
 import { HttpError } from '@visomi-stack/web-backend-shared';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { Access, ScopeAccess } from '../access/service';
+import type { AuthConfig } from '../auth/shared/config';
+import { requireRecoveryAuthentication } from '../auth/shared/security';
 
 import { membershipCrypto } from './device-proof';
 import { requireHistory } from './device-history';
 import { keyPredicate, VaultAccess, type PrivatePolicy } from './vault-access';
+import { saveRecoveryCopy } from './recovery-copies';
 
 const { keyDevices, keyMembership, keyScopes } = vaultSchema;
 
@@ -99,12 +103,42 @@ export function committedMembership(log: readonly { record: MembershipRecord }[]
   return { ownerId, key, pin: { epoch, checkpoint: last.next }, members, previouslyEnrolled, rotating };
 }
 
+async function membershipBeforeAppend(context: ScopeAccess, key: KeyDomain, registry: Registry) {
+  if (!registry.membershipHead) {
+    return;
+  }
+
+  const rows = await membershipRows(context, key.domain);
+  const prior = committedMembership(rows);
+
+  if (prior?.pin.checkpoint !== registry.membershipHead || prior.pin.epoch !== registry.epoch) {
+    throw new HttpError(409, 'device_state_conflict');
+  }
+
+  return prior;
+}
+
+export function requireMembershipSignerAuthentication(
+  { actor }: ScopeAccess,
+  head: MembershipHead | undefined,
+  signer: string,
+  auth: AuthConfig,
+): void {
+  if (head?.members.get(signer)?.memberKind === 'recovery') {
+    requireRecoveryAuthentication(actor.principal, auth);
+  }
+}
+
 export async function appendMembership(
   access: Access,
+  auth: AuthConfig,
   context: ScopeAccess,
   key: KeyDomain,
-  record: MembershipRecord,
-  registry: Registry,
+  {
+    record,
+    registry,
+    backup,
+  }: { record: MembershipRecord; registry: Registry; backup?: { copy: RecoveryCopy; origin: string } },
 ) {
   const { tx, actor } = context;
   const { payload } = record;
@@ -113,17 +147,7 @@ export async function appendMembership(
 
   requireMembershipPosition(key, payload, registry);
 
-  let prior: MembershipHead | undefined;
-
-  if (current) {
-    const log = await membershipRows(context, key.domain);
-
-    prior = committedMembership(log);
-
-    if (prior?.pin.checkpoint !== current || prior.pin.epoch !== registry.epoch) {
-      throw new HttpError(409, 'device_state_conflict');
-    }
-  }
+  const prior = await membershipBeforeAppend(context, key, registry);
 
   const rows = await tx.select().from(keyDevices).where(devices(context, key.domain));
   const signer = rows.find((row) => row.id === payload.signer && row.ownerId === actor.principal.id);
@@ -131,6 +155,8 @@ export async function appendMembership(
   if (change.kind !== 'bootstrap' && (!signer || signer.removalRequested)) {
     throw new HttpError(403, 'device_approval_required');
   }
+
+  requireMembershipSignerAuthentication(context, prior, payload.signer, auth);
 
   if (change.kind === 'approve') {
     if (registry.phase !== 'ready') {
@@ -149,6 +175,10 @@ export async function appendMembership(
     rows,
     next,
   });
+
+  if (backup) {
+    await saveRecoveryCopy(context, record, prior?.members.get(payload.signer), backup);
+  }
 
   const [committed] = await tx
     .update(keyScopes)

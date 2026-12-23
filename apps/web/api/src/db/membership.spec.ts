@@ -12,9 +12,16 @@ import {
 import { expect, it, vi } from 'vitest';
 
 import type { Access, ScopeAccess } from '../access/service';
+import { authConfig } from '../auth/shared/config';
 
 import { membershipCrypto } from './device-proof';
 import { appendMembership, committedMembership } from './membership';
+
+const auth = authConfig({
+  origin: 'https://example.test',
+  rpId: 'example.test',
+  secret: 'synthetic-test-auth-secret-32bytes',
+});
 
 async function fixture() {
   const target = { tenantId: randomUUID(), scopeId: randomUUID() };
@@ -90,7 +97,9 @@ async function fixture() {
 it('leaves the log untouched when the in-transaction compare-and-set loses', async () => {
   const { access, context, key, record, registry, values } = await fixture();
 
-  await expect(appendMembership(access, context, key, record, registry)).rejects.toThrow('device_state_conflict');
+  await expect(appendMembership(access, auth, context, key, { record, registry })).rejects.toThrow(
+    'device_state_conflict',
+  );
 
   // The enclosing transaction rolls back the device write. There must never be a second log successor.
   expect(values).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: record.payload.signer }));
@@ -106,7 +115,10 @@ it('rejects a registry that points at a missing committed log', async () => {
   };
 
   await expect(
-    appendMembership(access, context, key, { ...record, payload }, { ...registry, membershipHead: record.next }),
+    appendMembership(access, auth, context, key, {
+      record: { ...record, payload },
+      registry: { ...registry, membershipHead: record.next },
+    }),
   ).rejects.toThrow('device_state_conflict');
 
   expect(values).not.toHaveBeenCalled();

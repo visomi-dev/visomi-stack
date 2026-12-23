@@ -20,6 +20,7 @@ const target = {
 
 async function fixture(enrolled: boolean) {
   const account = new AbortController();
+  const recovery = new AbortController();
   const initialNavigation = new AbortController();
   const context = signal({ cancellation: initialNavigation.signal });
   const unlocked = signal<WrappingContext | undefined>(undefined);
@@ -76,7 +77,11 @@ async function fixture(enrolled: boolean) {
             pending: () => null,
             approverReady: () => false,
             loadReview: vi.fn(),
-            recoveryInput: () => new File([], 'synthetic-recovery.txt'),
+            recoveryMode: () => true,
+            recoveryVerified: () => true,
+            recoveryReauth: () => false,
+            recoveryWords: () => '',
+            recoveryInputCancellation: () => recovery.signal,
             capabilities: { prf: () => 'available' },
             pinSelected: () => false,
             busy: () => true,
@@ -99,7 +104,7 @@ async function fixture(enrolled: boolean) {
 
   view.detectChanges();
 
-  return { view, element, unlocked, binding, enroll, context, initialNavigation, paired, local };
+  return { view, element, unlocked, binding, enroll, context, initialNavigation, paired, local, recovery };
 }
 
 it('offers enrollment only for the matching unlocked vault and clears it on navigation', async () => {
@@ -149,4 +154,14 @@ it('keeps the note link hidden while recovery replaces a competing setup wrapper
   });
 
   expect(noteLinks()).toHaveLength(1);
+});
+
+it('clears the native recovery textarea synchronously when its ceremony ends', async () => {
+  const { element, recovery } = await fixture(false);
+  const words = element.querySelector<HTMLTextAreaElement>('#recover-vault-words')!;
+
+  words.value = 'abacus';
+  recovery.abort();
+
+  expect(words.value).toBe('');
 });

@@ -234,8 +234,9 @@ extension results.
 | POST   | `/passkeys/vault/authentication/verify`  | Verifies the vault assertion without creating a sign-in session     |
 
 Only sign-in credentials can authenticate an account. Vault passkey PRF bytes,
-PINs and clear vault keys stay in the browser. Existing vaults re-enroll via
-recovery file or pairing when moved to the vault hostname.
+PINs and clear vault keys stay in the browser. Use pairing to re-enroll existing
+vaults on the vault hostname. Recovery with the 12 words and encrypted server copy
+uses the original vault origin.
 
 Factor kinds are `email`, `totp`, and `recovery_code`. Public session handles are
 not SIDs and cannot be used as cookies. No IP address or user agent is retained as

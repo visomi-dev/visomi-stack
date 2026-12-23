@@ -186,12 +186,11 @@ export class ExampleWorkspace {
     return this.run((abortSignal) => this.workspaceDirectory.deleteSelected(abortSignal));
   }
 
-  enrollRecovery() {
+  enrollRecovery(oldId?: string) {
     return this.run(async (abortSignal) => {
-      await this.privateResource.enrollWithMethod(this.requiredTarget(), this.binding()?.method);
+      await this.privateResource.enrollWithMethod(this.requiredTarget(), this.binding()?.method, oldId);
 
       this.current(abortSignal);
-      this.noticeState.set($localize`:@@vaultRecoveryEnabled:Your recovery key is ready to use.`);
     }, 'after-background');
   }
 
@@ -214,7 +213,7 @@ export class ExampleWorkspace {
       const current = this.cloud();
       const shared = {
         operationId: createOperationId(this.document.defaultView!.crypto),
-        title: 'Synthetic operations',
+        title: $localize`:@@vaultExampleOperations:Example operations`,
         body: this.cloudDraft(),
         audience: 'owner',
       };

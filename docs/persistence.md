@@ -101,8 +101,9 @@ it never deletes stored ciphertext. Late saves cannot emit into a new context.
 For the Stack Vault Example, use a separate vault origin and RP ID. Register
 vault unlock passkeys on that origin and use only their PRF output for local
 custody. Account passkeys belong to the auth RP. When moving an existing vault
-to the vault host, re-enroll with an active recovery file or approve the new
-device through pairing. Existing wrappers stay bound to the original origin.
+to the vault host, approve a new device through pairing. Local wrappers and encrypted recovery copies
+stay bound to their original origin. The backed Vault Example enrolls a separate recovery identity
+and stores its encrypted copy server-side after you save 12 generated words.
 See [Vault and Cloud examples](persistence-examples.md#back-up-and-restore-a-vault-note).
 
 ## Optional offline PIN unlock

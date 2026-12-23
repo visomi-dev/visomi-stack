@@ -6,7 +6,7 @@ import {
   appPage,
   openAccount,
   authClientHeaders,
-  saveRecoveryKey,
+  saveRecoveryWords,
   expect,
   expireSession,
   logout,
@@ -150,7 +150,7 @@ test(
 
     await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     const [publication] = await Promise.all([
       page.waitForResponse((response) => response.url().endsWith('/sync/push')),
@@ -231,9 +231,6 @@ test(
     await page.getByRole('navigation').getByRole('link', { name: 'Home', exact: true }).click();
 
     await expect(page).toHaveURL(appPage('/en/home'));
-
-    // The app inserts Cloud example above Vault example after its availability check.
-    await expect(primary.getByRole('link', { name: 'Cloud example', exact: true })).toBeVisible();
 
     await primary.getByRole('link', { name: 'Vault example', exact: true }).click();
 
@@ -342,7 +339,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await passkey.click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     await expect(page.getByText('Private storage is unavailable on this device.', { exact: false })).toBeVisible();
 
@@ -378,9 +375,13 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await passkey.click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
-    await expect(page.getByRole('heading', { name: 'Unlock your vault' })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Keep all the words you’ve saved and set up a new backup.' }),
+    ).toBeVisible();
+
+    await expect(note).toBeEditable();
 
     const afterSetup = await credentialIds();
 
@@ -578,7 +579,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     await expect(page.getByLabel('Your note', { exact: true })).toBeEditable();
 
@@ -659,7 +660,7 @@ test.describe('Vault passkey setup in Chromium', { tag: '@vault-setup' }, () => 
 
     await expect(page.getByText('Step 2 of 3', { exact: true })).toBeVisible();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     await expect(page.getByLabel('Your note', { exact: true })).toBeVisible();
 

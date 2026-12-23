@@ -24,7 +24,7 @@ import type { VaultSession } from '../shared/vault/vault-session';
 import { exampleLocalKey, rosterSchema, type ExampleTarget } from './example-contracts';
 import { loadOpaque } from './example-pairing-code';
 import { installApprovedKey } from './example-vault-enrollment';
-import { deliveryRecipient, recoverCheckpointApproval, type readRecovery } from './example-vault-recovery';
+import { deliveryRecipient, recoverCheckpointApproval, type readRecoveryWords } from './example-vault-recovery';
 import {
   checkMembership,
   deliverScopeHistory,
@@ -301,7 +301,7 @@ export class ExamplePairingEnrollment {
   }
 
   async recover(
-    authority: Awaited<ReturnType<typeof readRecovery>>,
+    authority: Awaited<ReturnType<typeof readRecoveryWords>>,
     proof: DeviceProof,
     registry: ExampleRoster,
     options: {

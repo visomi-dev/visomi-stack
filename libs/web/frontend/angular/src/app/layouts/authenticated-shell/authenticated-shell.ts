@@ -126,7 +126,7 @@ export class AuthenticatedShell {
 
   readonly cloud = input(false, { transform: booleanAttribute });
   protected readonly primaryItems = computed<readonly WorkspaceItem[]>(() => [
-    this.navbarItems[0],
+    ...this.navbarItems,
     ...(this.cloud()
       ? [
           {
@@ -137,7 +137,6 @@ export class AuthenticatedShell {
           },
         ]
       : []),
-    this.navbarItems[1],
     ...(isAdminSession(this.session)
       ? [
           {

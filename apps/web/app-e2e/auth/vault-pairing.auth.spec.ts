@@ -11,7 +11,7 @@ import {
   vaultUnlockUrl,
   expireVaultPairing,
   virtualPasskey,
-  saveRecoveryKey,
+  saveRecoveryWords,
   observeBrowserActivities,
 } from './support/fixtures';
 
@@ -80,7 +80,7 @@ test(
 
     await page.getByRole('button', { name: 'Set up with PIN', exact: true }).click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     const syncStatus = page.locator('app-vault-sync-indicator').getByRole('status');
 
@@ -219,7 +219,7 @@ test(
 
     await page.getByRole('button', { name: 'Set up with a passkey' }).click();
 
-    await saveRecoveryKey(page);
+    await saveRecoveryWords(page);
 
     const note = 'Synthetic note from the first linked device';
     const [publication] = await Promise.all([
@@ -465,7 +465,7 @@ for (const firstOutputOnly of [false, true]) {
 
       await page.getByRole('button', { name: 'Set up with a passkey' }).click();
 
-      await saveRecoveryKey(page);
+      await saveRecoveryWords(page);
 
       const note = 'Synthetic note for passkey pairing';
       const [publication] = await Promise.all([

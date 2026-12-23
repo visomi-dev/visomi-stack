@@ -16,7 +16,29 @@ for object-backed scopes. The optional override is valid only for synchronized,
 client-key-only domains. Enrollment checks the effective
 declaration and requires the recovery identity to belong to the acting account.
 The backed Vault Example enrolls it after the owner confirms saving the
-[bearer recovery file](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
+[12 recovery words](../../persistence-examples.md#recovery-and-deletion-in-the-stack-example).
+
+Under `/example/vault`, `GET /recovery-authentication` checks the current session’s
+recent strong authentication. `POST /tenants/:tenantId/scopes/:scopeId/domains/:domain/recovery-copies`
+requires the same check, CSRF, scope read access, and an empty JSON object.
+It returns up to 64 of the caller’s active copies newest membership epoch first,
+with `Cache-Control: private, no-store` and `Vary: Cookie`. The per-account
+limit is five requests per ten minutes across sessions and counts requests
+before scope authorization. In the gateway, both
+routes and `POST .../devices/replace-recovery` are served only on the vault host.
+The copy origin comes from the configured vault origin.
+Approval, revocation, rotation, and replacement records signed by a recovery
+identity also require recent strong authentication. A reauthentication response
+leaves any approval challenge usable until it expires.
+
+Bootstrap and recovery approval accept an optional encrypted copy for rolling
+compatibility. Its origin, owner, signer, signing key, recipient delivery binding,
+epoch, and checkpoint must match the signed approval in the same membership
+transaction. The roster exposes `recoveryCopyAvailable` for the caller’s active
+identities with stored copies. Replacement requires another active stored copy
+before revoking the selected identity and rotating in a single transaction.
+Database triggers remove copies when an identity is frozen or revoked or vault
+deletion begins. The scoped device foreign key cascades identity deletion.
 Recovery policy for Nive or another product remains a separate decision.
 
 The API stores a hash of the parsed complete manifest at tenant creation. A
@@ -25,7 +47,8 @@ No operation silently migrates readers, storage or recovery. Rejecting harmless
 manifest reordering is conservative; a later canonical manifest revision can
 address that through an explicit migration.
 
-Adding the recovery declaration changes the Vault and harness manifest hash.
+The existing object-backed recovery declaration is part of the Vault and harness manifest hash.
+The move to 12 words preserves that declaration and the product identifiers.
 Workspace lists and pending setup use the current hash. Owners of older
 synthetic Vault workspaces can use the existing setup flow to create a new vault.
 An older workspace link returns `policy_migration_required` and the app explains

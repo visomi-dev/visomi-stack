@@ -74,7 +74,7 @@ function fixture(
     plaintext.set('');
   });
   const privateResource = {
-    recovery: { pin: signal(''), recoveryDownload: signal('') },
+    recovery: { pin: signal(''), passphrase: signal(''), status: { notice: signal('') } },
     vault: {
       state,
       release: lock,
@@ -337,7 +337,11 @@ it('starts recovery setup requested during the post-rotation sync as soon as the
 
   f.privateResource.synchronize.mockClear();
   f.privateResource.synchronize.mockReturnValueOnce(pull.promise);
-  f.privateResource.enrollWithMethod.mockReturnValueOnce(enrollment.promise);
+  f.privateResource.enrollWithMethod.mockImplementationOnce(async () => {
+    await enrollment.promise;
+
+    f.privateResource.recovery.status.notice.set('Your vault backup is ready to use.');
+  });
 
   const access = f.privateResource.membership()!;
   const key = { ...access.registry.key, generation: 2 };
@@ -353,7 +357,7 @@ it('starts recovery setup requested during the post-rotation sync as soon as the
   await harness.fixture.whenStable();
 
   const recoveryButton = [...harness.routeNativeElement!.querySelectorAll('button')].find(
-    (button) => button.textContent.trim() === 'Set up a recovery key',
+    (button) => button.textContent.trim() === 'Set up a vault backup',
   )!;
 
   expect(recoveryButton.disabled).toBe(false);
@@ -367,7 +371,9 @@ it('starts recovery setup requested during the post-rotation sync as soon as the
   f.watchVault.mock.lastCall![1](0);
   pull.resolve(undefined);
 
-  await vi.waitFor(() => expect(f.privateResource.enrollWithMethod).toHaveBeenCalledExactlyOnceWith(a, 'passkey-prf'));
+  await vi.waitFor(() =>
+    expect(f.privateResource.enrollWithMethod).toHaveBeenCalledExactlyOnceWith(a, 'passkey-prf', undefined),
+  );
 
   expect(f.privateResource.synchronize).toHaveBeenCalledTimes(1);
   expect(page.busy()).toBe(true);
@@ -379,7 +385,13 @@ it('starts recovery setup requested during the post-rotation sync as soon as the
     expect(page.busy()).toBe(false);
   });
 
-  expect(page.notice()).toBe('Your recovery key is ready to use.');
+  await harness.fixture.whenStable();
+
+  const notices = [...harness.routeNativeElement!.querySelectorAll('[role="status"]')].map((region) =>
+    region.textContent.trim(),
+  );
+
+  expect(notices).toContain('Your vault backup is ready to use.');
 });
 
 it('waits for the opening Vault check, protects an empty edit from a remote hint, and cancels pending saves on lock', async () => {

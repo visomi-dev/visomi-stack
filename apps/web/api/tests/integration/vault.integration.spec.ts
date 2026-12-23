@@ -173,6 +173,41 @@ describe('opaque persistence and key lifecycle over authenticated HTTP and Postg
     expect(replaced.status).toBe(400);
   });
 
+  it('keeps bootstrap and approval challenge consumption scoped to the caller’s grant', async () => {
+    const f = await fixture();
+
+    await grant(f, 'viewer');
+
+    const path = `${vaultBase(f.target)}/devices`;
+    const first = identity();
+    const ownerProof = await request(f.owner, f.target, first);
+    const bootstrap = await bootstrapBody(first, ownerProof);
+
+    await expect(f.member.call(`${path}/bootstrap`, 'POST', bootstrap)).resolves.toMatchObject({
+      status: 403,
+      body: { error: 'scope_access_denied' },
+    });
+
+    await expect(f.owner.call(`${path}/bootstrap`, 'POST', bootstrap)).resolves.toMatchObject({ status: 200 });
+
+    const head = await membershipHead(f.owner, f.target);
+    const next = identity(first.encryption);
+    const proof = await request(f.member, f.target, next);
+    const change = { kind: 'approve' as const, memberKind: 'device' as const, proof, delivery: deliver(proof) };
+    const denied = await transition(next, head, change);
+    const authorized = await transition(first, head, change);
+
+    await expect(f.member.call(`${path}/approve`, 'POST', denied)).resolves.toMatchObject({
+      status: 403,
+      body: { error: 'scope_access_denied' },
+    });
+
+    await expect(f.owner.call(`${path}/approve`, 'POST', authorized)).resolves.toMatchObject({
+      status: 400,
+      body: { error: 'device_challenge_invalid' },
+    });
+  });
+
   it('serializes ciphertext writes, exact retries, conflicts, paging, rollback and propagated tombstones', async () => {
     const f = await fixture();
     const first = identity();

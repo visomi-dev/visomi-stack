@@ -4,9 +4,13 @@ import { routes } from '@visomi-stack/web-backend-shared';
 import type { Router, Request } from 'express';
 
 import type { Access } from '../access/service';
+import type { AuthRuntime } from '../auth/runtime';
+import { requireRecoveryAuthentication } from '../auth/shared/security';
 import { requireFull } from '../auth/shared/identity';
 
 import { KeyDevices } from './devices';
+import { readRecoveryCopies } from './recovery-copies';
+import { replaceRecovery } from './recovery-replacement';
 import { OpaqueSync } from './opaque';
 import { vaultContracts as contracts } from './vault-contracts';
 
@@ -17,10 +21,12 @@ const target = ({ tenantId, scopeId }: { tenantId: string; scopeId: string }) =>
 export function registerVaultRoutes(
   router: Router,
   access: Access,
+  auth: Pick<AuthRuntime, 'config' | 'flows'>,
   objects?: BackupObjects,
   realtime?: RealtimePublisher,
 ) {
-  const devices = new KeyDevices(access);
+  const origin = auth.config.destinations?.vault ?? auth.config.origin;
+  const devices = new KeyDevices(access, auth.config);
   const sync = new OpaqueSync(access, objects, realtime?.notifyVault);
   // Zero requests reconciliation of signed membership without advertising a note cursor.
   const notifyMembership = ({ scopeId, domain }: { scopeId: string; domain: string }) =>
@@ -28,6 +34,31 @@ export function registerVaultRoutes(
   const notifyPairing = (ownerId: string) => void realtime?.notifyVaultPairing?.(ownerId).catch(() => undefined);
 
   routes.register(router, [
+    {
+      contract: contracts.recoveryAuthentication,
+      handler: (req, res) => {
+        requireRecoveryAuthentication(actor(req).principal, auth.config);
+
+        return res.json({ confirmed: true });
+      },
+    },
+    {
+      contract: contracts.recoveryCopies,
+      handler: async (req, res, { params }) => {
+        res.set('Cache-Control', 'private, no-store').vary('Cookie');
+        const session = actor(req);
+
+        requireRecoveryAuthentication(session.principal, auth.config);
+
+        await auth.flows.limit('vault-recovery-copies', session.principal.id, 5);
+
+        const result = await access.withScope(session, target(params), 'read', (scope) =>
+          readRecoveryCopies(scope, params.domain),
+        );
+
+        return res.json(result);
+      },
+    },
     {
       contract: contracts.pairings,
       handler: async (req, res) => {
@@ -105,6 +136,7 @@ export function registerVaultRoutes(
           { tenantId: value.params.tenantId, scopeId: value.params.scopeId },
           value.params.domain,
           value.body,
+          origin,
         );
 
         return res.json(result);
@@ -118,6 +150,7 @@ export function registerVaultRoutes(
           { tenantId: value.params.tenantId, scopeId: value.params.scopeId },
           value.params.domain,
           value.body,
+          origin,
         );
 
         notifyPairing(ownerId);
@@ -183,6 +216,17 @@ export function registerVaultRoutes(
         if (objectBackup) {
           notifyPairing(value.body.payload.ownerId);
         }
+
+        return res.json(response);
+      },
+    },
+    {
+      contract: contracts.replaceRecovery,
+      handler: async (req, res, { params, body }) => {
+        const response = await replaceRecovery(access, actor(req), params, body, auth.config);
+
+        notifyMembership(params);
+        notifyPairing(body.rotate.payload.ownerId);
 
         return res.json(response);
       },

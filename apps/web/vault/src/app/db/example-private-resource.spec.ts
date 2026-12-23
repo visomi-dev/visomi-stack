@@ -198,6 +198,7 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
   vi.spyOn(IndexedDbReplicaStorage, 'open').mockResolvedValue(storage as unknown as IndexedDbReplicaStorage);
   const writer = { begin: vi.fn(), reconcile: vi.fn(async () => undefined) };
   const vault = {
+    cancellation: () => new AbortController().signal,
     localBinding: vi.fn(async () => binding),
     localLatestBinding: vi.fn(async () => binding),
     canResume: vi.fn(() => true),
@@ -379,6 +380,7 @@ it('reconciles the writer at the committed recovery membership without a realtim
   vi.spyOn(f.resource.recovery, 'enroll').mockResolvedValue({
     registry: { ...registry, epoch: head.pin.epoch, membership: { ...registry.membership, records } },
     verified: { head, records },
+    recoveryDeviceId: record.payload.change.kind === 'approve' ? record.payload.change.proof.deviceId : '',
   });
 
   f.api.vault.mockClear().mockImplementationOnce(async () => {

@@ -143,6 +143,12 @@ describe('document boundaries', () => {
     expect(continuationPath(hybrid)).toBe(hybrid);
     expect(continuationPath(pairing)).toBe(pairing);
     expect(continuationPath(backup)).toBe(backup);
+
+    const recovery = `${backup.split('&requestId')[0]}&recover=words`;
+
+    expect(continuationPath(recovery)).toBe(recovery);
+    expect(continuationPath(`${recovery}&words=abacus`)).toBe('/es/security');
+    expect(continuationPath(`${backup}&recover=words`)).toBe('/es/security');
     expect(continuationPath(`${backup}&sample=synthetic-proof`)).toBe('/es/security');
     expect(continuationPath(backup.split('&requestId')[0])).toBe(backup.split('&requestId')[0]);
     expect(continuationPath(device)).toBe(device);

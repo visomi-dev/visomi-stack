@@ -47,3 +47,56 @@ test(
     expect(stripped).toEqual([]);
   },
 );
+
+test(
+  'keeps the Vault example link in place when Cloud example becomes available',
+  { tag: '@shell' },
+  async ({ page }) => {
+    await signup(page);
+
+    let markPolicyRequested!: () => void;
+    let releasePolicy!: () => void;
+    const policyRequested = new Promise<void>((resolve) => {
+      markPolicyRequested = resolve;
+    });
+    const policyHeld = new Promise<void>((resolve) => {
+      releasePolicy = resolve;
+    });
+
+    await page.route('**/api/example/cloud/policy', async (route) => {
+      markPolicyRequested();
+
+      await policyHeld;
+
+      await route.continue();
+    });
+
+    const sidebar = page.locator('app-sidebar');
+    const vault = sidebar.getByRole('link', { name: 'Vault example', exact: true });
+    const cloud = sidebar.getByRole('link', { name: 'Cloud example', exact: true });
+    const position = () => vault.evaluate((link) => link.getBoundingClientRect().y);
+    let before: number;
+
+    try {
+      await page.reload();
+
+      await policyRequested;
+
+      await expect(vault).toBeVisible();
+
+      await expect(cloud).toHaveCount(0);
+
+      const initialPosition = await position();
+
+      before = initialPosition;
+    } finally {
+      releasePolicy();
+    }
+
+    await expect(cloud).toBeVisible();
+
+    const after = await position();
+
+    expect(after).toBe(before);
+  },
+);

@@ -1,5 +1,5 @@
 @let recovery = workspace.privateResource.recovery;
-@let recoveryUrl = recovery.recoveryDownload();
+@let recoveryWords = recovery.passphrase();
 
 @if (workspace.backedSample) {
   <h1 appUI appNavigationHeading class="mx-auto w-full max-w-xl" i18n="@@vaultDemoTitle">Vault example</h1>
@@ -10,7 +10,7 @@
   [class.max-w-3xl]="!workspace.backedSample"
   [class.mx-auto]="workspace.backedSample"
   [class.max-w-xl]="workspace.backedSample"
-  [attr.aria-busy]="workspace.busy() && !recoveryUrl && !(workspace.backedSample && workspace.vaultReady())"
+  [attr.aria-busy]="workspace.busy() && !recoveryWords && !(workspace.backedSample && workspace.vaultReady())"
 >
   @let configuredVaultLocked = workspace.enrolled() && workspace.hasBinding() && !workspace.vaultReady();
   @let choosingUnlockMethod =
@@ -18,7 +18,7 @@
     workspace.canUnlockPin() &&
     workspace.canInitialize() &&
     workspace.target() &&
-    !recoveryUrl;
+    !recoveryWords;
   @if (!workspace.backedSample && !configuredVaultLocked) {
     <header class="space-y-3">
       <h1 appUI appNavigationHeading i18n="@@persistenceExampleHeading">Hybrid persistence example</h1>
@@ -28,7 +28,7 @@
         Unlock private resources separately on this device.
       </p>
     </header>
-  } @else if (workspace.backedSample && !configuredVaultLocked && !workspace.canInitialize() && !recoveryUrl) {
+  } @else if (workspace.backedSample && !configuredVaultLocked && !workspace.canInitialize() && !recoveryWords) {
     <p appUI tone="muted" i18n="@@vaultBackedSampleExplanation">
       Write a note here and it backs up automatically. Your browser encrypts it before it leaves this device. You can
       open the same note on a linked device.
@@ -202,83 +202,82 @@
     >
       Create a test workspace
     </button>
-  } @else if (recoveryUrl) {
+  } @else if (recoveryWords) {
     <section appUI="card" aria-labelledby="vault-recovery-heading">
       @if (workspace.backedSample && !workspace.enrolled()) {
         <p appUI tone="muted" i18n="@@vaultSetupProgressRecovery">Step 2 of 3</p>
       }
 
       <h2 appUI uiSize="sm" id="vault-recovery-heading" tabindex="-1" #recoveryHeading i18n="@@vaultSaveRecoveryTitle">
-        Save your recovery key
+        Save your 12 words
       </h2>
 
       <p appUI tone="muted" i18n="@@vaultSaveRecoveryHelp">
-        Keep this key somewhere safe outside this device. You’ll need it to recover this vault if you lose access to
-        your devices.
+        You need these words to recover your vault. If you lose them, you lose this way to recover your vault.
       </p>
 
-      @if (!prefersRecoveryCopy() || recovery.copyStatus() === 'failed') {
-        <a
-          appUI="button"
-          class="w-full sm:w-fit"
-          [variant]="prefersRecoveryCopy() ? 'secondary' : 'primary'"
-          [href]="recoveryUrl"
-          [download]="'vault-recovery-' + workspace.target()?.scopeId + '.txt'"
-          (click)="recovery.recoverySaved.set(true)"
-          i18n="@@vaultDownloadRecovery"
-        >
-          Download recovery key (.txt)
-        </a>
-      }
+      <ol
+        class="notranslate grid list-decimal grid-cols-2 gap-x-6 gap-y-2 pl-6 sm:grid-cols-3"
+        translate="no"
+        data-vault-recovery-words
+      >
+        @for (word of recovery.passphrase().split(' '); track $index) {
+          <li>
+            <code>{{ word }}</code>
+          </li>
+        }
+      </ol>
 
       <button
         appUI
-        [variant]="prefersRecoveryCopy() ? 'primary' : 'secondary'"
+        variant="secondary"
         type="button"
         class="w-full sm:w-fit"
         aria-describedby="vault-recovery-copy-help"
-        (click)="copyRecoveryKey()"
+        (click)="copyWords()"
         i18n="@@vaultCopyRecovery"
       >
-        Copy recovery key
+        Copy words
       </button>
 
       <p appUI tone="muted" id="vault-recovery-copy-help" i18n="@@vaultCopyRecoveryHelp">
-        After copying, paste it into your password manager or notes.
+        The words can stay on your clipboard after you paste them.
       </p>
 
-      <div class="grid gap-2">
-        <p appUI tone="muted" id="vault-recovery-confirm-help" role="status">
-          @if (recovery.copyStatus() === 'failed') {
-            <ng-container i18n="@@vaultCopyRecoveryFailed">
-              Couldn’t copy the recovery key. You can download it instead.
-            </ng-container>
-          } @else if (recovery.copyStatus() === 'copied') {
-            <ng-container i18n="@@vaultRecoveryCopied">Recovery key copied.</ng-container>
-          } @else if (recovery.recoverySaved()) {
-            <ng-container i18n="@@vaultRecoveryConfirmReady">Confirm once you’ve saved the key.</ng-container>
-          } @else if (prefersRecoveryCopy()) {
-            <ng-container i18n="@@vaultRecoveryConfirmCopyHelp">Copy the key to enable confirmation.</ng-container>
-          } @else {
-            <ng-container i18n="@@vaultRecoveryConfirmHelp">
-              Download or copy the key to enable confirmation.
-            </ng-container>
-          }
-        </p>
+      <p appUI tone="muted" role="status" class="min-h-12">
+        @if (recovery.copyStatus() === 'failed') {
+          <ng-container i18n="@@vaultCopyRecoveryFailed">
+            Couldn’t copy the words. Write them down in order.
+          </ng-container>
+        } @else if (recovery.copyStatus() === 'copied') {
+          <ng-container i18n="@@vaultRecoveryCopied">Words copied.</ng-container>
+        }
+      </p>
 
-        <button
+      <p appUI tone="muted" i18n="@@vaultRecoveryPendingHelp">Your backup is pending until Stack confirms it.</p>
+
+      <label class="flex min-h-11 items-center gap-3">
+        <input
           appUI
-          variant="secondary"
-          type="button"
-          class="w-full sm:w-fit"
-          aria-describedby="vault-recovery-confirm-help"
-          [disabled]="!recovery.recoverySaved()"
-          (click)="confirmRecovery()"
-          i18n="@@vaultConfirmRecovery"
-        >
-          I saved my recovery key
-        </button>
-      </div>
+          type="checkbox"
+          #wordsSaved
+          [checked]="recovery.wordsSaved()"
+          (change)="recovery.wordsSaved.set(wordsSaved.checked)"
+        />
+
+        <span i18n="@@vaultRecoveryWordsSaved">I saved all 12 words</span>
+      </label>
+
+      <button
+        appUI
+        type="button"
+        class="w-full sm:w-fit"
+        [disabled]="!recovery.wordsSaved()"
+        (click)="confirmRecovery()"
+        i18n="@@vaultConfirmRecovery"
+      >
+        Confirm vault backup
+      </button>
     </section>
   } @else if (configuredVaultLocked) {
     <span aria-live="polite" aria-atomic="true" class="sr-only">
@@ -441,61 +440,76 @@
           ></textarea>
         </app-field>
 
-        <div role="status" class="empty:absolute">
-          @if (workspace.privateResource.writerReadOnly()) {
-            <p appUI tone="muted" i18n="@@vaultWriterSyncRequired">
-              Sync to make changes. You can still read this note.
-            </p>
-          } @else if (workspace.editor.saveFailed()) {
-            <div appUI="alert" tone="warning" i18n="@@vaultLocalSaveFailed">
-              Your changes haven’t been saved on this device yet. Keep this page open and try again.
-            </div>
-          } @else if (workspace.editor.value() !== null) {
-            <p appUI tone="muted" i18n="@@vaultDraftPending">Saving on this device…</p>
-          } @else if (workspace.privateResource.pending()) {
-            <p appUI tone="muted" i18n="@@vaultBackupPending">Saved on this device. Waiting for backup.</p>
-          } @else if (workspace.editorReadOnly() && !workspace.notice()) {
-            <span aria-live="polite" aria-atomic="true" class="sr-only">
-              <ng-container i18n="@@vaultLoading">Loading the vault…</ng-container>
-            </span>
+        @let writerReadOnly = workspace.privateResource.writerReadOnly();
+        <ng-template #writerSyncMessage>
+          <p appUI tone="muted" i18n="@@vaultWriterSyncRequired">Sync to make changes. You can still read this note.</p>
+        </ng-template>
 
-            <div aria-busy="true" class="grid gap-3">
-              <app-skeleton class="w-2/3" />
+        <!-- Keep the space for the localized sync controls when background sync makes the note editable. -->
+        <div class="grid">
+          @if (!writerReadOnly) {
+            <div aria-hidden="true" class="invisible col-start-1 row-start-1">
+              <ng-container [ngTemplateOutlet]="writerSyncMessage" />
             </div>
           }
+
+          <div role="status" class="col-start-1 row-start-1">
+            @if (writerReadOnly) {
+              <ng-container [ngTemplateOutlet]="writerSyncMessage" />
+            } @else if (workspace.editor.saveFailed()) {
+              <div appUI="alert" tone="warning" i18n="@@vaultLocalSaveFailed">
+                Your changes haven’t been saved on this device yet. Keep this page open and try again.
+              </div>
+            } @else if (workspace.editor.value() !== null) {
+              <p appUI tone="muted" i18n="@@vaultDraftPending">Saving on this device…</p>
+            } @else if (workspace.privateResource.pending()) {
+              <p appUI tone="muted" i18n="@@vaultBackupPending">Saved on this device. Waiting for backup.</p>
+            } @else if (workspace.editorReadOnly() && !workspace.notice()) {
+              <span aria-live="polite" aria-atomic="true" class="sr-only">
+                <ng-container i18n="@@vaultLoading">Loading the vault…</ng-container>
+              </span>
+
+              <div aria-busy="true" class="grid gap-3">
+                <app-skeleton class="w-2/3" />
+              </div>
+            }
+          </div>
         </div>
 
-        @if (workspace.privateResource.writerReadOnly()) {
+        <div class="grid">
           <button
             appUI
             variant="secondary"
             type="button"
-            class="w-full sm:w-fit"
-            [disabled]="workspace.busy()"
+            class="col-start-1 row-start-1 w-full sm:w-fit"
+            [class.invisible]="!writerReadOnly"
+            [disabled]="!writerReadOnly || workspace.busy()"
             (click)="workspace.synchronize(false)"
             i18n="@@vaultWriterSync"
           >
             Sync to edit
           </button>
-        } @else if (workspace.editor.saveFailed()) {
-          <button
-            appUI
-            variant="secondary"
-            type="button"
-            class="w-full sm:w-fit"
-            [disabled]="workspace.busy()"
-            (click)="workspace.saveDraft()"
-            i18n="@@vaultLocalRetry"
-          >
-            Try saving again
-          </button>
-        }
+
+          @if (!writerReadOnly && workspace.editor.saveFailed()) {
+            <button
+              appUI
+              variant="secondary"
+              type="button"
+              class="col-start-1 row-start-1 w-full sm:w-fit"
+              [disabled]="workspace.busy()"
+              (click)="workspace.saveDraft()"
+              i18n="@@vaultLocalRetry"
+            >
+              Try saving again
+            </button>
+          }
+        </div>
 
         <ng-container [ngTemplateOutlet]="conflictActions" />
       } @else if (workspace.canPair() && !workspace.hasBinding()) {
         <p appUI tone="muted" i18n="@@vaultDeviceRestoreOptions">
-          To restore the note on this browser, link it from a device that can open your vault or use your saved recovery
-          key in Vault devices.
+          To restore the note on this browser, link it from a device that can open your vault or enter your 12 recovery
+          words in Vault devices.
         </p>
 
         <ng-container [ngTemplateOutlet]="linkDevice" />
@@ -520,7 +534,7 @@
                         @if (member.current) {
                           <span i18n="@@vaultThisMember">This device (this browser)</span>
                         } @else if (member.kind === 'recovery') {
-                          <span i18n="@@vaultRecoveryMember">Recovery key</span>
+                          <span i18n="@@vaultRecoveryMember">Recovery words</span>
                         } @else {
                           <span i18n="@@vaultOtherMember">Another device</span>
                         }
@@ -558,8 +572,11 @@
                     }
                   </div>
 
-                  @if (member === recoveryMember()) {
-                    <ng-container [ngTemplateOutlet]="manageRecovery" />
+                  @if (member.kind === 'recovery') {
+                    <ng-container
+                      [ngTemplateOutlet]="manageRecovery"
+                      [ngTemplateOutletContext]="{ $implicit: member }"
+                    />
                   }
                 </article>
               </li>
@@ -597,7 +614,7 @@
 
               @if (review.affected.length) {
                 <p appUI i18n="@@vaultConfirmAffected">
-                  The devices and recovery keys listed below will lose access to new data.
+                  The devices and recovery backups listed below will lose access to new data.
                 </p>
 
                 <ul class="list-disc ps-5">
@@ -608,7 +625,7 @@
               }
 
               <p appUI i18n="@@vaultConfirmRecoveryReplacement">
-                Vault security will change. Save a new recovery file when prompted because earlier files will stop
+                Vault security will change. Save new recovery words when prompted because earlier words will stop
                 working.
               </p>
 
@@ -646,7 +663,11 @@
           }
         </dialog>
 
-        @if (!recoveryMember()) {
+        @if (recovery.status.notice(); as status) {
+          <p appUI role="status">{{ status }}</p>
+        }
+
+        @if (!recoveryMembers().length) {
           <ng-container [ngTemplateOutlet]="manageRecovery" />
         }
 
@@ -880,22 +901,27 @@
   </a>
 </ng-template>
 
-<ng-template #manageRecovery>
+<ng-template #manageRecovery let-member>
+  @let oldId = member?.id;
+  @let hasCopy = member?.recoveryCopyAvailable;
+
   @if (canEnrollRecovery()) {
-    @if (needsRecoveryFile()) {
-      <p appUI role="status" i18n="@@vaultNewRecoveryNeeded">Save a new recovery file. Earlier files no longer work.</p>
+    @if (needsRecoveryWords()) {
+      <p appUI role="status" i18n="@@vaultNewRecoveryNeeded">Save 12 words to recover this vault.</p>
     }
 
-    <details appUI [open]="needsRecoveryFile()">
-      <summary i18n="@@vaultManageRecovery">Manage recovery key</summary>
+    <details appUI [open]="needsRecoveryWords() && (!oldId || oldId === recoveryMembers()[0]?.id)">
+      <summary i18n="@@vaultManageRecovery">Manage recovery words</summary>
 
       <div class="grid gap-3">
-        <p appUI tone="muted" i18n="@@vaultAddRecoveryHelp">
-          Save a recovery key for this vault while you can open it.
-        </p>
+        <p appUI tone="muted" i18n="@@vaultAddRecoveryHelp">Save 12 words for this vault while you can open it.</p>
 
         @if (workspace.primaryPin()) {
-          <app-field control-id="recovery-pin" label="Confirm local PIN" i18n-label="@@vaultRecoveryPin">
+          <app-field
+            [control-id]="oldId ? 'recovery-pin-' + oldId : 'recovery-pin'"
+            label="Confirm local PIN"
+            i18n-label="@@vaultRecoveryPin"
+          >
             <app-pin-input
               [digits]="6"
               [disabled]="workspace.interactiveBusy()"
@@ -911,10 +937,13 @@
           type="button"
           class="w-full sm:w-fit"
           [disabled]="workspace.interactiveBusy()"
-          (click)="workspace.enrollRecovery()"
-          i18n="@@vaultAddRecovery"
+          (click)="workspace.enrollRecovery(oldId)"
         >
-          Set up a recovery key
+          @if (!hasCopy) {
+            <ng-container i18n="@@vaultAddRecovery">Set up a vault backup</ng-container>
+          } @else {
+            <ng-container i18n="@@vaultReplaceRecovery">Save new recovery words</ng-container>
+          }
         </button>
       </div>
     </details>

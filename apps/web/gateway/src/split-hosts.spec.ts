@@ -98,6 +98,23 @@ function fixture(options: Partial<Parameters<typeof createGatewayApp>[0]> = {}) 
 }
 
 describe('split gateway', () => {
+  it.each([
+    ['/api/example/vault/recovery-authentication', 'GET'],
+    ['/api/example/vault/tenants/tenant/scopes/scope/domains/private-resources/recovery-copies', 'POST'],
+    ['/api/example/vault/tenants/tenant/scopes/scope/domains/private-resources/devices/replace-recovery', 'POST'],
+  ])('limits the recovery endpoint %s to the vault host', async (path, method) => {
+    const { request } = fixture();
+
+    for (const host of ['app', 'auth', 'site'] as const) {
+      await expect(request(host, path, {}, method)).resolves.toMatchObject({ status: 404 });
+    }
+
+    await expect(request('vault', path, { origin: origins.vault }, method)).resolves.toMatchObject({
+      status: 200,
+      body: { surface: 'vault' },
+    });
+  });
+
   it('uses the exact production host, scopes telemetry, and serves the health probe', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const events: string[] = [];
