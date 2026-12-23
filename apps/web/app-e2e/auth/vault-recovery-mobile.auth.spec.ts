@@ -90,7 +90,9 @@ test(
 
       expect(touchOnly).toBe(true);
 
-      await expect(confirm).toBeDisabled();
+      // Vault setup derives the PIN key and generates two RSA-3072 key pairs.
+      // Key generation time varies and can exceed the default 5 s timeout on a slow runner.
+      await expect(confirm).toBeDisabled({ timeout: 45_000 });
 
       await expect(recovery.getByRole('link', { name: 'Download recovery key (.txt)', exact: true })).toHaveCount(0);
 
@@ -141,11 +143,16 @@ test(
 
       await peer.getByRole('textbox', { name: 'Or paste your recovery key', exact: true }).fill(copied);
 
+      const recoverWithPin = peer.getByRole('button', { name: 'Recover with PIN', exact: true });
+
+      // Wait for the recovery PIN form to replace the pairing PIN form before entering the PIN.
+      await expect(recoverWithPin).toBeVisible();
+
       await localPin(peer).fill(pin);
 
       await confirmPin(peer).fill(pin);
 
-      await peer.getByRole('button', { name: 'Recover with PIN', exact: true }).click();
+      await recoverWithPin.click();
 
       await peer.getByRole('link', { name: 'Open vault note', exact: true }).click();
 
