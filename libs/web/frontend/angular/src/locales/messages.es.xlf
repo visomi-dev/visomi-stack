@@ -1111,8 +1111,8 @@
         <target>Recurso privado</target>
       </trans-unit>
       <trans-unit id="persistencePrivateLimits" datatype="html">
-        <source> Private content is encrypted before synchronization. This synthetic profile has no recovery: losing all usable keys can permanently lose access. Password reset does not recover private content. </source>
-        <target>El contenido privado se cifra antes de sincronizarse. Este perfil sintético no tiene recuperación: perder todas las claves utilizables puede impedir el acceso de forma permanente. Restablecer la contraseña no recupera el contenido privado.</target>
+        <source> Private content is encrypted before synchronization. This example profile has no recovery. If you lose all usable keys, you may permanently lose access. Password reset does not recover private content. </source>
+        <target>El contenido privado se cifra antes de sincronizarse. Este perfil de ejemplo no tiene opción de recuperación. Si pierdes todas las claves que puedes usar, podrías perder el acceso para siempre. Restablecer la contraseña no recupera el contenido privado.</target>
       </trans-unit>
       <trans-unit id="vaultUnlock" datatype="html">
         <source>Unlock with a passkey</source>
@@ -1259,8 +1259,8 @@
         <target>Tablero de ejemplo</target>
       </trans-unit>
       <trans-unit id="exampleDashboardDescription" datatype="html">
-        <source> These sample checks use fixed, synthetic data. They don’t reflect your account or site activity. </source>
-        <target>Estos datos de prueba son sintéticos y fijos. No reflejan la actividad de tu cuenta ni del sitio.</target>
+        <source> These checks use fixed sample data. They don’t reflect your account or site activity. </source>
+        <target>Estas comprobaciones usan datos de ejemplo que no cambian. No reflejan la actividad de tu cuenta ni del sitio.</target>
       </trans-unit>
       <trans-unit id="exampleChecksRun" datatype="html">
         <source>Checks run</source>
@@ -2482,7 +2482,7 @@
       <trans-unit id="observabilityNoFailures" datatype="html"><source>No failures in the returned traces.</source><target>No hay fallas en las trazas devueltas.</target></trans-unit>
       <trans-unit id="observabilityLoading" datatype="html"><source>Loading telemetry…</source><target>Cargando telemetría…</target></trans-unit>
       <trans-unit id="observabilityExampleTitle" datatype="html"><source>Telemetry example</source><target>Ejemplo de telemetría</target></trans-unit>
-      <trans-unit id="observabilityExampleDescription" datatype="html"><source>Run a synthetic server operation. The browser sends its own timing only with automatic diagnostics enabled.</source><target>Ejecuta una operación sintética en el servidor. El navegador envía su propia medición solo si el diagnóstico automático está activado.</target></trans-unit>
+      <trans-unit id="observabilityExampleDescription" datatype="html"><source> Run a sample server operation. The browser sends its own timing only with automatic diagnostics enabled. </source><target>Ejecuta una operación de ejemplo en el servidor. El navegador envía su propia medición solo si el diagnóstico automático está activado.</target></trans-unit>
       <trans-unit id="observabilityExampleRun" datatype="html"><source>Run example</source><target>Ejecutar ejemplo</target></trans-unit>
       <trans-unit id="observabilityExampleRunning" datatype="html"><source>Running example…</source><target>Ejecutando el ejemplo…</target></trans-unit>
       <trans-unit id="observabilityExampleDone" datatype="html"><source>Example completed.</source><target>El ejemplo se completó.</target></trans-unit>

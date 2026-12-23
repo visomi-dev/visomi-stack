@@ -98,6 +98,8 @@ describe('user-held recovery text', () => {
 
     expect(file.type).toBe('text/plain');
     expect(text.startsWith('# Visomi Vault recovery key\n')).toBe(true);
+    expect(text).toContain('\nProduct: visomi-stack\n');
+    expect(text).not.toContain('synthetic');
     expect(text.includes('{')).toBe(false);
 
     const restored = await importFile(`\uFEFF${text.replaceAll('\n', '\r\n')}`);
@@ -106,6 +108,17 @@ describe('user-held recovery text', () => {
     expect(restored.signer).toEqual(signer);
     expect(restored.identity.encryption.privateKey.extractable).toBe(false);
     expect(restored.pin).toEqual(fixture.pin);
+
+    const opened = await devices.open(restored.identity.encryption.privateKey, restored.recipient, approval.delivery);
+
+    expect(opened).toEqual(dataKey);
+  });
+
+  it('opens an older v3 file with the internal product ID in the header', async () => {
+    const { approval, dataKey, devices, text } = fixture;
+    const restored = await importFile(text.replace('Product: visomi-stack', `Product: ${binding.key.product}`));
+
+    expect(restored.recipient.key).toEqual(binding.key);
 
     const opened = await devices.open(restored.identity.encryption.privateKey, restored.recipient, approval.delivery);
 
@@ -173,7 +186,9 @@ describe('user-held recovery text', () => {
       text.replace('## Recovery data\n', ''),
       `## Recovery data\n${text}`,
       text.replace('Domain: notes', 'Domain: other'),
-      text.replace('Product: synthetic\nDomain: notes', 'Domain: notes\nProduct: synthetic'),
+      text.replace('Product: visomi-stack\nDomain: notes', 'Domain: notes\nProduct: visomi-stack'),
+      text.replace('Product: visomi-stack', 'Product: another-product'),
+      text.replace('Product: visomi-stack\n', 'Product: visomi-stack \n'),
       text.replace('Recipient device:', 'Unexpected line\nRecipient device:'),
       text.replace('Signing key:', '\nSigning key:'),
       `${text} \n`,

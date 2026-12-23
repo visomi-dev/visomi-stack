@@ -704,8 +704,8 @@
       <p role="status">{{ workspace.status() }}</p>
 
       <p appUI tone="muted" i18n="@@persistencePrivateLimits">
-        Private content is encrypted before synchronization. This synthetic profile has no recovery: losing all usable
-        keys can permanently lose access. Password reset does not recover private content.
+        Private content is encrypted before synchronization. This example profile has no recovery. If you lose all
+        usable keys, you may permanently lose access. Password reset does not recover private content.
       </p>
 
       @if (workspace.showPrf() && !workspace.pinSetupSelected() && !workspace.vaultReady()) {

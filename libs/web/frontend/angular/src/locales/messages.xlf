@@ -3624,10 +3624,10 @@
         </context-group>
       </trans-unit>
       <trans-unit id="persistencePrivateLimits" datatype="html">
-        <source> Private content is encrypted before synchronization. This synthetic profile has no recovery: losing all usable keys can permanently lose access. Password reset does not recover private content. </source>
+        <source> Private content is encrypted before synchronization. This example profile has no recovery. If you lose all usable keys, you may permanently lose access. Password reset does not recover private content. </source>
         <context-group purpose="location">
-          <context context-type="sourcefile">apps/web/app/src/app/db/example/example.html</context>
-          <context context-type="linenumber">656,660</context>
+          <context context-type="sourcefile">apps/web/vault/src/app/db/example/example.html</context>
+          <context context-type="linenumber">707,711</context>
         </context-group>
       </trans-unit>
       <trans-unit id="vaultUnlock" datatype="html">
@@ -4412,10 +4412,10 @@
         </context-group>
       </trans-unit>
       <trans-unit id="exampleDashboardDescription" datatype="html">
-        <source> These sample checks use fixed, synthetic data. They don’t reflect your account or site activity. </source>
+        <source> These checks use fixed sample data. They don’t reflect your account or site activity. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/home/home.html</context>
-          <context context-type="linenumber">29,32</context>
+          <context context-type="linenumber">29,33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="exampleChecksLoading" datatype="html">
@@ -5070,10 +5070,10 @@
         </context-group>
       </trans-unit>
       <trans-unit id="observabilityExampleDescription" datatype="html">
-        <source> Run a synthetic server operation. The browser sends its own timing only with automatic diagnostics enabled. </source>
+        <source> Run a sample server operation. The browser sends its own timing only with automatic diagnostics enabled. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/observability/dashboard/dashboard.html</context>
-          <context context-type="linenumber">214,218</context>
+          <context context-type="linenumber">258,262</context>
         </context-group>
       </trans-unit>
       <trans-unit id="observabilityExampleRun" datatype="html">
