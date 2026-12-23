@@ -1,6 +1,6 @@
 {
   "name": "@visomi/stack",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stack conformance specification, repository checker, and ESLint rules.",
   "license": "MIT",
   "type": "module",

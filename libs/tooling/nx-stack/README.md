@@ -1,14 +1,14 @@
 # @visomi/stack
 
 Stack defines repository conventions and checks them with `stack-check`. Version
-0.1.0 includes the spec API, the `stack.json` schema, the CLI, and two custom
+0.1.1 includes the spec API, the `stack.json` schema, the CLI, and two custom
 ESLint rules. The release excludes an Nx plugin, preset, generators, migrations,
 and automatic fixes. The checker runs with Node.js 24 and Git.
 
 ## Install and configure
 
 ```sh
-pnpm add -D -E @visomi/stack@0.1.0
+pnpm add -D -E @visomi/stack@0.1.1
 ```
 
 Add `stack.json` at the Git repository root.
@@ -16,7 +16,7 @@ Add `stack.json` at the Git repository root.
 ```json
 {
   "$schema": "./node_modules/@visomi/stack/stack.schema.json",
-  "stack": "0.1.0",
+  "stack": "0.1.1",
   "profiles": ["cli"],
   "deployables": [],
   "exceptions": []
@@ -26,7 +26,7 @@ Add `stack.json` at the Git repository root.
 Select the profiles that match your repository and list each deployable with
 its `name`, `projects`, and `image` (the Dockerfile path). The checker applies
 the union of the selected rules. `web` includes Angular version alignment.
-`jobs`, `cli`, and `game` use the common rules in 0.1.0. Image rules apply to
+`jobs`, `cli`, and `game` use the common rules in 0.1.1. Image rules apply to
 all declared deployables.
 
 Run the checker from the Git repository root.

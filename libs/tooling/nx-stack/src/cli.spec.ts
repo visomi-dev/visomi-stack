@@ -31,7 +31,7 @@ beforeEach(() => {
   write('package.json', JSON.stringify(pkgFixed));
   write(
     'stack.json',
-    '{"$schema":"./stack.schema.json","stack":"0.1.0","profiles":["jobs"],"deployables":[],"exceptions":[]}',
+    `{"$schema":"./stack.schema.json","stack":"${spec.version}","profiles":["jobs"],"deployables":[],"exceptions":[]}`,
   );
   write('stack-baseline.json', '[]');
   write(
@@ -64,7 +64,7 @@ it('returns exit 0 on a conforming repository and exit 1 on a new error', () => 
     version: '2.1.0',
     runs: [
       {
-        tool: { driver: { name: 'stack-check', version: '0.1.0' } },
+        tool: { driver: { name: 'stack-check', version: spec.version } },
         results: [
           {
             ruleId: manager.rule,
