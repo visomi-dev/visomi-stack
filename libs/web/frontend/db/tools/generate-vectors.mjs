@@ -1,4 +1,4 @@
-import { createCipheriv, hkdfSync } from 'node:crypto';
+import { createCipheriv, createHash, hkdfSync } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 
 // Independent public synthetic reference: no import from the implementation under test.
@@ -12,7 +12,7 @@ const scope = {
   groupId: null,
   resourceId: '22222222-2222-4222-8222-222222222222',
 };
-const domain = { product: 'synthetic-example', domain: 'private-resources', scope, generation: 1 };
+const domain = { product: 'visomi-stack', domain: 'private-resources', scope, generation: 1 };
 const referenceContext = {
   key: domain,
   target: scope,
@@ -146,20 +146,146 @@ const matrix = [
   return { id, dataKeyHex: key.toString('hex'), plaintextHex: plaintext.toString('hex'), aad, serialized };
 });
 
+const fixturePath = (name) => new URL(`../../../../shared/db/fixtures/${name}.json`, import.meta.url);
+const readFixture = async (name) => {
+  const contents = await readFile(fixturePath(name), 'utf8');
+
+  return JSON.parse(contents);
+};
+const writeFixture = (name, value) => writeFile(fixturePath(name), `${JSON.stringify(value, null, 2)}\n`);
+
+function flipBit(encoded, index) {
+  const bytes = Buffer.from(encoded, 'base64url');
+
+  bytes[index < 0 ? bytes.length + index : index] ^= 1;
+
+  return bytes.toString('base64url');
+}
+
+async function generateSync() {
+  const sync = await readFixture('sync-v1');
+  const { events } = sync;
+  const checkpoints = new Map([[null, null]]);
+  const updateCheckpoint = (event) => {
+    const { cursor, previousCheckpoint, envelope, checkpoint } = event;
+    const message = JSON.stringify(['visomi.sync-checkpoint', 1, cursor, previousCheckpoint, JSON.stringify(envelope)]);
+
+    event.checkpoint = createHash('sha256').update(message).digest('base64url');
+    checkpoints.set(checkpoint, event.checkpoint);
+  };
+
+  for (const [name, plaintext] of [
+    ['first', 'Synthetic offline sync record'],
+    ['deleted', ''],
+    ['rotated', 'Synthetic generation two record'],
+  ]) {
+    const event = events[name];
+    const { envelope } = event;
+    const { context, nonce } = envelope;
+    const rawKey = Buffer.from(sync.dataKeys[context.key.generation], 'hex');
+
+    event.previousCheckpoint = checkpoints.get(event.previousCheckpoint);
+    context.previousCheckpoint = event.previousCheckpoint;
+    context.key.product = domain.product;
+    envelope.ciphertext = encrypt(rawKey, dataAad(context), Buffer.from(plaintext), Buffer.from(nonce, 'base64url'));
+    updateCheckpoint(event);
+  }
+
+  const wrongTag = events['wrong-tag'];
+
+  wrongTag.previousCheckpoint = events.deleted.previousCheckpoint;
+  wrongTag.envelope = { ...events.deleted.envelope, ciphertext: flipBit(events.deleted.envelope.ciphertext, 0) };
+  updateCheckpoint(wrongTag);
+
+  events['wrong-hash'].previousCheckpoint = events.deleted.previousCheckpoint;
+  events['wrong-hash'].envelope = events.deleted.envelope;
+
+  const updateHead = (head) => {
+    head.checkpoint = checkpoints.get(head.checkpoint);
+  };
+
+  for (const pin of Object.values(sync.pins)) {
+    updateHead(pin);
+  }
+
+  for (const request of Object.values(sync.requests)) {
+    request.authorization.key.product = domain.product;
+    updateHead(request.head);
+  }
+
+  const { request, response: receipt } = sync.pushes.create;
+
+  request.authorization.key.product = domain.product;
+  request.envelope = events.first.envelope;
+  updateHead(request.head);
+  updateHead(receipt.body);
+
+  for (const { response } of Object.values(sync.pulls)) {
+    if (response.status === 200) {
+      updateHead(response.body.head);
+    }
+  }
+
+  // Refresh body hashes and signatures with device-vectors.mjs --sign-sync after rebuilding these inputs.
+  await writeFixture('sync-v1', sync);
+}
+
+async function generateNegative() {
+  const negative = await readFixture('negative-v1');
+  const devices = await readFixture('devices-v1');
+  const data = Object.fromEntries(matrix.map(({ id, serialized }) => [id, JSON.parse(serialized)]));
+
+  for (const { id, base, overrides } of negative.data) {
+    if (overrides?.context) {
+      overrides.context.key.product = domain.product;
+    }
+
+    const { ciphertext } = data[base];
+
+    if (id === 'tampered-ciphertext') {
+      overrides.ciphertext = flipBit(ciphertext, 0);
+    } else if (id === 'tampered-tag') {
+      overrides.ciphertext = flipBit(ciphertext, -1);
+    } else if (id === 'nonzero-unused-base64url-bits') {
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+      overrides.ciphertext = ciphertext.slice(0, -1) + alphabet[alphabet.indexOf(ciphertext.at(-1)) + 1];
+    }
+  }
+
+  negative.wraps.find(({ id }) => id === 'tampered-wrapper-tag').overrides.ciphertext = flipBit(
+    fixture.wrapped.ciphertext,
+    -1,
+  );
+  negative.deliveries.find(({ id }) => id === 'tampered-oaep-ciphertext').overrides.ciphertext = flipBit(
+    devices.delivery.ciphertext,
+    -1,
+  );
+  negative.deliveries.find(({ id }) => id === 'padded-oaep-ciphertext').overrides.ciphertext =
+    `${devices.delivery.ciphertext}=`;
+
+  await writeFixture('negative-v1', negative);
+}
+
 for (const [name, value] of [
-  ['crypto-v1.json', fixture],
-  ['data-matrix-v1.json', matrix],
+  ['crypto-v1', fixture],
+  ['data-matrix-v1', matrix],
 ]) {
-  const path = new URL(`../../../../shared/db/fixtures/${name}`, import.meta.url);
-  const serialized = `${JSON.stringify(value, null, 2)}\n`;
-
   if (process.argv.includes('--check')) {
-    const current = await readFile(path, 'utf8');
+    const current = await readFile(fixturePath(name), 'utf8');
 
-    if (current !== serialized) {
-      throw new Error(`${name} differs from the independent Node reference`);
+    if (current !== `${JSON.stringify(value, null, 2)}\n`) {
+      throw new Error(`${name}.json differs from the independent Node reference`);
     }
   } else {
-    await writeFile(path, serialized);
+    await writeFixture(name, value);
   }
+}
+
+if (process.argv.includes('--sync')) {
+  await generateSync();
+}
+
+if (process.argv.includes('--negative')) {
+  await generateNegative();
 }

@@ -11,7 +11,7 @@ import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 
 const binding: WrappingContext = {
   key: {
-    product: 'synthetic-example',
+    product: 'visomi-stack',
     domain: 'private-resources',
     scope: { kind: 'tenant', tenantId: '11111111-1111-4111-8111-111111111111' },
     generation: 1,

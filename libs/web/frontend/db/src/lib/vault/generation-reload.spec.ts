@@ -70,7 +70,7 @@ it.each(['rotating', 'surviving', 'recovered'] as const)(
       method: 'pin-argon2id',
       methodId: createPinMethodId(crypto),
       key: {
-        product: 'synthetic-example',
+        product: 'visomi-stack',
         domain: 'private-resources',
         scope: { kind: 'resource', tenantId: crypto.randomUUID(), groupId: null, resourceId: crypto.randomUUID() },
         generation: 1,
@@ -169,7 +169,7 @@ it('defers passkey wrapping to an explicit unlock and preserves in-flight work o
     method: 'passkey-prf',
     methodId: 'AQ',
     key: {
-      product: 'synthetic-example',
+      product: 'visomi-stack',
       domain: 'private-resources',
       scope: { kind: 'tenant', tenantId: crypto.randomUUID() },
       generation: 1,
@@ -271,7 +271,7 @@ it.each(['pin-argon2id', 'passkey-prf'] as const)(
       deviceId: crypto.randomUUID(),
       origin: 'https://synthetic.example.test',
       key: {
-        product: 'synthetic-example',
+        product: 'visomi-stack',
         domain: 'private-resources',
         scope: { kind: 'tenant' as const, tenantId: crypto.randomUUID() },
         generation: 2,

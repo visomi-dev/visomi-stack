@@ -6,7 +6,7 @@ import { createPrfCredential } from './prf-credential';
 
 const binding = wrappingContextSchema.parse({
   key: {
-    product: 'synthetic-example',
+    product: 'visomi-stack',
     domain: 'private-resources',
     scope: {
       kind: 'resource',
