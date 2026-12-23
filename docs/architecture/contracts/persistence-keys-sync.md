@@ -182,8 +182,10 @@ and checkpoint `next`. The wire record carries the payload, its version,
   deliveries, along with the new member's kind.
 - `revoke` signs the device IDs and removes exactly the named
   members. The product requires confirmation of the affected identities and
-  keeps the device making the decision. The Vault Example includes every active
-  recovery identity in a device revocation.
+  keeps the device making the decision. The API rejects any revocation by a
+  non-owner that names a device or recovery identity whose signed enrollment
+  belongs to the vault owner, including requests by managers. The Vault Example
+  owner's device revocation flow includes every active recovery identity.
 - `rotate` signs the deliveries. It preserves the signed member
   set after revocation and advances the generation by exactly one. A surviving
   device generates a fresh DEK and delivers it to exactly those members. Each

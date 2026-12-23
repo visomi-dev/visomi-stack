@@ -16,12 +16,14 @@ import {
   type ExampleWorkspacePage,
 } from './example-contracts';
 
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 
 /** Directory of authorized workspaces and the note to open in each one. */
 @Service({ autoProvided: false })
 export class ExampleVaultWorkspaces {
   private readonly router = inject(Router);
+  private readonly navigation = inject(AuthNavigation);
   private readonly api = inject(DatabaseHttp);
   private readonly database = inject(ClientDatabase);
   private readonly vault = inject(VaultSession);
@@ -39,12 +41,29 @@ export class ExampleVaultWorkspaces {
       return;
     }
 
-    await this.api.vault(
-      `/workspaces/${item.tenantId}/${item.scopeId}`,
-      { confirmScopeId: item.scopeId },
-      abortSignal,
-      'DELETE',
-    );
+    try {
+      await this.api.vault(
+        `/workspaces/${item.tenantId}/${item.scopeId}`,
+        { confirmScopeId: item.scopeId },
+        abortSignal,
+        'DELETE',
+      );
+    } catch (error) {
+      abortSignal.throwIfAborted();
+
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 401 &&
+        error.error?.error === 'reauthentication_required' &&
+        this.navigation.openAuth('/reauthenticate', '/')
+      ) {
+        this.deleting.set(null);
+
+        return;
+      }
+
+      throw error;
+    }
 
     abortSignal.throwIfAborted();
 

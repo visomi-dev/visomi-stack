@@ -22,7 +22,15 @@ import { expect, it, vi } from 'vitest';
 import { BackupPayloads, backupReferenceSchema } from '../../src/db/backup-payload';
 import { membershipCrypto } from '../../src/db/device-proof';
 
-import { base, backupObjects, enableBackupObjects, fixture, resource, s3Endpoint } from './support/persistence';
+import {
+  base,
+  backupObjects,
+  browserSession,
+  enableBackupObjects,
+  fixture,
+  resource,
+  s3Endpoint,
+} from './support/persistence';
 import {
   boot,
   deliver,
@@ -328,10 +336,19 @@ it('compacts published objects through a signed checkpoint and retries S3 deleti
 
   await expect(history()).resolves.toEqual([]);
 
+  const session = await browserSession({
+    ...f.owner.actor.principal,
+    authenticatedAt: Date.now(),
+    secondFactor: 'email',
+  });
+
   await expect(
-    f.owner.call(`/example/vault/workspaces/${target.tenantId}/${target.scopeId}`, 'DELETE', {
-      confirmScopeId: target.scopeId,
-    }),
+    f.owner.call(
+      `/example/vault/workspaces/${target.tenantId}/${target.scopeId}`,
+      'DELETE',
+      { confirmScopeId: target.scopeId },
+      { cookie: `visomi.sid=${session.cookie}`, 'x-csrf-token': session.csrf },
+    ),
   ).resolves.toMatchObject({ status: 200 });
 
   await expect(s3('GET', thirdKey)).rejects.toThrow('isolated_s3_request_failed');

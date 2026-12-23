@@ -6,6 +6,8 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import { input, type Access, type ScopeAccess, type SessionActor } from '../access/service';
+import type { AuthConfig } from '../auth/shared/config';
+import { requireRecoveryAuthentication } from '../auth/shared/security';
 
 import { BackupPayloads } from './backup-payload';
 import { scopeId, VaultAccess } from './vault-access';
@@ -32,6 +34,7 @@ export class PersistenceMaintenance {
     actor: SessionActor,
     target: unknown,
     confirmation: string,
+    auth: AuthConfig,
     invalidate?: (scopeId: string) => void,
   ) {
     this.backups.requireObjects();
@@ -55,12 +58,16 @@ export class PersistenceMaintenance {
         true,
       );
 
-    // Once destruction starts, failed external deletes remain retryable and the scope cannot accept new writes.
+    // The durable flag records authorized deletion and blocks writes. Retries can finish it after the proof expires.
     const changedScope = await deleting(async (context) => {
-      await context.tx
-        .update(persistenceSchema.scopes)
-        .set({ deletingBackup: true })
-        .where(eq(persistenceSchema.scopes.id, context.scope.id));
+      if (!context.scope.deletingBackup) {
+        requireRecoveryAuthentication(actor.principal, auth);
+
+        await context.tx
+          .update(persistenceSchema.scopes)
+          .set({ deletingBackup: true })
+          .where(eq(persistenceSchema.scopes.id, context.scope.id));
+      }
 
       return context.scope.id;
     });
