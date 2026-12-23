@@ -158,6 +158,8 @@ export const exampleVaultDeleteContract = defineRoute({
   path: '/workspaces/:tenantId/:scopeId',
   operationId: 'example_vault_delete',
   summary: 'Delete the selected owner-controlled Vault Example and its backups',
+  description:
+    'Requires owner confirmation and a recent strong sign-in to start deletion. The owner can confirm again to resume a pending deletion with a verified session.',
   request: z.object({ params: targetSchema, body: z.strictObject({ confirmScopeId: z.uuid() }) }),
   responses: response(changed),
 });

@@ -169,6 +169,16 @@ export async function appendMembership(
   }
 
   const next = await verified(record, prior);
+
+  // A verified revoke names only members present in the signed predecessor.
+  if (
+    change.kind === 'revoke' &&
+    !context.membership.owner &&
+    change.deviceIds.some((id) => prior!.members.get(id)!.challenge.ownerId === next.ownerId)
+  ) {
+    throw new HttpError(403, 'scope_access_denied');
+  }
+
   const { phase, removalRequested } = await applyMembershipChange(access, context, key, {
     change,
     registry,
