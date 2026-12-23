@@ -162,27 +162,34 @@ checks the gateway. The worker uses the same image with a different entrypoint.
 4. Dispatch the workflow again from `main`. It tags the commit named by the
    published npm provenance and attaches the npm tarball to the GitHub release.
 
-### One-time npm setup
+### One-time setup for a package new to npm
+
+This setup is complete for `@visomi/stack` (`0.1.0` is public). Only the trusted
+publisher check in step 3 remains.
 
 1. Create the GitHub Actions environment `npm` and limit deployment to `main`.
-2. Build the tarball with `pnpm nx run nx-stack:pack`. From a terminal signed in
-   to npm with npm CLI 11.15.0 or later, stage the tarball once. Run npm from the
-   package directory, since the workspace root requires pnpm.
+2. Build the first version's tarball with `pnpm nx run nx-stack:pack`. From a
+   terminal signed in to npm with npm CLI 11.15.0 or later, stage the tarball and
+   **approve the stage with 2FA**. Run npm from the package directory, since the
+   workspace root requires pnpm. Use the package version for `<version>`.
 
    ```sh
    cd libs/tooling/nx-stack
-   npm stage publish ../../../dist/libs/tooling/nx-stack-release/visomi-stack-0.1.0.tgz --access public
+   npm stage publish '../../../dist/libs/tooling/nx-stack-release/visomi-stack-<version>.tgz' --access public
    npm stage list @visomi/stack
-   npm stage reject <stage-id>
+   npm stage approve <stage-id>
    ```
 
-   Staging a new package creates the public placeholder `0.0.0-stage`, so the
-   package exists before adding a trusted publisher. Once you reject the initial
-   stage, CI can stage the same 0.1.0 version with provenance.
    [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
 
-3. Open the new package's **Settings → Trusted publishing** on npmjs.com and add
-   a GitHub Actions trusted publisher. Set the owner to `visomi-dev`, repository
+   Approval creates the package on npm. This first version has no npm
+   provenance, so `release-stack.yml` cannot tag it or create its GitHub release.
+   The `github-release` job fails if you dispatch the workflow while this
+   version is current.
+
+3. The package must exist on npm before you can add a trusted publisher. Open
+   the package's **Settings → Trusted publishing** on npmjs.com and add a
+   GitHub Actions trusted publisher. Set the owner to `visomi-dev`, repository
    to `visomi-stack`, workflow to `release-stack.yml`, and environment to `npm`.
    These fields are case-sensitive and fixed once saved. `npm stage publish` is
    always allowed. Leave `npm publish` unchecked.
@@ -195,9 +202,13 @@ checks the gateway. The worker uses the same image with a different entrypoint.
    npm trust github @visomi/stack --file release-stack.yml --repo visomi-dev/visomi-stack --env npm --allow-stage-publish
    ```
 
-4. Dispatch the workflow from `main` and approve its staged version within two
-   days of creating the trusted publisher. The configuration expires if its
-   first successful publish takes longer.
+   With npm 11.15.0 or later, run `npm trust list @visomi/stack`. It must show
+   repository `visomi-dev/visomi-stack`, file `release-stack.yml`, environment
+   `npm`, and stage publish permission.
+
+4. Bump to the next patch and follow the release steps above. Approve the
+   workflow's staged version within two days of adding the trusted publisher.
+   The configuration expires if its first successful publish takes longer.
 
 ## Checkout ports
 

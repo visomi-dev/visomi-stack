@@ -9,7 +9,7 @@ import type { BaselineEntry } from './spec/config';
 const files: Record<string, string> = {
   'stack.json': JSON.stringify({
     $schema: './stack.schema.json',
-    stack: '0.1.0',
+    stack: spec.version,
     profiles: ['web', 'jobs'],
     deployables: [{ name: 'web-api', projects: ['web-api'], image: 'Dockerfile' }],
     exceptions: [],
