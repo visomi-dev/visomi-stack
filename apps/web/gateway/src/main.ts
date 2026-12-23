@@ -51,7 +51,9 @@ let mailQueue: MailQueueResource | undefined;
 let auth: EmbeddedAuthentication | undefined;
 let realtime: RealtimeRuntime | undefined;
 let realtimeTransport = createMemoryRealtimeTransport();
-const server = createServer();
+// Give proxies with a 60-second upstream idle timeout time to close first.
+const keepAliveTimeout = 65_000;
+const server = createServer({ keepAliveTimeout });
 const closeHttpConnections = httpConnectionDrainer(server);
 let stopping = false;
 const browserTelemetry: ReturnType<typeof createBrowserTelemetry>[] = [];
