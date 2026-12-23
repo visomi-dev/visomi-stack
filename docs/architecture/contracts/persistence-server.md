@@ -31,6 +31,12 @@ Approval, revocation, rotation, and replacement records signed by a recovery
 identity also require recent strong authentication. A reauthentication response
 leaves any approval challenge usable until it expires.
 
+Starting `DELETE /example/vault/workspaces/:tenantId/:scopeId` requires the
+same recent strong authentication, vault ownership, and matching scope
+confirmation. The API checks these before marking the scope as pending deletion.
+The owner can confirm again with a verified session to finish a pending deletion
+after the authentication freshness window expires.
+
 Bootstrap and recovery approval accept an optional encrypted copy for rolling
 compatibility. Its origin, owner, signer, signing key, recipient delivery binding,
 epoch, and checkpoint must match the signed approval in the same membership
