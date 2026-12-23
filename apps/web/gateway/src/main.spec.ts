@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { boundary, start, stop } from '../tests/support/main-mocks';
 
 describe('gateway executable ownership', () => {
+  it('keeps upstream HTTP connections open past a 60-second proxy idle timeout', async () => {
+    await start();
+
+    expect(boundary.createServer).toHaveBeenCalledExactlyOnceWith({ keepAliveTimeout: 65_000 });
+  });
+
   it('starts and closes the compiled test backup transport with the profile', async () => {
     vi.stubEnv('PERSISTENCE_EXAMPLE', 'true');
     vi.stubEnv('PERSISTENCE_DEMOS', 'true');
