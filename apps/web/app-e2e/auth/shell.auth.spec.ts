@@ -301,6 +301,9 @@ for (const locale of ['en', 'es']) {
 
         await expect(page).toHaveURL(authPage(`/${locale}/sign-in?signedOut=1`));
 
+        // Firefox can leave the resize pending while the signed-out document is still loading.
+        await page.waitForLoadState('load');
+
         await page.setViewportSize({ width, height: 390 });
 
         await page.goto(authPage(`/${locale}/sign-up/password`));
