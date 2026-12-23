@@ -13,11 +13,21 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const path = new URL('../../../../shared/db/fixtures/devices-v1.json', import.meta.url);
 const reference = JSON.parse(readFileSync(new URL('../../../../shared/db/fixtures/crypto-v1.json', import.meta.url)));
 const rawKey = Buffer.from(reference.dataKeyHex, 'hex');
+const refreshDevices = process.argv.includes('--refresh-devices');
+const generate = process.argv.includes('--generate');
+const importTestKey = (encoded) =>
+  createPrivateKey({ key: Buffer.from(encoded, 'base64url'), format: 'der', type: 'pkcs8' });
 
-if (process.argv.includes('--generate')) {
+if (generate || refreshDevices) {
   // Deliberately public test-only private keys. Never import these outside synthetic interoperability tests.
-  const signing = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-  const encryption = generateKeyPairSync('rsa', { modulusLength: 3072, publicExponent: 65537 });
+  const existing = refreshDevices ? JSON.parse(readFileSync(path)) : undefined;
+  const signing = existing
+    ? importTestKey(existing.signingPrivatePkcs8)
+    : generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey;
+  const encryption = existing
+    ? importTestKey(existing.encryptionPrivatePkcs8)
+    : generateKeyPairSync('rsa', { modulusLength: 3072, publicExponent: 65537 }).privateKey;
+  const encryptionPublic = createPublicKey(encryption);
   const challenge = {
     format: 'visomi.device-enrollment',
     version: 1,
@@ -28,8 +38,8 @@ if (process.argv.includes('--generate')) {
     challenge: Buffer.alloc(32, 11).toString('base64url'),
     expiresAt: '2030-01-01T00:00:00.000Z',
     keys: {
-      signing: signing.publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'),
-      encryption: encryption.publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'),
+      signing: createPublicKey(signing).export({ format: 'der', type: 'spki' }).toString('base64url'),
+      encryption: encryptionPublic.export({ format: 'der', type: 'spki' }).toString('base64url'),
     },
   };
   const scope = challenge.key.scope;
@@ -51,9 +61,7 @@ if (process.argv.includes('--generate')) {
     challenge.keys.signing,
     challenge.keys.encryption,
   ]);
-  const proof = sign('sha256', Buffer.from(message), { key: signing.privateKey, dsaEncoding: 'ieee-p1363' }).toString(
-    'base64url',
-  );
+  const proof = sign('sha256', Buffer.from(message), { key: signing, dsaEncoding: 'ieee-p1363' }).toString('base64url');
   const binding = {
     key: challenge.key,
     ownerId: challenge.ownerId,
@@ -76,7 +84,7 @@ if (process.argv.includes('--generate')) {
     binding.encryption,
   ]);
   const ciphertext = publicEncrypt(
-    { key: encryption.publicKey, oaepHash: 'sha256', oaepLabel: Buffer.from(label) },
+    { key: encryptionPublic, oaepHash: 'sha256', oaepLabel: Buffer.from(label) },
     rawKey,
   ).toString('base64url');
 
@@ -90,8 +98,8 @@ if (process.argv.includes('--generate')) {
         challenge,
         proof,
         delivery: { format: 'visomi.device-key', version: 1, algorithm: 'RSA-OAEP-3072-SHA-256', binding, ciphertext },
-        signingPrivatePkcs8: signing.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url'),
-        encryptionPrivatePkcs8: encryption.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url'),
+        signingPrivatePkcs8: signing.export({ format: 'der', type: 'pkcs8' }).toString('base64url'),
+        encryptionPrivatePkcs8: encryption.export({ format: 'der', type: 'pkcs8' }).toString('base64url'),
       },
       null,
       2,
@@ -159,18 +167,14 @@ const deliveryLabel = (binding) =>
     binding.encryption,
   ]);
 
-if (process.argv.includes('--history') || process.argv.includes('--generate')) {
+if (process.argv.includes('--history') || generate || refreshDevices) {
   const challenge = {
     ...fixture.challenge,
     key: { ...fixture.challenge.key, generation: 2 },
     requestId: '88888888-8888-4888-8888-888888888888',
   };
   const message = enrollmentMessage(challenge);
-  const privateKey = createPrivateKey({
-    key: Buffer.from(fixture.signingPrivatePkcs8, 'base64url'),
-    format: 'der',
-    type: 'pkcs8',
-  });
+  const privateKey = importTestKey(fixture.signingPrivatePkcs8);
   const proof = {
     ...challenge,
     proof: sign('sha256', Buffer.from(message), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url'),
@@ -279,16 +283,15 @@ const actionMessage = ({ key, target, deviceId, operationId, epoch, action, body
     bodyHash,
   ]);
 
-if (process.argv.includes('--sign-sync') || process.argv.includes('--generate')) {
-  const key = createPrivateKey({
-    key: Buffer.from(fixture.signingPrivatePkcs8, 'base64url'),
-    format: 'der',
-    type: 'pkcs8',
-  });
+const bodyDigest = (body) => createHash('sha256').update(JSON.stringify(body)).digest('base64url');
+
+if (process.argv.includes('--sign-sync') || generate || refreshDevices) {
+  const key = importTestKey(fixture.signingPrivatePkcs8);
 
   sync.signing = fixture.challenge.keys.signing;
 
-  for (const [authorization] of [...pulls, ...pushes]) {
+  for (const [authorization, body] of [...pulls, ...pushes]) {
+    authorization.bodyHash = bodyDigest(body);
     authorization.signature = sign('sha256', Buffer.from(actionMessage(authorization)), {
       key,
       dsaEncoding: 'ieee-p1363',
@@ -299,11 +302,9 @@ if (process.argv.includes('--sign-sync') || process.argv.includes('--generate'))
 }
 
 for (const [authorization, body] of [...pulls, ...pushes]) {
-  const bodyHash = createHash('sha256').update(JSON.stringify(body)).digest('base64url');
-
   if (
     sync.signing !== fixture.challenge.keys.signing ||
-    authorization.bodyHash !== bodyHash ||
+    authorization.bodyHash !== bodyDigest(body) ||
     !verify(
       'sha256',
       Buffer.from(actionMessage(authorization)),

@@ -63,7 +63,7 @@ describe.each(scenarios)('two browser clients over PostgreSQL ($label)', (scenar
 
       expect(recipientSession.cookie).not.toBe(f.owner.browserAuth.cookie);
       const key: KeyDomain = {
-        product: 'synthetic-example',
+        product: 'visomi-stack',
         domain: 'private-resources',
         scope: {
           kind: 'resource',

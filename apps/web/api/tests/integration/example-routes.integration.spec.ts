@@ -73,7 +73,7 @@ it('serves migrated Cloud records and fails closed without Vault backing storage
 
     for (const prefix of ['', '/api']) {
       for (const [slug, product] of [
-        ['vault', 'synthetic-example'],
+        ['vault', 'visomi-stack'],
         ['cloud', 'synthetic-cloud-example'],
       ]) {
         const path = `${prefix}/example/${slug}/policy`;

@@ -4,7 +4,7 @@
       "id": "tampered-ciphertext",
       "base": "tenant-to-tenant",
       "overrides": {
-        "ciphertext": "RZt0HAiax5elmzdH235Kvs-3LmBYMxUuFjsh183-blcd3I8srfNgcNpgk59R4w"
+        "ciphertext": "RZt0HAiax5elmzdH235Kvs-3LmBYMxUuFjsh183-yV2ptZs6pQW3tVtWYJUoAg"
       },
       "parse": "ok",
       "open": "integrity-failure"
@@ -13,7 +13,7 @@
       "id": "tampered-tag",
       "base": "resource-to-resource",
       "overrides": {
-        "ciphertext": "DI0JS-Vlmqua7xHh_OCPww"
+        "ciphertext": "tsg0K_vdEKoKvxQ2zy7nvw"
       },
       "parse": "ok",
       "open": "integrity-failure"
@@ -49,7 +49,7 @@
       "id": "nonzero-unused-base64url-bits",
       "base": "resource-to-resource",
       "overrides": {
-        "ciphertext": "DI0JS-Vlmqua7xHh_OCPwh"
+        "ciphertext": "tsg0K_vdEKoKvxQ2zy7nvh"
       },
       "parse": "malformed",
       "open": "malformed"
@@ -78,7 +78,7 @@
       "overrides": {
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -117,7 +117,7 @@
       "overrides": {
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -149,7 +149,7 @@
       "overrides": {
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "group",
@@ -179,7 +179,7 @@
     {
       "id": "tampered-wrapper-tag",
       "overrides": {
-        "ciphertext": "3fLreb3xJPADYF7Ogn3T11h79yzqK77UiaATwJbtFFaWy-zd4WVY645l-fIkH5ET"
+        "ciphertext": "w6peJlCaJRaM_PaI_RwyvapH1AZd7PjNLe6aQDwtsMDuRyBq48SYaMPVrcZ6Esz7"
       },
       "parse": "ok",
       "open": "integrity-failure"
@@ -206,7 +206,7 @@
       "id": "tampered-oaep-ciphertext",
       "base": "enrollment",
       "overrides": {
-        "ciphertext": "DwPOrR5akNE4KlWjcl3DM5pa5hy0alinRSPndkk3udV6rhR6T9YstpBxueZ6IEn6C--TDwscwos2F4TmxNKmso7u3v5YdcbHccj4clJQXVv-p0KTqQfzSSXDxPmJKx0riMGHqdB6se62k1ANOxCCixso4ZnflBTYLcOJY2NQt0rxwh_wLVXS7ZAATXrvkAyCNkuZh8DYw8QKMGDCR-ZCTNfqRAIofeLse-_NJtvsxqzEDw_8BI5Bv6kVUQ3_1HXSnwpvrFO4_-2JvBKImsTajt6lVqRqD00sO_dmRfiIC8CXoOSJs4odMNSW5rEOVSSFe_dZOKa7A2UKAPFpflMH_bo5_vCMuOM0IFdcClDnFYmVS_ST9WlYz8CASLFWBWbD4wz0l48OTbXiZ96lXcF1wbs566qVKW_2FnCmowXO-rnyb3vabdiHHmuAuKRVpUAMNgHn61bAXlEDAsXrBmG6tdAoQ5ezSW99ponyDYngdw8Xi_iYsmGt-HKFuhJGa-w1"
+        "ciphertext": "juXSaq2BFTHhziYoDDyTvvj3zys_B4dADFtuCUdv4Do9cbQPMAcXV-ONOhgIC02SRBOmZN10kyh2SsoufctRh0tMRnA_oVLt6hmrXpihZzqhP1-WuOYw8dcAq8nUsLYjYY-NU9yCWld8wl-ObS452EF0VfmtXxZazh3_IqbbHBPdAuru2X47BEek9esxXuNHiu_EX5KrJfdHGCoLhflbm_r6glE-tmyJLtKNB1qBDY8dAsQeWNugCfCrjltNaHPDZAwqClhVY0tr5fgcNWhCuyxUR1hCSULhG8_aFu4Z4UL3Wnd6Xaq6JCxThOUiuYCNGOM8sz6jjXaMiFjET0M-yiJtcf2DLo3ZA0mdvQvc86ZzRwDHou0KNrrsGSB-VE1GB_4FHD2mjph5Dlkxqi0M65W4V0L_g90oUl8PvUqYs28_aL2Dtl8diIkg29RSYwAYPhnUN_gD9KX8frl-am46Kl3caN1ur2ciR6FfHPFRkbXtPjeS6IjNiD5Ve9Ud3l3c"
       },
       "parse": "ok",
       "open": "integrity-failure"
@@ -215,7 +215,7 @@
       "id": "padded-oaep-ciphertext",
       "base": "enrollment",
       "overrides": {
-        "ciphertext": "DwPOrR5akNE4KlWjcl3DM5pa5hy0alinRSPndkk3udV6rhR6T9YstpBxueZ6IEn6C--TDwscwos2F4TmxNKmso7u3v5YdcbHccj4clJQXVv-p0KTqQfzSSXDxPmJKx0riMGHqdB6se62k1ANOxCCixso4ZnflBTYLcOJY2NQt0rxwh_wLVXS7ZAATXrvkAyCNkuZh8DYw8QKMGDCR-ZCTNfqRAIofeLse-_NJtvsxqzEDw_8BI5Bv6kVUQ3_1HXSnwpvrFO4_-2JvBKImsTajt6lVqRqD00sO_dmRfiIC8CXoOSJs4odMNSW5rEOVSSFe_dZOKa7A2UKAPFpflMH_bo5_vCMuOM0IFdcClDnFYmVS_ST9WlYz8CASLFWBWbD4wz0l48OTbXiZ96lXcF1wbs566qVKW_2FnCmowXO-rnyb3vabdiHHmuAuKRVpUAMNgHn61bAXlEDAsXrBmG6tdAoQ5ezSW99ponyDYngdw8Xi_iYsmGt-HKFuhJGa-w0="
+        "ciphertext": "juXSaq2BFTHhziYoDDyTvvj3zys_B4dADFtuCUdv4Do9cbQPMAcXV-ONOhgIC02SRBOmZN10kyh2SsoufctRh0tMRnA_oVLt6hmrXpihZzqhP1-WuOYw8dcAq8nUsLYjYY-NU9yCWld8wl-ObS452EF0VfmtXxZazh3_IqbbHBPdAuru2X47BEek9esxXuNHiu_EX5KrJfdHGCoLhflbm_r6glE-tmyJLtKNB1qBDY8dAsQeWNugCfCrjltNaHPDZAwqClhVY0tr5fgcNWhCuyxUR1hCSULhG8_aFu4Z4UL3Wnd6Xaq6JCxThOUiuYCNGOM8sz6jjXaMiFjET0M-yiJtcf2DLo3ZA0mdvQvc86ZzRwDHou0KNrrsGSB-VE1GB_4FHD2mjph5Dlkxqi0M65W4V0L_g90oUl8PvUqYs28_aL2Dtl8diIkg29RSYwAYPhnUN_gD9KX8frl-am46Kl3caN1ur2ciR6FfHPFRkbXtPjeS6IjNiD5Ve9Ud3l3d="
       },
       "parse": "malformed",
       "open": "malformed"

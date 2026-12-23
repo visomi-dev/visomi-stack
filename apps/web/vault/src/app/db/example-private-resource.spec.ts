@@ -124,7 +124,7 @@ async function fixture(generation = 1, schemaVersion = 1, backedSample = false, 
   };
   const binding: WrappingContext = {
     key: {
-      product: 'synthetic-example',
+      product: 'visomi-stack',
       domain: 'private-resources',
       scope: { kind: 'resource', tenantId: target.tenantId, groupId: null, resourceId: target.scopeId },
       generation: lostBootstrapReply ? 1 : 2,

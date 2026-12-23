@@ -13,7 +13,7 @@ const target = {
 };
 const binding: WrappingContext = {
   key: {
-    product: 'synthetic-example',
+    product: 'visomi-stack',
     domain: 'private-resources',
     scope: { kind: 'resource', tenantId: target.tenantId, groupId: null, resourceId: target.scopeId },
     generation: 2,

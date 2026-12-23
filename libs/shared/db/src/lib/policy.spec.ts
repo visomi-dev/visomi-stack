@@ -60,7 +60,7 @@ const privateResource: DomainPolicy = {
 };
 const hybrid: ProductPolicy = {
   version: 1,
-  product: 'synthetic-example',
+  product: 'visomi-stack',
   mode: 'hybrid',
   identity: { location: 'cloud', readers: 'server-authorized' },
   domains: [operation, privateResource],

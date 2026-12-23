@@ -11,14 +11,14 @@
     "first": {
       "cursor": 1,
       "previousCheckpoint": null,
-      "checkpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4",
+      "checkpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs",
       "envelope": {
         "format": "visomi.data",
         "version": 1,
         "algorithm": "A256GCM",
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -41,20 +41,20 @@
           "previousCheckpoint": null
         },
         "nonce": "AQEBAQEBAQEBAQEB",
-        "ciphertext": "6kBB2M2MJZUNkn4UG8nERQyCKAuCUT9NnmyGEDc6jEPhho645S6KTrwlLyl4"
+        "ciphertext": "6kBB2M2MJZUNkn4UG8nERQyCKAuCUT9NnmyGEDeQFqMmSgns1uQifT37pR_M"
       }
     },
     "deleted": {
       "cursor": 2,
-      "previousCheckpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4",
-      "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U",
+      "previousCheckpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs",
+      "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM",
       "envelope": {
         "format": "visomi.data",
         "version": 1,
         "algorithm": "A256GCM",
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -74,23 +74,23 @@
           "schemaVersion": 1,
           "revision": 2,
           "kind": "tombstone",
-          "previousCheckpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4"
+          "previousCheckpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs"
         },
         "nonce": "AgICAgICAgICAgIC",
-        "ciphertext": "AiIHYFvAq3llqL7d0syMUw"
+        "ciphertext": "QZmG9B9RZ5c_USCIjCsqaA"
       }
     },
     "rotated": {
       "cursor": 3,
-      "previousCheckpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U",
-      "checkpoint": "-UHOyotrhhZGoQzdY5z1_pykJSmLaAh-CM1g1tfzAXg",
+      "previousCheckpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM",
+      "checkpoint": "J-aoMymY6qdaxzCk1_tVq-emM7hB8_qvtp2yz2211R4",
       "envelope": {
         "format": "visomi.data",
         "version": 1,
         "algorithm": "A256GCM",
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -110,23 +110,23 @@
           "schemaVersion": 1,
           "revision": 3,
           "kind": "record",
-          "previousCheckpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+          "previousCheckpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
         },
         "nonce": "AwMDAwMDAwMDAwMD",
-        "ciphertext": "y0rq9GWGhNh7cFBPrqN-2-XMuvyQXUAJxApfH5OBm0cg8Brc1Q5z8f4OyHPXDX8"
+        "ciphertext": "y0rq9GWGhNh7cFBPrqN-2-XMuvyQXUAJxApfH5OBmw21-yLqKPpQ47fCWl_gf-4"
       }
     },
     "wrong-tag": {
       "cursor": 2,
-      "previousCheckpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4",
-      "checkpoint": "sbGIhXDyBsG9NNLnP6_sHET7XlpiZnlGm8pRGDoeZ6I",
+      "previousCheckpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs",
+      "checkpoint": "O6ysiOcHNTtjVjKPl9MfkObj12tZ7tIwf76SV_6sk0I",
       "envelope": {
         "format": "visomi.data",
         "version": 1,
         "algorithm": "A256GCM",
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -146,15 +146,15 @@
           "schemaVersion": 1,
           "revision": 2,
           "kind": "tombstone",
-          "previousCheckpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4"
+          "previousCheckpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs"
         },
         "nonce": "AgICAgICAgICAgIC",
-        "ciphertext": "AyIHYFvAq3llqL7d0syMUw"
+        "ciphertext": "QJmG9B9RZ5c_USCIjCsqaA"
       }
     },
     "wrong-hash": {
       "cursor": 2,
-      "previousCheckpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4",
+      "previousCheckpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs",
       "checkpoint": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "envelope": {
         "format": "visomi.data",
@@ -162,7 +162,7 @@
         "algorithm": "A256GCM",
         "context": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -182,10 +182,10 @@
           "schemaVersion": 1,
           "revision": 2,
           "kind": "tombstone",
-          "previousCheckpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4"
+          "previousCheckpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs"
         },
         "nonce": "AgICAgICAgICAgIC",
-        "ciphertext": "AiIHYFvAq3llqL7d0syMUw"
+        "ciphertext": "QZmG9B9RZ5c_USCIjCsqaA"
       }
     }
   },
@@ -198,19 +198,19 @@
     },
     "first": {
       "cursor": 1,
-      "checkpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4",
+      "checkpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs",
       "generation": 1,
       "epoch": 1
     },
     "deleted": {
       "cursor": 2,
-      "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U",
+      "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM",
       "generation": 1,
       "epoch": 1
     },
     "rotated": {
       "cursor": 3,
-      "checkpoint": "-UHOyotrhhZGoQzdY5z1_pykJSmLaAh-CM1g1tfzAXg",
+      "checkpoint": "J-aoMymY6qdaxzCk1_tVq-emM7hB8_qvtp2yz2211R4",
       "generation": 2,
       "epoch": 3
     }
@@ -225,7 +225,7 @@
       "limit": 2,
       "authorization": {
         "key": {
-          "product": "synthetic-example",
+          "product": "visomi-stack",
           "domain": "private-resources",
           "scope": {
             "kind": "resource",
@@ -246,7 +246,7 @@
         "epoch": 1,
         "action": "sync",
         "bodyHash": "wbWyvCM9CNmC5wFAraWoOUItxHcUTRFED0rtdLLdodA",
-        "signature": "jBWAn68Q9zCulGqJHwLHeMuuAkC1fFtaHrZtva9iSIIpSTbW_-_qFKlG3EnvGKDu8Q9ufFtqk84FtDpJzDbn8g"
+        "signature": "l9Nc0g5fAyCqno5pc843xh8aHpmcEGlrifXkm3Lns6aFjR5RxUQsuQsu2wfj58c1pNz7yeMIKhaCsDt56QKeIQ"
       }
     },
     "legacy": {
@@ -258,7 +258,7 @@
       "limit": 2,
       "authorization": {
         "key": {
-          "product": "synthetic-example",
+          "product": "visomi-stack",
           "domain": "private-resources",
           "scope": {
             "kind": "resource",
@@ -279,19 +279,19 @@
         "epoch": 1,
         "action": "sync",
         "bodyHash": "FHAXICsTNqudU9aQW1ww8z1HqJ_i8_6jfpBQ8yzM1hs",
-        "signature": "tn_btCHBHOGmaa_gHj3r9DJXatHZxm9NQqU6Xq8UlzsKuV9Uo1aRMIDu4mhMfEm6ybS5m9Pyn1o0RAYcCBcvRA"
+        "signature": "OGIv3P2nmpJ_fVOlkqyuP4ijio-BgM1iQ3ywtmwJ0OQQYk2XA3bXCOcsU_3NXr-HhYHcULJ9ilVtfdAejlBmbQ"
       }
     },
     "first": {
       "protocols": [1],
       "head": {
         "cursor": 1,
-        "checkpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4"
+        "checkpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs"
       },
       "limit": 2,
       "authorization": {
         "key": {
-          "product": "synthetic-example",
+          "product": "visomi-stack",
           "domain": "private-resources",
           "scope": {
             "kind": "resource",
@@ -311,20 +311,20 @@
         "operationId": "01941f29-7c00-7000-8000-000000000004",
         "epoch": 1,
         "action": "sync",
-        "bodyHash": "j3fbMpX1Okkhp-hnGnl1emccp4DnqNmDnbCue8fwffQ",
-        "signature": "jmpmPewD_ZeYJb9caFp7Q-0hUEhuciXZxdKS2pQhZ6ydaOW54_zg9GGr0nF6gnQMEkYzMhfBqSXUWzft2jM2_A"
+        "bodyHash": "oheLjKXXy863zI5JdBLWjKjX2YtjBYYNeHReXtytMnc",
+        "signature": "WnFb0h-SWsfX7Y_QIGCH3ln-0AKdvznTgtYVKDjvDZmQdWBKKXag54_0cJtr8fXaULNCERmgGfztZ9FlRHlgOA"
       }
     },
     "deleted": {
       "protocols": [1],
       "head": {
         "cursor": 2,
-        "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+        "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
       },
       "limit": 2,
       "authorization": {
         "key": {
-          "product": "synthetic-example",
+          "product": "visomi-stack",
           "domain": "private-resources",
           "scope": {
             "kind": "resource",
@@ -344,20 +344,20 @@
         "operationId": "01941f29-7c00-7000-8000-000000000005",
         "epoch": 1,
         "action": "sync",
-        "bodyHash": "IRLsp_8QPAuq6syVHokUWLqFwuQGn7vL7SGpKO2xAuM",
-        "signature": "97ASJhyhAD2QtHWhCOilzNx7hiDs_BzYcCLiFnb9XYoL3MERyx8Kk1GaWJFfGEoGuaMUuOm7-xBwAsyoOxf1VA"
+        "bodyHash": "8OH3mr_oGS9Q8KD4VyRrMVZ1PkPW4jMS8lCYL1tJR8k",
+        "signature": "mPv99RXWNE2NZVDycFEQhaG1wfmzsLYwoQ8xTF7p7tGu5oh9UBPd5VPrmRI7QOlmaaNtjLe27aMfuLylXgzXbA"
       }
     },
     "afterRotation": {
       "protocols": [2, 1],
       "head": {
         "cursor": 2,
-        "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+        "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
       },
       "limit": 2,
       "authorization": {
         "key": {
-          "product": "synthetic-example",
+          "product": "visomi-stack",
           "domain": "private-resources",
           "scope": {
             "kind": "resource",
@@ -377,20 +377,20 @@
         "operationId": "01941f29-7c00-7000-8000-000000000006",
         "epoch": 3,
         "action": "sync",
-        "bodyHash": "J9Q9ONcFF9K9P0x4JUPeHeylNdKWtIBZokIbNm5JAck",
-        "signature": "yMMgsyZblWnTQQgWugpf7WO63E6nzbXxVKNDMWmAyzff7Zi2NDEtzFtjh-MVEf0pYHaYeUKAqSEQggGuhn2a9A"
+        "bodyHash": "GH3MB8dtHrrmmXPgS8sq39VHDz-uR2wCaky42-tzLkA",
+        "signature": "28U3JoXWGAy_5HPSTkwGeoiP6TCyqzNd6q5x28tEo2EDQibxjRXonGAhcw6Au32STUYHRzyVGxHbCkErLA6Ddg"
       }
     },
     "current": {
       "protocols": [1],
       "head": {
         "cursor": 3,
-        "checkpoint": "-UHOyotrhhZGoQzdY5z1_pykJSmLaAh-CM1g1tfzAXg"
+        "checkpoint": "J-aoMymY6qdaxzCk1_tVq-emM7hB8_qvtp2yz2211R4"
       },
       "limit": 2,
       "authorization": {
         "key": {
-          "product": "synthetic-example",
+          "product": "visomi-stack",
           "domain": "private-resources",
           "scope": {
             "kind": "resource",
@@ -410,8 +410,8 @@
         "operationId": "01941f29-7c00-7000-8000-000000000007",
         "epoch": 3,
         "action": "sync",
-        "bodyHash": "qDYXal-ULek-SWrCHBNWmko6KuiGVFONSMBicKb7uf0",
-        "signature": "DD8sUwhTAejeOAJP-dAipgHhHWStpcXZRAq5gz9KvnuGrVL8vAuMWcmH7hA9p2u_i8Ho0x71c6SvfOK8ugggXw"
+        "bodyHash": "BLe92MZ8hhj8lpnXkGnyn4rh5ayNCEC2kFRpAQmRj0U",
+        "signature": "rTpseD6avMr9XCX2eH99xfYxoGHid3dHQKb_LCHr-SiunsYRU41dnw1aBQjTKuP_IZSwt5lzwI97aKBNAVP4Og"
       }
     },
     "unsupported": {
@@ -423,7 +423,7 @@
       "limit": 2,
       "authorization": {
         "key": {
-          "product": "synthetic-example",
+          "product": "visomi-stack",
           "domain": "private-resources",
           "scope": {
             "kind": "resource",
@@ -444,7 +444,7 @@
         "epoch": 1,
         "action": "sync",
         "bodyHash": "ltD4vzkSxy2j4RfzIbxxe8v1wAIGKt70eVSZFAa0bJQ",
-        "signature": "RlArOWxnMFr-1Rj7NgC-FHgWuEFrP3fyPtMXQI2A6SnhhsrhV-oFy3PaxZ576at7z0GCWT75Y6Ti29aHGJz_Xw"
+        "signature": "1-x_3DJdsOuUpUoJaAGHiU0hlqEUCcZLvDqn80YHqgInxKcLjMJR3PHp9rKU5mG2HU_umbsr8qpR-7IjWJl2Tg"
       }
     }
   },
@@ -464,7 +464,7 @@
           "algorithm": "A256GCM",
           "context": {
             "key": {
-              "product": "synthetic-example",
+              "product": "visomi-stack",
               "domain": "private-resources",
               "scope": {
                 "kind": "resource",
@@ -487,12 +487,12 @@
             "previousCheckpoint": null
           },
           "nonce": "AQEBAQEBAQEBAQEB",
-          "ciphertext": "6kBB2M2MJZUNkn4UG8nERQyCKAuCUT9NnmyGEDc6jEPhho645S6KTrwlLyl4"
+          "ciphertext": "6kBB2M2MJZUNkn4UG8nERQyCKAuCUT9NnmyGEDeQFqMmSgns1uQifT37pR_M"
         },
         "protocols": [1],
         "authorization": {
           "key": {
-            "product": "synthetic-example",
+            "product": "visomi-stack",
             "domain": "private-resources",
             "scope": {
               "kind": "resource",
@@ -512,15 +512,15 @@
           "operationId": "01941f29-7c00-7000-8000-000000000001",
           "epoch": 1,
           "action": "sync",
-          "bodyHash": "sWnrwepqS3M_wYlR6aQ1CCXlTzSldT5nbod4vEWfoDQ",
-          "signature": "0K4MhFE0z99QjNdAnNZSJDmrudQJDyuDP8cJfGg8-5g70LX_MNc5t7cA-jqEQowgImvl-F4sI0CXJQtjTB5MtA"
+          "bodyHash": "FvGYHgEIYvcrVY3Ui7d9YmEGaVVqmVMkE-ATwtGHvns",
+          "signature": "S3MNEDSV_ReflgnW0hY2kbbXgBWIjrMC0PRrdkiS8TQ5BbCf52hQp0281XiEp59zDIivINEXxh5Ef125b7fiXw"
         }
       },
       "response": {
         "status": 200,
         "body": {
           "cursor": 1,
-          "checkpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4",
+          "checkpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs",
           "protocol": 1
         }
       }
@@ -556,7 +556,7 @@
           "phase": "ready",
           "head": {
             "cursor": 1,
-            "checkpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4"
+            "checkpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs"
           },
           "events": ["first"],
           "more": false
@@ -574,7 +574,7 @@
           "phase": "ready",
           "head": {
             "cursor": 1,
-            "checkpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4"
+            "checkpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs"
           },
           "events": [],
           "more": false
@@ -592,7 +592,7 @@
           "phase": "ready",
           "head": {
             "cursor": 2,
-            "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+            "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
           },
           "events": ["first"],
           "more": true
@@ -610,7 +610,7 @@
           "phase": "ready",
           "head": {
             "cursor": 2,
-            "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+            "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
           },
           "events": ["deleted"],
           "more": false
@@ -628,7 +628,7 @@
           "phase": "ready",
           "head": {
             "cursor": 2,
-            "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+            "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
           },
           "events": ["wrong-hash"],
           "more": false
@@ -646,7 +646,7 @@
           "phase": "ready",
           "head": {
             "cursor": 2,
-            "checkpoint": "sbGIhXDyBsG9NNLnP6_sHET7XlpiZnlGm8pRGDoeZ6I"
+            "checkpoint": "O6ysiOcHNTtjVjKPl9MfkObj12tZ7tIwf76SV_6sk0I"
           },
           "events": ["first", "wrong-tag"],
           "more": false
@@ -664,7 +664,7 @@
           "phase": "ready",
           "head": {
             "cursor": 2,
-            "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+            "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
           },
           "events": ["deleted", "first"],
           "more": false
@@ -682,7 +682,7 @@
           "phase": "ready",
           "head": {
             "cursor": 2,
-            "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+            "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
           },
           "events": ["first", "deleted"],
           "more": false
@@ -700,7 +700,7 @@
           "phase": "ready",
           "head": {
             "cursor": 2,
-            "checkpoint": "x7VGzOcaHbsIoTJVh_vi_0VeC5-qxqHfN5TPJWf8j0U"
+            "checkpoint": "ydxddQjQuqoReyPfEWgHRkVpa6W4AtWTNY-v3eV0rwM"
           },
           "events": ["deleted"],
           "more": false
@@ -718,7 +718,7 @@
           "phase": "ready",
           "head": {
             "cursor": 1,
-            "checkpoint": "3mD8v_YbRSBiykie34qVjVXgUn1ZYyug6oKUjAj4JX4"
+            "checkpoint": "7B6rEDnDzCnAkdqw1n6ZFe9JXwqIrSFTyenDQ2trhHs"
           },
           "events": [],
           "more": false
@@ -736,7 +736,7 @@
           "phase": "ready",
           "head": {
             "cursor": 3,
-            "checkpoint": "-UHOyotrhhZGoQzdY5z1_pykJSmLaAh-CM1g1tfzAXg"
+            "checkpoint": "J-aoMymY6qdaxzCk1_tVq-emM7hB8_qvtp2yz2211R4"
           },
           "events": ["rotated"],
           "more": false
@@ -754,7 +754,7 @@
           "phase": "ready",
           "head": {
             "cursor": 3,
-            "checkpoint": "-UHOyotrhhZGoQzdY5z1_pykJSmLaAh-CM1g1tfzAXg"
+            "checkpoint": "J-aoMymY6qdaxzCk1_tVq-emM7hB8_qvtp2yz2211R4"
           },
           "events": ["rotated"],
           "more": false
@@ -772,7 +772,7 @@
           "phase": "ready",
           "head": {
             "cursor": 3,
-            "checkpoint": "-UHOyotrhhZGoQzdY5z1_pykJSmLaAh-CM1g1tfzAXg"
+            "checkpoint": "J-aoMymY6qdaxzCk1_tVq-emM7hB8_qvtp2yz2211R4"
           },
           "events": [],
           "more": false
@@ -790,7 +790,7 @@
           "phase": "ready",
           "head": {
             "cursor": 3,
-            "checkpoint": "-UHOyotrhhZGoQzdY5z1_pykJSmLaAh-CM1g1tfzAXg"
+            "checkpoint": "J-aoMymY6qdaxzCk1_tVq-emM7hB8_qvtp2yz2211R4"
           },
           "events": [],
           "more": false

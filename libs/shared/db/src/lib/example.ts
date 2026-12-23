@@ -24,7 +24,7 @@ export const exampleVaultWorkspacePageSchema = exampleWorkspacePageSchema.extend
 /** Synthetic opt-in composition, never a derived product's recovery decision. */
 export const syntheticHybridPolicy = parseProductPolicy({
   version: 1,
-  product: 'synthetic-example',
+  product: 'visomi-stack',
   mode: 'hybrid',
   identity: { location: 'cloud', readers: 'server-authorized' },
   domains: [
