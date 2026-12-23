@@ -3,16 +3,17 @@ set -eu
 export NX_DAEMON=false
 . "$(dirname "$0")/node.sh"
 
-zero=0000000000000000000000000000000000000000
+zero_sha1=0000000000000000000000000000000000000000
+zero_sha256=0000000000000000000000000000000000000000000000000000000000000000
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   # Deleting a remote ref does not publish code to validate.
-  if [ "$local_sha" = "$zero" ]; then
+  if [ "$local_sha" = "$zero_sha1" ] || [ "$local_sha" = "$zero_sha256" ]; then
     continue
   fi
 
   base=$remote_sha
-  if [ "$base" = "$zero" ]; then
+  if [ "$base" = "$zero_sha1" ] || [ "$base" = "$zero_sha256" ]; then
     base=$(git merge-base "$local_sha" origin/main)
   fi
 
