@@ -15,6 +15,7 @@ import { decodeBytes } from '@visomi-stack/web-frontend-db';
 const maxFileSize = 20_000;
 const maxMaterialLength = 8192;
 const recoveryHeading = '## Recovery data';
+const publicProductHeader = 'Product: visomi-stack';
 
 const recoverySignerSchema = signingPinSchema.omit({ membership: true });
 
@@ -25,7 +26,7 @@ function vaultHeader(origin: string, ownerId: string, key: KeyDomain): string[] 
     'Format: visomi.vault-recovery.v3',
     `Origin: ${origin}`,
     `Owner: ${ownerId}`,
-    `Product: ${key.product}`,
+    publicProductHeader,
     `Domain: ${key.domain}`,
     `Scope: ${kind}`,
     `Tenant: ${tenant}`,
@@ -149,7 +150,10 @@ function readRecoveryHeader(
   }
 
   for (const expected of vaultHeader(origin, ownerId, { ...key, generation })) {
-    if (lines.shift() !== expected) {
+    const actual = lines.shift();
+
+    // Older v3 files printed the internal product ID on this line.
+    if (actual !== expected && !(expected === publicProductHeader && actual === `Product: ${key.product}`)) {
       throw new VaultError('recovery-required');
     }
   }

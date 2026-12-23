@@ -70,8 +70,11 @@ async function makeVault(page: Page, label: string, note: string) {
 
   const stream = await download.createReadStream();
   const buffer = await readStream(stream);
+  const text = buffer.toString('utf8');
 
-  expect(buffer.toString('utf8').startsWith('# Visomi Vault recovery key\n')).toBe(true);
+  expect(text.startsWith('# Visomi Vault recovery key\n')).toBe(true);
+  expect(text).toContain('\nProduct: visomi-stack\n');
+  expect(text).not.toContain('synthetic');
 
   return { url: page.url(), file: { name: download.suggestedFilename(), mimeType: 'text/plain', buffer } };
 }
@@ -251,11 +254,15 @@ test(
       const stream2 = await download.createReadStream();
 
       const buffer = await readStream(stream2);
-      const freshFile = { name: download.suggestedFilename(), mimeType: 'text/plain', buffer };
+      const text = buffer.toString('utf8');
+      const legacyFile = {
+        name: download.suggestedFilename(),
+        mimeType: 'text/plain',
+        buffer: Buffer.from(text.replace('Product: visomi-stack', 'Product: synthetic-example')),
+      };
 
-      expect(buffer.toString('utf8')).toMatch(
-        /Format: visomi.vault-recovery.v3[\s\S]*Generation: 2\nCheckpoint: [\w-]+\nEpoch: \d+/,
-      );
+      expect(text).toMatch(/Format: visomi.vault-recovery.v3[\s\S]*Generation: 2\nCheckpoint: [\w-]+\nEpoch: \d+/);
+      expect(text).toContain('\nProduct: visomi-stack\n');
 
       await expect(page.getByRole('status').filter({ hasText: 'Your recovery key is ready to use.' })).toBeVisible();
 
@@ -302,7 +309,7 @@ test(
         recovered.getByRole('status').filter({ hasText: 'This device doesn’t have a usable key' }),
       ).toBeVisible({ timeout: 30_000 });
 
-      await selectRecover(recovered, freshFile, '371054');
+      await selectRecover(recovered, legacyFile, '371054');
 
       await recovered.getByRole('link', { name: 'Open vault note', exact: true }).click();
 

@@ -320,7 +320,7 @@ test('changes the synthetic Home chart and its accessible table in each locale',
   const table = page.getByRole('table', { name: 'Daily totals' });
   const seven = page.getByRole('button', { name: '7 days' });
 
-  await expect(page.getByText(/fixed, synthetic data/)).toBeVisible();
+  await expect(page.getByText(/fixed sample data/)).toBeVisible();
 
   await expect(chart).toHaveAttribute('aria-describedby', 'example-chart-summary');
 
