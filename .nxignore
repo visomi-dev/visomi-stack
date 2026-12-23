@@ -2,7 +2,8 @@
 .opencode/package.json
 cache/
 tmp/
-.husky
+.husky/*
+!.husky/pre-push
 .nx
 .vscode
 node_modules

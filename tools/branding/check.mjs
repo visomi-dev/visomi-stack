@@ -82,7 +82,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const base = process.env.NX_BASE;
 
   if (base) {
-    assert.match(base, /^[a-f0-9]{7,40}$/i);
+    assert.match(base, /^[a-f0-9]{7,64}$/i);
     const options = { cwd: new URL('../../', import.meta.url), stdio: ['ignore', 'pipe', 'pipe'] };
 
     execFileSync('git', ['rev-parse', '--verify', `${base}^{commit}`], options);
