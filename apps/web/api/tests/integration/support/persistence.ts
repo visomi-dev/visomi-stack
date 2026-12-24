@@ -28,6 +28,7 @@ export const cloudNotice = vi.fn<(userId: string) => Promise<void>>();
 export const cloudMail = vi.fn<MailTransport['send']>();
 
 export let s3Endpoint: string;
+export let s3Environment: Awaited<ReturnType<typeof testBackupS3>>['environment'];
 
 export function enableBackupObjects(decorate: (objects: BackupObjects) => BackupObjects): void {
   decorateBackup = decorate;
@@ -76,6 +77,7 @@ beforeAll(async () => {
     const s3 = await testBackupS3(postgres.compose);
 
     s3Endpoint = s3.endpoint;
+    s3Environment = s3.environment;
     backupObjects = decorateBackup(
       createBackupObjects({
         NODE_ENV: 'test',

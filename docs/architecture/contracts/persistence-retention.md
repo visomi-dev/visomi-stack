@@ -1,7 +1,8 @@
 # Persistence retention and expired synchronization history
 
 This is a provisional development contract for VIS-67/VIS-71, implemented in
-`PersistenceMaintenance`. It does not schedule work or authorize live deletion.
+`PersistenceMaintenance`. Scheduled Vault maintenance is disabled by default,
+and no environment runs it. Live activation requires a separate decision.
 Provider backups, WAL, disk erasure and public privacy publication require separate
 operational configuration and permission.
 
@@ -25,6 +26,15 @@ merely by importing application code. Product operations must separately decide
 when to invoke this endpoint; the implementation only invokes it in isolated tests.
 Expired enrollment challenges can be removed before any key registry is initialized.
 Cleanup derives only their authorized scope and never bootstraps a key to permit deletion.
+
+An external scheduler can invoke the one-shot `dist/apps/web/api/maintenance.js`
+entry described in [Scheduled Vault maintenance](../../deployment.md#scheduled-vault-maintenance).
+It uses the same bounded maintenance batches and tenant lock without a session.
+Only object-backed Vault Example resource scopes and their synchronized,
+client-keys-only domains qualify. The entry rechecks the policy hash, scope
+ancestry and deletion state under the tenant lock before maintenance and again
+before acknowledging object removal. It pages by scope ID, caps each workspace
+at four batches per run and checks the ten-minute deadline between batches.
 
 Object-backed Vault workspaces also accept the owner operation in normal
 composition. They report two additional counts for confirmed object cleanup.

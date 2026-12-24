@@ -65,7 +65,7 @@ export function opaqueRetentionCutoff(policy: PrivatePolicy, now: number): Date 
 
 function scoped(
   table: { tenantId: AnyPgColumn; scopeId: AnyPgColumn; domain: AnyPgColumn },
-  context: ScopeAccess,
+  context: Pick<ScopeAccess, 'target' | 'scope'>,
   domain: string,
 ) {
   return and(
@@ -281,7 +281,11 @@ export class SyncStateCheckpoints {
   }
 
   /** Maintenance can only advance under a checkpoint verified against the current generation. */
-  async compactionHead(context: ScopeAccess, policy: PrivatePolicy, stream: StreamPosition): Promise<number> {
+  async compactionHead(
+    context: Pick<ScopeAccess, 'tx' | 'target' | 'scope' | 'ancestry'>,
+    policy: PrivatePolicy,
+    stream: StreamPosition,
+  ): Promise<number> {
     const proof = coveringProof(stream);
 
     if (!proof || proof.head.cursor === stream.floorCursor) {
@@ -321,7 +325,7 @@ export class SyncStateCheckpoints {
   }
 
   private async trusted(
-    context: ScopeAccess,
+    context: Pick<ScopeAccess, 'tx' | 'target'>,
     key: KeyDomain,
     target: CryptoScope,
     proof: SyncStateProof,
@@ -361,7 +365,7 @@ export class SyncStateCheckpoints {
     return Boolean(device);
   }
 
-  private async units(context: ScopeAccess, domain: string, stream: StreamPosition) {
+  private async units(context: Pick<ScopeAccess, 'tx' | 'target' | 'scope'>, domain: string, stream: StreamPosition) {
     const [row] = await context.tx
       .select({ units: streams.snapshotUnits })
       .from(streams)
