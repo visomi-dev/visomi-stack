@@ -93,9 +93,13 @@ and explicit rebase of surviving outbox entries.
 The product template already distinguishes cloud-readable account data from
 client-encrypted content, lists visible metadata and describes loss of access.
 The maintenance transport validates scope and limits, uses the server clock,
-and can scrub expiry-eligible content or compact opaque history. A retention
-change in a product still requires approval of the active/grace/offline
-windows, invocation schedule, backup/WAL expiry and application recovery terms.
+and can scrub expiry-eligible content or compact opaque history. The
+[30-day Vault window](../architecture/contracts/persistence-retention.md#approved-vault-retention-window)
+is approved. Who runs maintenance and how often, provider backup and WAL
+retention, and approval of the public privacy text remain open.
+Other product retention changes, including changes to active, grace, or offline
+windows, still require approval along with the associated application recovery
+terms.
 
 For a disposable restore rehearsal, use synthetic SaaS content and encrypted
 units with an existing revision fence, and keep a separate surviving client

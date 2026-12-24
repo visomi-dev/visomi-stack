@@ -164,3 +164,27 @@ No Nive recovery actors, custody or consent are selected here. Independent proto
 review, physical devices/native runtimes and provider operations remain release
 gates. The maintenance implementation and negative tests are development work;
 those gates are not reasons to defer that code or silently weaken its checks.
+
+## Approved Vault retention window
+
+On 2026-12-24, VIS-74 approved 30 days for Vault synchronization history and
+deleted-item ciphertext. For `private-resources`, the window is the maximum of
+`tombstoneDays` (30), `offlineWindowDays` (30) and `deletionGraceDays` (0).
+`deletionGraceDays` stays at zero because it adds no time to the Vault window.
+In server-readable SaaS maintenance, it independently controls when deleted
+rows qualify for physical purge.
+
+Thirty days is the minimum age for maintenance to remove history and tombstone
+ciphertext. Compaction also requires a valid signed checkpoint, and tombstone
+ciphertext must be covered by the compacted floor. The minimal gravestone stays
+for the scope's lifetime. Maintenance has no schedule, so the window sets
+eligibility without a deletion deadline.
+
+Changing the window requires a reviewed migration of existing tenants and
+compatibility with the browser Vault profile, which compares the full policy.
+Access hashes the entire manifest and rejects a mismatch with
+`policy_migration_required`.
+
+[Telemetry retention (48 hours)](../../observability-dashboard.md#feature-catalog-and-consent)
+and [visit count retention (90 days)](../../visit-analytics.md#storage-and-configuration)
+are separate policies.

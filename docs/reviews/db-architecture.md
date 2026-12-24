@@ -77,8 +77,12 @@ older revisions in the granted key scope. These are explicit implementation limi
 not silent acceptance of unauthenticated snapshots or revoked access.
 
 Independent cryptographic review and global multi-device nonce accounting remain
-release gates. Product owners must decide Nive recovery actors/custody/consent;
-operations owners must approve retention, backup erasure and maintenance schedules;
-privacy owners must approve any public policy. Native applications and unsupported
-PRF browser/device combinations remain unimplemented or unverified. Passing tests
-is not independent audit, production security approval or permission to publish.
+release gates. Product owners must decide Nive recovery actors/custody/consent.
+The [30-day Vault window](../architecture/contracts/persistence-retention.md#approved-vault-retention-window)
+is approved. Who runs maintenance and how often, provider backup and WAL
+retention and erasure, and approval of the public privacy text remain open.
+Operations owners still need to approve retention for server-readable (SaaS)
+domains.
+Native applications and unsupported PRF browser/device combinations remain
+unimplemented or unverified. Passing tests is not independent audit, production
+security approval or permission to publish.

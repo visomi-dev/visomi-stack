@@ -1,9 +1,37 @@
-import { syntheticHybridPolicy } from '@visomi-stack/shared-db';
-import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 
+import { operationWindowMs, parseProductPolicy, retentionDayMs, syntheticHybridPolicy } from '@visomi-stack/shared-db';
+import { assert, describe, expect, it } from 'vitest';
+
+import { cloudExamplePolicy } from './cloud-example';
 import { persistenceExample, validatePersistenceComposition } from './composition';
+import { opaqueRetentionCutoff } from './sync-state';
 
 describe('explicit product adapter composition', () => {
+  it('preserves the 30-day Vault window and existing example workspace policy hashes', () => {
+    const vault = validatePersistenceComposition(syntheticHybridPolicy);
+    const cloud = validatePersistenceComposition(cloudExamplePolicy);
+    const vaultDomain = vault.domains.find(({ domain }) => domain === 'private-resources');
+    const now = Date.UTC(2026, 11, 24);
+    const windowMs = 30 * retentionDayMs;
+
+    assert(vaultDomain?.readers === 'client-keys-only');
+    expect.soft(opaqueRetentionCutoff(vaultDomain, now).getTime()).toBe(now - windowMs);
+    expect.soft(operationWindowMs(vaultDomain)).toBe(windowMs);
+
+    // A changed hash means Access rejects existing workspaces with policy_migration_required.
+    const hashes = [vault, cloud].map((policy) =>
+      createHash('sha256')
+        .update(JSON.stringify(parseProductPolicy(policy)))
+        .digest('hex'),
+    );
+
+    expect(hashes).toEqual([
+      'd999a2a47fca5e3a9bd2b7c39bb7a3e84cccd73b8250d8b9aa45b2d3852c4f0d',
+      'a16bea089bca56000be1c0c5bddbdf445d46fb146efb29ffdc29a0902371fd24',
+    ]);
+  });
+
   it('supports the synthetic hybrid and local-only client domains without enabling server readers', () => {
     expect(validatePersistenceComposition(syntheticHybridPolicy)).toEqual(syntheticHybridPolicy);
     const policy = structuredClone(syntheticHybridPolicy);
