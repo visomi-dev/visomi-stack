@@ -25,6 +25,7 @@ const legacyPorts = {
   e2eGateway: 3317,
   e2eSite: 3320,
   browser: 9300,
+  e2eAuthGoogle: 4205,
 };
 
 const services = Object.keys(legacyPorts);
