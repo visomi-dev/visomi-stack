@@ -235,6 +235,39 @@ can still unlock with existing local custody and can save its first words after
 unlocking. This release removes TXT recovery. Provider database backups and WAL
 can retain deleted copies until their retention windows expire.
 
+## Scheduled Vault maintenance
+
+The one-shot entry is disabled by default. No environment runs it. To enable
+it for a scheduler invocation, set `VAULT_MAINTENANCE_ENABLED=true` and provide
+`DATABASE_URL`, `PRIVATE_S3_ENDPOINT`, `PRIVATE_S3_BUCKET`,
+`PRIVATE_S3_ACCESS_KEY` and `PRIVATE_S3_SECRET_KEY`. Exit code 0 covers a disabled
+invocation, a completed run, or a run that stops between batches at the
+ten-minute deadline or after SIGTERM or SIGINT. Exit code 1 indicates invalid
+configuration, a workspace failure, or a process failure during startup, the
+run or shutdown. Other workspaces continue after a workspace failure. The
+summary aggregates completed batch counts and workspace outcomes.
+
+Every run starts from the beginning. The summary reports `completed: true`
+when the run reaches the end of the workspace listing normally. Repeated
+`completed: false` means later workspaces may not be reached and the schedule
+or limits need review. Each workspace is limited to four batches of up to 100
+rows per phase per run.
+`workspacesWithRemainingWork` counts workspaces whose fourth batch still made
+progress.
+
+The proposal is a separate cron service on the same image running
+`node dist/apps/web/api/maintenance.js` daily at 09:17 UTC. Thirty days is a
+minimum age. Daily execution would remove eligible ciphertext within about a
+day once a signed checkpoint covers it, subject to the batch limits. A one-shot
+process holds database and storage credentials only during execution. The mail
+worker and public gateway keep their current duties.
+
+In eligible Vault scopes the existing maintenance also removes expired operation
+receipts, expired challenges and abandoned uploads. Activation, provider backups
+and WAL retention are separate decisions. To turn maintenance off, set
+`VAULT_MAINTENANCE_ENABLED=false` or unset it for future invocations. Disabling
+maintenance cannot restore removed ciphertext.
+
 ## Full data reset
 
 The wipe inventory includes `vault_recovery_copies`.

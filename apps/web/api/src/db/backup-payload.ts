@@ -71,7 +71,7 @@ export class BackupPayloads {
     return { id, expiresAt };
   }
 
-  async expiredId(context: ScopeAccess): Promise<string | undefined> {
+  async expiredId(context: Pick<ScopeAccess, 'tx' | 'scope'>): Promise<string | undefined> {
     const staged = await this.staged(context);
 
     return staged && staged.expiresAt.getTime() <= Date.now() ? staged.id : undefined;
@@ -130,7 +130,7 @@ export class BackupPayloads {
     }
   }
 
-  async clear(context: ScopeAccess, id: string): Promise<number> {
+  async clear(context: Pick<ScopeAccess, 'tx' | 'scope'>, id: string): Promise<number> {
     const rows = await context.tx
       .delete(backupStaging)
       .where(and(eq(backupStaging.scopeId, context.scope.id), eq(backupStaging.id, id)))
@@ -175,7 +175,11 @@ export class BackupPayloads {
     }
   }
 
-  async rememberCompacted(context: ScopeAccess, domain: string, removed: { envelope: StoredEnvelope }[]) {
+  async rememberCompacted(
+    context: Pick<ScopeAccess, 'tx' | 'scope'>,
+    domain: string,
+    removed: { envelope: StoredEnvelope }[],
+  ) {
     await context.tx
       .insert(backupReclamation)
       .values(
@@ -189,7 +193,7 @@ export class BackupPayloads {
       .onConflictDoNothing();
   }
 
-  async reclaimable(context: ScopeAccess, domain: string, limit: number): Promise<string[]> {
+  async reclaimable(context: Pick<ScopeAccess, 'tx' | 'scope'>, domain: string, limit: number): Promise<string[]> {
     const { tx, scope } = context;
     const scoped = (table: typeof opaqueEvents | typeof opaqueUnits | typeof opaqueStreams | typeof backupStaging) =>
       and(eq(table.tenantId, scope.tenantId), eq(table.scopeId, scope.id));
@@ -235,7 +239,7 @@ export class BackupPayloads {
     return ready.map((row) => row.id);
   }
 
-  async acknowledge(context: ScopeAccess, domain: string, ids: string[]) {
+  async acknowledge(context: Pick<ScopeAccess, 'tx' | 'scope'>, domain: string, ids: string[]) {
     const deleted = await context.tx
       .delete(backupReclamation)
       .where(and(this.reclamationScope(context, domain), inArray(backupReclamation.id, ids)))
@@ -280,7 +284,7 @@ export class BackupPayloads {
     return `vault-backups/${scopeId}/${id}`;
   }
 
-  private reclamationScope(context: ScopeAccess, domain?: string) {
+  private reclamationScope(context: Pick<ScopeAccess, 'scope'>, domain?: string) {
     return and(
       eq(backupReclamation.tenantId, context.scope.tenantId),
       eq(backupReclamation.scopeId, context.scope.id),
@@ -288,7 +292,7 @@ export class BackupPayloads {
     );
   }
 
-  private async staged(context: ScopeAccess) {
+  private async staged(context: Pick<ScopeAccess, 'tx' | 'scope'>) {
     const [staged] = await context.tx.select().from(backupStaging).where(eq(backupStaging.scopeId, context.scope.id));
 
     return staged;

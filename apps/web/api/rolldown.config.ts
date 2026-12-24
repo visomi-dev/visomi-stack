@@ -9,6 +9,7 @@ export default defineConfig([
     input: {
       app: 'src/app.ts',
       main: 'src/main.ts',
+      maintenance: 'src/maintenance.ts',
     },
     platform: 'node',
     tsconfig: 'tsconfig.app.json',

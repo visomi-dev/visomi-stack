@@ -1,16 +1,32 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 import { authSchema, persistenceSchema, vaultSchema, type Database } from '@visomi-stack/backend-db';
-import { parseProductPolicy, type PersistenceAction, type ProductPolicy } from '@visomi-stack/shared-db';
+import {
+  parseProductPolicy,
+  syntheticHybridPolicy,
+  type PersistenceAction,
+  type ProductPolicy,
+} from '@visomi-stack/shared-db';
 import { HttpError } from '@visomi-stack/web-backend-shared';
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 
-import { lockIdentity, requireFull, type Principal, type Transaction } from '../auth/shared/identity';
+import { lockIdentity, requireFull, type Transaction } from '../auth/shared/identity';
 import { vaultHasBootstrap } from '../db/vault-access';
 
 import { grantInputSchema, memberInputSchema, scopeInputSchema, targetSchema, type AccessTarget } from './contracts';
+import {
+  authorizedScope,
+  hashPolicy,
+  scopeAncestry,
+  scheduledVaultDomains,
+  type ScheduledVaultMaintenanceAccess,
+  type ScopeAccess,
+  type SessionActor,
+} from './scope';
+
+export type { ScopeAccess, SessionActor } from './scope';
 
 const { tenants, scopes, memberships, grants } = persistenceSchema;
 const { keyChallenges, keyScopes, opaqueUnits } = vaultSchema;
@@ -30,38 +46,7 @@ function vaultRegistry(tx: Transaction, signedOnly = false) {
     );
 }
 
-export type SessionActor = { sessionId: string; principal: Principal };
-export type ScopeAccess = {
-  tx: Transaction;
-  actor: SessionActor;
-  target: AccessTarget;
-  tenant: typeof tenants.$inferSelect;
-  scope: typeof scopes.$inferSelect;
-  ancestry: readonly (typeof scopes.$inferSelect)[];
-  membership: typeof memberships.$inferSelect;
-  actions: readonly PersistenceAction[];
-};
-
-async function scopeAncestry(tx: Transaction, target: AccessTarget) {
-  const ancestry: (typeof scopes.$inferSelect)[] = [];
-  let scopeId: string | null = target.scopeId;
-
-  for (let depth = 0; scopeId && depth < 3; depth++) {
-    const [scope] = await tx
-      .select()
-      .from(scopes)
-      .where(and(eq(scopes.tenantId, target.tenantId), eq(scopes.id, scopeId)));
-
-    if (!scope || ancestry.some((entry) => entry.id === scope.id)) {
-      throw new HttpError(403, 'scope_access_denied');
-    }
-
-    ancestry.push(scope);
-    scopeId = scope.parentId;
-  }
-
-  return ancestry;
-}
+export class ScheduledVaultMaintenanceSkipped extends Error {}
 
 export function input<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
@@ -90,7 +75,7 @@ export class Access {
     policy: ProductPolicy,
   ) {
     this.manifest = parseProductPolicy(policy);
-    this.policyHash = createHash('sha256').update(JSON.stringify(this.manifest)).digest('hex');
+    this.policyHash = hashPolicy(this.manifest);
   }
 
   get policy(): ProductPolicy {
@@ -228,17 +213,7 @@ export class Access {
       }
 
       const ancestry = await scopeAncestry(tx, target);
-      const root = ancestry.at(-1);
-      const scope = ancestry[0];
-      const kinds = ancestry.map((entry) => entry.kind).join('/');
-
-      if (
-        !scope ||
-        root?.id !== target.tenantId ||
-        !['tenant', 'group/tenant', 'resource/tenant', 'resource/group/tenant'].includes(kinds)
-      ) {
-        throw new HttpError(403, 'scope_access_denied');
-      }
+      const scope = authorizedScope(ancestry, target);
 
       if (scope.deletingBackup && !deletingBackup) {
         throw new HttpError(409, 'vault_deletion_pending');
@@ -273,6 +248,41 @@ export class Access {
     });
   }
 
+  /** Internal authority for one scheduled Vault maintenance transaction. */
+  async withScheduledVaultMaintenance<T>(
+    target: AccessTarget,
+    domain: string,
+    work: (access: ScheduledVaultMaintenanceAccess) => Promise<T>,
+  ): Promise<T> {
+    const policy = scheduledVaultDomains.find((entry) => entry.domain === domain);
+
+    if (!policy || this.policyHash !== hashPolicy(syntheticHybridPolicy)) {
+      throw new HttpError(403, 'scope_access_denied');
+    }
+
+    return this.database.transaction(async (tx) => {
+      const tenant = await this.lockTenant(tx, target.tenantId);
+
+      if (tenant?.product !== this.manifest.product || tenant.policyHash !== this.policyHash) {
+        throw new ScheduledVaultMaintenanceSkipped();
+      }
+
+      const ancestry = await scopeAncestry(tx, target);
+
+      if (!ancestry.length) {
+        throw new ScheduledVaultMaintenanceSkipped();
+      }
+
+      const scope = authorizedScope(ancestry, target);
+
+      if (scope.kind !== policy.authorization.scope || !scope.objectBackup || scope.deletingBackup) {
+        throw new ScheduledVaultMaintenanceSkipped();
+      }
+
+      return work({ tx, target, scope, ancestry });
+    });
+  }
+
   /** Serializes changes to an authenticated tenant. Callers must establish scope authority before granting access. */
   async withTenant<T>(
     actor: SessionActor,
@@ -282,7 +292,7 @@ export class Access {
     return this.database.transaction(async (tx) => {
       await this.identity(tx, actor);
 
-      const [tenant] = await tx.select().from(tenants).where(eq(tenants.id, tenantId)).for('update');
+      const tenant = await this.lockTenant(tx, tenantId);
 
       if (tenant?.product !== this.policy.product) {
         throw new HttpError(403, 'scope_access_denied');
@@ -440,6 +450,12 @@ export class Access {
 
       return { changed: true };
     });
+  }
+
+  private async lockTenant(tx: Transaction, tenantId: string) {
+    const [tenant] = await tx.select().from(tenants).where(eq(tenants.id, tenantId)).for('update');
+
+    return tenant;
   }
 
   private async insertTenant(tx: Transaction, userId: string) {

@@ -5,6 +5,8 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
+import type { AccessTarget } from '../access/contracts';
+import { scheduledVaultDomains, type ScheduledVaultMaintenanceAccess } from '../access/scope';
 import { input, type Access, type ScopeAccess, type SessionActor } from '../access/service';
 import type { AuthConfig } from '../auth/shared/config';
 import { requireRecoveryAuthentication } from '../auth/shared/security';
@@ -17,7 +19,9 @@ export const maintenanceSchema = z.strictObject({ limit: z.number().int().min(1)
 const { records, commands } = persistenceSchema;
 const { opaqueEvents: events, opaqueStreams: streams, opaqueUnits: units, keyChallenges } = vaultSchema;
 
-/** Explicit owner operation; no scheduler, import-time work, client-supplied clock or retention override. */
+type BatchTransaction = <T>(work: (context: ScheduledVaultMaintenanceAccess) => Promise<T>) => Promise<T>;
+
+/** Bounded retention work using the server clock and the configured policy. */
 export class PersistenceMaintenance {
   private readonly backups: BackupPayloads;
   private readonly checkpoints: SyncStateCheckpoints;
@@ -110,7 +114,7 @@ export class PersistenceMaintenance {
       throw new HttpError(409, 'domain_adapter_incompatible');
     }
 
-    const owned = <T>(work: (context: ScopeAccess) => Promise<T>) =>
+    const owned: BatchTransaction = (work) =>
       this.access.withScope(actor, target, 'delete', async (context) => {
         if (!context.membership.owner || context.scope.kind !== policy.authorization.scope) {
           throw new HttpError(403, 'scope_access_denied');
@@ -119,7 +123,31 @@ export class PersistenceMaintenance {
         return work(context);
       });
 
-    const result = await owned(async (context) => {
+    return this.batch(owned, policy, limit, objectOnly);
+  }
+
+  async runScheduledVaultBatch(target: AccessTarget, domain: string, raw: unknown) {
+    const { limit } = input(maintenanceSchema, raw);
+    const policy = scheduledVaultDomains.find((entry) => entry.domain === domain);
+
+    if (!policy) {
+      throw new HttpError(409, 'domain_adapter_incompatible');
+    }
+
+    const authorized: BatchTransaction = (work) => this.access.withScheduledVaultMaintenance(target, domain, work);
+
+    return this.batch(authorized, policy, limit, true, true);
+  }
+
+  private async batch(
+    authorized: BatchTransaction,
+    policy: DomainPolicy,
+    limit: number,
+    objectOnly: boolean,
+    drainDeletes = false,
+  ) {
+    const { domain } = policy;
+    const result = await authorized(async (context) => {
       if (context.scope.objectBackup && policy.readers !== 'client-keys-only') {
         throw new HttpError(409, 'domain_adapter_incompatible');
       }
@@ -159,13 +187,23 @@ export class PersistenceMaintenance {
     const { scope, stagedId, publishedIds } = result.cleanup;
 
     // The floor and reclamation records are durable before any S3 DELETE. A failed or interrupted batch can repeat.
-    await Promise.all([
+    const deletions = [
       ...(stagedId ? [this.backups.deleteObject(scope, stagedId)] : []),
       ...publishedIds.map((id) => this.backups.deleteObject(scope, id)),
-    ]);
+    ];
+
+    try {
+      await Promise.all(deletions);
+    } catch (error) {
+      if (drainDeletes) {
+        await Promise.allSettled(deletions);
+      }
+
+      throw error;
+    }
 
     const counts = await (stagedId || publishedIds.length
-      ? owned(async (context) => {
+      ? authorized(async (context) => {
           const abandonedObjects = await (stagedId ? this.backups.clear(context, stagedId) : 0);
           const publishedObjects = await (publishedIds.length
             ? this.backups.acknowledge(context, domain, publishedIds)
@@ -180,7 +218,7 @@ export class PersistenceMaintenance {
 
   private predicate(
     table: { tenantId: AnyPgColumn; scopeId: AnyPgColumn; domain: AnyPgColumn },
-    context: ScopeAccess,
+    context: Pick<ScopeAccess, 'target' | 'scope'>,
     domain: string,
   ) {
     return and(
@@ -190,7 +228,12 @@ export class PersistenceMaintenance {
     );
   }
 
-  private async expireReceipts(context: ScopeAccess, policy: DomainPolicy, limit: number, now: number) {
+  private async expireReceipts(
+    context: Pick<ScopeAccess, 'tx' | 'target' | 'scope'>,
+    policy: DomainPolicy,
+    limit: number,
+    now: number,
+  ) {
     const table = policy.readers === 'server-authorized' ? commands : vaultSchema.opaqueCommands;
     const predicate = this.predicate(table, context, policy.domain);
     // A future-dated accepted UUID still gets its complete retry window before its receipt can disappear.
@@ -211,7 +254,12 @@ export class PersistenceMaintenance {
     return expired.length;
   }
 
-  private async saas(context: ScopeAccess, policy: DomainPolicy, limit: number, now: number) {
+  private async saas(
+    context: Pick<ScopeAccess, 'tx' | 'target' | 'scope'>,
+    policy: DomainPolicy,
+    limit: number,
+    now: number,
+  ) {
     const predicate = this.predicate(records, context, policy.domain);
     let scrubbed = 0;
 
@@ -264,7 +312,7 @@ export class PersistenceMaintenance {
   }
 
   private async opaque(
-    context: ScopeAccess,
+    context: ScheduledVaultMaintenanceAccess,
     policy: Extract<DomainPolicy, { readers: 'client-keys-only' }>,
     limit: number,
     now: number,
