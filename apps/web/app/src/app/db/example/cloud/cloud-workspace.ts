@@ -43,6 +43,7 @@ type Workspace = z.infer<typeof exampleWorkspaceTargetSchema>;
 type Note = z.infer<typeof noteSchema>;
 type ActionArea = 'workspaces' | 'editor' | 'notes' | 'link' | 'email' | 'readers';
 type Feedback = { area: ActionArea; message: string };
+type Failure = { message: string; workspaceUnavailable?: true };
 
 const prefix = '/tenants';
 const scopePath = ({ tenantId, scopeId }: Workspace) => `${prefix}/${tenantId}/scopes/${scopeId}`;
@@ -74,7 +75,7 @@ export class CloudWorkspace {
 
   readonly busy = signal(false);
   readonly workspaces = signal<ExampleWorkspacePage | null>(null);
-  readonly readError = signal('');
+  readonly readError = signal<Failure | null>(null);
   readonly actionError = signal<Feedback | null>(null);
   readonly status = signal<Feedback | null>(null);
   readonly selected = signal<Note | null>(null);
@@ -102,7 +103,7 @@ export class CloudWorkspace {
   readonly sharing = signal<z.infer<typeof sharingSchema> | null>(null);
 
   retryWorkspaces(): void {
-    this.readError.set('');
+    this.readError.set(null);
     this.refreshPending = true;
     this.flushRefresh();
   }
@@ -337,7 +338,7 @@ export class CloudWorkspace {
           this.workspaces.set(null);
         }
 
-        this.readError.set(this.message(error));
+        this.readError.set(this.failure(error, Boolean(target)));
       })
       .finally(() => {
         if (!(this.refreshRequest === request)) {
@@ -355,7 +356,7 @@ export class CloudWorkspace {
 
     abortSignal.throwIfAborted();
     this.page.set(page);
-    this.readError.set('');
+    this.readError.set(null);
   }
 
   private async loadWorkspaces(abortSignal: AbortSignal, after?: string): Promise<void> {
@@ -375,7 +376,7 @@ export class CloudWorkspace {
     } while (cursor && lastVisible && cursor < lastVisible);
 
     this.workspaces.set({ items, next: cursor ?? null });
-    this.readError.set('');
+    this.readError.set(null);
   }
 
   private async run(
@@ -409,7 +410,7 @@ export class CloudWorkspace {
       return !abortSignal.aborted;
     } catch (error) {
       if (!abortSignal.aborted) {
-        this.actionError.set({ area, message: this.message(error) });
+        this.actionError.set({ area, message: this.failure(error).message });
       }
 
       return false;
@@ -422,7 +423,7 @@ export class CloudWorkspace {
     }
   }
 
-  private message(error: unknown): string {
+  private failure(error: unknown, readingWorkspace = false): Failure {
     const status = error instanceof HttpErrorResponse ? error.status : undefined;
     const code = error instanceof HttpErrorResponse ? error.error?.error : undefined;
     const denied = status === 403;
@@ -433,21 +434,35 @@ export class CloudWorkspace {
       this.edit(null);
     }
 
+    if (denied && readingWorkspace) {
+      return {
+        message: $localize`:@@cloudWorkspaceUnavailable:This workspace doesn’t exist or this account doesn’t have access.`,
+        workspaceUnavailable: true,
+      };
+    }
+
     switch (code) {
       case 'policy_migration_required':
-        return $localize`:@@cloudPolicyMigrationRequired:This workspace uses an older policy. Return to the Cloud example to create a new workspace.`;
+        return {
+          message: $localize`:@@cloudPolicyMigrationRequired:This workspace uses an older policy. Return to the Cloud example to create a new workspace.`,
+        };
       case 'cloud_recipient_unavailable':
-        return $localize`:@@cloudShareRecipient:Use the email address of another verified Stack account.`;
+        return { message: $localize`:@@cloudShareRecipient:Use the email address of another verified Stack account.` };
       case 'cloud_mail_unavailable':
-        return $localize`:@@cloudShareMailUnavailable:Email is unavailable right now. You can share a link.`;
+        return {
+          message: $localize`:@@cloudShareMailUnavailable:Email is unavailable right now. You can share a link.`,
+        };
       default:
         if (denied) {
-          return $localize`:@@cloudExampleDenied:This account doesn’t have access to the test workspace.`;
+          return { message: $localize`:@@cloudExampleDenied:This account doesn’t have access to the test workspace.` };
         }
 
-        return status === 503
-          ? $localize`:@@cloudExampleStorageUnavailable:Cloud storage is unavailable right now. Try again later.`
-          : $localize`:@@cloudExampleError:We couldn’t complete that action. Try again.`;
+        return {
+          message:
+            status === 503
+              ? $localize`:@@cloudExampleStorageUnavailable:Cloud storage is unavailable right now. Try again later.`
+              : $localize`:@@cloudExampleError:We couldn’t complete that action. Try again.`,
+        };
     }
   }
 
@@ -468,7 +483,7 @@ export class CloudWorkspace {
       this.workspaces.set(null);
       this.edit(null);
       this.status.set(null);
-      this.readError.set('');
+      this.readError.set(null);
       this.actionError.set(null);
       this.shareMode.set(null);
       this.sharing.set(null);

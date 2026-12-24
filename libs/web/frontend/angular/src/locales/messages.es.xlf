@@ -1782,6 +1782,10 @@
         <source>This account doesn’t have access to the test workspace.</source>
         <target>Esta cuenta no tiene acceso al espacio de trabajo de prueba.</target>
       </trans-unit>
+      <trans-unit id="cloudWorkspaceUnavailable" datatype="html">
+        <source>This workspace doesn’t exist or this account doesn’t have access.</source>
+        <target>Este espacio de trabajo no existe o tu cuenta no tiene acceso.</target>
+      </trans-unit>
       <trans-unit id="cloudExampleError" datatype="html">
         <source>We couldn’t complete that action. Try again.</source>
         <target>No pudimos completar la acción. Inténtalo de nuevo.</target>
@@ -2133,6 +2137,10 @@
       <trans-unit id="cloudOpenWorkspace" datatype="html">
         <source>Open workspace</source>
         <target>Abrir espacio de trabajo</target>
+      </trans-unit>
+      <trans-unit id="cloudWorkspaceListLink" datatype="html">
+        <source> Go to Cloud workspaces </source>
+        <target>Ir a los espacios de trabajo en la nube</target>
       </trans-unit>
       <trans-unit id="cloudWorkspaceOwned" datatype="html">
         <source>Owned</source>

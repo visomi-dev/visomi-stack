@@ -5,14 +5,18 @@
   <header class="space-y-3">
     <h1 appUI appNavigationHeading [appHeadingFocus]="googlePending" i18n="@@authSignUpHeading">Create an account</h1>
 
-    <p appUI tone="muted" i18n="@@authSignUpDescription">Set up a passkey and verify your email.</p>
+    <p appUI tone="muted" [class.invisible]="googlePending" i18n="@@authSignUpDescription">
+      Set up a passkey and verify your email.
+    </p>
   </header>
 
   <div class="relative flex min-w-0 flex-col">
     <app-google-progress [active]="googlePending" />
 
     @if (showContinue) {
-      <button appUI class="w-full" (click)="navigation.complete()" i18n="@@authContinue">Continue</button>
+      <button appUI class="w-full" [disabled]="action.busy()" (click)="navigation.complete()" i18n="@@authContinue">
+        Continue
+      </button>
     } @else {
       <app-email-entry
         [busy]="action.busy()"

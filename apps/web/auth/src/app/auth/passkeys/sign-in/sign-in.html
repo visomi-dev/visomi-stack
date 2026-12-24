@@ -4,14 +4,16 @@
   <header class="space-y-3">
     <h1 appUI appNavigationHeading [appHeadingFocus]="googlePending" i18n="@@authSignInHeading">Sign-in options</h1>
 
-    <p appUI tone="muted" i18n="@@authSignInDescription">A passkey can use your device’s screen lock to sign you in.</p>
+    <p appUI tone="muted" [class.invisible]="googlePending" i18n="@@authSignInDescription">
+      A passkey can use your device’s screen lock to sign you in.
+    </p>
   </header>
 
   <div class="relative">
     <app-google-progress [active]="googlePending" />
 
     <div class="flex min-w-0 flex-col gap-6" [class.invisible]="googlePending" [attr.inert]="googlePending ? '' : null">
-      @if (!googlePending && session.status() === 'unavailable') {
+      @if (!googlePending && (session.status() === 'unavailable' || action.pending() === 'retry')) {
         <div appUI="alert" tone="warning" role="status" i18n="@@authUnavailable">
           Sign-in is temporarily unavailable. Try again later.
         </div>
@@ -26,8 +28,10 @@
         >
           Try again
         </button>
-      } @else if (!googlePending && session.snapshot().access !== 'anonymous') {
-        <button appUI class="w-full" (click)="navigation.complete()" i18n="@@authContinue">Continue</button>
+      } @else if (action.pending() === null && session.snapshot().access !== 'anonymous') {
+        <button appUI class="w-full" [disabled]="action.busy()" (click)="navigation.complete()" i18n="@@authContinue">
+          Continue
+        </button>
       } @else {
         <button
           appUI

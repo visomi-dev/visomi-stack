@@ -20,7 +20,7 @@ describe('device review links', () => {
         provideRouter([]),
         { provide: APP_BASE_HREF, useValue: `/${locale}/` },
         { provide: Session, useValue: {} },
-        { provide: Hosts, useValue: { origins: { app: 'https://app.example.test' } } },
+        { provide: Hosts, useValue: { departure: () => null, origins: { app: 'https://app.example.test' } } },
       ],
     });
     const fixture = TestBed.createComponent(DeviceApproval);

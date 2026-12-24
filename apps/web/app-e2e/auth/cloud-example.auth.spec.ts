@@ -1,9 +1,45 @@
 import type { Page } from '@playwright/test';
 import { readMailCode } from '@visomi-stack/dev-testing';
 
-import { authClientHeaders, expect, password, signup, test, vaultPage } from './support/fixtures';
+import { appPage, authClientHeaders, expect, password, signup, test, vaultPage } from './support/fixtures';
 
 const area = { tag: '@cloud' };
+
+test('offers a way back to the Cloud list from a missing workspace at 320px', area, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+
+  await signup(page);
+
+  const tenantId = '11111111-1111-4111-8111-111111111111';
+  const scopeId = '22222222-2222-4222-8222-222222222222';
+  const response = page.waitForResponse((result) =>
+    result.url().includes(`/tenants/${tenantId}/scopes/${scopeId}/domains/cloud-notes/records`),
+  );
+
+  await page.goto(appPage(`/en/db-example/cloud/${tenantId}/${scopeId}`));
+
+  const denied = await response;
+
+  expect(denied.status()).toBe(403);
+
+  await expect(page.getByRole('alert')).toHaveText('This workspace doesn’t exist or this account doesn’t have access.');
+
+  const link = page.getByRole('link', { name: 'Go to Cloud workspaces', exact: true });
+
+  await expect(link).toBeVisible();
+
+  const box = await link.boundingBox();
+  const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  expect(pageWidth).toBeLessThanOrEqual(320);
+
+  await link.click();
+
+  await expect(page).toHaveURL(appPage('/en/db-example/cloud'));
+
+  await expect(page.getByRole('heading', { name: 'You don’t have any Cloud workspaces yet.' })).toBeVisible();
+});
 
 async function saveNote(page: Page, title: string, body: string, shared = false) {
   const titleField = page.getByLabel('Note title', { exact: true });
@@ -159,11 +195,11 @@ test(
 
       await reader.goto(workspace);
 
-      await expect(reader.getByRole('alert').filter({ hasText: 'This account doesn’t have access' })).toBeVisible();
+      await expect(reader.getByRole('alert').filter({ hasText: 'This workspace doesn’t exist' })).toBeVisible();
 
       await outsider.goto(workspace);
 
-      await expect(outsider.getByRole('alert').filter({ hasText: 'This account doesn’t have access' })).toBeVisible();
+      await expect(outsider.getByRole('alert').filter({ hasText: 'This workspace doesn’t exist' })).toBeVisible();
 
       await page.getByRole('button', { name: 'Share by email', exact: true }).click();
 
@@ -181,7 +217,7 @@ test(
 
       await outsider.reload();
 
-      await expect(outsider.getByRole('alert').filter({ hasText: 'This account doesn’t have access' })).toBeVisible();
+      await expect(outsider.getByRole('alert').filter({ hasText: 'This workspace doesn’t exist' })).toBeVisible();
 
       await expect(outsider.getByText('Team fixture', { exact: true })).toHaveCount(0);
 
@@ -247,7 +283,7 @@ test(
 
       await expect(page.getByRole('status').filter({ hasText: 'Access removed.' })).toBeVisible();
 
-      await expect(reader.getByRole('alert').filter({ hasText: 'Esta cuenta no tiene acceso' })).toBeVisible();
+      await expect(reader.getByRole('alert').filter({ hasText: 'Este espacio de trabajo no existe' })).toBeVisible();
 
       await expect(reader.getByText('Updated team fixture', { exact: true })).toHaveCount(0);
 

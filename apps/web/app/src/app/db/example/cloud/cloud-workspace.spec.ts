@@ -57,8 +57,35 @@ it('directs an older Cloud workspace back to the example', async () => {
   TestBed.tick();
 
   await vi.waitFor(() =>
-    expect(current.readError()).toContain('Return to the Cloud example to create a new workspace.'),
+    expect(current.readError()?.message).toContain('Return to the Cloud example to create a new workspace.'),
   );
+});
+
+it('keeps the original 403 message for the workspace list and actions', async () => {
+  const params = convertToParamMap({});
+  const cloud = vi
+    .fn()
+    .mockRejectedValue(new HttpErrorResponse({ status: 403, error: { error: 'scope_access_denied' } }));
+  const message = 'This account doesn’t have access to the test workspace.';
+
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      CloudWorkspace,
+      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params }, paramMap: of(params) } },
+      { provide: DatabaseHttp, useValue: { cloud } },
+      { provide: ExampleAvailability, useValue: { enabled: signal(true) } },
+    ],
+  });
+  const directory = TestBed.inject(CloudWorkspace);
+
+  TestBed.tick();
+
+  await vi.waitFor(() => expect(directory.readError()).toEqual({ message }));
+
+  await directory.createWorkspace();
+
+  expect(directory.actionError()).toEqual({ area: 'workspaces', message });
 });
 
 it('refreshes the visible UUID range after pagination, removing revoked workspaces without dropping later pages', async () => {

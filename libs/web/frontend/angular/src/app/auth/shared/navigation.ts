@@ -78,7 +78,10 @@ export class AuthNavigation {
 
     const target = this.session.full() ? (this.returnPath() ?? '/home') : destination(this.session.snapshot());
 
-    if (this.session.full() && this.hosts.navigate(this.destinationLink(target, this.hosts.isCurrent('auth')))) {
+    if (
+      this.session.full() &&
+      this.hosts.navigateWithProgress(this.destinationLink(target, this.hosts.isCurrent('auth')))
+    ) {
       return true;
     }
 
