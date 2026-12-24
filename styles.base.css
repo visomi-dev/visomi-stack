@@ -8,9 +8,69 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Weight glyph advances by character counts, including spaces, from the English and Spanish
+   message catalogs. Match Inter 400 and Manrope 600, then divide their em metrics by each scale. */
+@font-face {
+  font-family: 'Inter Arial Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans');
+  size-adjust: 106.6237%;
+  ascent-override: 90.8569%;
+  descent-override: 22.6226%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Roboto Fallback';
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 107.1717%;
+  ascent-override: 90.3923%;
+  descent-override: 22.507%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Manrope Arial Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('LiberationSans');
+  font-weight: 100 500;
+  size-adjust: 106.4763%;
+  ascent-override: 100.1162%;
+  descent-override: 28.1753%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Manrope Arial Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold');
+  font-weight: 600 900;
+  size-adjust: 99.0077%;
+  ascent-override: 107.6684%;
+  descent-override: 30.3007%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Manrope Roboto Fallback';
+  src: local('Roboto'), local('Roboto-Regular');
+  font-weight: 100 500;
+  size-adjust: 107.0235%;
+  ascent-override: 99.6043%;
+  descent-override: 28.0312%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Manrope Roboto Fallback';
+  src: local('Roboto Bold'), local('Roboto-Bold'), local('Roboto_700wght');
+  font-weight: 600 900;
+  size-adjust: 105.4952%;
+  ascent-override: 101.0473%;
+  descent-override: 28.4373%;
+  line-gap-override: 0%;
+}
+
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', 'Inter Arial Fallback', 'Inter Roboto Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Manrope', 'Manrope Arial Fallback', 'Manrope Roboto Fallback', var(--font-sans);
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
