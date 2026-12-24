@@ -112,7 +112,7 @@
       }
     } @else if (readError || workspace.actionError()) {
       @if (readError) {
-        <div appUI="alert" tone="danger" role="alert">{{ readError }}</div>
+        <div appUI="alert" tone="danger" role="alert">{{ readError.message }}</div>
       }
 
       <ng-container [ngTemplateOutlet]="actionFeedback" [ngTemplateOutletContext]="{ $implicit: 'workspaces' }" />
@@ -142,10 +142,20 @@
     </div>
   } @else {
     @if (readError) {
-      <div appUI="alert" tone="danger" role="alert">{{ readError }}</div>
-    }
+      <div appUI="alert" tone="danger" role="alert">{{ readError.message }}</div>
 
-    @if (workspace.actionError(); as error) {
+      @if (readError.workspaceUnavailable) {
+        <a
+          appUI="button"
+          variant="secondary"
+          class="justify-self-start"
+          routerLink="/db-example/cloud"
+          i18n="@@cloudWorkspaceListLink"
+        >
+          Go to Cloud workspaces
+        </a>
+      }
+    } @else if (workspace.actionError(); as error) {
       @if (!workspace.canWrite()) {
         <div appUI="alert" tone="danger" role="alert">{{ error.message }}</div>
       }
@@ -556,7 +566,7 @@
     }
   </p>
 
-  @if (error && error.area === area) {
+  @if (error && error.area === area && !workspace.readError()) {
     <div appUI="alert" tone="danger" role="alert">{{ error.message }}</div>
   }
 </ng-template>

@@ -2614,6 +2614,13 @@
           <context context-type="linenumber">72,74</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="cloudWorkspaceListLink" datatype="html">
+        <source> Go to Cloud workspaces </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/cloud/cloud-example.html</context>
+          <context context-type="linenumber">155,158</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="exampleMoreWorkspaces" datatype="html">
         <source> Show more workspaces </source>
         <context-group purpose="location">
@@ -3021,6 +3028,13 @@
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/db/example/cloud/cloud-workspace.ts</context>
           <context context-type="linenumber">428</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="cloudWorkspaceUnavailable" datatype="html">
+        <source>This workspace doesn’t exist or this account doesn’t have access.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/db/example/cloud/cloud-workspace.ts</context>
+          <context context-type="linenumber">439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="cloudExampleStorageUnavailable" datatype="html">

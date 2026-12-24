@@ -1,13 +1,16 @@
-import { Component, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
+import { Hosts } from '../../hosts';
 import { Session } from '../session/session';
 import { BackupDisplay } from '../totp/backup-display/backup-display';
 
 import { Action, errorMessage } from './action';
+import { AuthNavigation } from './navigation';
 
 @Component({
   imports: [BackupDisplay],
@@ -113,3 +116,33 @@ it('ignores late failures and external callbacks after the owning screen is dest
   expect(action.notice()).toBe('');
   expect(action.errorFocus()).toBe(0);
 });
+
+it.each(['provider', 'passkey', 'verify'])(
+  'keeps %s progress through document navigation while allowing completion callbacks to finish',
+  async (name) => {
+    TestBed.overrideProvider(Session, { useValue: { status: () => 'ready', full: () => true } });
+    const navigate = vi.spyOn(TestBed.inject(Hosts), 'navigate').mockReturnValue(true);
+    const fixture = TestBed.createComponent(ActionOwner);
+
+    await fixture.whenStable();
+
+    const action = fixture.componentInstance.action;
+    const navigation = TestBed.inject(AuthNavigation);
+    const view = TestBed.inject(DOCUMENT).defaultView!;
+    const completed = vi.fn();
+
+    await action.run(() => navigation.complete().then(completed), { name });
+
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(completed).toHaveBeenCalledWith(true);
+    expect(action.busy()).toBe(true);
+    expect(action.pending()).toBe(name);
+
+    view.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    expect(action.pending()).toBe(name);
+
+    view.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(action.busy()).toBe(false);
+    expect(action.pending()).toBeNull();
+  },
+);

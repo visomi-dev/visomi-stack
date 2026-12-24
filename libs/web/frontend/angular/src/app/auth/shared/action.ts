@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, Service, afterNextRender, inject, signal } from '@angular/core';
+import { DestroyRef, Service, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { Hosts } from '../../hosts';
@@ -20,12 +20,18 @@ export class Action {
   private readonly errorFocusState = signal(0);
   private readonly noticeState = signal('');
   private readonly pendingState = signal<string | null>(null);
+  private readonly departingAction = signal<{ departure: symbol; name: string } | null>(null);
 
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = computed(() => this.busyState() || this.hosts.departure() !== null);
+  readonly pending = computed(() => {
+    const action = this.departingAction();
+
+    return action?.departure === this.hosts.departure() ? action.name : this.pendingState();
+  });
+
   readonly error = this.errorState.asReadonly();
   readonly errorFocus = this.errorFocusState.asReadonly();
   readonly notice = this.noticeState.asReadonly();
-  readonly pending = this.pendingState.asReadonly();
 
   setProcessing(active: boolean): void {
     if (this.destroyRef.destroyed) {
@@ -73,6 +79,9 @@ export class Action {
       await this.load(work, abortSignal);
     } finally {
       if (!this.destroyRef.destroyed && !abortSignal?.aborted) {
+        const departure = this.hosts.departure();
+
+        this.departingAction.set(departure && name ? { departure, name } : null);
         this.busyState.set(false);
         this.pendingState.set(null);
       }
