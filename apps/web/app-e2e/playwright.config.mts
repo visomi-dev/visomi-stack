@@ -78,11 +78,11 @@ export default defineConfig(
         // Playwright only supports graceful webServer signals on Unix.
         ...(windows ? { globalTeardown: './auth/support/teardown.ts' } : {}),
         webServer: [
-          playwrightPortCheck('e2eAuth'),
+          playwrightPortCheck('e2eAuth', 'e2eAuthGoogle'),
           {
             // Keep the fixture owner as the process Playwright waits for on shutdown.
             command: `${windows ? '' : 'exec '}node --import tsx apps/web/app-e2e/auth/support/serve.ts`,
-            port: ports.e2eAuth,
+            wait: { stdout: /^Auth gateways available\.$/m },
             cwd: workspaceRoot,
             timeout: 120000,
             reuseExistingServer: false,
