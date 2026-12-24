@@ -7,6 +7,8 @@ publication. It is not a certification or a published notice. Replace every
 features. See the [integration guide](../persistence.md) and
 [executed evidence](../reviews/persistence-milestone.md).
 
+See the unpublished Stack notice drafts in [English](stack-notice.en.md) and [Spanish](stack-notice.es.md).
+
 ## Product notice base
 
 **Who operates the product.** [PRODUCT_CONFIGURATION_REQUIRED: controller/operator
