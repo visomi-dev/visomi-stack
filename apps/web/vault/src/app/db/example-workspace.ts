@@ -540,41 +540,7 @@ export class ExampleWorkspace {
     untracked(this.checkBackup);
   });
 
-  private readonly syncOnVaultHint = effect(() => {
-    if (this.editor.saveDue() && this.vaultReady() && !this.busy() && !this.editorReadOnly()) {
-      untracked(() => void this.saveDraft());
-
-      return;
-    }
-
-    // A sync queued during local unlock follows the workspace to the note view.
-    this.navigation.context();
-    const hint = this.watchCursor();
-    const cursor = this.privateResource.verifiedCursor();
-
-    if (
-      hint !== null &&
-      this.available() &&
-      this.route.firstChild?.snapshot.data['vaultUnlock'] !== true &&
-      this.vaultReady() &&
-      !this.busy() &&
-      (hint === 0 || !this.privateResource.pending()) &&
-      !this.privateResource.conflict() &&
-      this.editor.value() === null
-    ) {
-      untracked(() => {
-        this.watchCursor.set(null);
-
-        if (hint === 0 || (cursor !== null && hint > cursor)) {
-          this.backgroundSync = this.runSync(
-            (target) => this.privateResource.synchronize(target, this.privateResource.pending()),
-            'background',
-          );
-        }
-      });
-    }
-  });
-
+  // Reset the route before a queued Vault hint can start work.
   private readonly routeChanged = effect((onCleanup) => {
     const params = this.params();
     const rendered = this.rendered();
@@ -636,6 +602,41 @@ export class ExampleWorkspace {
         }
       });
     });
+  });
+
+  private readonly syncOnVaultHint = effect(() => {
+    if (this.editor.saveDue() && this.vaultReady() && !this.busy() && !this.editorReadOnly()) {
+      untracked(() => void this.saveDraft());
+
+      return;
+    }
+
+    // A sync queued during local unlock follows the workspace to the note view.
+    this.navigation.context();
+    const hint = this.watchCursor();
+    const cursor = this.privateResource.verifiedCursor();
+
+    if (
+      hint !== null &&
+      this.available() &&
+      this.route.firstChild?.snapshot.data['vaultUnlock'] !== true &&
+      this.vaultReady() &&
+      !this.busy() &&
+      (hint === 0 || !this.privateResource.pending()) &&
+      !this.privateResource.conflict() &&
+      this.editor.value() === null
+    ) {
+      untracked(() => {
+        this.watchCursor.set(null);
+
+        if (hint === 0 || (cursor !== null && hint > cursor)) {
+          this.backgroundSync = this.runSync(
+            (target) => this.privateResource.synchronize(target, this.privateResource.pending()),
+            'background',
+          );
+        }
+      });
+    }
   });
 
   private readonly initialize = afterNextRender(() => this.rendered.set(true));
