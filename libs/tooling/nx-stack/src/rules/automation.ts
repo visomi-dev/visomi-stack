@@ -189,9 +189,23 @@ export function gitHooks(snapshot: Snapshot, checks: StackConfig['checks']) {
     { path: '.husky/commit-msg', command: /^commitlint(?:\s|$)/u, description: 'commitlint' },
   ];
 
-  return steps
+  const findings = steps
     .filter(({ path, command }) =>
       followedCommands(snapshot, [snapshot.read(path) ?? ''], checks === 'local').every((line) => !command.test(line)),
     )
     .map(({ path, description }) => ({ path, message: `Run ${description} from this hook.` }));
+
+  if (checks === 'github') {
+    const targets = new Set(
+      followedCommands(snapshot, [snapshot.read(prePush) ?? ''], false)
+        .filter((line) => /^nx\s+affected\s+/u.test(line))
+        .flatMap(nxTargets),
+    );
+
+    if (!targets.has('lint') || !targets.has('typecheck')) {
+      findings.push({ path: prePush, message: 'Run Nx affected lint and typecheck from this hook.' });
+    }
+  }
+
+  return findings;
 }

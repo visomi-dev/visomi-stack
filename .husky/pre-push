@@ -22,7 +22,6 @@ if ! checks=$(read_checks 2>/dev/null); then
   echo 'Cannot read the check location. Use a valid stack.json with checks set to "github" or "local", or omit checks for GitHub.' >&2
   exit 1
 fi
-[ "$checks" = github ] && exit 0
 
 zero_sha1=0000000000000000000000000000000000000000
 zero_sha256=0000000000000000000000000000000000000000000000000000000000000000
@@ -33,29 +32,32 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     continue
   fi
 
-  if ! commit=$(git rev-parse --verify "$local_sha^{commit}"); then
-    echo "Cannot run local checks for $local_ref. Push a ref that points to a commit." >&2
-    exit 1
-  fi
-  remote_refs=$(git for-each-ref --count=1 --contains="$commit" refs/remotes)
-  if [ -n "$remote_refs" ]; then
-    continue
-  fi
+  head=$local_sha
+  if [ "$checks" = local ]; then
+    if ! head=$(git rev-parse --verify "$local_sha^{commit}"); then
+      echo "Cannot run local checks for $local_ref. Push a ref that points to a commit." >&2
+      exit 1
+    fi
+    remote_refs=$(git for-each-ref --count=1 --contains="$head" refs/remotes)
+    if [ -n "$remote_refs" ]; then
+      continue
+    fi
 
-  if [ "$commit" != "$(git rev-parse HEAD)" ]; then
-    echo "Cannot run local checks for $local_ref. Check out the commit being pushed and try again." >&2
-    exit 1
-  fi
-  changes=$(git status --porcelain --untracked-files=all --ignore-submodules=none)
-  if [ -n "$changes" ]; then
-    echo 'Cannot run local checks with a dirty working tree. Commit or remove changes and untracked files before pushing.' >&2
-    exit 1
+    if [ "$head" != "$(git rev-parse HEAD)" ]; then
+      echo "Cannot run local checks for $local_ref. Check out the commit being pushed and try again." >&2
+      exit 1
+    fi
+    changes=$(git status --porcelain --untracked-files=all --ignore-submodules=none)
+    if [ -n "$changes" ]; then
+      echo 'Cannot run local checks with a dirty working tree. Commit or remove changes and untracked files before pushing.' >&2
+      exit 1
+    fi
   fi
 
   base=$remote_sha
   if [ "$base" = "$zero_sha1" ] || [ "$base" = "$zero_sha256" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-    if ! base=$(git merge-base "$commit" origin/main); then
-      echo 'Cannot determine a base for local checks. Fetch origin/main and try again.' >&2
+    if ! base=$(git merge-base "$head" origin/main); then
+      echo 'Cannot determine a base for pre-push checks. Fetch origin/main and try again.' >&2
       exit 1
     fi
   fi
@@ -65,7 +67,11 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     # Checks can initialize other repositories, including from a linked worktree.
     git_env=$(git rev-parse --local-env-vars)
     unset $git_env
-    export NX_BASE="$base" NX_HEAD="$commit"
-    run_hook sh tools/checks/verify.sh local
+    if [ "$checks" = github ]; then
+      run_hook nx affected -t lint typecheck --base="$base" --head="$head" --nxBail
+    else
+      export NX_BASE="$base" NX_HEAD="$head"
+      run_hook sh tools/checks/verify.sh local
+    fi
   ) </dev/null
 done

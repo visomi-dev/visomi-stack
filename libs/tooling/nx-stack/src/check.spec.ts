@@ -34,6 +34,7 @@ const files: Record<string, string> = {
   ].join('\n'),
   '.husky/pre-commit': 'run_hook lint-staged',
   '.husky/commit-msg': 'run_hook commitlint --edit "$1"',
+  '.husky/pre-push': 'run_hook nx affected -t lint typecheck --base=main',
   Dockerfile: [
     `ARG BASE=node:24@sha256:${'a'.repeat(64)}`,
     'FROM ${BASE} AS runtime',
@@ -127,6 +128,7 @@ describe('v0 rules', () => {
     ],
     ['automation/git-hooks', '.husky/pre-commit', { '.husky/pre-commit': '# run_hook lint-staged' }],
     ['automation/git-hooks', '.husky/commit-msg', { '.husky/commit-msg': 'echo commitlint' }],
+    ['automation/git-hooks', '.husky/pre-push', { '.husky/pre-push': 'pnpm nx run-many -t lint typecheck' }],
     ['images/file', 'Dockerfile', { Dockerfile: undefined }],
     [
       'images/base-pin',
@@ -238,6 +240,7 @@ describe('v0 rules', () => {
       '.github/workflows',
       '.husky/pre-commit',
       '.husky/commit-msg',
+      '.husky/pre-push',
     ]);
   });
 
@@ -311,9 +314,24 @@ describe('check location', () => {
     '.github/workflows/verify.yml': undefined,
   };
 
-  it('defaults to GitHub and accepts an explicit GitHub location without pre-push', () => {
+  it('defaults to GitHub and accepts an explicit GitHub location', () => {
     expect(stackConfigSchema.parse(JSON.parse(files['stack.json'])).checks).toBe('github');
     expect(checkRepository(fixture({ 'stack.json': config({ checks: 'github' }) })).report.failed).toBe(false);
+  });
+
+  it.each([
+    ['nx affected -t lint,typecheck', false],
+    ['nx affected -t lint\nnx run-many -t typecheck', true],
+    ['# nx affected -t lint\nnx affected -t typecheck', true],
+  ])('checks GitHub pre-push targets in a followed script (%s)', (script, failed) => {
+    const { report } = checkRepository(
+      fixture({ '.husky/pre-push': 'run_hook sh tools/push.sh', 'tools/push.sh': script }),
+    );
+
+    expect(report.failed).toBe(failed);
+    expect(report.findings).toEqual(
+      failed ? [expect.objectContaining({ rule: 'automation/git-hooks', path: '.husky/pre-push' })] : [],
+    );
   });
 
   it.each(['ci', null, false])('rejects an invalid check location (%s)', (checks) => {
@@ -321,7 +339,7 @@ describe('check location', () => {
   });
 
   it('requires all checks in local pre-push even if workflows contain them', () => {
-    const { report } = checkRepository(fixture({ 'stack.json': local['stack.json'] }));
+    const { report } = checkRepository(fixture({ 'stack.json': local['stack.json'], '.husky/pre-push': undefined }));
 
     expect(report.findings).toEqual([
       expect.objectContaining({

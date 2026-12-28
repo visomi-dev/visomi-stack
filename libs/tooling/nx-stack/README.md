@@ -29,8 +29,9 @@ the union of the selected rules. `web` includes Angular version alignment.
 `jobs`, `cli`, and `game` use the common rules in 0.1.1. Image rules apply to
 all declared deployables.
 
-The optional `checks` field selects where required checks run. Omit it or set
-it to `"github"` to use GitHub Actions. To switch to local checks, set
+Pre-push runs affected lint and typecheck in both modes. The optional `checks`
+field selects where builds, tests, E2E, and the remaining checks run. Omit it
+or set it to `"github"` to use GitHub Actions. To switch to local checks, set
 `"checks": "local"`, run the required checks from `.husky/pre-push` so failures
 block pushes, and change every GitHub workflow trigger to `workflow_dispatch`
 or `workflow_call`. Keep the workflow files so you can restore their automatic
@@ -182,7 +183,9 @@ not count. The checker recognizes individual Nx targets, target lists in
 ### Automation git hooks
 
 `automation/git-hooks` requires lint-staged in `.husky/pre-commit` and
-commitlint in `.husky/commit-msg` in both modes.
+commitlint in `.husky/commit-msg` in both modes. In GitHub mode it also
+requires Nx affected lint and typecheck in `.husky/pre-push`. In local mode
+`automation/ci-steps` checks the full set of pre-push targets.
 
 Both automation rules recognize the `run_hook` wrapper and follow repository
 shell scripts invoked by literal paths from the repository root, such as

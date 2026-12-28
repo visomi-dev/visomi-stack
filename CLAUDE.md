@@ -8,7 +8,7 @@
 - KISS does not mean removing validation, authorization, privacy protections, lifecycle handling, or useful domain boundaries. A class or interface is justified by responsibility and invariants, not an arbitrary reuse count.
 - Keep code, comments, documentation, and development artifacts in English. Comments explain non-obvious intent or constraints, not the editing history.
 - Keep changes reviewable and verify the relevant behavior. Report checks actually run and their limits; never claim tests passed from inspection alone.
-- Run full suites on GitHub and only the minimum focused checks for the change locally. The pre-push hook runs no checks in GitHub mode.
+- Pre-push always runs affected lint and typecheck. Fix their findings. Run full unit and E2E suites on GitHub and only the minimum focused tests for the change locally.
 - Preserve unrelated changes. Do not reset, stash, switch branches, or overwrite files to manufacture a clean baseline without checking ownership and obtaining the necessary approval.
 
 ## Architecture and runtime boundaries

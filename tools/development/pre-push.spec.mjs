@@ -5,7 +5,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-async function fixture(t, format = 'sha1') {
+const configurations = {
+  local: { checks: 'local' },
+  github: { checks: 'github' },
+  default: {},
+};
+
+function verificationOutput(mode, base, head) {
+  return mode === 'local'
+    ? `pnpm\nlocal ${base} ${head} false\n`
+    : `pnpm\nnx affected -t lint typecheck --base=${base} --head=${head} --nxBail\n`;
+}
+
+async function fixture(t, { format = 'sha1', stack = configurations.local } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'visomi-pre-push-'));
   const cwd = join(root, 'work');
   const hooks = join(root, 'hooks');
@@ -42,26 +54,39 @@ async function fixture(t, format = 'sha1') {
 
   await symlink(process.execPath, join(root, 'bin/node'));
 
-  await writeFile(join(root, 'bin/pnpm'), '#!/bin/sh\nset -eu\necho pnpm\n[ "$1" = exec ]\nshift\nexec "$@"\n', {
-    mode: 0o755,
-  });
-
-  await writeFile(join(hooks, 'pre-push'), '#!/bin/sh\nexec sh .husky/pre-push "$@"\n', { mode: 0o755 });
-
-  await writeFile(config, '{"checks":"local"}\n');
-
   await writeFile(
-    join(cwd, 'tools/checks/verify.sh'),
+    join(root, 'bin/pnpm'),
     [
+      '#!/bin/sh',
       'set -eu',
       'if read -r ref; then exit 99; fi',
       'if [ -n "${VERIFY_INIT_DIR:-}" ]; then',
       '  if [ "${GIT_DIR+x}" = x ]; then echo "GIT_DIR reached verification" >&2; exit 98; fi',
       '  git -C "$VERIFY_INIT_DIR" init --quiet --template=',
       'fi',
-      'printf "%s %s %s %s\\n" "$1" "$NX_BASE" "$NX_HEAD" "$NX_DAEMON"',
-      'exit "${VERIFY_STATUS:-0}"',
+      'echo pnpm',
+      '[ "$1" = exec ]',
+      'shift',
+      'exec "$@"',
     ].join('\n'),
+    { mode: 0o755 },
+  );
+
+  await writeFile(
+    join(root, 'bin/nx'),
+    '#!/bin/sh\nset -eu\n[ "$NX_DAEMON" = false ]\nprintf "nx %s\\n" "$*"\nexit "${VERIFY_STATUS:-0}"\n',
+    { mode: 0o755 },
+  );
+
+  await writeFile(join(hooks, 'pre-push'), '#!/bin/sh\nexec sh .husky/pre-push "$@"\n', { mode: 0o755 });
+
+  await writeFile(config, JSON.stringify(stack));
+
+  await writeFile(
+    join(cwd, 'tools/checks/verify.sh'),
+    ['set -eu', 'printf "%s %s %s %s\\n" "$1" "$NX_BASE" "$NX_HEAD" "$NX_DAEMON"', 'exit "${VERIFY_STATUS:-0}"'].join(
+      '\n',
+    ),
   );
 
   git('init', '--quiet', '--template=', '--initial-branch=main', `--object-format=${format}`);
@@ -100,16 +125,20 @@ async function fixture(t, format = 'sha1') {
   };
 }
 
-for (const format of ['sha1', 'sha256']) {
-  test(`pre-push in a ${format} repository`, async (t) => {
-    const { root, options, head, remote, mergeBase } = await fixture(t, format);
+const modesAndFormats = Object.entries(configurations).flatMap(([mode, stack]) =>
+  ['sha1', 'sha256'].map((format) => ({ mode, stack, format })),
+);
+
+for (const { mode, stack, format } of modesAndFormats) {
+  test(`${mode} pre-push in a ${format} repository`, async (t) => {
+    const { root, options, head, remote, mergeBase } = await fixture(t, { format, stack });
     const zero = '0'.repeat(head.length);
     const created = `refs/heads/topic ${head} refs/heads/new ${zero}\n`;
     const updated = `refs/heads/topic ${head} refs/heads/feature ${remote}\n`;
     const deleted = `(delete) ${zero} refs/heads/old ${remote}\n`;
     const missing = `refs/heads/topic ${head} refs/heads/feature ${'a'.repeat(head.length)}\n`;
-    const createCheck = `pnpm\nlocal ${mergeBase} ${head} false\n`;
-    const updateCheck = `pnpm\nlocal ${remote} ${head} false\n`;
+    const createCheck = verificationOutput(mode, mergeBase, head);
+    const updateCheck = verificationOutput(mode, remote, head);
 
     async function runHook(refs) {
       const path = join(root, 'refs');
@@ -157,16 +186,23 @@ for (const format of ['sha1', 'sha256']) {
   });
 }
 
-for (const checks of ['{}', '{"checks":"github"}']) {
-  test(`skips verification in GitHub mode (${checks})`, async (t) => {
-    const { config, push } = await fixture(t);
+for (const mode of ['github', 'default']) {
+  test(`${mode} pre-push checks dirty, non-HEAD and already published refs`, async (t) => {
+    const { cwd, git, push, mergeBase, remote } = await fixture(t, { stack: configurations[mode] });
+    const unpublished = git('rev-parse', 'HEAD~1');
 
-    await writeFile(config, checks);
+    await writeFile(join(cwd, 'untracked'), 'dirty');
 
-    const result = push('HEAD~1:refs/heads/new');
+    const result = push('HEAD~1:refs/heads/new', 'origin/feature:refs/heads/copied');
 
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, '');
+    assert.deepEqual(
+      result.stdout.trim().split('\n').sort(),
+      (verificationOutput(mode, mergeBase, unpublished) + verificationOutput(mode, mergeBase, remote))
+        .trim()
+        .split('\n')
+        .sort(),
+    );
   });
 }
 
@@ -181,17 +217,19 @@ test('checks each pushed ref with its own base', async (t) => {
   );
 });
 
-test('blocks a push when verification fails', async (t) => {
-  const { env, git, push } = await fixture(t);
+for (const [mode, stack] of Object.entries(configurations)) {
+  test(`${mode} pre-push blocks a push when verification fails`, async (t) => {
+    const { env, git, push, head, mergeBase } = await fixture(t, { stack });
 
-  env.VERIFY_STATUS = '42';
+    env.VERIFY_STATUS = '42';
 
-  const result = push('HEAD:refs/heads/new');
+    const result = push('HEAD:refs/heads/new');
 
-  assert.equal(result.status, 1);
-  assert.match(result.stdout, /local /u);
-  assert.equal(git('ls-remote', '--heads', 'origin', 'new'), '');
-});
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, verificationOutput(mode, mergeBase, head));
+    assert.equal(git('ls-remote', '--heads', 'origin', 'new'), '');
+  });
+}
 
 for (const ref of [':refs/heads/feature', 'origin/feature:refs/heads/new']) {
   test(`skips verification for ${ref}`, async (t) => {
@@ -252,28 +290,30 @@ for (const value of [undefined, '{', '{"checks":null}', '{"checks":"ci"}']) {
   });
 }
 
-test('local checks from a linked worktree can initialize a separate repository', async (t) => {
-  const { root, hooks, env, git, pushFrom, head, mergeBase } = await fixture(t);
-  const linked = join(root, 'linked');
-  const independent = join(root, 'independent');
+for (const [mode, stack] of Object.entries(configurations)) {
+  test(`${mode} checks from a linked worktree can initialize a separate repository`, async (t) => {
+    const { root, hooks, env, git, pushFrom, head, mergeBase } = await fixture(t, { stack });
+    const linked = join(root, 'linked');
+    const independent = join(root, 'independent');
 
-  git('worktree', 'add', '--quiet', '-b', 'linked', linked);
+    git('worktree', 'add', '--quiet', '-b', 'linked', linked);
 
-  await mkdir(independent);
+    await mkdir(independent);
 
-  await writeFile(
-    join(hooks, 'pre-push'),
-    '#!/bin/sh\nset -eu\n: "${GIT_DIR:?Expected GIT_DIR from the linked worktree}"\nexec sh .husky/pre-push "$@"\n',
-  );
+    await writeFile(
+      join(hooks, 'pre-push'),
+      '#!/bin/sh\nset -eu\n: "${GIT_DIR:?Expected GIT_DIR from the linked worktree}"\nexec sh .husky/pre-push "$@"\n',
+    );
 
-  env.VERIFY_INIT_DIR = independent;
+    env.VERIFY_INIT_DIR = independent;
 
-  const result = pushFrom(linked, 'HEAD:refs/heads/new');
+    const result = pushFrom(linked, 'HEAD:refs/heads/new');
 
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, `pnpm\nlocal ${mergeBase} ${head} false\n`);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, verificationOutput(mode, mergeBase, head));
 
-  const gitDir = await realpath(join(independent, '.git'));
+    const gitDir = await realpath(join(independent, '.git'));
 
-  assert.equal(git('-C', independent, 'rev-parse', '--absolute-git-dir'), gitDir);
-});
+    assert.equal(git('-C', independent, 'rev-parse', '--absolute-git-dir'), gitDir);
+  });
+}

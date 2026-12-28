@@ -560,17 +560,20 @@ historical or unrelated results do not establish current coverage.
 The Husky pre-commit hook runs lint-staged, which formats staged files and lints
 staged code. The commit-message hook runs Commitlint.
 
-Stack uses the default `"checks": "github"` from `stack.json`. The pre-push hook
-runs no checks in this mode. Locally, run the minimum focused checks for your
-change. On pushes to main, GitHub runs Nx targets for affected projects and
-all E2E specs. Manual CI runs cover all projects and E2E specs.
+Pre-push runs affected lint and typecheck in both modes. Stack uses the
+default `"checks": "github"` from `stack.json`. In this mode, the hook runs
+those two checks for every pushed ref except deletions, and GitHub runs
+builds, unit and integration tests, E2E, and the remaining checks. On pushes
+to main, GitHub runs Nx targets for affected projects and all E2E specs.
+Manual CI runs cover all projects and E2E specs. Locally, run the minimum
+focused tests for your change and fix any lint or typecheck findings.
 
 Projects that set `"checks": "local"` use the hook to verify each ref whose
 commit is being published for the first time. The hook skips deletions and
 commits already on a remote. Check out the commit being pushed and keep the
-working tree clean, including untracked files. The hook uses the remote SHA
-as the base, or the merge base with `origin/main` for new refs and when the
-remote SHA is unavailable locally.
+working tree clean, including untracked files. In both modes, the hook uses
+the remote SHA as the base, or the merge base with `origin/main` for new refs
+and when the remote SHA is unavailable locally.
 
 The hook runs `sh tools/checks/verify.sh local` with `NX_BASE` and `NX_HEAD`
 set for the ref. It checks Stack conformance and E2E impact before builds,
