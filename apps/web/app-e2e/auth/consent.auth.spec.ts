@@ -1,9 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { Page, Request } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import { appPage, expect, logout, openAccount, signup, sitePage, test } from './support/fixtures';
+import { appPage, expect, openAccount, signup, sitePage, test } from './support/fixtures';
+import { requests } from './support/consent-requests';
 
 import { browserConsentKey, browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
 
@@ -18,33 +19,6 @@ const styles = (control: HTMLElement) => {
 const storedChoice = (tab: Page) => tab.evaluate((key) => localStorage.getItem(key), browserConsentKey);
 
 const marker = 'SYNTHETIC_PRIVATE_CONSENT_CONTENT';
-
-function requests(page: Page) {
-  const observed: { path: string; method: string; payload: unknown; status?: number }[] = [];
-  const records = new WeakMap<Request, (typeof observed)[number]>();
-
-  page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-
-    if (!path.startsWith('/telemetry/')) {
-      return;
-    }
-
-    const record = { path, method: request.method(), payload: request.postDataJSON() };
-
-    records.set(request, record);
-    observed.push(record);
-  });
-  page.on('response', (response) => {
-    const record = records.get(response.request());
-
-    if (record) {
-      record.status = response.status();
-    }
-  });
-
-  return observed;
-}
 
 function controls(page: Page, locale: 'en' | 'es' = 'en') {
   const copy = browserPrivacyCopy[locale];
@@ -584,57 +558,3 @@ for (const [origin, destination] of [
     await expect.poll(() => storedChoice(otherOrigin)).toBeNull();
   });
 }
-
-test('emits flow outcomes with consent and detects unexpected session loss', area, async ({ page }) => {
-  const observed = requests(page);
-  const activity = () =>
-    observed.filter(
-      ({ path, payload }) => path === '/telemetry/activity' && (payload as { kind?: string })?.kind !== 'usage',
-    );
-
-  await signup(page);
-
-  await logout(page);
-
-  expect(activity()).toEqual([]);
-
-  await page.evaluate((key) => localStorage.setItem(key, 'accept:0-0-0-1'), browserConsentKey);
-
-  const email = await signup(page);
-
-  await expect.poll(() => activity().map(({ status }) => status)).toEqual([202, 202]);
-
-  expect(activity().map(({ payload }) => payload)).toEqual([
-    { kind: 'flow', flow: 'signup', outcome: 'success', durationMs: expect.any(Number) },
-    { kind: 'flow', flow: 'email_verify', outcome: 'success', durationMs: expect.any(Number) },
-  ]);
-  expect(JSON.stringify(activity())).not.toContain(email);
-
-  await logout(page);
-
-  await page.reload();
-
-  await expect(page.getByRole('heading', { name: 'Sign-in options', exact: true })).toBeVisible();
-
-  expect(activity()).toHaveLength(2);
-
-  await signup(page);
-
-  await expect.poll(() => activity().length).toBe(4);
-
-  const lost = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/telemetry/activity') && response.request().postDataJSON()?.kind === 'session_lost',
-  );
-
-  await page.context().clearCookies();
-
-  await page.reload();
-
-  await expect(page.getByRole('heading', { name: 'Sign-in options', exact: true })).toBeVisible();
-
-  const response = await lost;
-
-  expect(response.status()).toBe(202);
-  expect(response.request().postDataJSON()).toEqual({ kind: 'session_lost' });
-});
