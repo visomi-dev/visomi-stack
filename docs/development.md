@@ -564,7 +564,9 @@ Pre-push runs affected lint and typecheck in both modes. Stack uses the
 default `"checks": "github"` from `stack.json`. In this mode, the hook runs
 those two checks for every pushed ref except deletions, and GitHub runs
 builds, unit and integration tests, E2E, and the remaining checks. On pushes
-to main, GitHub runs Nx targets for affected projects and all E2E specs.
+to main, GitHub runs Nx targets for affected projects and selects E2E specs
+against the last successful main push. If CI finds no previous successful
+main push, it runs all E2E specs.
 Manual CI runs cover all projects and E2E specs. Locally, run the minimum
 focused tests for your change and fix any lint or typecheck findings.
 
@@ -686,15 +688,43 @@ import graph in both revisions to find importing specs or tagged sources.
 Vitest specs and helpers select no E2E specs when the graph finds no production
 or Playwright importers in either revision. Repository documentation and the
 root `.env.example` template also select no E2E specs.
-Global inputs, unresolved dependencies on an impact path, missing translation
-locations, and unclassified changes run all specs for the Nx-affected E2E projects.
-Changes to the CI workflow run the full E2E suites through the selector without
-invalidating Nx task caches.
-Pushes to main and manual CI runs execute the full E2E suites.
-CI shards each auth browser's selected tests with Playwright and omits empty shards.
+Changes to a project's `project.json` run all specs for the E2E projects Nx
+marks affected by those config files. The selector also includes specs selected
+by other changes. Deployment commands with their own checks select no Playwright specs.
+Unresolved dependencies on an impact path, missing translation locations, and
+unclassified changes run all specs for the Nx-affected E2E projects. If the
+import graph is unreadable or an import target cannot be determined, the selector
+runs every E2E suite. The impact check rejects unreadable import graphs.
+The CI workflow, lockfile, and workspace-wide configuration also trigger full
+E2E runs. The workflow file itself does not invalidate Nx task caches.
+Pushes to main use the last successful main push as `NX_BASE`, so changes from
+failed or cancelled runs are included in the next comparison. If CI finds no
+previous successful main push, it runs every E2E suite.
+Manual CI runs execute the full suites. There is no scheduled nightly run.
+CI assigns whole auth spec files to up to three WebKit groups and up to two
+groups each for Chromium and Firefox, placing the heaviest remaining file in
+the lightest group. It uses the browser's median recorded duration for
+unmeasured files and test counts for browsers with no timings yet.
 Pull requests also stress the first four directly changed `*.auth.spec.ts` files
 in sorted path order, using the PR diff. Each eligible auth browser runs those
 files with `--repeat-each=3 --retries=0 --fail-on-flaky-tests`. A stress failure
 fails the required CI check. Pushes and manual runs skip the stress pass.
-Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags and selector without browsers.
+
+Regular E2E jobs upload `e2e-durations-*` artifacts for seven days, including
+partial timings when tests fail. Each row records the Playwright project, spec
+path, summed test milliseconds (including retries), and number of distinct
+tests recorded, including skips.
+Download and extract artifacts from several successful CI runs into separate
+subdirectories under one directory, then regenerate the sorted timings file.
+After a spec split or move, use artifacts from the new layout so the merge
+reflects the current paths and timings.
+
+```sh
+pnpm exec tsx tools/e2e-impact/cli.ts merge-durations /path/to/downloaded-artifacts
+```
+
+The command uses the median per project and spec. Review
+[`durations.json`](../tools/e2e-impact/durations.json) before committing it.
+Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags, selector
+and timing paths without browsers.
 CI runs this check before building, so load compiled applications from test bodies or hooks.

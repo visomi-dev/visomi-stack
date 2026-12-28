@@ -150,7 +150,7 @@ this feature. [Account approval contract](../../apps/web/api/src/auth/devices/co
 [VIS-70 lifecycle](https://linear.app/visomi/issue/VIS-70) ·
 [VIS-72 product composition](https://linear.app/visomi/issue/VIS-72)
 
-The [rendered browser journey](../../apps/web/app-e2e/auth/persistence.auth.spec.ts)
+The [rendered browser journey](../../apps/web/app-e2e/auth/persistence-pairing.auth.spec.ts)
 uses the actual authenticated app in independent Chromium profiles. It covers
 email OTP sign-in, PIN initialization on the first device, an emulated PRF
 credential and simulated cancellation on the second, rejection of each

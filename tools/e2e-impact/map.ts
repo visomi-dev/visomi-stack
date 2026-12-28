@@ -28,38 +28,7 @@ const vaultTags = [
 ] as const;
 
 // These files verify distinct features or their integration. Adding another tag requires review here.
-export const crossFeatureSpecs: Readonly<Record<string, readonly string[]>> = {
-  // The HTTP auth suites exercise session handling, both credential flows, and the host boundary.
-  'apps/web/api/e2e/authentication.e2e.spec.ts': ['@api', '@passkeys', '@session', '@telemetry', '@pwd-auth', '@otp'],
-  'apps/web/gateway/e2e/authentication.e2e.spec.ts': ['@gateway', '@session', '@passkeys', '@api', '@pwd-auth', '@otp'],
-  // Access coverage spans registration, second factors, resets, and session isolation.
-  'apps/web/app-e2e/auth/access.auth.spec.ts': ['@sign-up', '@pwd-auth', '@session', '@otp', '@sign-in', '@pwd-reset'],
-  // The same form-progress checks cover independent signup, verification, and recovery forms.
-  'apps/web/app-e2e/auth/busy-forms.auth.spec.ts': [
-    '@sign-up',
-    '@pwd-auth',
-    '@pwd-reset',
-    '@recovery-codes',
-    '@devices',
-    '@otp',
-  ],
-  'apps/web/app-e2e/auth/entry.auth.spec.ts': ['@sign-in', '@sign-up', '@i18n', '@otp'],
-  'apps/web/app-e2e/auth/hosts.auth.spec.ts': ['@gateway', '@sign-in', '@sign-up', '@session'],
-  'apps/web/app-e2e/auth/presentation.auth.spec.ts': ['@sign-in', '@sign-up', '@pwd-auth', '@security-ui'],
-  // The security pages independently verify device review, factors, password, email, and sessions.
-  'apps/web/app-e2e/auth/security.auth.spec.ts': [
-    '@devices',
-    '@session',
-    '@totp',
-    '@recovery-codes',
-    '@pwd-auth',
-    '@otp',
-    '@sign-in',
-  ],
-  // The vault journeys verify setup, local custody, and what persists across reload and sync.
-  'apps/web/app-e2e/auth/configured-vault-reload.auth.spec.ts': ['@vault-unlock', '@session', '@shell', '@vault-setup'],
-  'apps/web/app-e2e/auth/vault-demo.auth.spec.ts': ['@vault-setup', '@backup', '@vault-unlock', '@sync', '@session'],
-};
+export const crossFeatureSpecs: Readonly<Record<string, readonly string[]>> = {};
 
 export const sourceTags = {
   'apps/web/auth/src/app/auth/**': authTags,
@@ -263,6 +232,7 @@ export const viaImportGraph = [
 
 // Only this test project's Playwright and TypeScript commands consume its tsconfig.
 export const projectConfig = 'apps/web/app-e2e/tsconfig.json';
+export const nxProjectConfig = '{apps,libs}/**/project.json';
 
 // The host and fixture commands load .env or their own compose.env, respectively.
 export const noE2e = [
@@ -272,33 +242,32 @@ export const noE2e = [
   '**/eslint.config.{js,cjs,mjs,ts,cts,mts}',
   'libs/tooling/**',
   '.github/workflows/release-stack.yml',
-  // The manual storage reset and its isolated tests exercise an operator command.
-  'tools/deployment/reset-all-data{,.spec,.integration}.mjs',
+  // Deployment and operator commands have their own checks.
+  'tools/deployment/{affected.spec,bimi-check,bimi-check.spec,branding-cli.spec,jaeger-check,reset-all-data,reset-all-data.spec,reset-all-data.integration,resolve-browser-error,resolve-browser-error.spec,smoke,telemetry-report,telemetry-report.spec}.mjs',
+  'tools/deployment/container.sh',
 ] as const;
 
-export const ciWorkflow = '.github/workflows/ci.yml';
+export const workspaceInputs = [
+  '.github/workflows/ci.yml',
+  '{package.json,tsconfig*.json,project.json,nx.json,.nxignore,.node-version,.postcssrc.json}',
+  'pnpm-{lock,workspace}.yaml',
+  'patches/**',
+] as const;
 
 export const runAll = [
   ...globalEntrypoints,
   'apps/web/app/src/locales/**',
   'libs/web/frontend/angular/src/locales/**',
   'apps/web/site/src/{layouts,styles}/**',
-  'libs/{shared/db,backend/db,web/frontend/{db,angular}}/{project.json,tsconfig*.json,vitest.config.*}',
+  'libs/{shared/db,backend/db,web/frontend/{db,angular}}/{tsconfig*.json,vitest.config.*}',
   'libs/backend/db/{drizzle.config.ts,src/index.ts,src/lib/{database*,schema.ts,migrations/**},tools/migrate.mjs}',
   'apps/web/{edge,realtime}/**',
   'assets/brand/**',
   '**/styles*.css',
   '**/.gitkeep',
-  '{package.json,tsconfig*.json,project.json}',
-  'apps/**/{package.json,tsconfig*.json,project.json}',
+  'apps/**/{package.json,tsconfig*.json}',
   '**/{astro.config.*,rolldown.config.*,standalone.config.*}',
-  'pnpm-{lock,workspace}.yaml',
-  'nx.json',
-  '.nxignore',
-  '.node-version',
-  '.postcssrc.json',
-  'patches/**',
-  ciWorkflow,
+  ...workspaceInputs,
   '**/{Dockerfile,Dockerfile.*,.dockerignore,compose*.yml,compose*.yaml}',
   'tools/development/**',
   'tools/e2e-impact/**',

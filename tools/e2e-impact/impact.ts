@@ -5,12 +5,14 @@ import {
   crossFeatureSpecs,
   globalEntrypoints,
   noE2e,
+  nxProjectConfig,
   projectConfig,
   runAll,
   sourceRoots,
   sourceTags,
-  type suites,
+  suites,
   viaImportGraph,
+  workspaceInputs,
 } from './map';
 import { changedTranslations, sourceCatalog, translationCatalog } from './xliff';
 
@@ -57,6 +59,7 @@ type Evidence = {
   before: Snapshot;
   after: Snapshot;
   graphs: () => readonly ImportGraph[];
+  affectedProjects?: (files: string[]) => readonly Suite['project'][];
 };
 
 type Plan = {
@@ -65,18 +68,20 @@ type Plan = {
   specs: Set<string>;
   projects: Set<Suite['project']>;
   full: boolean;
+  allProjects: boolean;
 };
 
-function graphPaths(file: string, graph: ImportGraph): Map<string, string> {
-  if (graph.unreadable) {
-    throw new Error(graph.unreadable);
-  }
+function playwrightConfigProject(file: string): Suite['project'] | undefined {
+  return suites.find(({ root }) => matchesGlob(file, `${root}/playwright.config.*`) && !isTestSpec(file))?.project;
+}
 
+function graphPaths(file: string, graph: ImportGraph): Map<string, string> {
   const paths = new Map([[file, file]]);
 
   for (const [dependency, path] of paths) {
     const globalRule = globalEntrypoints.find(
-      (glob) => matchesGlob(dependency, glob) && !isTestOnlyCandidate(dependency),
+      (glob) =>
+        matchesGlob(dependency, glob) && !isTestOnlyCandidate(dependency) && !playwrightConfigProject(dependency),
     );
     const uncertainty = graph.uncertainties.get(dependency);
 
@@ -109,12 +114,50 @@ function hasGraphImporters(file: string, graph: ImportGraph): boolean {
 }
 
 export function planSelection(changedFiles: readonly string[], full = false, evidence?: Evidence): Plan {
-  const plan: Plan = { reasons: [], tags: new Set(), specs: new Set(), projects: new Set(), full };
+  const plan: Plan = { reasons: [], tags: new Set(), specs: new Set(), projects: new Set(), full, allProjects: full };
 
   if (full) {
     plan.reasons.push('runAll: full mode requested');
 
     return plan;
+  }
+
+  const paths = [...new Set(changedFiles)].sort();
+  const projectConfigs: string[] = [];
+  let graphs: readonly ImportGraph[] = [];
+
+  function runFullWorkspace(reason: string): Plan {
+    plan.full = true;
+    plan.allProjects = true;
+    plan.reasons.push(`runAll: ${reason}`);
+
+    return plan;
+  }
+
+  const workspaceInput = paths.find((file) => matches(file, workspaceInputs));
+
+  if (workspaceInput) {
+    return runFullWorkspace(`workspace input ${workspaceInput}`);
+  }
+
+  if (paths.length && evidence) {
+    try {
+      graphs = evidence.graphs();
+    } catch (error) {
+      return runFullWorkspace(error instanceof Error ? error.message : 'import graph unavailable');
+    }
+
+    // A computed target could load any changed file, including code with a direct area mapping.
+    const unreadable = graphs.find((graph) => graph.unreadable)?.unreadable;
+
+    if (unreadable) {
+      return runFullWorkspace(unreadable);
+    }
+  }
+
+  function addProject(project: Suite['project'], reason: string) {
+    plan.projects.add(project);
+    plan.reasons.push(`suite ${project} via ${reason}`);
   }
 
   function addSpec(file: string, reason: string) {
@@ -130,17 +173,17 @@ export function planSelection(changedFiles: readonly string[], full = false, evi
   }
 
   function addGraphPaths(file: string, reason: string, testCandidate: boolean): void {
-    const graphs = evidence?.graphs().filter((graph) => graph.files.has(file)) ?? [];
+    const versions = graphs.filter((graph) => graph.files.has(file));
 
-    if (!graphs.length) {
+    if (!versions.length) {
       throw new Error(`import graph has no evidence for ${reason}`);
     }
 
     const origin = reason.startsWith('translation unit') ? ` (${reason})` : '';
     let testOnly = testCandidate;
 
-    for (const graph of graphs) {
-      if (testCandidate && !graph.unreadable && !hasGraphImporters(file, graph)) {
+    for (const graph of versions) {
+      if (testCandidate && !hasGraphImporters(file, graph)) {
         continue;
       }
 
@@ -148,8 +191,17 @@ export function planSelection(changedFiles: readonly string[], full = false, evi
       let mapped = false;
 
       for (const [reached, path] of graphPaths(file, graph)) {
+        const project = playwrightConfigProject(reached);
+        const impact = `import graph ${path}${origin}`;
+
+        if (project) {
+          addProject(project, impact);
+          mapped = true;
+          continue;
+        }
+
         if (isPlaywrightSpec(reached)) {
-          addSpec(reached, `import graph ${path}${origin}`);
+          addSpec(reached, impact);
           mapped = true;
           continue;
         }
@@ -157,7 +209,7 @@ export function planSelection(changedFiles: readonly string[], full = false, evi
         const tags = sourceRoots.some((root) => reached.startsWith(root)) ? mappedTags(reached) : [];
 
         if (tags.length) {
-          addTags(tags, `import graph ${path}${origin}`);
+          addTags(tags, impact);
           mapped = true;
         }
       }
@@ -174,8 +226,13 @@ export function planSelection(changedFiles: readonly string[], full = false, evi
 
   function addPath(file: string, reason: string): void {
     if (file === projectConfig) {
-      plan.projects.add('web-app-e2e');
-      plan.reasons.push(`suite web-app-e2e via project config ${reason}`);
+      addProject('web-app-e2e', `project config ${reason}`);
+
+      return;
+    }
+
+    if (matchesGlob(file, nxProjectConfig)) {
+      projectConfigs.push(file);
 
       return;
     }
@@ -240,7 +297,39 @@ export function planSelection(changedFiles: readonly string[], full = false, evi
     }
   }
 
-  for (const file of [...new Set(changedFiles)].sort()) {
+  function addProjectConfigs(): void {
+    if (!projectConfigs.length) {
+      return;
+    }
+
+    const reason = `Nx project config changes: ${projectConfigs.join(', ')}`;
+    const unavailable = `no affected project list for ${reason}`;
+
+    try {
+      // Nx reads one path per line and resolves projects in the current workspace.
+      const projects = projectConfigs.some((file) => /[\r\n]/.test(file) || !evidence?.after.files.includes(file))
+        ? undefined
+        : evidence?.affectedProjects?.(projectConfigs);
+
+      if (!projects) {
+        runFullWorkspace(unavailable);
+
+        return;
+      }
+
+      for (const project of projects) {
+        addProject(project, reason);
+      }
+
+      if (!projects.length) {
+        plan.reasons.push(`no E2E: ${reason}`);
+      }
+    } catch {
+      runFullWorkspace(unavailable);
+    }
+  }
+
+  for (const file of paths) {
     try {
       if (!matchesGlob(file, translationCatalog)) {
         addPath(file, `path ${file}`);
@@ -257,6 +346,7 @@ export function planSelection(changedFiles: readonly string[], full = false, evi
     }
   }
 
+  addProjectConfigs();
   plan.reasons = [...new Set(plan.reasons)];
 
   return plan;
@@ -323,6 +413,7 @@ function exceedsTagLimit(file: string, tags: ReadonlySet<string>): boolean {
 function hasSourceRule(file: string): boolean {
   return (
     matches(file, runAll) ||
+    matchesGlob(file, nxProjectConfig) ||
     matches(file, viaImportGraph) ||
     isTestOnlyCandidate(file) ||
     Boolean(noE2eRule(file)) ||

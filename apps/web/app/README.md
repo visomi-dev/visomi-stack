@@ -248,8 +248,9 @@ example database. Deleting the local key through the SDK removes both wrappers
 in one transaction. Account authentication and vault sync, recovery and device
 approval use their existing paths.
 
-The `vault-demo.auth.spec.ts` suite covers the setup gesture, opt-in fallback,
-wrong PIN, local unlock by either method, and logout during enrollment. The SDK
+The `vault-pin-setup.auth.spec.ts` and `vault-passkey-setup.auth.spec.ts` suites
+cover the setup gesture, opt-in fallback, wrong PIN, local unlock by either
+method, and logout during enrollment. The SDK
 checks in `tests/pin.spec.ts` compare both unwrapped keys and stored ciphertext,
 track the shared budget and exercise rollback and concurrent enrollment.
 Chromium uses a native virtual authenticator for PRF and no-PRF assertions.

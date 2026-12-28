@@ -5,13 +5,13 @@ import { coverageErrors, type Inventory, planSelection, select, selectionJobs } 
 import { suites } from './map';
 
 const authLinks = 'apps/web/app-e2e/src/auth-links.spec.ts';
-const access = 'apps/web/app-e2e/auth/access.auth.spec.ts';
+const passwordReset = 'apps/web/app-e2e/auth/password-reset.auth.spec.ts';
 const cloud = 'apps/web/app-e2e/auth/cloud-example.auth.spec.ts';
 const pairing = 'apps/web/app-e2e/auth/vault-pairing.auth.spec.ts';
 const passkeys = 'apps/web/app-e2e/auth/passkeys.auth.spec.ts';
 const password = 'apps/web/app-e2e/auth/password-confirmation.auth.spec.ts';
-const vault = 'apps/web/app-e2e/auth/vault-demo.auth.spec.ts';
-const api = 'apps/web/api/e2e/authentication.e2e.spec.ts';
+const vault = 'apps/web/app-e2e/auth/vault-pin-setup.auth.spec.ts';
+const api = 'apps/web/api/e2e/password-authentication.e2e.spec.ts';
 const site = 'apps/web/site/e2e/website.spec.ts';
 const browserNames = ['auth-chromium', 'auth-firefox', 'auth-webkit'];
 
@@ -30,7 +30,7 @@ const inventories: Inventory[] = [
       { file: pairing, line: 1, tags: ['@pairing'], browsers: browserNames },
       { file: cloud, line: 1, tags: ['@cloud'], browsers: browserNames },
       { file: password, line: 1, tags: ['@pwd-auth'], browsers: browserNames },
-      { file: access, line: 1, tags: ['@pwd-reset'], browsers: browserNames },
+      { file: passwordReset, line: 1, tags: ['@pwd-reset'], browsers: browserNames },
       { file: passkeys, line: 1, tags: ['@sign-in', '@passkeys'], browsers: ['auth-chromium'] },
       { file: passkeys, line: 7, tags: ['@sign-in'], browsers: ['auth-chromium'] },
     ],
@@ -76,9 +76,9 @@ describe('E2E selection', () => {
     expect(filesFor([file])).toEqual([
       ['none'],
       ['none'],
-      [vault, pairing],
-      [vault, pairing],
-      [vault, pairing],
+      [pairing, vault],
+      [pairing, vault],
+      [pairing, vault],
       ['none'],
     ]);
   });
@@ -98,9 +98,9 @@ describe('E2E selection', () => {
     expect(filesFor(['apps/web/app/src/app/auth/password/reset/reset.ts'])).toEqual([
       ['none'],
       ['none'],
-      [access],
-      [access],
-      [access],
+      [passwordReset],
+      [passwordReset],
+      [passwordReset],
       ['none'],
     ]);
   });
@@ -530,21 +530,6 @@ describe('E2E impact coverage', () => {
 
     expect(coverageErrors([passkeys], [{ ...suite, specs: [...specs, additionalTest] }])).toEqual([
       `${passkeys} has more than 3 area tags outside its allowlist (@passkeys, @session, @sign-in, @sign-up)`,
-    ]);
-  });
-
-  test('accepts only the reviewed additional tags for a cross-feature file', () => {
-    const suite = inventories[2];
-    const spec = {
-      file: access,
-      line: 1,
-      tags: ['@sign-in', '@sign-up', '@pwd-auth', '@session'],
-      browsers: browserNames,
-    };
-
-    expect(coverageErrors([access], [{ ...suite, specs: [spec] }])).toEqual([]);
-    expect(coverageErrors([access], [{ ...suite, specs: [{ ...spec, tags: [...spec.tags, '@cloud'] }] }])).toEqual([
-      `${access} has more than 3 area tags outside its allowlist (@cloud, @pwd-auth, @session, @sign-in, @sign-up)`,
     ]);
   });
 

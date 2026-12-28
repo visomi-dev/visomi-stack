@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 
@@ -8,6 +8,10 @@ import { expect, test } from 'vitest';
 import { type CiSelection, e2eNxArgs } from './execution';
 
 const cwd = resolve(import.meta.dirname, '../..');
+const authDirectory = 'apps/web/app-e2e/auth';
+const authFiles = readdirSync(join(cwd, authDirectory))
+  .filter((file) => file.endsWith('.auth.spec.ts'))
+  .map((file) => `${authDirectory}/${file}`);
 const stressSelection = {
   project: 'web-app-e2e',
   browser: 'auth-firefox',
@@ -15,8 +19,8 @@ const stressSelection = {
   specs: ['apps/web/app-e2e/auth/configured-vault-reload.auth.spec.ts'],
 } satisfies CiSelection;
 
-test('passes the auth stress options and quoted spec filter through Nx args', () => {
-  expect(e2eNxArgs(stressSelection)).toEqual([
+test('passes auth stress options through Nx without recording durations', () => {
+  expect(e2eNxArgs(stressSelection, true)).toEqual([
     'nx',
     'run',
     'web-app-e2e:e2e',
@@ -30,7 +34,7 @@ test.each<CiSelection & { specs: string[] }>([
   {
     project: 'web-gateway',
     browser: '',
-    specs: ['apps/web/gateway/e2e/authentication.e2e.spec.ts', 'apps/web/gateway/e2e/telemetry.e2e.spec.ts'],
+    specs: ['apps/web/gateway/e2e/passkey-authentication.e2e.spec.ts', 'apps/web/gateway/e2e/telemetry.e2e.spec.ts'],
   },
   { project: 'web-api', browser: '', specs: ['apps/web/api/e2e/http-security.e2e.spec.ts'] },
   { project: 'web-site', browser: '', specs: ['apps/web/site/e2e/website.spec.ts'] },
@@ -42,12 +46,12 @@ test.each<CiSelection & { specs: string[] }>([
   {
     project: 'web-app-e2e',
     browser: 'auth-chromium',
-    shard: '1/2',
-    specs: ['apps/web/app-e2e/auth/access.auth.spec.ts'],
+    group: '1/1',
+    specs: authFiles,
   },
   stressSelection,
 ])(
-  '$project lists only $specs through Nx',
+  '$project ($browser) lists only the explicit spec files through Nx',
   (selection) => {
     const directory = mkdtempSync(join(tmpdir(), 'e2e-impact-'));
     const reportPath = join(directory, 'report.json');
@@ -83,8 +87,11 @@ test.each<CiSelection & { specs: string[] }>([
 
       expect(files.sort()).toEqual([...selection.specs].sort());
 
-      if (selection.repeatEach) {
+      if (selection.browser) {
         expect(report.config.failOnFlakyTests).toBe(true);
+      }
+
+      if (selection.repeatEach) {
         expect(report.config.projects).toContainEqual(
           expect.objectContaining({ name: selection.browser, repeatEach: selection.repeatEach, retries: 0 }),
         );

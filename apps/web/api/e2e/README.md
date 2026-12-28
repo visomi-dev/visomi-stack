@@ -114,9 +114,11 @@ server process and initializes observability with the shared test exporters.
 Container PIDs are never used to signal host processes. `webServer` owns the
 Compose wrapper; only the separate host shutdown fixture writes a host PID marker.
 
-Gateway `e2e/http.e2e.spec.ts`, `authentication.e2e.spec.ts` and
-`telemetry.e2e.spec.ts` exercise the running gateway through Playwright's request
-fixture. They verify mounted success/failure headers, controlled 400/401/403s,
+Gateway specs in `e2e/` exercise the running gateway through Playwright's request
+fixture. The auth specs are `passkey-authentication.e2e.spec.ts`,
+`password-authentication.e2e.spec.ts` and `api-auth-errors.e2e.spec.ts`. Together
+with `http.e2e.spec.ts` and `telemetry.e2e.spec.ts`, they verify mounted
+success/failure headers, controlled 400/401/403s,
 real ES256 signup/sign-in, cookie rotation, logout revocation, concurrent
 correlation and exactly-once completion/spans across the host/API layers.
 Telemetry is delivered to owned local files; no collector or external service is

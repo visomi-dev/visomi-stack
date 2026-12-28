@@ -37,6 +37,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        id: nx-shas
+        with:
+          lookup-strategy: ${{ github.event_name == 'push' && 'per-commit' || 'list' }}
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -66,7 +69,11 @@ jobs:
         id: selection
         env:
           FULL_CHECK: ${{ github.event_name == 'workflow_dispatch' }}
-          E2E_MODE: ${{ github.event_name == 'pull_request' && 'pull_request' || 'full' }}
+          # Main pushes compare against the last successful CI push before HEAD.
+          E2E_MODE: >-
+            ${{ (github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'push' && steps.nx-shas.outputs.noPreviousBuild == 'true')) && 'full' ||
+            github.event_name == 'push' && 'affected' || 'pull_request' }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -104,6 +111,10 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.verify.outputs.e2e-projects) }}
     steps:
+      - &init-e2e-durations
+        name: Initialize E2E spec durations
+        if: ${{ !matrix.repeatEach }}
+        run: echo '[]' > "$RUNNER_TEMP/e2e-spec-durations.json"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -151,8 +162,18 @@ jobs:
       - name: Run end-to-end tests
         env:
           E2E_SELECTION: ${{ toJSON(matrix) }}
+          E2E_TIMINGS_FILE: ${{ runner.temp }}/e2e-spec-durations.json
           PW_TEST_CONNECT_WS_ENDPOINT: ${{ steps.app-browsers.outputs.endpoint }}
         run: pnpm exec tsx tools/e2e-impact/cli.ts execute "$E2E_SELECTION"
+      - &upload-e2e-durations
+        name: Upload E2E spec durations
+        if: ${{ !cancelled() && !matrix.repeatEach }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-durations-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/e2e-spec-durations.json
+          if-no-files-found: error
+          retention-days: 7
       - &stop-app-browser-server
         name: Stop the app browser server
         if: always() && steps.app-browsers.outputs.container != ''
@@ -161,7 +182,7 @@ jobs:
         run: docker rm --force "$BROWSER_CONTAINER"
 
   auth-e2e:
-    name: Auth E2E (${{ matrix.browser }}, ${{ matrix.shard || 'stress' }})
+    name: Auth E2E (${{ matrix.browser }}, ${{ matrix.group || 'stress' }})
     needs: verify
     if: needs.verify.outputs.has-auth-e2e == 'true'
     runs-on: ubuntu-latest
@@ -171,6 +192,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.verify.outputs.auth-e2e-projects) }}
     steps:
+      - *init-e2e-durations
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -186,8 +208,10 @@ jobs:
       - name: Run authentication end-to-end tests
         env:
           E2E_SELECTION: ${{ toJSON(matrix) }}
+          E2E_TIMINGS_FILE: ${{ !matrix.repeatEach && format('{0}/e2e-spec-durations.json', runner.temp) || '' }}
           PW_TEST_CONNECT_WS_ENDPOINT: ${{ steps.app-browsers.outputs.endpoint }}
         run: pnpm exec tsx tools/e2e-impact/cli.ts execute "$E2E_SELECTION"
+      - *upload-e2e-durations
       - name: Upload Playwright failure context
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
