@@ -101,6 +101,13 @@ repository uses the plugin from source and runs `stack-check` on itself first.
    - Commit-msg checks conventional commits.
    - Pre-push runs affected lint and typecheck.
 
+   **2026-12-28 update.** The optional `checks` field in `stack.json` defaults to
+   `github`, where workflow steps run all five required checks and pre-push
+   runs no checks. With `local`, pre-push runs all five checks and workflows
+   use only `workflow_dispatch` and `workflow_call`. Keep the workflows for a
+   future switch back to GitHub. Pre-commit and commit-msg are required in
+   both modes.
+
 9. **Scope and order.** Roll out to Nive, then visomi.dev, then Pixora. athena
    and papiro are out of scope for now.
 

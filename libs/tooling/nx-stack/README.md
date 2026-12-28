@@ -29,6 +29,13 @@ the union of the selected rules. `web` includes Angular version alignment.
 `jobs`, `cli`, and `game` use the common rules in 0.1.1. Image rules apply to
 all declared deployables.
 
+The optional `checks` field selects where required checks run. Omit it or set
+it to `"github"` to use GitHub Actions. To switch to local checks, set
+`"checks": "local"`, run the required checks from `.husky/pre-push` so failures
+block pushes, and change every GitHub workflow trigger to `workflow_dispatch`
+or `workflow_call`. Keep the workflow files so you can restore their automatic
+triggers when switching back to GitHub.
+
 Run the checker from the Git repository root.
 
 ```sh
@@ -161,18 +168,27 @@ checker's spec. Use a three-part stable version.
 
 ### Automation ci steps
 
-`automation/ci-steps` requires Nx invocations of lint, typecheck, test, and
-build in workflow job steps. For `stack-check`, it accepts an Nx target or a
-CLI command such as `pnpm exec stack-check` or `npx stack-check`. Help and
-version commands do not count. The checker inspects shell lines in YAML `run`
-steps and recognizes individual Nx targets, target lists in `affected` and
-`run-many`, and the `NX_TASK_COMMAND` selector.
+`automation/ci-steps` requires Nx lint, typecheck, test, build, and
+`stack-check` in GitHub workflow job steps with `"checks": "github"` or in
+`.husky/pre-push` with `"checks": "local"`. In local mode it also flags each
+workflow with triggers other than `workflow_dispatch` and `workflow_call`,
+and checks whose failure can be swallowed by a shell `||` list do not count.
+
+For `stack-check`, the rule accepts an Nx target or a CLI command such as
+`pnpm exec stack-check` or `npx stack-check`. Help and version commands do
+not count. The checker recognizes individual Nx targets, target lists in
+`affected` and `run-many`, and the `NX_TASK_COMMAND` selector.
 
 ### Automation git hooks
 
-`automation/git-hooks` requires lint-staged in `.husky/pre-commit`, commitlint
-in `.husky/commit-msg`, and Nx affected lint and typecheck in
-`.husky/pre-push`. It recognizes the workspace's `run_hook` wrapper.
+`automation/git-hooks` requires lint-staged in `.husky/pre-commit` and
+commitlint in `.husky/commit-msg` in both modes.
+
+Both automation rules recognize the `run_hook` wrapper and follow repository
+shell scripts invoked by literal paths from the repository root, such as
+`sh tools/checks/verify.sh static` and `./tools/checks/verify.sh static`. They
+inspect the scripts without executing them or interpreting stage arguments.
+Comments do not count.
 
 ### Images file
 
