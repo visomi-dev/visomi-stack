@@ -238,6 +238,8 @@ PINs and clear vault keys stay in the browser. Use pairing to re-enroll existing
 vaults on the vault hostname. Recovery with the 12 words and encrypted server copy
 uses the original vault origin.
 
+See [Vault passkey options](../../../docs/architecture/adr/vault-passkey-options.md) for the vault gateway design.
+
 Factor kinds are `email`, `totp`, and `recovery_code`. Public session handles are
 not SIDs and cannot be used as cookies. No IP address or user agent is retained as
 session metadata. Password/Google removal may end the current session.
