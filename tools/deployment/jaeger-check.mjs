@@ -87,7 +87,6 @@ async function eventually(work) {
 }
 
 async function startGateway(endpoint) {
-  const authOrigin = 'http://127.0.0.1';
   const logs = [];
   const gateway = await startHttpChild(
     [
@@ -107,9 +106,9 @@ async function startGateway(endpoint) {
     ],
     {
       cwd: root,
+      singleOrigin: true,
       env: {
         NODE_ENV: 'test',
-        AUTH_ORIGIN: authOrigin,
         OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
         OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf',
         OTEL_EXPORTER_OTLP_HEADERS: `authorization=${encodeURIComponent(authorization)}`,
@@ -124,8 +123,7 @@ async function startGateway(endpoint) {
   child = gateway.child;
 
   return {
-    origin: gateway.origin,
-    authOrigin,
+    siteOrigin: gateway.origin,
     async stop(requireFlush = true) {
       const closed = once(gateway.child, 'close', { signal: AbortSignal.timeout(10000) });
 
@@ -201,9 +199,9 @@ try {
 
   for (const [path, status] of [
     [`/missing/${marker}?secret=${marker}`, 404],
-    ['/api/auth/session', 503],
+    ['/api/auth/logout', 503],
   ]) {
-    const response = await fetch(`${gateway.origin}${path}`, {
+    const response = await fetch(`${gateway.siteOrigin}${path}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -222,23 +220,23 @@ try {
 
     await response.arrayBuffer();
   }
-  const configurationResponse = await fetch(`${gateway.origin}/telemetry/config`);
+  const configurationResponse = await fetch(`${gateway.siteOrigin}/telemetry/config`);
   const browserConfiguration = await configurationResponse.json();
-  const failedRequest = await fetch(`${gateway.origin}/api/auth/session`);
+  const failedRequest = await fetch(`${gateway.siteOrigin}/api/auth/session`);
   const correlation = failedRequest.headers.get('x-telemetry-context');
 
   assert.ok(correlation, 'The gateway must issue its own signed correlation context');
   for (const [application, prefix] of [
     ['web-site', '/_astro/'],
-    ['web-app', '/en/'],
+    ['web-app', '/app/en/'],
   ]) {
     const asset = browserConfiguration.assets.find((entry) => entry.path.startsWith(prefix));
 
     assert.ok(asset);
-    const browserReport = await fetch(`${gateway.origin}/telemetry/errors`, {
+    const browserReport = await fetch(`${gateway.siteOrigin}/telemetry/errors`, {
       method: 'POST',
       headers: {
-        origin: gateway.authOrigin,
+        origin: gateway.siteOrigin,
         'content-type': 'application/json',
         'x-browser-telemetry': browserConfiguration.token,
         cookie: marker,
@@ -255,10 +253,10 @@ try {
     });
 
     assert.equal(browserReport.status, 202);
-    const performanceReport = await fetch(`${gateway.origin}/telemetry/performance`, {
+    const performanceReport = await fetch(`${gateway.siteOrigin}/telemetry/performance`, {
       method: 'POST',
       headers: {
-        origin: gateway.authOrigin,
+        origin: gateway.siteOrigin,
         'content-type': 'application/json',
         'x-browser-telemetry': browserConfiguration.token,
         cookie: marker,
@@ -290,10 +288,10 @@ try {
     { kind: 'session_lost' },
     { kind: 'usage', event: 'blog_opened' },
   ]) {
-    const response = await fetch(`${gateway.origin}/telemetry/activity`, {
+    const response = await fetch(`${gateway.siteOrigin}/telemetry/activity`, {
       method: 'POST',
       headers: {
-        origin: gateway.authOrigin,
+        origin: gateway.siteOrigin,
         'content-type': 'application/json',
         'x-browser-telemetry': browserConfiguration.token,
       },
@@ -363,7 +361,7 @@ try {
   compose('stop', '--timeout', '10', 'jaeger');
   const unavailable = await startGateway(receiver);
 
-  const availableResponse = await fetch(`${unavailable.origin}/api/`);
+  const availableResponse = await fetch(`${unavailable.siteOrigin}/api/`);
 
   assert.equal(availableResponse.status, 200);
 

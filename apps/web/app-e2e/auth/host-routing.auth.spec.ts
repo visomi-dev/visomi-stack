@@ -9,7 +9,8 @@ test(
     const legacy = sitePage(`/app/en/auth/sign-in?${query}`);
     const redirect = await page.request.head(legacy, { maxRedirects: 0 });
 
-    expect(redirect.status()).toBe(301);
+    expect(redirect.status()).toBe(302);
+    expect(redirect.headers()['cache-control']).toBe('no-store');
     expect(redirect.headers()['location']).toBe(authPage(`/en/sign-in?${query}`));
 
     await page.goto(legacy);

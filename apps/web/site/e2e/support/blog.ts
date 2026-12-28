@@ -48,10 +48,10 @@ export const test = base.extend<Record<never, never>, { blog: BlogFixture }>({
       try {
         const running = await startHttpChild(['dist/apps/web/gateway/main.js'], {
           cwd: workspaceRoot,
+          singleOrigin: true,
           env: {
             NODE_ENV: 'test',
             DATABASE_URL: fixture.url,
-            AUTH_ORIGIN: 'http://127.0.0.1',
             AUTH_RP_ID: '127.0.0.1',
             SESSION_SECRET: 'synthetic-e2e-blog-session-secret-32-bytes',
           },
