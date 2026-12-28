@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { ExampleWorkspace } from '../example-workspace';
 import { exampleWorkspaceProviders } from '../example-workspace-providers';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import {
   Alert,
@@ -68,6 +69,8 @@ export class DatabaseExample {
 
   private focusRecoveryResult = false;
   private accessInvoker = '';
+
+  protected readonly hosts = inject(Hosts);
 
   protected readonly decision = signal<{ ids: string[]; affected: string[]; checkpoint: string } | null>(null);
   protected readonly accessError = signal(false);
@@ -288,4 +291,10 @@ export class DatabaseExample {
   providers: exampleWorkspaceProviders,
   template: '<app-database-example />',
 })
-export class DatabaseExampleRoute {}
+export class DatabaseExampleRoute {
+  private readonly workspace = inject(ExampleWorkspace);
+
+  canLeave(): boolean {
+    return this.workspace.canLeave();
+  }
+}

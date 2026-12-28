@@ -5,7 +5,7 @@ import { workspaceRoot } from '@nx/devkit';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
-import { localWebOrigins } from '../../../libs/development/testing/src/loopback-origins.cjs';
+import { localSingleWebOrigin, localWebOrigins } from '../../../libs/development/testing/src/loopback-origins.cjs';
 import { playwrightPortCheck, resolvePorts } from '../../../libs/development/testing/src/lib/ports.cjs';
 
 const { ports } = resolvePorts();
@@ -56,10 +56,14 @@ const foundations = defineConfig({
   ],
 });
 
-const authMode = process.env['E2E_AUTH'] === 'true';
+const authMode = process.env['E2E_AUTH'];
+const single = authMode === 'single';
+const inventory = authMode === 'inventory';
 const windows = process.platform === 'win32';
+const singleSpecs = '**/single/*.spec.ts';
+const singleOrigin = localSingleWebOrigin(ports.e2eAuthSingle).SITE_ORIGIN;
 
-if (authMode) {
+if (authMode === 'true' || single || inventory) {
   const temporaryRoot = join(workspaceRoot, 'tmp/auth-ui-e2e');
 
   mkdirSync(temporaryRoot, { recursive: true });
@@ -67,53 +71,88 @@ if (authMode) {
 }
 
 export default defineConfig(
-  authMode
+  authMode === 'true' || single || inventory
     ? {
         ...nxE2EPreset(import.meta.dirname, { testDir: './auth' }),
-        testMatch: '**/*.auth.spec.ts',
-        outputDir: join(workspaceRoot, 'dist/.playwright/apps/web/app-e2e/auth-output'),
+        outputDir: join(
+          workspaceRoot,
+          'dist/.playwright/apps/web/app-e2e',
+          single ? 'auth-single-output' : 'auth-output',
+        ),
         workers: 3,
         timeout: 60000,
         use: { baseURL: authHosts.APP_ORIGIN, trace: 'off' },
         // Playwright only supports graceful webServer signals on Unix.
         ...(windows ? { globalTeardown: './auth/support/teardown.ts' } : {}),
-        webServer: [
-          playwrightPortCheck('e2eAuth', 'e2eAuthGoogle'),
-          {
-            // Keep the fixture owner as the process Playwright waits for on shutdown.
-            command: `${windows ? '' : 'exec '}node --import tsx apps/web/app-e2e/auth/support/serve.ts`,
-            wait: { stdout: /^Auth gateways available\.$/m },
-            cwd: workspaceRoot,
-            timeout: 120000,
-            reuseExistingServer: false,
-            gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
-            env: {
-              E2E_TELEMETRY_DIR: process.env['E2E_TELEMETRY_DIR']!,
-              TSX_TSCONFIG_PATH: 'apps/web/app-e2e/tsconfig.json',
-              ...(process.env['TEST_COMPOSE_CLI'] ? { TEST_COMPOSE_CLI: process.env['TEST_COMPOSE_CLI'] } : {}),
-            },
-          },
-        ],
+        webServer: inventory
+          ? []
+          : [
+              single
+                ? playwrightPortCheck('e2eAuthSingle', 'e2eAuthSingleWithoutSecret')
+                : playwrightPortCheck('e2eAuth', 'e2eAuthGoogle'),
+              {
+                // Keep the fixture owner as the process Playwright waits for on shutdown.
+                command: `${windows ? '' : 'exec '}node --import tsx apps/web/app-e2e/auth/support/serve.ts`,
+                wait: { stdout: /^Auth gateways available\.$/m },
+                cwd: workspaceRoot,
+                timeout: 120000,
+                reuseExistingServer: false,
+                gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
+                env: {
+                  E2E_TELEMETRY_DIR: process.env['E2E_TELEMETRY_DIR']!,
+                  E2E_AUTH: authMode,
+                  TSX_TSCONFIG_PATH: 'apps/web/app-e2e/tsconfig.json',
+                  ...(process.env['TEST_COMPOSE_CLI'] ? { TEST_COMPOSE_CLI: process.env['TEST_COMPOSE_CLI'] } : {}),
+                },
+              },
+            ],
         projects: [
-          { name: 'auth-chromium', use: { ...devices['Desktop Chrome'] } },
-          {
-            name: 'auth-firefox',
-            testIgnore: [
-              '**/passkeys.auth.spec.ts',
-              '**/persistence.auth.spec.ts',
-              '**/persistence-pairing.auth.spec.ts',
-            ],
-            use: { ...devices['Desktop Firefox'] },
-          },
-          {
-            name: 'auth-webkit',
-            testIgnore: [
-              '**/passkeys.auth.spec.ts',
-              '**/persistence.auth.spec.ts',
-              '**/persistence-pairing.auth.spec.ts',
-            ],
-            use: { ...devices['Desktop Safari'] },
-          },
+          ...(single
+            ? []
+            : [
+                { name: 'auth-chromium', testMatch: '**/*.auth.spec.ts', use: { ...devices['Desktop Chrome'] } },
+                {
+                  name: 'auth-firefox',
+                  testMatch: '**/*.auth.spec.ts',
+                  testIgnore: [
+                    '**/passkeys.auth.spec.ts',
+                    '**/persistence.auth.spec.ts',
+                    '**/persistence-pairing.auth.spec.ts',
+                  ],
+                  use: { ...devices['Desktop Firefox'] },
+                },
+                {
+                  name: 'auth-webkit',
+                  testMatch: '**/*.auth.spec.ts',
+                  testIgnore: [
+                    '**/passkeys.auth.spec.ts',
+                    '**/persistence.auth.spec.ts',
+                    '**/persistence-pairing.auth.spec.ts',
+                  ],
+                  use: { ...devices['Desktop Safari'] },
+                },
+              ]),
+          ...(single || inventory
+            ? [
+                {
+                  name: 'single-chromium',
+                  testMatch: singleSpecs,
+                  use: { ...devices['Desktop Chrome'], baseURL: singleOrigin },
+                },
+                {
+                  name: 'single-firefox',
+                  testMatch: singleSpecs,
+                  testIgnore: '**/vault-passkey.spec.ts',
+                  use: { ...devices['Desktop Firefox'], baseURL: singleOrigin },
+                },
+                {
+                  name: 'single-webkit',
+                  testMatch: singleSpecs,
+                  testIgnore: '**/vault-passkey.spec.ts',
+                  use: { ...devices['Desktop Safari'], baseURL: singleOrigin },
+                },
+              ]
+            : []),
         ],
       }
     : foundations,

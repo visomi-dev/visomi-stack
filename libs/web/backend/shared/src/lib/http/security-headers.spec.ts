@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { securityHeaders } from './security-headers';
 
-function headers(production?: boolean, nonce = false, google = false, wasm = false, isolated = false) {
+function headers(
+  production?: boolean,
+  nonce = false,
+  google = false,
+  wasm = false,
+  policy?: { isolated?: boolean; singleOrigin?: boolean },
+) {
   const values = new Map<string, string>();
   const response = {
     locals: {} as Record<string, string>,
@@ -12,7 +18,7 @@ function headers(production?: boolean, nonce = false, google = false, wasm = fal
   };
   const next = vi.fn();
 
-  securityHeaders({ production, nonce, google, wasm, isolated })({} as Request, response as unknown as Response, next);
+  securityHeaders({ production, nonce, google, wasm, ...policy })({} as Request, response as unknown as Response, next);
 
   return { values, next, response };
 }
@@ -116,7 +122,7 @@ it.each([
   { google: false, wasm: false },
   { google: false, wasm: true },
 ])('uses a closed document policy for $google $wasm', ({ google, wasm }) => {
-  const { values, response } = headers(false, true, google, wasm, true);
+  const { values, response } = headers(false, true, google, wasm, { isolated: true });
   const csp = cspDirectives(values);
   const nonce = `'nonce-${response.locals['cspNonce']}'`;
 
@@ -134,4 +140,14 @@ it.each([
   expect(csp.get('connect-src')).toEqual(["'self'", ...(google ? ['https://accounts.google.com/gsi/'] : [])]);
   expect(csp.get('frame-src')).toEqual(google ? ["'self'", 'https://accounts.google.com/gsi/'] : ["'none'"]);
   expect([...csp.values()].flat()).not.toContain("'unsafe-inline'");
+});
+
+it('rejects third-party Google sources on a single origin', () => {
+  expect(() => securityHeaders({ singleOrigin: true, google: true })).toThrow('split mode');
+});
+
+it('uses first-party directives on a single origin without an explicit isolation override', () => {
+  const { values } = headers(false, false, false, false, { singleOrigin: true });
+
+  expect(cspDirectives(values).get('font-src')).toEqual(["'self'"]);
 });

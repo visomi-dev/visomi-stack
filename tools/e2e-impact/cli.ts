@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { authCiGroups } from './auth-groups';
+import { authMatrix } from './auth-groups';
 import { durationErrors, type Durations, mergeDurations, readSummaries } from './durations';
 import { type CiSelection, e2eNxArgs } from './execution';
 import { gitSnapshot } from './git-snapshot';
@@ -137,7 +137,7 @@ function listTests(suite: Suite): PlaywrightReport {
       cwd,
       env: {
         ...process.env,
-        E2E_AUTH: String(suite.auth),
+        E2E_AUTH: suite.auth ? 'inventory' : 'false',
         E2E_TELEMETRY_DIR: join(cwd, 'tmp/e2e-impact-list'),
       },
       encoding: 'utf8',
@@ -214,23 +214,35 @@ function prAuthChanges(prBase: string | undefined, prHead: string | undefined): 
     .filter(Boolean);
 }
 
-function run(selection: CiSelection): void {
+function run(selection: CiSelection, reuseBuild = false): void {
   if (selection.specs === 'none') {
     return;
   }
 
   const recordDurations = Boolean(process.env['E2E_TIMINGS_FILE']);
+  const args = e2eNxArgs(selection, recordDurations);
+  let passed = false;
 
-  execFileSync('pnpm', e2eNxArgs(selection, recordDurations), { cwd, stdio: 'inherit', timeout: 30 * 60 * 1000 });
+  if (reuseBuild) {
+    args.push('--excludeTaskDependencies');
+  }
+
+  try {
+    execFileSync('pnpm', args, { cwd, stdio: 'inherit', timeout: 30 * 60 * 1000 });
+
+    passed = true;
+  } finally {
+    if (selection.single) {
+      run(selection.single, passed);
+    }
+  }
 }
 
 async function ciMatrix(mode: string | undefined, prBase: string | undefined, prHead: string | undefined) {
   const { jobs, inventories } = await gatedSelection(mode === 'full');
   const authInventory = inventories.find(({ suite }) => suite.auth);
   const durations = readDurations();
-  const groups = authInventory
-    ? jobs.filter(({ browser }) => browser).flatMap((job) => authCiGroups(job, authInventory, durations))
-    : [];
+  const groups = authInventory ? authMatrix(jobs, authInventory, durations) : [];
   const stress = authStressJobs(
     mode,
     () => prAuthChanges(prBase, prHead),

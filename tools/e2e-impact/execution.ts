@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 
 import type { Selection } from './impact';
 
-export type CiSelection = Selection & { group?: string; repeatEach?: number };
+export type CiSelection = Selection & { group?: string; repeatEach?: number; single?: Selection };
 
 function specFilters(specs: Selection['specs']): string[] {
   return Array.isArray(specs) ? specs.map((file) => `/${RegExp.escape(file)}$`) : [];
@@ -17,7 +17,7 @@ export function e2eNxArgs({ project, browser, specs, repeatEach }: CiSelection, 
   const playwrightArgs: string[] = [];
 
   if (browser) {
-    nxArgs.push('--configuration=auth');
+    nxArgs.push(browser.startsWith('single-') ? '--configuration=auth-single' : '--configuration=auth');
     playwrightArgs.push('--fail-on-flaky-tests', `--project=${browser}`);
 
     if (repeatEach !== undefined) {

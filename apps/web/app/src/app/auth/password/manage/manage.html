@@ -3,7 +3,12 @@
     <section class="flex max-w-lg flex-col gap-4">
       <h1 appUI appNavigationHeading [appHeadingFocus]="true">{{ confirmationTitle }}</h1>
 
-      <a appUI="button" [href]="navigation.authLink('/reauthenticate', '/security/password')" i18n="@@authReauthTitle">
+      <a
+        appUI="button"
+        [href]="navigation.authLink('/reauthenticate', '/security/password')"
+        (click)="navigation.follow($event)"
+        i18n="@@authReauthTitle"
+      >
         Confirm it’s you
       </a>
 

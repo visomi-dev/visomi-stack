@@ -1,4 +1,4 @@
-import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http';
+import { type IncomingMessage, type Server as HttpServer, ServerResponse } from 'node:http';
 
 import type { RealtimeRuntime } from '@visomi-stack/backend-shared';
 import { currentObservability, type Observability } from '@visomi-stack/web-backend-shared';
@@ -12,6 +12,7 @@ import { attachVaultWatch, type VaultWatch } from './vault/watch';
 export type RealtimeAccess = DeviceApprovalAccess & {
   origin: string;
   vaultOrigin?: string;
+  singleOrigin?: boolean;
   readSession: RequestHandler;
   readUser: ReadSessionUser;
   watchVault?: VaultWatch;
@@ -20,15 +21,15 @@ export type RealtimeAccess = DeviceApprovalAccess & {
 export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess) {
   const origin = new URL(access.origin).origin;
   const vaultHost = access.vaultOrigin && new URL(access.vaultOrigin).host;
+  const publicHost = vaultHost ?? (access.singleOrigin ? new URL(origin).host : undefined);
+  const publicOrigin = access.vaultOrigin ?? origin;
+  const validRequest = (request: IncomingMessage) =>
+    publicHost ? validHandshake(request, publicHost, publicOrigin) : request.headers.origin === origin;
   const io = new Server(server, {
     path: '/socket.io',
     serveClient: false,
     transports: ['websocket'],
-    allowRequest: (request, next) =>
-      next(
-        null,
-        vaultHost ? validVaultHandshake(request, vaultHost, access.vaultOrigin!) : request.headers.origin === origin,
-      ),
+    allowRequest: (request, next) => next(null, validRequest(request)),
     maxHttpBufferSize: 4096,
     connectTimeout: 5000,
   });
@@ -48,7 +49,13 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
   );
 
   io.engine.use((request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => {
-    if (vaultHost && !validVaultHandshake(request, vaultHost, access.vaultOrigin!)) {
+    if (access.singleOrigin && request.headers.host !== publicHost) {
+      rejectUnknownHost(request, response);
+
+      return;
+    }
+
+    if (publicHost && !validRequest(request)) {
       if (request.headers.upgrade) {
         // Let Engine.IO send the HTTP 403 upgrade rejection.
         next();
@@ -60,7 +67,8 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
       return;
     }
 
-    const operation = vaultHost ? undefined : currentObservability()?.beginRealtime('realtime.handshake');
+    const operation =
+      vaultHost || access.singleOrigin ? undefined : currentObservability()?.beginRealtime('realtime.handshake');
 
     if (operation) {
       const close = () => finishHandshake(request, 'aborted');
@@ -84,19 +92,20 @@ export function attachRealtimeServer(server: HttpServer, access: RealtimeAccess)
     });
   });
   const notifyDeviceApproval = attachDeviceApprovals(io, access, vaultHost);
-  const session = attachSessionChannel(io, access.readUser, vaultHost);
+  const session = attachSessionChannel(io, access.readUser, vaultHost, !access.singleOrigin && !vaultHost);
 
   return {
     ...session,
     notifyDeviceApproval,
-    notifyVault: access.watchVault && attachVaultWatch(io, access.watchVault, vaultHost),
+    notifyVault:
+      access.watchVault && attachVaultWatch(io, access.watchVault, vaultHost, !access.singleOrigin && !vaultHost),
     async close(): Promise<void> {
       await io.close();
     },
   } satisfies RealtimeRuntime;
 }
 
-function validVaultHandshake(request: IncomingMessage, host: string, origin: string): boolean {
+function validHandshake(request: IncomingMessage, host: string, origin: string): boolean {
   const forwarded = request.headers['x-forwarded-host'];
 
   return (
@@ -104,5 +113,19 @@ function validVaultHandshake(request: IncomingMessage, host: string, origin: str
     request.headers.origin === origin &&
     (forwarded === undefined || forwarded === host) &&
     request.rawHeaders.filter((name, index) => index % 2 === 0 && name.toLowerCase() === 'host').length === 1
+  );
+}
+
+function rejectUnknownHost(request: IncomingMessage, response: ServerResponse): void {
+  if (response instanceof ServerResponse) {
+    response.writeHead(404, { 'cache-control': 'no-store' });
+    response.end();
+
+    return;
+  }
+
+  // Engine.IO uses a response shim during an upgrade, so reply on the socket.
+  request.socket.end(
+    'HTTP/1.1 404 Not Found\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Length: 0\r\n\r\n',
   );
 }

@@ -2,60 +2,94 @@ import type { IncomingMessage } from 'node:http';
 
 import type { Request, RequestHandler } from 'express';
 
+import { isVaultPath, legacyVaultPath } from '@visomi-stack/web-shared-observability';
+
 export type Surface = 'auth' | 'app' | 'vault';
-export type WebOrigins = Record<Surface | 'site', string>;
+export type SplitOrigins = Record<Surface | 'site', string>;
+export type WebOrigins =
+  { mode: 'single'; site: string; retired?: Partial<Record<Surface, string>> } | ({ mode: 'split' } & SplitOrigins);
+
+const surfaces = ['auth', 'app', 'vault'] as const;
 
 export function webOrigins(environment: NodeJS.ProcessEnv, port: number): WebOrigins {
-  const production = environment['NODE_ENV'] === 'production';
-  const configured = (name: string, host: string): string => {
-    const value = environment[name]?.trim();
+  const site = originValue(environment, 'SITE_ORIGIN');
+  const configured = surfaces.map((surface) => originValue(environment, `${surface.toUpperCase()}_ORIGIN`));
+  const retired = surfaces.flatMap((surface) => {
+    const value = originValue(environment, `REDIRECT_${surface.toUpperCase()}_ORIGIN`);
 
-    if (value) {
-      return value;
-    }
-
-    if (production) {
-      throw new Error('gateway_configuration_invalid');
-    }
-
-    return `http://${host}.stack.localhost:${port}`;
-  };
-  const origins = {
-    site: configured('SITE_ORIGIN', 'site'),
-    auth: configured('AUTH_ORIGIN', 'auth'),
-    app: configured('APP_ORIGIN', 'app'),
-    vault: configured('VAULT_ORIGIN', 'vault'),
-  };
-  const urls = Object.values(origins).map((origin) => {
-    const url = new URL(origin);
-
-    if (
-      url.origin !== origin ||
-      (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname.endsWith('.localhost')))
-    ) {
-      throw new Error('gateway_configuration_invalid');
-    }
-
-    return url;
+    return value ? [[surface, value] as const] : [];
   });
+  const split = configured.some(Boolean);
+
+  if (split && (!site || configured.some((value) => !value) || retired.length > 0)) {
+    throw invalid();
+  }
+
+  if (!site && environment['NODE_ENV'] === 'production') {
+    throw invalid();
+  }
+
+  const primary = site ?? `http://stack.localhost:${port}`;
+  const values = [
+    primary,
+    ...configured.filter((value): value is string => Boolean(value)),
+    ...retired.map(([, value]) => value),
+  ];
+  const urls = values.map((value) => parseOrigin(value, split));
 
   if (
     new Set(urls.map((url) => url.hostname)).size !== urls.length ||
-    new Set(urls.map((url) => url.protocol)).size !== 1
+    (split && new Set(urls.map((url) => url.protocol)).size !== 1)
   ) {
-    throw new Error('gateway_configuration_invalid');
+    throw invalid();
   }
 
-  if (
-    [
-      [environment['AUTH_RP_ID'], origins.auth],
-      [environment['VAULT_RP_ID'], origins.vault],
-    ].some(([rpId, origin]) => rpId && rpId !== new URL(origin!).hostname)
-  ) {
-    throw new Error('gateway_configuration_invalid');
+  validateRpIds(environment, split ? urls[1] : urls[0], split ? urls[3] : urls[0]);
+
+  return split
+    ? { mode: 'split', site: primary, auth: configured[0]!, app: configured[1]!, vault: configured[2]! }
+    : { mode: 'single', site: primary, ...(retired.length ? { retired: Object.fromEntries(retired) } : {}) };
+}
+
+function validateRpIds(environment: NodeJS.ProcessEnv, auth: URL, vault: URL): void {
+  for (const [name, url] of [
+    ['AUTH_RP_ID', auth],
+    ['VAULT_RP_ID', vault],
+  ] as const) {
+    if (environment[name] && environment[name] !== url.hostname) {
+      throw invalid();
+    }
+  }
+}
+
+function originValue(environment: NodeJS.ProcessEnv, name: string): string | undefined {
+  const value = environment[name]?.trim();
+
+  return value?.length ? value : undefined;
+}
+
+function invalid(): Error {
+  return new Error('gateway_configuration_invalid');
+}
+
+function parseOrigin(value: string, split: boolean): URL {
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+
+  if (url?.origin !== value) {
+    throw invalid();
   }
 
-  return origins;
+  if (url.protocol === 'https:') {
+    return url;
+  }
+
+  const loopback = !split && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+
+  if (url.protocol !== 'http:' || !(loopback || url.hostname.endsWith('.localhost'))) {
+    throw invalid();
+  }
+
+  return url;
 }
 
 export function hasHost(request: Pick<IncomingMessage, 'headers' | 'rawHeaders'>, origin: string): boolean {
@@ -81,30 +115,65 @@ export function rejectForeignOrigin(origin: string): RequestHandler {
   };
 }
 
-export function localizedDocument(request: Request): boolean {
+export function localizedDocument(request: Request, path = request.path): boolean {
   return (
     ['GET', 'HEAD'].includes(request.method) &&
-    /^\/(?:en|es)(?:\/|$)/.test(request.path) &&
-    !/\.[a-z0-9]+$/i.test(request.path) &&
+    /^\/(?:en|es)(?:\/|$)/.test(path) &&
+    !/\.[a-z0-9]+$/i.test(path) &&
     Boolean(request.accepts('html'))
   );
 }
 
-function documentOwner(path: string, query: Request['query']): Surface {
+export function applicationDocument(request: Request, path?: string): boolean {
+  const destination = request.get('sec-fetch-dest');
+
+  return (!destination || ['document', 'frame', 'iframe'].includes(destination)) && localizedDocument(request, path);
+}
+
+export function redirectQuery(originalUrl: string): string {
+  const start = originalUrl.indexOf('?');
+
+  return start === -1 ? '' : `?${originalUrl.slice(start + 1)}`;
+}
+
+export function documentOwner(path: string, query: Request['query']): Surface {
   if (/^\/auth(?:\/|$)/.test(path)) {
     return 'auth';
   }
 
-  if (/^\/(?:vault(?:\/|$)|db-example(?:\/|$))/.test(path) && !/^\/db-example\/cloud(?:\/|$)/.test(path)) {
-    return 'vault';
+  const params = new URLSearchParams();
+
+  if (query?.['tenantId'] !== undefined) {
+    params.set('tenantId', '');
   }
 
-  return path === '/security' && (query?.['sample'] === 'vault-backup' || query?.['tenantId'] !== undefined)
-    ? 'vault'
-    : 'app';
+  if (query?.['sample'] === 'vault-backup') {
+    params.set('sample', 'vault-backup');
+  }
+
+  return /^\/vault(?:\/|$)/.test(path) || legacyVaultPath(path, params) ? 'vault' : 'app';
 }
 
-export function legacyRedirect(origins: WebOrigins, surface: keyof WebOrigins): RequestHandler {
+export function privateDocument(request: Request): boolean {
+  let path = request.path;
+
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Keep the original path for documents rejected by the encoding guard.
+  }
+
+  const legacy = legacyDocument(path.toLowerCase());
+  const query = new URLSearchParams(request.originalUrl.slice(request.path.length));
+
+  return isVaultPath(path) || Boolean(legacy && singleLegacyVaultPath(currentPath('auth', legacy.path), query));
+}
+
+export function singleLegacyVaultPath(path: string, query: URLSearchParams): boolean {
+  return /^\/unlock\/?$/.test(path) || legacyVaultPath(path, query);
+}
+
+export function legacyRedirect(origins: SplitOrigins, surface: keyof SplitOrigins): RequestHandler {
   return (request, response, next) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return next();
@@ -119,19 +188,21 @@ export function legacyRedirect(origins: WebOrigins, surface: keyof WebOrigins): 
     const { locale, path } = legacy;
     const owner = surface === 'site' ? documentOwner(path, request.query) : surface;
     const origin = surface === 'site' ? origins[owner] : '';
-    const query = request.originalUrl.slice(request.path.length);
+    const query = redirectQuery(request.originalUrl);
 
-    return response.redirect(301, `${origin}/${locale}${currentPath(owner, path)}${query}`);
+    return response
+      .set('cache-control', 'no-store')
+      .redirect(302, `${origin}/${locale}${currentPath(owner, path)}${query}`);
   };
 }
 
-function legacyDocument(value: string) {
+export function legacyDocument(value: string) {
   const match = /^\/app\/(en|es)(\/.*)?$/.exec(value);
 
-  return match ? { locale: match[1], path: match[2] ?? '/' } : undefined;
+  return match ? { locale: match[1] === 'es' ? 'es' : 'en', path: match[2] ?? '/' } : undefined;
 }
 
-function currentPath(surface: Surface, path: string): string {
+export function currentPath(surface: Surface, path: string): string {
   if (surface === 'auth') {
     return path.replace(/^\/auth(?=\/|$)/, '') || '/';
   }
@@ -141,7 +212,7 @@ function currentPath(surface: Surface, path: string): string {
       return '/';
     }
 
-    return path.replace(/^\/(?:vault(?=\/unlock\/?$)|auth(?=\/sign-in\/?$))/, '');
+    return path.replace(/^\/(?:vault(?=\/|$)|auth(?=\/sign-in\/?$))/, '') || '/';
   }
 
   return path.replace(/^\/auth(?=\/sign-in\/?$)/, '');

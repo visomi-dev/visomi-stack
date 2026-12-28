@@ -56,8 +56,7 @@ export class ExamplePairingDraft {
   constructor(
     private readonly target: ExampleTarget,
     private readonly view: Window,
-    private readonly router: Router,
-    private readonly location: Location,
+    private readonly navigation: { router: Router; location: Location; reviewPath?: string },
     private readonly api: DatabaseHttp,
   ) {}
 
@@ -269,11 +268,12 @@ export class ExamplePairingDraft {
   }
 
   reviewLink(proof: DeviceProof) {
-    const link = this.router.createUrlTree(['/security'], {
+    const { router, location, reviewPath = '/security' } = this.navigation;
+    const link = router.createUrlTree([reviewPath], {
       queryParams: vaultReviewParams({ ...this.target, requestId: proof.requestId }),
     });
 
-    return new URL(this.location.prepareExternalUrl(this.router.serializeUrl(link)), this.view.location.origin).href;
+    return new URL(location.prepareExternalUrl(router.serializeUrl(link)), this.view.location.origin).href;
   }
 
   async publish(context: WrappingContext, proof: DeviceProof, abortSignal: AbortSignal) {

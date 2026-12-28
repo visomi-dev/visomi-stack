@@ -8,12 +8,10 @@ import { createGatewayApp } from './app';
 import { continuationPath, hasHost, webOrigins } from './web-origins';
 
 describe('web origins', () => {
-  it('uses checkout-local hosts when no origins are configured', () => {
+  it('uses a checkout-local origin when no origins are configured', () => {
     expect(webOrigins({ NODE_ENV: 'test' }, 47800)).toEqual({
-      site: 'http://site.stack.localhost:47800',
-      auth: 'http://auth.stack.localhost:47800',
-      app: 'http://app.stack.localhost:47800',
-      vault: 'http://vault.stack.localhost:47800',
+      mode: 'single',
+      site: 'http://stack.localhost:47800',
     });
   });
 
@@ -27,6 +25,7 @@ describe('web origins', () => {
 
   it('uses the configured origins in production', () => {
     expect(webOrigins(production, 47800)).toEqual({
+      mode: 'split',
       site: production.SITE_ORIGIN,
       auth: production.AUTH_ORIGIN,
       app: production.APP_ORIGIN,
@@ -58,10 +57,48 @@ describe('web origins', () => {
   });
 
   it('rejects path-bearing origins and repeated hostnames', () => {
-    expect(() => webOrigins({ AUTH_ORIGIN: 'https://auth.example.test/path' }, 47800)).toThrow(
+    expect(() => webOrigins({ ...production, AUTH_ORIGIN: 'https://auth.example.test/path' }, 47800)).toThrow(
       'gateway_configuration_invalid',
     );
-    expect(() => webOrigins({ AUTH_ORIGIN: 'http://app.stack.localhost:47801' }, 47800)).toThrow(
+    expect(() => webOrigins({ ...production, AUTH_ORIGIN: 'https://app.example.test:8443' }, 47800)).toThrow(
+      'gateway_configuration_invalid',
+    );
+  });
+
+  it.each(['invalid origin', 'ftp://stack.localhost', 'http://site.example.test'])(
+    'rejects a malformed or insecure configured origin (%s)',
+    (site) => {
+      expect(() => webOrigins({ SITE_ORIGIN: site }, 47800)).toThrow('gateway_configuration_invalid');
+    },
+  );
+
+  it('requires a public site origin in production and refuses partial split in development', () => {
+    expect(() => webOrigins({ NODE_ENV: 'production' }, 47800)).toThrow('gateway_configuration_invalid');
+    expect(() => webOrigins({ AUTH_ORIGIN: production.AUTH_ORIGIN }, 47800)).toThrow('gateway_configuration_invalid');
+    expect(() => webOrigins({ ...production, NODE_ENV: 'development', VAULT_ORIGIN: '' }, 47800)).toThrow(
+      'gateway_configuration_invalid',
+    );
+  });
+
+  it('requires the shared RP ID and accepts retired hosts only in single mode', () => {
+    const single = {
+      NODE_ENV: 'production',
+      SITE_ORIGIN: production.SITE_ORIGIN,
+      REDIRECT_VAULT_ORIGIN: production.VAULT_ORIGIN,
+    };
+
+    expect(webOrigins({ ...single, AUTH_RP_ID: 'site.example.test', VAULT_RP_ID: 'site.example.test' }, 443)).toEqual({
+      mode: 'single',
+      site: production.SITE_ORIGIN,
+      retired: { vault: production.VAULT_ORIGIN },
+    });
+    expect(() => webOrigins({ ...single, VAULT_RP_ID: 'vault.example.test' }, 443)).toThrow(
+      'gateway_configuration_invalid',
+    );
+    expect(() => webOrigins({ ...production, REDIRECT_VAULT_ORIGIN: 'https://retired.example.test' }, 443)).toThrow(
+      'gateway_configuration_invalid',
+    );
+    expect(() => webOrigins({ ...single, REDIRECT_VAULT_ORIGIN: production.SITE_ORIGIN }, 443)).toThrow(
       'gateway_configuration_invalid',
     );
   });
@@ -85,7 +122,12 @@ describe('web origins', () => {
 
   it('passes the public snapshot to Angular and scopes Google policy to auth documents', async () => {
     const snapshot = { authenticated: false, user: null, access: 'anonymous' as const, method: null, nextStep: null };
-    const origins = webOrigins({ NODE_ENV: 'test' }, 47800);
+    const origins = webOrigins(production, 47800);
+
+    if (origins.mode !== 'split') {
+      throw new Error('Expected split origins');
+    }
+
     const app = createGatewayApp({
       api: {
         createApp: () => ((_request, response) => response.json({})) satisfies RequestHandler,

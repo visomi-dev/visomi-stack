@@ -119,6 +119,7 @@ export const sourceTags = {
   'apps/web/api/src/access/**': ['@persistence-access', ...vaultTags, '@cloud'],
   'apps/web/api/src/auth/email/**': ['@otp'],
   'apps/web/api/src/auth/google/**': ['@google'],
+  'apps/web/app-e2e/auth/support/google-redirect-provider.ts': ['@google'],
   'apps/web/api/src/auth/password/**': ['@pwd-auth'],
   'apps/web/api/src/auth/password/crypto*.ts': ['@recovery-codes', '@pwd-reset'],
   'apps/web/api/src/auth/recovery/**': ['@recovery-codes', '@pwd-reset'],

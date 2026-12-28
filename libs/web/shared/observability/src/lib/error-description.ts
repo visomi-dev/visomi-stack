@@ -11,11 +11,11 @@ export type UnhandledErrorCode = Exclude<BrowserErrorCode, 'request_failed'>;
 
 // Only known page names cross the boundary; paths and navigation history stay in the browser.
 export function browserScreen(path: string): BrowserScreen {
-  if (/^\/(?:en|es)\/?$/.test(path) || /^\/(?:en|es)\/foundations\/?$/.test(path)) {
+  if (/^\/(?:en|es)\/?$/.test(path) || /^(?:\/app)?\/(?:en|es)\/foundations\/?$/.test(path)) {
     return 'home';
   }
 
-  if (/^\/(?:en|es)\/home\/?$/.test(path)) {
+  if (/^(?:\/app)?\/(?:en|es)\/home\/?$/.test(path)) {
     return 'dashboard';
   }
 

@@ -10,9 +10,11 @@ export const AUTH_CONFIG = new InjectionToken<AuthConfig>('authentication config
 export function authConfig(input: {
   origin: string;
   rpId: string;
+  singleOrigin?: true;
   destinations?: { app: string; vault: string };
   secret: string;
   googleClientId?: string;
+  googleClientSecret?: string;
   totpKey?: string;
 }) {
   let origin: URL;
@@ -42,6 +44,9 @@ export function authConfig(input: {
 
   return Object.freeze({
     ...input,
+    ...(input.singleOrigin && !(input.googleClientId?.trim() && input.googleClientSecret?.trim())
+      ? { googleClientId: undefined }
+      : {}),
     secure,
     cookieName: secure ? '__Host-visomi.sid' : 'visomi.sid',
     flowMaxAge: 10 * 60_000,

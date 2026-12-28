@@ -13,7 +13,12 @@
     <div appUI="alert" class="flex flex-wrap items-center justify-between gap-2">
       <span role="status" i18n="@@vaultPairingNotice">A device is waiting to link to your vault.</span>
 
-      <a appUI routerLink="/security" [queryParams]="reviewParams(request)" i18n="@@vaultPairingReview">
+      <a
+        appUI
+        [routerLink]="hosts.vaultPath('/security')"
+        [queryParams]="reviewParams(request)"
+        i18n="@@vaultPairingReview"
+      >
         Review request
       </a>
     </div>

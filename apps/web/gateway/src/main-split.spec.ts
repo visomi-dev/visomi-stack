@@ -35,7 +35,9 @@ describe('split host bootstrap', () => {
         destinations: { app: domains.app, vault: domains.vault },
       }),
     );
-    expect(boundary.createGatewayApp).toHaveBeenCalledWith(expect.objectContaining({ origins: domains }));
+    expect(boundary.createGatewayApp).toHaveBeenCalledWith(
+      expect.objectContaining({ origins: { mode: 'split', ...domains } }),
+    );
     expect(boundary.browserTelemetry.mock.calls.map(([options]) => options.origin)).toEqual([
       domains.site,
       domains.app,

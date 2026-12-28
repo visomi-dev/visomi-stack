@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { authSchema, DATABASE, type Database } from '@visomi-stack/backend-db';
 import { inject } from '@visomi-stack/backend-shared';
 import { AuthHttpError, HttpError } from '@visomi-stack/web-backend-shared';
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { OAuth2Client, type TokenPayload } from 'google-auth-library';
 
 import { normalizeEmail } from '../email/normalization';
@@ -22,89 +22,156 @@ import {
 } from '../shared/identity';
 import { requireFresh } from '../shared/security';
 
+import {
+  authorizationRequest,
+  googleCallbackPath,
+  googleFallback,
+  googlePage,
+  googleRetry,
+  googleStateHash,
+  googleVerifier,
+  type GoogleDestination,
+  type GoogleIntent,
+  type GoogleReply,
+} from './redirect';
+
 const { users, credentials, flows, federatedIdentities } = authSchema;
+const purposes = ['google_login', 'google_link', 'google_reauth'] as const;
 
 export class Google {
   private readonly database = inject<Database>(DATABASE);
   private readonly config = inject<AuthConfig>(AUTH_CONFIG);
   private readonly proofs = inject(Flows);
 
-  private readonly client = new OAuth2Client(this.config.googleClientId);
+  private readonly client = this.config.singleOrigin
+    ? new OAuth2Client({
+        clientId: this.config.googleClientId,
+        clientSecret: this.config.googleClientSecret,
+        redirectUri: this.config.origin + googleCallbackPath,
+        transporterOptions: { timeout: 5000, retryConfig: { retry: 0 }, redirect: 'error' },
+      })
+    : new OAuth2Client(this.config.googleClientId);
 
-  async start(sid: string, intent: 'login' | 'link' | 'reauth', current?: Express.User) {
-    if (!this.config.googleClientId) {
-      throw new HttpError(404, 'google_disabled');
-    }
+  get usesRedirect(): boolean {
+    return this.config.singleOrigin === true;
+  }
 
-    if (intent !== 'login') {
-      requireFull(current);
-    }
-
-    if (intent === 'link') {
-      requireFresh(current, this.config);
-    }
-
+  async start(sid: string, intent: GoogleIntent, current?: Express.User) {
+    const clientId = this.requireClient();
     const nonce = randomBytes(32).toString('base64url');
-    const flow = await this.proofs.create(sid, `google_${intent}`, {
-      ...(intent === 'login' ? {} : { userId: current!.id, authVersion: current!.version }),
-      data: { nonce },
-    });
+    const flow = await this.startFlow(sid, intent, { nonce }, current);
 
-    return { flowId: flow.id, nonce, clientId: this.config.googleClientId, expiresAt: flow.expiresAt };
+    return { flowId: flow.id, nonce, clientId, expiresAt: flow.expiresAt };
+  }
+
+  async startRedirect(sid: string, intent: GoogleIntent, destination: GoogleDestination, current?: Express.User) {
+    this.requireClient();
+    const { authorizationUrl, nonce, stateHash } = authorizationRequest(this.client, this.config.secret, sid);
+
+    await this.startFlow(sid, intent, { nonce, googleStateHash: stateHash, googleDestination: destination }, current);
+
+    return { authorizationUrl };
   }
 
   async complete(sid: string, id: string, idToken: string, current?: Express.User) {
-    if (!this.config.googleClientId) {
-      throw new HttpError(404, 'google_disabled');
-    }
-
+    const clientId = this.requireClient();
     const reserved = await this.proofs.reserve(sid, id);
 
-    if (!['google_login', 'google_link', 'google_reauth'].includes(reserved.purpose) || !reserved.data.nonce) {
+    if (!isGoogleFlow(reserved) || !reserved.data.nonce || reserved.data.googleStateHash) {
       throw unavailable();
     }
 
-    const payload = await this.verifyToken(idToken, this.config.googleClientId, reserved.data.nonce);
-    const { sub: subject } = payload;
-    const email = normalizeEmail(payload.email);
-    const authoritative = email.endsWith('@gmail.com') || Boolean(payload.hd);
-    const issuer = 'https://accounts.google.com';
+    const payload = await this.verifyToken(idToken, clientId, reserved.data.nonce);
 
-    // Burn the provider nonce before applying the result or sending another challenge.
-    await this.database.transaction(async (tx) => {
-      const flow = await this.proofs.locked(tx, sid, id, reserved.purpose);
+    return this.completeProof(sid, reserved, payload, current);
+  }
 
-      if (flow.data.nonce !== reserved.data.nonce) {
+  async callback(sid: string, reply: GoogleReply | undefined, current?: Express.User) {
+    let destination = googleFallback;
+    let intent: GoogleIntent = 'login';
+
+    try {
+      const clientId = this.requireClient();
+
+      if (!reply) {
         throw unavailable();
       }
 
-      await tx
-        .update(flows)
-        .set({ data: { issuer, subject, providerEmail: email } })
-        .where(eq(flows.id, id));
-    });
+      const flow = await this.consumeRedirect(sid, reply.state);
 
-    if (!authoritative) {
-      const next = await this.proofs.create(
-        sid,
-        reserved.purpose,
-        {
-          userId: reserved.userId ?? undefined,
-          authVersion: reserved.authVersion ?? undefined,
-          email,
-          data: { issuer, subject, providerEmail: email },
-        },
-        true,
-      );
+      if (!flow?.data.googleDestination || !flow.data.nonce) {
+        throw unavailable();
+      }
 
-      await this.database.update(flows).set({ consumedAt: new Date() }).where(eq(flows.id, id));
+      destination = flow.data.googleDestination;
+      intent = googleIntent(flow.purpose);
 
-      return { pending: { flowId: next.id, expiresAt: next.expiresAt, factor: 'email' } };
+      if (flow.expiresAt.getTime() <= Date.now() || (intent === 'login' && current)) {
+        throw unavailable();
+      }
+
+      if ('result' in reply) {
+        return { location: failedRedirect(destination, intent, reply.result) };
+      }
+
+      const { tokens } = await this.client.getToken({
+        code: reply.code,
+        codeVerifier: googleVerifier(this.config.secret, sid, reply.state),
+      });
+      const payload = await this.verifyToken(tokens.id_token ?? '', clientId, flow.data.nonce);
+      const proof = await this.proofs.create(sid, flow.purpose, {
+        userId: flow.userId,
+        authVersion: flow.authVersion,
+        data: { nonce: flow.data.nonce, googleDestination: destination },
+        expiresAt: flow.expiresAt,
+      });
+      const completed = await this.completeProof(sid, proof, payload, current);
+
+      if (completed.pending) {
+        return { location: googlePage(destination, '/google/verify-email') };
+      }
+
+      return {
+        user: completed.user,
+        location: googlePage(destination, destination.returnTo ?? googleSuccess(intent)),
+        failureLocation: failedRedirect(destination, intent, 'failed'),
+      };
+    } catch {
+      // Provider errors may contain the token request and credentials.
+      return { location: failedRedirect(destination, intent, 'failed') };
+    }
+  }
+
+  async pending(sid: string) {
+    if (!this.usesRedirect || !this.config.googleClientId) {
+      return null;
     }
 
-    const user = await this.finish(sid, id, current);
+    const [pending] = await this.database
+      .select()
+      .from(flows)
+      .where(
+        and(
+          eq(flows.sessionId, sid),
+          inArray(flows.purpose, purposes),
+          isNull(flows.consumedAt),
+          isNotNull(flows.codeHash),
+          gt(flows.expiresAt, new Date()),
+          sql`${flows.data} ? 'googleDestination'`,
+        ),
+      )
+      .orderBy(desc(flows.createdAt), desc(flows.id))
+      .limit(1);
 
-    return { user };
+    if (!pending) {
+      return null;
+    }
+
+    return {
+      flowId: pending.id,
+      expiresAt: pending.expiresAt,
+      returnTo: pending.data.googleDestination?.returnTo ?? googleSuccess(googleIntent(pending.purpose)),
+    };
   }
 
   async emailComplete(sid: string, id: string, code: string, current?: Express.User) {
@@ -144,6 +211,88 @@ export class Google {
 
       return current.method === 'google' && current.methodId === identityId ? null : updatedPrincipal(updated, current);
     });
+  }
+
+  private requireClient(): string {
+    if (!this.config.googleClientId) {
+      throw new HttpError(404, 'google_disabled');
+    }
+
+    return this.config.googleClientId;
+  }
+
+  private startFlow(sid: string, intent: GoogleIntent, data: Flow['data'], current?: Express.User) {
+    const user = intent === 'login' ? undefined : requireFull(current);
+
+    if (intent === 'link') {
+      requireFresh(user, this.config);
+    }
+
+    return this.proofs.create(sid, `google_${intent}`, {
+      ...(user && { userId: user.id, authVersion: user.version }),
+      data,
+    });
+  }
+
+  private async consumeRedirect(sid: string, state: string) {
+    const [flow] = await this.database
+      .update(flows)
+      .set({ consumedAt: new Date() })
+      .where(
+        and(
+          eq(flows.sessionId, sid),
+          inArray(flows.purpose, purposes),
+          isNull(flows.consumedAt),
+          sql`${flows.data}->>'googleStateHash' = ${googleStateHash(this.config.secret, sid, state)}`,
+        ),
+      )
+      .returning();
+
+    return flow;
+  }
+
+  private async completeProof(sid: string, reserved: Flow, payload: TokenPayload, current?: Express.User) {
+    const id = reserved.id;
+    const { sub: subject } = payload;
+    const email = normalizeEmail(payload.email);
+    const authoritative = email.endsWith('@gmail.com') || Boolean(payload.hd);
+    const issuer = 'https://accounts.google.com';
+
+    // Burn the provider nonce before applying the result or sending another challenge.
+    await this.database.transaction(async (tx) => {
+      const flow = await this.proofs.locked(tx, sid, id, reserved.purpose);
+
+      if (flow.data.nonce !== reserved.data.nonce) {
+        throw unavailable();
+      }
+
+      await tx
+        .update(flows)
+        .set({ data: { issuer, subject, providerEmail: email } })
+        .where(eq(flows.id, id));
+    });
+
+    if (!authoritative) {
+      const next = await this.proofs.create(
+        sid,
+        reserved.purpose,
+        {
+          userId: reserved.userId ?? undefined,
+          authVersion: reserved.authVersion ?? undefined,
+          email,
+          data: { issuer, subject, providerEmail: email, googleDestination: reserved.data.googleDestination },
+        },
+        true,
+      );
+
+      await this.database.update(flows).set({ consumedAt: new Date() }).where(eq(flows.id, id));
+
+      return { pending: { flowId: next.id, expiresAt: next.expiresAt, factor: 'email' } };
+    }
+
+    const user = await this.finish(sid, id, current);
+
+    return { user };
   }
 
   private async verifyToken(idToken: string, audience: string, nonce: string) {
@@ -321,4 +470,30 @@ function requireMatchingIdentity(
   if (candidate.purpose === 'google_reauth' && (!linked || linked.revokedAt)) {
     throw unavailable();
   }
+}
+
+function isGoogleFlow(flow: Flow): boolean {
+  return purposes.some((purpose) => purpose === flow.purpose);
+}
+
+function googleIntent(purpose: Flow['purpose']): GoogleIntent {
+  if (purpose === 'google_link') {
+    return 'link';
+  }
+
+  return purpose === 'google_reauth' ? 'reauth' : 'login';
+}
+
+function googleSuccess(intent: GoogleIntent): string {
+  return ({ login: '/home', link: '/google/manage', reauth: '/security' } as const)[intent];
+}
+
+function failedRedirect(destination: GoogleDestination, intent: GoogleIntent, result: 'cancelled' | 'failed') {
+  const query = new URLSearchParams({ googleResult: result });
+
+  if (destination.returnTo) {
+    query.set('returnTo', destination.returnTo);
+  }
+
+  return `${googlePage(destination, googleRetry(intent, destination))}?${query}`;
 }

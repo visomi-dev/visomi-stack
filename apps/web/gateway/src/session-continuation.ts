@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
 
 import type { EmbeddedAuthentication } from './api-module';
-import { continuationPath, continuationSurface, type Surface, type WebOrigins } from './web-origins';
+import { continuationPath, continuationSurface, type Surface, type SplitOrigins } from './web-origins';
 
 const handoffMaxAge = 60_000;
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -21,7 +21,7 @@ function reject(response: Response) {
 }
 
 export function sessionContinuation(
-  origins: WebOrigins,
+  origins: SplitOrigins,
   auth: EmbeddedAuthentication,
   handoff: NonNullable<EmbeddedAuthentication['handoff']>,
 ) {

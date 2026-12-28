@@ -1,15 +1,30 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
 import { checkoutRoot } from './ports.cjs';
 
 const preload = join(checkoutRoot, 'libs/development/testing/src/lib/http-child-preload.cjs');
 
-export async function startHttpChild(args: string[], options: { cwd: string; env: NodeJS.ProcessEnv }) {
+export async function startHttpChild(
+  args: string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv; singleOrigin?: true },
+) {
+  const host = '127.0.0.1';
+  const env: NodeJS.ProcessEnv = { ...options.env, HOST: host, PORT: '0' };
+
+  if (options.singleOrigin) {
+    // A gateway checks the full Host header, including the port, against SITE_ORIGIN.
+    const port = await availablePort(host);
+
+    env['PORT'] = String(port);
+    env['SITE_ORIGIN'] = `http://${host}:${port}`;
+  }
+
   const child = spawn(process.execPath, ['--require', preload, ...args], {
     cwd: options.cwd,
-    env: { ...options.env, HOST: '127.0.0.1', PORT: '0' },
+    env,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   const closed = once(child, 'close') as Promise<[code: number | null, signal: NodeJS.Signals | null]>;
@@ -33,12 +48,12 @@ export async function startHttpChild(args: string[], options: { cwd: string; env
   };
 
   try {
-    const port = await Promise.race([
-      once(child, 'message', { signal: AbortSignal.timeout(5000) }).then(([boundPort]) => boundPort as number),
+    const boundPort = await Promise.race([
+      once(child, 'message', { signal: AbortSignal.timeout(5000) }).then(([port]) => port as number),
       closed.then(() => undefined),
     ]);
 
-    if (port === undefined) {
+    if (boundPort === undefined) {
       throw new Error('HTTP child closed before readiness');
     }
 
@@ -46,7 +61,7 @@ export async function startHttpChild(args: string[], options: { cwd: string; env
       child,
       closed,
       cleanup,
-      origin: `http://127.0.0.1:${port}`,
+      origin: `http://${host}:${boundPort}`,
       get stdout() {
         return stdout;
       },
@@ -64,4 +79,19 @@ export async function startHttpChild(args: string[], options: { cwd: string; env
       },
     );
   }
+}
+
+async function availablePort(host: string): Promise<number> {
+  const probe = createServer().listen(0, host);
+
+  await once(probe, 'listening');
+
+  const { port } = probe.address() as AddressInfo;
+  const closed = once(probe, 'close');
+
+  probe.close();
+
+  await closed;
+
+  return port;
 }

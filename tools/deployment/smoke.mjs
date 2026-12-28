@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
+import { parseArgs } from 'node:util';
 
 import brand from '../../assets/brand/public.json' with { type: 'json' };
 
-const [site, auth, app, vault] = process.argv.slice(2, 6).map((origin) => new URL(origin));
-const endpoint = process.argv[6];
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    endpoint: { type: 'string' },
+    mode: { type: 'string', default: 'split' },
+  },
+});
+const single = values.mode === 'single';
+const validOrigins = single
+  ? positionals.length <= 4
+  : values.mode === 'split' && positionals.length === 4 && positionals.every(Boolean);
+
+assert.ok(
+  positionals[0] && validOrigins,
+  'Usage: smoke.mjs [--mode single|split] [--endpoint URL] SITE [AUTH APP VAULT]',
+);
+
+const [site, auth, app, vault] = positionals.map((origin) => (origin ? new URL(origin) : undefined));
+const endpoint = values.endpoint;
 const request = (origin, path, method = 'GET') => {
   const url = new URL(path, origin);
   const signal = AbortSignal.timeout(10000);
@@ -51,7 +69,7 @@ const request = (origin, path, method = 'GET') => {
   });
 };
 
-for (const origin of [site, auth, app, vault]) {
+for (const origin of [site, ...[auth, app, vault].filter(Boolean)]) {
   const health = await request(origin, '/healthz');
 
   assert.equal(health.status, 200, `Health probe for ${origin.hostname}`);
@@ -69,11 +87,22 @@ for (const locale of ['en', 'es']) {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /text\/html/);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
-  assert.match(response.headers.get('content-security-policy'), /script-src 'self'/);
+  const csp = response.headers.get('content-security-policy');
+
+  assert.match(csp, /script-src 'self'/);
+
+  if (single) {
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /font-src 'self'(?:;|$)/);
+    assert.doesNotMatch(csp, /https?:|wasm-unsafe-eval/);
+  }
+
   const html = await response.text();
 
   assert.ok(html.includes(`<html lang="${locale}"`));
-  assert.ok(html.includes(`href="${app.origin}/${locale}/"`));
+  const appEntry = single ? `/app/${locale}/` : `${app.origin}/${locale}/`;
+
+  assert.ok(html.includes(`href="${appEntry}"`));
   const stylesheet = html.match(/href="([^"]+\.css)"/);
 
   assert.ok(stylesheet, 'Compiled stylesheet must be linked');
@@ -83,99 +112,181 @@ for (const locale of ['en', 'es']) {
   assert.match(asset.headers.get('content-type'), /text\/css/);
 }
 
-for (const locale of ['en', 'es']) {
+async function expectRedirect(origin, path, target, method = 'GET') {
+  const response = await request(origin, path, method);
+
+  assert.equal(response.status, 302, `Redirect for ${origin.hostname}${path}`);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('location'), target);
+
+  return response;
+}
+
+async function angularDocument(origin, path, assetPrefix, status, wasm) {
+  const response = await request(origin, path);
+  const html = await response.text();
+  const csp = response.headers.get('content-security-policy');
+
+  assert.equal(response.status, status, `Angular document on ${origin.hostname}${path}`);
+  assert.match(response.headers.get('content-type'), /text\/html/);
+  assert.ok(html.includes('<app-root'));
+  assert.ok(!html.includes('__VISOMI_CSP_NONCE__'));
+  const nonce = html.match(/ngcspnonce="([^"]+)"/i)?.[1];
+
+  assert.ok(nonce);
+  assert.ok(csp.includes(`'nonce-${nonce}'`));
+  assert.ok(csp.includes("default-src 'none'"));
+  assert.equal(csp.includes("'wasm-unsafe-eval'"), wasm);
+
+  if (single) {
+    assert.doesNotMatch(csp, /https?:/);
+  }
+
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const stylesheet = html.match(/href="([^"]+\.css)"/);
+
+  assert.ok(stylesheet);
+  assert.ok(!html.includes('<base '));
+  const stylesheetUrl = new URL(stylesheet[1], new URL(path, origin));
+
+  assert.ok(stylesheetUrl.pathname.startsWith(assetPrefix));
+  const asset = await request(origin, stylesheetUrl);
+
+  assert.equal(asset.status, 200);
+  assert.match(asset.headers.get('content-type'), /text\/css/);
+}
+
+async function expectApi(origin, path, status, error, method = 'GET') {
+  const response = await request(origin, path, method);
+
+  assert.equal(response.status, status, `API request for ${origin.hostname}${path}`);
+
+  if (!error) {
+    return;
+  }
+
+  const body = await response.json();
+
+  assert.deepEqual(body, { error });
+}
+
+async function checkApplicationApis() {
+  for (const [origin, path, otherOrigin, publicStatus] of [
+    [auth, '/api/auth/providers', vault, 200],
+    [app, '/api/auth/sessions', auth, 401],
+    [vault, '/api/auth/passkeys/vault-credentials', app, 401],
+  ]) {
+    await expectApi(
+      single ? site : origin,
+      path,
+      endpoint ? 503 : publicStatus,
+      endpoint && 'authentication_unavailable',
+    );
+
+    if (!single) {
+      await expectApi(otherOrigin, path, 404, 'not_found');
+    }
+  }
+}
+
+async function checkSplit(locale, query) {
   for (const [origin, home] of [
     [app, 'home'],
     [auth, 'sign-in'],
   ]) {
-    const entry = await request(origin, `/${locale}/`);
-
-    assert.equal(entry.status, 302);
-    assert.equal(new URL(entry.headers.get('location'), origin).href, new URL(`/${locale}/${home}`, origin).href);
+    await expectRedirect(origin, `/${locale}/`, `/${locale}/${home}`);
   }
 
   for (const [origin, oldPath, target] of [
     [site, 'auth/sign-in', `${auth.origin}/${locale}/sign-in`],
+    [site, 'vault/unlock', `${vault.origin}/${locale}/unlock`],
     [app, 'home', `/${locale}/home`],
     [auth, 'auth/sign-in', `/${locale}/sign-in`],
     [vault, 'db-example/vault', `/${locale}/`],
     [vault, 'vault/unlock', `/${locale}/unlock`],
   ]) {
-    const query = '?returnTo=%2Fapp%2Fen%2Fhome';
-    const legacy = await request(origin, `/app/${locale}/${oldPath}${query}`);
-
-    assert.equal(legacy.status, 301);
-    assert.equal(legacy.headers.get('location'), target + query);
+    await expectRedirect(origin, `/app/${locale}/${oldPath}${query}`, target + query);
   }
 
-  for (const [origin, path, status] of [
-    [auth, `/${locale}/sign-in`, 200],
-    [app, `/${locale}/foundations`, 200],
-    // The vault's application routes require a session. Its localized error page still renders through Angular.
-    [vault, `/${locale}/vault/missing`, 404],
+  await angularDocument(auth, `/${locale}/sign-in`, `/${locale}/`, 200, false);
+
+  await angularDocument(app, `/${locale}/foundations`, `/${locale}/`, 200, false);
+
+  // The localized error page still renders through the vault's Angular build.
+  await angularDocument(vault, `/${locale}/vault/missing`, `/${locale}/`, 404, true);
+}
+
+async function checkSingle(locale, query) {
+  const mount = `/app/${locale}/`;
+
+  await expectRedirect(site, mount, `${mount}home`);
+
+  await expectRedirect(site, `${mount}sign-in${query}`, `${mount}auth/sign-in${query}`);
+
+  await expectRedirect(site, `${mount}db-example/vault${query}`, `${mount}vault${query}`);
+
+  await angularDocument(site, `${mount}auth/sign-in`, mount, 200, true);
+
+  await angularDocument(site, `${mount}foundations`, mount, 200, true);
+
+  const vaultEntry = await request(site, `${mount}vault`);
+
+  assert.equal(vaultEntry.status, 302);
+  assert.equal(vaultEntry.headers.get('cache-control'), 'no-store');
+  assert.equal(new URL(vaultEntry.headers.get('location'), site).pathname, `${mount}auth/sign-in`);
+
+  for (const [origin, oldPath, target] of [
+    [auth, `/${locale}/sign-in`, 'auth/sign-in'],
+    [app, `/app/${locale}/home`, 'home'],
+    [vault, `/${locale}/unlock`, 'vault/unlock'],
   ]) {
-    const response = await request(origin, path);
-    const html = await response.text();
-    const csp = response.headers.get('content-security-policy');
+    if (origin) {
+      const moved = `/moved/${locale}/${target}${query}`;
 
-    assert.equal(response.status, status, `Angular document on ${origin.hostname}`);
-    assert.match(response.headers.get('content-type'), /text\/html/);
-    assert.ok(html.includes('<app-root'));
-    assert.ok(!html.includes('__VISOMI_CSP_NONCE__'));
-    const nonce = html.match(/ngcspnonce="([^"]+)"/i)?.[1];
+      for (const method of ['GET', 'HEAD']) {
+        await expectRedirect(origin, oldPath + query, site.origin + moved, method);
 
-    assert.ok(nonce);
-    assert.ok(csp.includes(`'nonce-${nonce}'`));
-    assert.ok(csp.includes("default-src 'none'"));
-    assert.equal(csp.includes("'wasm-unsafe-eval'"), origin === vault);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
-    const stylesheet = html.match(/href="([^"]+\.css)"/);
+        const hop = await expectRedirect(site, moved, mount + target + query, method);
 
-    assert.ok(stylesheet);
-    assert.ok(!html.includes('<base '));
-    const stylesheetUrl = new URL(stylesheet[1], new URL(path, origin));
+        assert.equal(hop.headers.get('clear-site-data'), '"cache"');
+      }
 
-    assert.ok(stylesheetUrl.pathname.startsWith(`/${locale}/`));
-    const asset = await request(origin, stylesheetUrl);
+      await expectApi(origin, oldPath, 404, 'not_found', 'POST');
 
-    assert.equal(asset.status, 200);
-    assert.match(asset.headers.get('content-type'), /text\/css/);
+      await expectApi(origin, `/${locale}/main.js`, 404, 'not_found');
+
+      await expectApi(origin, '/api/auth/session', 404, 'not_found');
+    }
   }
 }
 
-for (const [origin, path, otherOrigin] of [
-  [auth, '/api/auth/providers', vault],
-  [app, '/api/auth/sessions', auth],
-  [vault, '/api/auth/passkeys/vault-credentials', app],
-]) {
-  const api = await request(origin, path);
-  const rejected = await request(otherOrigin, path);
+for (const locale of ['en', 'es']) {
+  const query = '?fixture=synthetic';
 
-  if (endpoint) {
-    assert.equal(api.status, 503);
-    const apiBody = await api.json();
-
-    assert.deepEqual(apiBody, { error: 'authentication_unavailable' });
+  if (single) {
+    await checkSingle(locale, query);
   } else {
-    assert.equal(api.status, origin === auth ? 200 : 401);
+    await checkSplit(locale, query);
   }
-
-  assert.equal(rejected.status, 404);
-  const rejectedBody = await rejected.json();
-
-  assert.deepEqual(rejectedBody, { error: 'not_found' });
 }
 
-for (const path of ['/api/', '/api/auth/session', '/api/missing']) {
-  const missingApi = await request(site, path);
+await checkApplicationApis();
 
-  assert.equal(missingApi.status, 404);
-  const missingApiBody = await missingApi.json();
+await expectApi(site, '/api/missing', 404, 'not_found');
 
-  assert.deepEqual(missingApiBody, { error: 'not_found' });
+if (single) {
+  await expectApi(site, '/api/', 200);
+
+  await expectApi(site, '/api/auth/google/complete', 404, 'not_found', 'POST');
+} else {
+  await expectApi(site, '/api/', 404, 'not_found');
+
+  await expectApi(site, '/api/auth/session', 404, 'not_found');
+
+  await expectApi(auth, '/api/auth/google/callback', 404, 'not_found');
 }
 
-const missingApplication = await request(app, '/en/missing');
+const missingApplication = await request(single ? site : app, single ? '/app/en/missing' : '/en/missing');
 const missingApplicationHtml = await missingApplication.text();
 
 assert.equal(missingApplication.status, 404);
@@ -238,4 +349,4 @@ assert.equal(malformedStatic.status, 400);
 assert.equal(malformedStatic.headers.get('cache-control'), 'no-store');
 assert.deepEqual(malformedBody, { error: 'request_invalid' });
 
-console.log('Gateway, localized Angular and Astro SSR, static assets, and route boundaries verified.');
+console.log(`Gateway (${values.mode}), localized Angular and Astro SSR, static assets, and route boundaries verified.`);

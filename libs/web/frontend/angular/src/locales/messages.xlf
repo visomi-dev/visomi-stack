@@ -5427,6 +5427,18 @@
       <trans-unit id="vaultExampleOperations" datatype="html">
         <source>Example operations</source>
       </trans-unit>
+      <trans-unit id="authGoogleCallback" datatype="html">
+        <source>Continue with Google</source>
+      </trans-unit>
+      <trans-unit id="authGoogleCallbackCancelled" datatype="html">
+        <source>Google authentication was cancelled.</source>
+      </trans-unit>
+      <trans-unit id="authGoogleCallbackUnavailable" datatype="html">
+        <source>Google authentication could not continue. Start again to get a new request.</source>
+      </trans-unit>
+      <trans-unit id="vaultDiscardNote" datatype="html">
+        <source>Leave this page and discard the unsaved vault note?</source>
+      </trans-unit>
     </body>
   </file>
 </xliff>

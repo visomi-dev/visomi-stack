@@ -1,6 +1,8 @@
 import { en } from './en';
 import { es } from './es';
 
+import { applicationMount } from '@visomi-stack/web-shared-observability';
+
 export type SiteLocale = 'en' | 'es';
 export type SitePage = 'home' | 'architecture' | 'docs' | 'ui' | 'foundations' | 'blog';
 
@@ -18,8 +20,8 @@ export function sitePath(locale: SiteLocale, page: SitePage): string {
   return `/${locale}/${paths[page]}`;
 }
 
-export function applicationPath(locale: SiteLocale): string {
-  return `/${locale}/`;
+export function applicationPath(locale: SiteLocale, base = applicationMount): string {
+  return `${base}/${locale}/`;
 }
 
 export function isSiteLocale(value: string | undefined): value is SiteLocale {

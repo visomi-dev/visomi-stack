@@ -10,23 +10,34 @@ import {
   type Observability,
 } from '@visomi-stack/web-backend-shared';
 import express, { Router, static as serveStatic, type RequestHandler, type Express } from 'express';
+import { rateLimit } from 'express-rate-limit';
 
 import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import type { SiteModule } from './site-module';
 import type { ApplicationModule } from './application-module';
+import { movedDocument, retiredLocation } from './moved-documents';
 import { pageErrors } from './page-errors';
 import { sessionContinuation } from './session-continuation';
-import { servesApi } from './surface-api';
+import { privateApiRequest, servesApi } from './surface-api';
 import {
+  applicationDocument,
   continuationPath,
+  privateDocument,
+  currentPath,
+  legacyDocument,
   continuationSurface,
   hasHost,
   legacyRedirect,
   localizedDocument,
+  redirectQuery,
+  singleLegacyVaultPath,
   rejectForeignOrigin,
   type Surface,
+  type SplitOrigins,
   type WebOrigins,
 } from './web-origins';
+
+import { applicationMount, authPath, vaultPath } from '@visomi-stack/web-shared-observability';
 
 type GatewayOptions = {
   api: ApiModule;
@@ -52,7 +63,8 @@ type GatewayOptions = {
 
 export function createGatewayApp(options: GatewayOptions) {
   const app = express();
-  const errors = pageErrors(options.site?.clientDirectory, options.origins?.auth);
+  const split = options.origins?.mode === 'split' ? options.origins : undefined;
+  const errors = pageErrors(options.site?.clientDirectory, split?.auth ?? applicationMount);
 
   app.disable('x-powered-by');
 
@@ -60,14 +72,16 @@ export function createGatewayApp(options: GatewayOptions) {
     app.set('trust proxy', options.trustProxy);
   }
 
-  if (options.origins) {
-    registerSplitHosts(app, options, options.origins);
+  if (split) {
+    registerSplitHosts(app, options, split);
+  } else if (options.origins?.mode === 'single') {
+    app.use(singleHosts(options.origins));
   }
 
-  registerSecurity(app, options);
+  registerSecurity(app, options, !split);
 
-  if (options.origins) {
-    app.use(legacyRedirect(options.origins, 'site'));
+  if (split) {
+    app.use(legacyRedirect(split, 'site'));
   }
 
   // This namespace never falls through to authentication or website rendering.
@@ -129,8 +143,8 @@ export function createGatewayApp(options: GatewayOptions) {
 
   registerTelemetry(app, options);
 
-  if (!options.origins) {
-    registerLegacyApplication(app, options);
+  if (!split) {
+    registerSingleApplication(app, options);
   }
 
   // Public pages must never turn missing API or future application routes into site responses.
@@ -142,23 +156,7 @@ export function createGatewayApp(options: GatewayOptions) {
     next();
   });
 
-  const site = options.site;
-
-  if (site) {
-    app.use(markOperation('site.asset'), serveStatic(site.clientDirectory, { index: false, redirect: false }));
-    app.use(markOperation('site.page'));
-    app.use(/^\/(?:en|es)\/blog(?:\/|$)/, markOperation('blog.index'));
-    app.use(/^\/(?:en|es)\/blog\/[^/]+\/?$/, markOperation('blog.article'));
-    app.use(/^\/(?:en|es)\/blog\/rss\.xml\/?$/, markOperation('blog.feed'));
-    app.use((request, response, next) =>
-      site.handler(request, response, next, {
-        database: options.database,
-        cspNonce: response.locals['cspNonce'],
-        appOrigin: options.origins?.app,
-        authOrigin: options.origins?.auth,
-      }),
-    );
-  }
+  registerSite(app, options, split);
 
   app.use((request, response, next) => errors(new HttpError(404, 'not_found'), request, response, next));
 
@@ -169,48 +167,126 @@ export function createGatewayApp(options: GatewayOptions) {
   return app;
 }
 
-function registerLegacyApplication(app: Express, options: GatewayOptions): void {
-  const examples = options.api.exampleApiVersion === 1;
+function documentLimiter(): RequestHandler {
+  return rateLimit({
+    windowMs: 60_000,
+    limit: 300,
+    legacyHeaders: false,
+    standardHeaders: false,
+    // Keep the library's default checks and proxy-aware IPv6 subnet keys.
+    logger: { error: discardLimitDiagnostic, warn: discardLimitDiagnostic },
+    handler: (_request, response, next) => {
+      response.set('retry-after', '60').set('cache-control', 'no-store');
+      next(new HttpError(429, 'rate_limited'));
+    },
+  });
+}
+
+function discardLimitDiagnostic(): void {
+  // Raw library diagnostics can contain client addresses.
+}
+
+function registerSite(app: Express, options: GatewayOptions, origins: SplitOrigins | undefined): void {
+  const site = options.site;
+
+  if (!site) {
+    return;
+  }
+
+  app.use(markOperation('site.asset'), serveStatic(site.clientDirectory, { index: false, redirect: false }));
+  app.use(markOperation('site.page'));
+  app.use(/^\/(?:en|es)\/blog(?:\/|$)/, markOperation('blog.index'));
+  app.use(/^\/(?:en|es)\/blog\/[^/]+\/?$/, markOperation('blog.article'));
+  app.use(/^\/(?:en|es)\/blog\/rss\.xml\/?$/, markOperation('blog.feed'));
+  app.use((request, response, next) =>
+    site.handler(request, response, next, {
+      database: options.database,
+      cspNonce: response.locals['cspNonce'],
+      appOrigin: origins?.app ?? applicationMount,
+      authOrigin: origins?.auth ?? applicationMount,
+    }),
+  );
+}
+
+function singleHosts(origins: Extract<WebOrigins, { mode: 'single' }>): RequestHandler {
+  return (request, response, next) => {
+    const site = hasHost(request, origins.site);
+    const retired = (['auth', 'app', 'vault'] as const).find((surface) => {
+      const origin = origins.retired?.[surface];
+
+      return origin && hasHost(request, origin);
+    });
+
+    if (
+      ['GET', 'HEAD'].includes(request.method) &&
+      request.path === '/healthz' &&
+      (site || retired || hasHost(request, 'http://healthcheck.railway.app'))
+    ) {
+      return response.sendStatus(200);
+    }
+
+    if (site) {
+      return rejectForeignOrigin(origins.site)(request, response, next);
+    }
+
+    const location = retired && retiredLocation(request, retired, origins.site);
+
+    if (location) {
+      return response.set('cache-control', 'no-store').redirect(302, location);
+    }
+
+    return response.status(404).set('cache-control', 'no-store').json({ error: 'not_found' });
+  };
+}
+
+function registerSingleApplication(app: Express, options: GatewayOptions): void {
+  const router = Router();
+
+  registerSurfaceApi(router, 'single', options);
+  app.use(movedDocument);
+  app.use(router);
+
+  if (options.application) {
+    app.get(applicationMount, (request, response) =>
+      response
+        .set('cache-control', 'no-store')
+        .redirect(302, `${applicationMount}/en/${redirectQuery(request.originalUrl)}`),
+    );
+    app.use(singleRedirect);
+  }
 
   if (options.auth) {
     // Public assets and error documents remain available during an authentication outage.
     const authentication = Router();
 
-    const matchAuthenticationPath: RequestHandler = (request, _response, next) => {
-      if (/^\/app(?:\/|$)/i.test(request.path)) {
-        next();
-      } else {
-        next('router');
-      }
-    };
+    authentication.use((request, _response, next) => {
+      const path = request.path.slice(applicationMount.length);
 
-    authentication.use(matchAuthenticationPath, options.auth.middleware);
+      next(
+        (request.path === applicationMount || request.path.startsWith(`${applicationMount}/`)) &&
+          (path === '/' || path === '' || applicationDocument(request, path))
+          ? undefined
+          : 'router',
+      );
+    });
+    authentication.use(documentLimiter());
+    for (const middleware of options.auth.middleware) {
+      authentication.use(middleware);
+    }
+
     app.use(authentication);
   }
-
-  app.use(
-    '/api',
-    options.api.createApp({
-      basePath: '/api',
-      authMode: 'managed',
-      errorMode: 'inherited',
-      helmetMode: 'inherited',
-      auth: options.auth,
-      observability: options.observability,
-      ...(examples && options.exampleHarness ? { exampleHarness: true } : {}),
-      ...(examples && options.backupObjects ? { backupObjects: options.backupObjects } : {}),
-    }),
-  );
 
   if (!options.application) {
     return;
   }
 
+  app.use('/brand', serveStatic(`${options.application.clientDirectory}/en/brand`, { index: false, redirect: false }));
   const application = options.application.createApp({
-    observability: options.observability,
+    origins: options.origins,
     errorMode: 'inherited',
     helmetMode: 'inherited',
-    ...(options.trustProxy ? { trustProxy: options.trustProxy } : {}),
+    trustProxy: options.trustProxy,
     authContext: (request) => ({
       available: Boolean(options.auth?.snapshot),
       session: options.auth?.snapshot?.(request) ?? null,
@@ -218,17 +294,36 @@ function registerLegacyApplication(app: Express, options: GatewayOptions): void 
     }),
   });
 
-  // The single-origin test composition reserves /app for its application adapter.
-  app.use((request, response, next) => {
-    if (request.path === '/app' || request.path.startsWith('/app/')) {
-      application(request, response, next);
-    } else {
-      next();
-    }
-  });
+  app.use((request, response, next) =>
+    request.path.startsWith(`${applicationMount}/`) ? application(request, response, next) : next(),
+  );
 }
 
-function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebOrigins): void {
+const singleRedirect: RequestHandler = (request, response, next) => {
+  if (!request.path.startsWith(`${applicationMount}/`)) {
+    return next();
+  }
+
+  const legacy = legacyDocument(request.path);
+
+  if (legacy && localizedDocument(request, request.path.slice(applicationMount.length))) {
+    const query = redirectQuery(request.originalUrl);
+    const path = legacy.path;
+    const target = singleLegacyVaultPath(path, new URLSearchParams(query))
+      ? vaultPath(currentPath('vault', path), true)
+      : authPath(path, true);
+
+    if (target !== legacy.path) {
+      return response
+        .set('cache-control', 'no-store')
+        .redirect(302, `${applicationMount}/${legacy.locale}${target}${query}`);
+    }
+  }
+
+  return next();
+};
+
+function registerSplitHosts(app: Express, options: GatewayOptions, origins: SplitOrigins): void {
   const continuation = options.auth?.handoff && sessionContinuation(origins, options.auth, options.auth.handoff);
   const surfaceVisits = { app: options.appVisits, auth: undefined };
   const routes = {
@@ -295,11 +390,11 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
 
     registerSurfaceApi(router, surface, options);
 
-    router.get(['/', '/app'], (_request, response) => response.redirect(302, '/en/'));
+    router.get(['/', '/app'], (_request, response) => response.set('cache-control', 'no-store').redirect(302, '/en/'));
 
     if (module) {
       const application = module.createApp({
-        origins,
+        origins: { ...origins, mode: 'split' },
         observability,
         errorMode: 'inherited',
         helmetMode: 'inherited',
@@ -317,13 +412,13 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
         }
 
         const path = request.path.slice(3);
-        const language = request.path.slice(1, 3);
+        const language = request.path.startsWith('/es') ? '/es' : '/en';
 
         if (path === '' || (path === '/' && surface !== 'vault')) {
           const entry = { auth: '/sign-in', app: '/home', vault: '/' };
-          const query = request.originalUrl.slice(request.path.length);
+          const query = redirectQuery(request.originalUrl);
 
-          return response.redirect(302, `/${language}${entry[surface]}${query}`);
+          return response.set('cache-control', 'no-store').redirect(302, `${language}${entry[surface]}${query}`);
         }
 
         return next();
@@ -333,11 +428,12 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: WebO
         const authentication = Router();
 
         authentication.use((request, _response, next) => {
-          next(localizedDocument(request) ? undefined : 'router');
+          next(applicationDocument(request) ? undefined : 'router');
         });
 
         const middleware = options.auth.surfaces?.[surface] ?? options.auth.middleware;
 
+        authentication.use(documentLimiter());
         authentication.use(...middleware, sessionDocuments(surface, options.auth, continuation, origins));
         router.use(authentication);
       }
@@ -357,7 +453,7 @@ function sessionDocuments(
   surface: Surface,
   auth: EmbeddedAuthentication,
   continuation: ReturnType<typeof sessionContinuation> | undefined,
-  origins: WebOrigins,
+  origins: SplitOrigins,
 ): RequestHandler {
   return (request, response, next) => {
     const full = auth.snapshot?.(request)?.access === 'full';
@@ -392,16 +488,16 @@ function anonymousDocument(path: string): boolean {
   );
 }
 
-function registerSurfaceApi(router: Router, surface: Surface, options: GatewayOptions): void {
+function registerSurfaceApi(router: Router, surface: Surface | 'single', options: GatewayOptions): void {
   const api = options.api.createApp({
     basePath: '/api',
     authMode: 'managed',
     errorMode: 'inherited',
     helmetMode: 'inherited',
     auth: options.auth,
-    surface,
+    ...(surface === 'single' ? { observeRequest: (request) => !privateApiRequest(request) } : { surface }),
     observability: surface === 'vault' ? false : options.observability,
-    trustProxy: options.trustProxy,
+    ...(options.trustProxy ? { trustProxy: options.trustProxy } : {}),
     ...(options.api.exampleApiVersion === 1 && options.exampleHarness ? { exampleHarness: true } : {}),
     ...(options.api.exampleApiVersion === 1 && options.backupObjects ? { backupObjects: options.backupObjects } : {}),
   });
@@ -413,7 +509,11 @@ function registerSurfaceApi(router: Router, surface: Surface, options: GatewayOp
       return next(new HttpError(400, 'request_invalid'));
     }
 
-    if (!servesApi(surface, request.method, request.path)) {
+    if (
+      !(surface === 'single'
+        ? singleApi(request.method, request.path)
+        : servesApi(surface, request.method, request.path))
+    ) {
       response.status(404).set('cache-control', 'no-store').json({ error: 'not_found' });
 
       return;
@@ -423,9 +523,32 @@ function registerSurfaceApi(router: Router, surface: Surface, options: GatewayOp
   });
 }
 
-function registerSecurity(app: Express, options: GatewayOptions): void {
+function singleApi(method: string, path: string): boolean {
+  if (/^\/auth\/google\/(?:callback|pending)\/?$/.test(path)) {
+    return method === 'GET';
+  }
+
+  if (path.replace(/\/$/, '') === '/auth/google/complete') {
+    return false;
+  }
+
+  return (
+    (['GET', 'HEAD'].includes(method) && /^\/(?:openapi\.json)?$/.test(path)) ||
+    (['auth', 'app', 'vault'] as const).some((owner) => servesApi(owner, method, path))
+  );
+}
+
+function registerSecurity(app: Express, options: GatewayOptions, single: boolean): void {
   if (options.observability) {
-    app.use(httpObservability(options.observability), markOperation('site.unmatched'));
+    const observe = httpObservability(options.observability);
+
+    app.use((request, response, next) => {
+      if (single && (privateDocument(request) || privateApiRequest(request, '/api'))) {
+        return next();
+      }
+
+      return observe(request, response, next);
+    }, markOperation('site.unmatched'));
     app.use('/app', markOperation('app.render'));
     app.use('/api', markOperation('api.unmatched'));
   }
@@ -434,11 +557,13 @@ function registerSecurity(app: Express, options: GatewayOptions): void {
     return;
   }
 
-  const headers = securityHeaders();
-  const blogArticleHeaders = securityHeaders({ nonce: true });
+  const headers = securityHeaders({ singleOrigin: single });
+  const blogArticleHeaders = securityHeaders({ nonce: true, singleOrigin: single });
   const applicationHeaders = securityHeaders({
     nonce: true,
     isolated: true,
+    singleOrigin: single,
+    wasm: single,
   });
 
   app.use((request, response, next) => {

@@ -44,6 +44,10 @@ const errors: ErrorRequestHandler = (error, _request, _response, next) => {
   }
 };
 
+function vaultRateLimitScope(config: AuthRuntime['config'], cloud: boolean): 'vault-data' | undefined {
+  return !cloud && (config.singleOrigin ?? Boolean(config.destinations?.vault)) ? 'vault-data' : undefined;
+}
+
 export function createPersistenceRouter(
   auth: AuthRuntime,
   policy: ProductPolicy,
@@ -69,7 +73,7 @@ export function createPersistenceRouter(
     auth.requireInitialized,
     auth.requireVerifiedSession,
     // Vault sync and pairing have their own authenticated client budget. The global limit stays shared.
-    rateLimit(auth.requestLimits, auth.config, vaultOrigin ? 'vault-data' : undefined),
+    rateLimit(auth.requestLimits, auth.config, vaultRateLimitScope(auth.config, cloud)),
     csrf(auth.config),
   );
   router.use(

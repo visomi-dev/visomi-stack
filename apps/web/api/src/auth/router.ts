@@ -25,7 +25,7 @@ export function createAuthRouter(auth: AuthRuntime): Router {
   router.use(json({ limit: '32kb' }));
   router.use(createPasswordRouter(auth.controllers.password, auth.authenticated));
   router.use(createEmailRouter(auth.controllers.email, auth.authenticated));
-  router.use(createGoogleRouter(auth.controllers.google, auth.authenticated));
+  router.use(createGoogleRouter(auth.controllers.google, Boolean(auth.config.singleOrigin), auth.authenticated));
   router.use(createTotpRouter(auth.controllers.totp, auth.authenticated));
   router.use(createRecoveryRouter(auth.controllers.recovery));
   router.use(createDeviceRouter(auth.controllers.devices, auth.authenticated));

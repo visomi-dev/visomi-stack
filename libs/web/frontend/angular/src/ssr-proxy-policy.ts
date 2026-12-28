@@ -10,7 +10,7 @@ export function createSsrProxyPolicy(environment: NodeJS.ProcessEnv) {
     return undefined;
   }
 
-  const configuredOrigin = environment['AUTH_ORIGIN'];
+  const configuredOrigin = [environment['AUTH_ORIGIN'], environment['SITE_ORIGIN']].find(Boolean);
 
   // Production builds also run standalone and in local browser/container tests.
   // No public origin means no proxy trust, not an invented ingress boundary.

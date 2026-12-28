@@ -2,8 +2,9 @@
 
 `web-app` is an Angular 22.2 standalone, zoneless application with SSR, hydration,
 native compile-time localization and cookie-backed authentication through the
-Express gateway. The gateway serves the compiled application at `/en/` and
-`/es/`. The root directs the current session to sign-in, email verification,
+Express gateway. Single mode serves the compiled application under
+`/app/{en,es}/` and loads its auth and vault route groups. Split mode serves
+this application under `/{en,es}/` on the app host. The entry route directs the current session to sign-in, email verification,
 restricted recovery enrollment or the private home page.
 
 ## Run and verify

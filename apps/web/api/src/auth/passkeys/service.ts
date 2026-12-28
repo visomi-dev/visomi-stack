@@ -67,13 +67,17 @@ export class Passkeys {
       existing = owned;
     }
 
+    const accountName = user?.email ?? email ?? 'Visomi Stack account';
+    const credentialName =
+      purpose === 'vault-unlock' && this.config.singleOrigin ? `${accountName} (Visomi Stack Vault)` : accountName;
+
     const options = await generateRegistrationOptions({
       rpName: purpose === 'vault-unlock' ? 'Visomi Stack Vault' : 'Visomi Stack',
       rpID: rpId,
       // Vault passkeys can coexist on one authenticator without replacing existing custody.
       userID: Buffer.from(purpose === 'vault-unlock' ? randomUUID() : subjectId),
-      userName: user?.email ?? email ?? 'Visomi Stack account',
-      userDisplayName: user?.email ?? email ?? 'Visomi Stack account',
+      userName: credentialName,
+      userDisplayName: credentialName,
       attestationType: 'none',
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
       ...(purpose === 'vault-unlock' && { extensions: { prf: {} } }),
@@ -487,7 +491,7 @@ export class Passkeys {
       return { origin: this.config.origin, rpId: this.config.rpId };
     }
 
-    const origin = this.config.destinations?.vault;
+    const origin = this.config.destinations?.vault ?? (this.config.singleOrigin ? this.config.origin : undefined);
 
     if (!origin) {
       throw new HttpError(404, 'not_found');

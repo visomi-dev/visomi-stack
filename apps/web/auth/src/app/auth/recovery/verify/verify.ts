@@ -55,7 +55,8 @@ import type { Factor } from '@visomi-stack/web-angular/app/auth/session/models';
 })
 export class RecoveryVerify {
   private readonly api = inject(Recovery);
-  private readonly navigation = inject(AuthNavigation);
+
+  protected readonly navigation = inject(AuthNavigation);
 
   readonly journey = inject(Journey);
   readonly action = inject(Action);

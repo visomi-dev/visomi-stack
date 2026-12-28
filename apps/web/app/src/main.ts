@@ -7,15 +7,22 @@ import { config } from './app/app.config.browser';
 
 import { App } from '@visomi-stack/web-angular/app/app';
 import { BROWSER_ERROR_REPORTER } from '@visomi-stack/web-angular/app/observability/browser-telemetry';
-import { createBrowserConsent, createBrowserReporter } from '@visomi-stack/web-shared-observability';
+import {
+  createBrowserConsent,
+  createBrowserReporter,
+  isMountedVaultPath,
+} from '@visomi-stack/web-shared-observability';
 
-const reporter = createBrowserReporter('web-app', window, createBrowserConsent(window), { globalErrors: false });
+const reporter = createBrowserReporter('web-app', window, createBrowserConsent(window), {
+  globalErrors: false,
+  paused: isMountedVaultPath(window.location.pathname),
+});
 
 bootstrapApplication(App, {
   ...config,
   providers: [...config.providers, { provide: BROWSER_ERROR_REPORTER, useValue: reporter }],
 }).catch((error: unknown) => {
-  if (isDevMode()) {
+  if (!reporter.paused && isDevMode()) {
     console.error(error);
   }
 

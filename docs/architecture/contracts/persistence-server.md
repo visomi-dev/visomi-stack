@@ -24,9 +24,11 @@ requires the same check, CSRF, scope read access, and an empty JSON object.
 It returns up to 64 of the caller’s active copies newest membership epoch first,
 with `Cache-Control: private, no-store` and `Vary: Cookie`. The per-account
 limit is five requests per ten minutes across sessions and counts requests
-before scope authorization. In the gateway, both
-routes and `POST .../devices/replace-recovery` are served only on the vault host.
-The copy origin comes from the configured vault origin.
+before scope authorization. In the gateway, both routes and
+`POST .../devices/replace-recovery` are served on the single origin or on the
+vault host in split mode.
+The copy origin is the configured site origin in single mode and the vault
+origin in split mode.
 Approval, revocation, rotation, and replacement records signed by a recovery
 identity also require recent strong authentication. A reauthentication response
 leaves any approval challenge usable until it expires.

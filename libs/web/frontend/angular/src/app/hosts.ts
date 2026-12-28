@@ -10,7 +10,10 @@ import {
   signal,
 } from '@angular/core';
 
-export type WebOrigins = Record<'site' | 'auth' | 'app' | 'vault', string>;
+import { vaultPath } from '@visomi-stack/web-shared-observability';
+
+export type Surface = 'site' | 'auth' | 'app' | 'vault';
+export type WebOrigins = { mode: 'single'; site: string } | (Record<Surface, string> & { mode?: 'split' });
 const originsKey = makeStateKey<WebOrigins | null>('web-origins');
 
 // Browser Stop and stalled requests do not notify the document that is still on screen.
@@ -30,12 +33,21 @@ export class Hosts {
   private departureTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly origins = this.initialize();
+  readonly single = this.origins?.mode === 'single';
   readonly departure = this.departureState.asReadonly();
 
-  isCurrent(surface: keyof WebOrigins): boolean {
+  origin(surface: Surface): string | undefined {
+    return this.origins?.mode === 'single' ? this.origins.site : this.origins?.[surface];
+  }
+
+  vaultPath(path: string): string {
+    return vaultPath(path, this.single);
+  }
+
+  isCurrent(surface: Surface): boolean {
     const current = this.document.location?.origin;
 
-    return current !== undefined && current === this.origins?.[surface];
+    return current !== undefined && current === this.origin(surface);
   }
 
   navigate(url: string): boolean {

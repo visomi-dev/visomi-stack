@@ -21,12 +21,12 @@ test('records intentional skips and retries without counting tests that never ra
   const runtimeSkip = 'auth/runtime-skip.auth.spec.ts';
   const retry = 'auth/retry.auth.spec.ts';
 
-  function testCase(file: string, expectedStatus: TestCase['expectedStatus'] = 'passed'): TestCase {
+  function testCase(file: string, expectedStatus: TestCase['expectedStatus'] = 'passed', browser = project): TestCase {
     return {
       id: file,
       expectedStatus,
       location: { file: join(workspaceRoot, file), line: 1, column: 1 },
-      parent: { project: () => ({ name: project }) },
+      parent: { project: () => ({ name: browser }) },
     } as TestCase;
   }
 
@@ -40,11 +40,18 @@ test('records intentional skips and retries without counting tests that never ra
     reporter.onTestEnd(testCase('auth/interrupted.auth.spec.ts'), result('interrupted', 0, -1));
     reporter.onEnd();
 
+    const single = new DurationReporter();
+    const entry = 'auth/single/entry.spec.ts';
+
+    single.onTestEnd(testCase(entry, 'passed', 'single-webkit'), result('passed', 5));
+    single.onEnd();
+
     expect(readSummaries(directory)).toEqual([
       [
         { project, file: staticSkip, durationMs: 0, tests: 1 },
         { project, file: runtimeSkip, durationMs: 2, tests: 1 },
         { project, file: retry, durationMs: 21, tests: 1 },
+        { project: 'single-webkit', file: entry, durationMs: 5, tests: 1 },
       ],
     ]);
   } finally {

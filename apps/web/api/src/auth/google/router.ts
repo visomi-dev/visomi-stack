@@ -9,6 +9,7 @@ import type { GoogleController } from './controller';
 
 export function createGoogleRouter(
   controller: GoogleController,
+  single: boolean,
   authenticated: Authorization['authenticated'],
 ): Router {
   const router = Router();
@@ -24,6 +25,11 @@ export function createGoogleRouter(
     ],
     controller,
   );
+
+  if (single) {
+    router.get('/google/callback', controller.callback.bind(controller));
+    router.get('/google/pending', controller.pending.bind(controller));
+  }
 
   return router;
 

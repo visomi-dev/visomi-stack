@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { localWebOrigins } from '../../libs/development/testing/src/loopback-origins.cjs';
+import { defaultLocalWebOrigin } from '../../libs/development/testing/src/loopback-origins.cjs';
 import { checkoutRoot, resolvePorts } from '../../libs/development/testing/src/lib/ports.cjs';
 
 try {
@@ -14,8 +14,8 @@ try {
 
   const { composeProject, ports } = resolvePorts();
   const env = {
-    ...localWebOrigins(process.env.APP_PORT ?? ports.dev),
     ...process.env,
+    ...defaultLocalWebOrigin(process.env.APP_PORT ?? ports.dev, process.env),
     COMPOSE_PROJECT_NAME: composeProject,
     APP_PORT: process.env.APP_PORT ?? String(ports.dev),
     POSTGRES_PORT: process.env.POSTGRES_PORT ?? String(ports.postgres),

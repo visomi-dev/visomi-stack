@@ -30,14 +30,24 @@ export const googleContracts = {
     security: csrfSecurity,
     request: z.object({
       body: z.strictObject({
+        locale: z.enum(['en', 'es']).optional(),
+        returnTo: z.string().max(512).nullish(),
+        signUp: z.literal(true).optional(),
         intent: z.enum(['login', 'link', 'reauth'], { error: 'intent_invalid' }).nullish().transform(defaultIntent),
       }),
     }),
     responses: {
       ...commonErrors,
       201: {
-        description: 'Session-bound Google nonce; provider must be configured.',
-        content: { 'application/json': { schema: pendingSchema.extend({ nonce: z.string(), clientId: z.string() }) } },
+        description: 'Session-bound Google authorization URL or nonce; provider must be configured.',
+        content: {
+          'application/json': {
+            schema: z.union([
+              pendingSchema.extend({ nonce: z.string(), clientId: z.string() }),
+              z.object({ authorizationUrl: z.url() }),
+            ]),
+          },
+        },
       },
     },
   }),

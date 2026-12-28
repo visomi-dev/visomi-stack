@@ -56,7 +56,7 @@
 
         <a
           appUI
-          routerLink="/sign-in/password"
+          [routerLink]="navigation.path('/sign-in/password')"
           [queryParams]="navigation.returnQuery()"
           class="inline-flex min-h-11 items-center justify-center py-2 text-center"
           i18n="@@authUsePassword"
@@ -79,7 +79,7 @@
 
       <a
         appUI
-        routerLink="/sign-up"
+        [routerLink]="navigation.path('/sign-up')"
         [queryParams]="navigation.returnQuery()"
         class="inline-flex min-h-11 items-center justify-center text-center"
         i18n="@@authCreateAccount"
@@ -91,7 +91,7 @@
     <a
       appUI
       variant="muted"
-      routerLink="/recovery"
+      [routerLink]="navigation.path('/recovery')"
       class="inline-flex min-h-11 items-center justify-center text-center"
       i18n="@@authCannotAccess"
     >

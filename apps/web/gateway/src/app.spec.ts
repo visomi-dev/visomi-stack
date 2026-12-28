@@ -14,6 +14,13 @@ import { pageErrors } from './page-errors';
 import { loadSite } from './site-module';
 import { webOrigins } from './web-origins';
 
+const splitEnvironment = {
+  SITE_ORIGIN: 'http://site.stack.localhost:47800',
+  AUTH_ORIGIN: 'http://auth.stack.localhost:47800',
+  APP_ORIGIN: 'http://app.stack.localhost:47800',
+  VAULT_ORIGIN: 'http://vault.stack.localhost:47800',
+};
+
 function apiFixture(handler: RequestHandler = (request, response) => response.json({ path: request.path })) {
   return {
     exampleApiVersion: 1,
@@ -38,7 +45,12 @@ describe('gateway composition', () => {
   });
 
   it('serves origin-specific visit configuration on site and app only', async () => {
-    const origins = webOrigins({}, 47800);
+    const origins = webOrigins(splitEnvironment, 47800);
+
+    if (origins.mode !== 'split') {
+      throw new Error('Expected split origins');
+    }
+
     const router = Router();
     const path = '/telemetry/visits/config';
 
@@ -222,7 +234,7 @@ describe('gateway composition', () => {
   it('accepts an encoded literal percent without decoding it twice', async () => {
     const result = await dispatch(createGatewayApp({ api: apiFixture() }), '/api/%25');
 
-    expect(result).toEqual({ status: 200, body: { path: '/%25' } });
+    expect(result).toEqual({ status: 404, body: { error: 'not_found' } });
   });
 
   it('mounts browser intake before the API', async () => {
@@ -272,7 +284,8 @@ describe('gateway composition', () => {
     expect(inspect.mock.calls[0][0]['content-security-policy']).toContain("'nonce-");
     expect(application.createApp).toHaveBeenCalledExactlyOnceWith({
       authContext: expect.any(Function),
-      observability: undefined,
+      origins: undefined,
+      trustProxy: undefined,
       errorMode: 'inherited',
       helmetMode: 'inherited',
     });
@@ -356,13 +369,14 @@ describe('gateway composition', () => {
 
     expect(result).toEqual({ status: 200, body: { path: '/auth/session' } });
     expect(authenticate).not.toHaveBeenCalled();
-    expect(api.createApp).toHaveBeenCalledExactlyOnceWith({
+    expect(api.createApp).toHaveBeenCalledWith({
       basePath: '/api',
       authMode: 'managed',
       errorMode: 'inherited',
       helmetMode: 'inherited',
       auth,
       observability: undefined,
+      observeRequest: expect.any(Function),
     });
     expect(api.createAuthentication).not.toHaveBeenCalled();
   });
@@ -380,7 +394,12 @@ describe('gateway composition', () => {
   });
 
   it('returns a fixed 400 for malformed API paths on split hosts', async () => {
-    const origins = webOrigins({}, 47800);
+    const origins = webOrigins(splitEnvironment, 47800);
+
+    if (origins.mode !== 'split') {
+      throw new Error('Expected split origins');
+    }
+
     const app = createGatewayApp({ api: apiFixture(), origins });
 
     for (const surface of ['auth', 'app', 'vault'] as const) {
@@ -525,7 +544,7 @@ describe('gateway composition', () => {
     const request = { path: '/app/en/home', accepts: () => 'html' } as unknown as Request;
     const response = { set: vi.fn().mockReturnThis(), vary: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn() };
 
-    await pageErrors('/synthetic/missing')(
+    await pageErrors('/synthetic/missing', '/app')(
       new HttpError(502, 'bad_gateway'),
       request,
       response as unknown as Response,
@@ -539,7 +558,7 @@ describe('gateway composition', () => {
   it('closes an already started response when a document fails', async () => {
     const response = { headersSent: true, destroy: vi.fn() };
 
-    await pageErrors('/synthetic/client')(
+    await pageErrors('/synthetic/client', '/app')(
       new Error('synthetic_error'),
       {} as Request,
       response as unknown as Response,

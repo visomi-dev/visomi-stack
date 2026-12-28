@@ -49,7 +49,13 @@ describe('operational capture policy', () => {
     for (const value of ['runtime.started', 'runtime.stopped', 'runtime.failed']) {
       expect(runtimeEvent(value)).toBe(value);
     }
-    for (const value of ['none', 'startup_failed', 'shutdown_failed', 'shutdown_timeout']) {
+    for (const value of [
+      'none',
+      'startup_failed',
+      'gateway_configuration_invalid',
+      'shutdown_failed',
+      'shutdown_timeout',
+    ]) {
       expect(errorCode(value)).toBe(value);
     }
     for (const value of ['success', 'client_error', 'server_error', 'aborted', 'job_failed']) {

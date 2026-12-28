@@ -19,6 +19,7 @@
     <a
       appUI
       [href]="navigation.link('app', '/security/passkeys')"
+      (click)="navigation.follow($event)"
       class="inline-flex min-h-11 items-center justify-center text-center"
       i18n="@@authCancel"
     >

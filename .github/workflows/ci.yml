@@ -151,7 +151,7 @@ jobs:
           container=$(docker run --pull never --detach --init --network host --ipc host --user pwuser \
             --mount "type=bind,source=$GITHUB_WORKSPACE/node_modules,target=/work/node_modules,readonly" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/libs/development/testing/src/loopback-origins.cjs,target=/work/loopback-origins.cjs,readonly" \
-            --add-host site.stack.localhost:127.0.0.1 --add-host auth.stack.localhost:127.0.0.1 \
+            --add-host stack.localhost:127.0.0.1 --add-host site.stack.localhost:127.0.0.1 --add-host auth.stack.localhost:127.0.0.1 \
             --add-host app.stack.localhost:127.0.0.1 --add-host vault.stack.localhost:127.0.0.1 \
             "$image" \
             node --require /work/loopback-origins.cjs /work/node_modules/@playwright/test/cli.js run-server --host 127.0.0.1 --port "$port")
@@ -220,6 +220,8 @@ jobs:
           path: |
             dist/.playwright/apps/web/app-e2e/auth-output/**/error-context.md
             dist/.playwright/apps/web/app-e2e/auth-output/**/attachments/browser-console-errors-*.txt
+            dist/.playwright/apps/web/app-e2e/auth-single-output/**/error-context.md
+            dist/.playwright/apps/web/app-e2e/auth-single-output/**/attachments/browser-console-errors-*.txt
           if-no-files-found: ignore
           retention-days: 7
       - *stop-app-browser-server

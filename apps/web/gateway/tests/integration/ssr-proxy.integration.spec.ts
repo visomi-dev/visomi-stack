@@ -65,6 +65,22 @@ async function application() {
 
 describe('SSR canonical proxy policy', () => {
   it.each([
+    ['single', { SITE_ORIGIN: canonical }],
+    ['single with empty auth origin', { AUTH_ORIGIN: '', SITE_ORIGIN: canonical }],
+    ['split', { AUTH_ORIGIN: canonical, SITE_ORIGIN: 'https://site.example.test' }],
+  ] as const)('enforces the canonical host in %s mode', (_mode, origins) => {
+    const policy = createSsrProxyPolicy({ NODE_ENV: 'production', ...origins });
+    const foreign = { ...canonicalHeaders, 'x-forwarded-host': 'site.example.test' };
+
+    expect(policy?.engineOptions.trustProxyHeaders).toEqual(['x-forwarded-host', 'x-forwarded-proto']);
+    expect(policy?.accepts({ headers: canonicalHeaders, rawHeaders: Object.entries(canonicalHeaders).flat() })).toBe(
+      true,
+    );
+
+    expect(policy?.accepts({ headers: foreign, rawHeaders: Object.entries(foreign).flat() })).toBe(false);
+  });
+
+  it.each([
     { NODE_ENV: 'development', AUTH_ORIGIN: canonical },
     { NODE_ENV: 'production' },
     { NODE_ENV: 'production', AUTH_ORIGIN: 'http://127.0.0.1:8080' },

@@ -83,23 +83,28 @@ export function createBrowserReporter(
   application: BrowserApplication,
   browser: Window,
   consent: BrowserConsent,
-  options: { globalErrors?: boolean; documentPermit?: string | null } = {},
+  options: { globalErrors?: boolean; documentPermit?: string | null; paused?: boolean } = {},
 ) {
   const transport = browser.fetch.bind(browser);
   let configuration: BrowserTelemetryConfig | undefined;
   let loading: Promise<void> | undefined;
   let refreshedAt = 0;
   let stopped = false;
+  let paused = options.paused === true;
+  let lifetime = new AbortController();
+  let documentMeasurements = !paused;
+
   let windowStart = Date.now();
   let count = 0;
   const seen = new Set<string>();
-  const captured = new WeakMap<object, Promise<void> | undefined>();
+  let captured = new WeakMap<object, Promise<void> | undefined>();
   const pending = createPendingReports();
   let sending = false;
   let performanceRuntime: ReturnType<typeof createBrowserPerformance> | undefined;
   let documentPermit = options.documentPermit === undefined ? consent.permit() : options.documentPermit;
   const performanceScreen = browserScreen(browser.location.pathname);
-  const performanceAllowed = () => !stopped && Boolean(documentPermit) && consent.permit() === documentPermit;
+  const performanceAllowed = () =>
+    !stopped && !paused && Boolean(documentPermit) && consent.permit() === documentPermit;
 
   let activityGrant: { permit: string; controller: AbortController } | undefined;
   const unsubscribe = consent.subscribe(() => {
@@ -118,47 +123,56 @@ export function createBrowserReporter(
   });
 
   // Document timings include buffered measurements, so they require a grant at document startup.
-  const performanceReady = (async () => {
+  const startPerformance = async () => {
+    const { signal } = lifetime;
+
     if (!performanceAllowed()) {
       return false;
     }
 
     const config = await currentConfiguration();
 
-    if (!config || !performanceAllowed()) {
+    if (!config || signal.aborted || !performanceAllowed()) {
       return false;
     }
 
     const { createBrowserPerformance } = await import('./performance');
 
-    if (!performanceAllowed()) {
+    if (signal.aborted || !performanceAllowed()) {
       return false;
     }
 
-    performanceRuntime = createBrowserPerformance(
-      application,
-      performanceScreen,
-      browser,
-      currentConfiguration,
-      performanceAllowed,
-    );
+    performanceRuntime = createBrowserPerformance(application, performanceScreen, browser, currentConfiguration, {
+      allowed: performanceAllowed,
+      documentMeasurements,
+      signal,
+    });
 
     return true;
-  })().catch(() => false);
+  };
+  let performanceReady = startPerformance().catch(() => false);
 
   async function currentConfiguration(): Promise<BrowserTelemetryConfig | undefined> {
+    if (paused || stopped) {
+      return undefined;
+    }
+
     if (!loading || Date.now() - refreshedAt >= 240000) {
       refreshedAt = Date.now();
       configuration = undefined;
       loading = loadConfiguration();
     }
 
+    const { signal } = lifetime;
+
     await loading;
 
-    return configuration;
+    return signal.aborted ? undefined : configuration;
   }
 
   async function loadConfiguration(): Promise<void> {
+    const { signal } = lifetime;
+
     try {
       const response = await transport('/telemetry/config', {
         credentials: 'omit',
@@ -166,7 +180,7 @@ export function createBrowserReporter(
         referrerPolicy: 'no-referrer',
         mode: 'same-origin',
         redirect: 'error',
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
       });
 
       if (!response.ok) {
@@ -176,6 +190,7 @@ export function createBrowserReporter(
       const value = await response.json();
 
       if (
+        !signal.aborted &&
         typeof value?.token === 'string' &&
         value.token.length <= 1024 &&
         Array.isArray(value.assets) &&
@@ -196,6 +211,8 @@ export function createBrowserReporter(
   }
 
   async function send(errorReport: BrowserErrorReport, allowed: () => boolean, automatic: boolean): Promise<boolean> {
+    const { signal } = lifetime;
+
     try {
       if (Date.now() - windowStart >= 60000) {
         windowStart = Date.now();
@@ -203,14 +220,14 @@ export function createBrowserReporter(
         seen.clear();
       }
 
-      if (stopped || !allowed() || count >= 5) {
+      if (stopped || paused || !allowed() || count >= 5) {
         return false;
       }
 
       count++;
       const config = await currentConfiguration();
 
-      if (stopped || !config || !allowed()) {
+      if (signal.aborted || !config || !allowed()) {
         return false;
       }
 
@@ -228,7 +245,7 @@ export function createBrowserReporter(
         ...telemetryPost,
         headers: { 'content-type': 'application/json', 'x-browser-telemetry': config.token },
         body,
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
       });
 
       return response.status === 202;
@@ -241,6 +258,7 @@ export function createBrowserReporter(
   async function sendActivity(activity: BrowserActivity, permit = consent.permit()): Promise<void> {
     if (
       stopped ||
+      paused ||
       !permit ||
       permit !== consent.permit() ||
       !isBrowserActivity(activity) ||
@@ -285,14 +303,15 @@ export function createBrowserReporter(
   function activityTimer() {
     const permit = consent.permit();
 
-    if (stopped || !permit || application !== 'web-app') {
+    if (stopped || paused || !permit || application !== 'web-app') {
       return;
     }
 
+    const { signal } = lifetime;
     const started = performance.now();
 
     return (activity: BrowserActivityTiming | (() => BrowserActivityTiming)) => {
-      if (stopped || consent.permit() !== permit) {
+      if (signal.aborted || consent.permit() !== permit) {
         return;
       }
 
@@ -308,7 +327,7 @@ export function createBrowserReporter(
     error?: unknown,
     source?: { filename: string; lineno: number; colno: number },
   ): Promise<void> | undefined {
-    if (stopped) {
+    if (stopped || paused) {
       return;
     }
 
@@ -364,13 +383,47 @@ export function createBrowserReporter(
     report,
     sendActivity,
     activityTimer,
-    performanceReady,
+    get performanceReady() {
+      return performanceReady;
+    },
+    get paused() {
+      return paused;
+    },
+    setPaused(value: boolean): void {
+      if (stopped || paused === value) {
+        return;
+      }
+
+      paused = value;
+
+      if (paused) {
+        lifetime.abort();
+        activityGrant?.controller.abort();
+        activityGrant = undefined;
+        performanceRuntime?.stop();
+        performanceRuntime = undefined;
+        documentMeasurements = false;
+        configuration = undefined;
+        loading = undefined;
+        captured = new WeakMap();
+        seen.clear();
+        pending.reset();
+      } else {
+        lifetime = new AbortController();
+        documentPermit = consent.permit();
+        performanceReady = startPerformance().catch(() => false);
+      }
+    },
     performanceAllowed,
     pending: pending.items,
     subscribePending: pending.subscribe,
     discard: pending.discard,
     sendCaptured,
-    remember: pending.add,
+    remember: (error: BrowserErrorReport, capturedAt?: number) => {
+      if (!paused && !stopped) {
+        pending.add(error, capturedAt);
+      }
+    },
     async sendPending(errorReport: BrowserErrorReport): Promise<boolean> {
       const allowed = () => pending.has(errorReport);
 
@@ -399,13 +452,14 @@ export function createBrowserReporter(
     },
     stop(): void {
       stopped = true;
+      lifetime.abort();
       activityGrant?.controller.abort();
       activityGrant = undefined;
       unsubscribe();
       pending.clear();
       performanceRuntime?.stop();
 
-      if (!(options.globalErrors !== false)) {
+      if (options.globalErrors === false) {
         return;
       }
 

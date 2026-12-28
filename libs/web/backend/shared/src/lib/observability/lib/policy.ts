@@ -4,7 +4,8 @@ export type Operation =
   'http.request' | 'job.execute' | 'realtime.operation' | 'frontend.error' | 'frontend.performance';
 export type Outcome = 'success' | 'client_error' | 'server_error' | 'aborted' | 'job_failed';
 export type RuntimeEvent = 'runtime.started' | 'runtime.stopped' | 'runtime.failed';
-export type ErrorCode = 'none' | 'startup_failed' | 'shutdown_failed' | 'shutdown_timeout';
+export type ErrorCode =
+  'none' | 'startup_failed' | 'gateway_configuration_invalid' | 'shutdown_failed' | 'shutdown_timeout';
 
 export type Correlation = Readonly<{ requestId: string; traceId: string; spanId: string }>;
 export type JobContext = Correlation & Readonly<{ version: 1 }>;
@@ -28,7 +29,9 @@ export function runtimeEvent(value: unknown): RuntimeEvent {
 }
 
 export function errorCode(value: unknown): ErrorCode {
-  return value === 'startup_failed' || value === 'shutdown_failed' || value === 'shutdown_timeout' ? value : 'none';
+  const codes = ['startup_failed', 'gateway_configuration_invalid', 'shutdown_failed', 'shutdown_timeout'] as const;
+
+  return codes.find((code) => code === value) ?? 'none';
 }
 
 export function outcome(value: unknown): Outcome {

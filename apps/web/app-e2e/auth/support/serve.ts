@@ -7,12 +7,14 @@ import { workspaceRoot } from '@nx/devkit';
 import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import { runTestCompose, testPostgres } from '@visomi-stack/dev-testing/postgres';
 import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
-import { localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
+import { localSingleWebOrigin, localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
 
 const noop = () => undefined;
+const single = process.env['E2E_AUTH'] === 'single';
 
 async function waitForGateway(port: number, signal: AbortSignal): Promise<void> {
-  const url = `${localWebOrigins(port).APP_ORIGIN}/healthz`;
+  const origin = single ? localSingleWebOrigin(port).SITE_ORIGIN : localWebOrigins(port).APP_ORIGIN;
+  const url = `${origin}/healthz`;
 
   while (!signal.aborted) {
     try {
@@ -98,12 +100,13 @@ async function serve(): Promise<void> {
     const gatewayArgs = [
       '--import',
       './apps/web/app-e2e/auth/support/s3-virtual-host.ts',
+      ...(single ? ['--import', './apps/web/app-e2e/auth/support/google-redirect-provider.ts'] : []),
       'dist/apps/web/gateway/main.js',
     ];
 
     controller.signal.throwIfAborted();
     stage = 'gateway';
-    const launch = (port: number, googleClientId: string) =>
+    const launch = (port: number, googleClientId: string, googleClientSecret = '') =>
       spawn(process.execPath, gatewayArgs, {
         cwd: workspaceRoot,
         stdio: 'inherit',
@@ -117,9 +120,10 @@ async function serve(): Promise<void> {
           DATABASE_URL: database.url,
           REALTIME_REDIS_URL: '',
           SESSION_SECRET: 'synthetic-auth-ui-session-secret-32-bytes',
-          ...localWebOrigins(port),
+          ...gatewayOrigins(port),
           AUTH_TRUST_PROXY: '127.0.0.1',
           GOOGLE_AUTH_CLIENT_ID: googleClientId,
+          GOOGLE_AUTH_CLIENT_SECRET: googleClientSecret,
           AUTH_TOTP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64url'),
           SMTP_HOST: '127.0.0.1',
           SMTP_PORT: String(smtpPort),
@@ -147,10 +151,15 @@ async function serve(): Promise<void> {
         },
       });
 
-    // Keep the default fixture Google-disabled. The layout test needs the real Google-enabled SSR markup.
-    const gatewayPorts = [ports.e2eAuth, ports.e2eAuthGoogle];
+    const gatewayPorts = single
+      ? [ports.e2eAuthSingle, ports.e2eAuthSingleWithoutSecret]
+      : [ports.e2eAuth, ports.e2eAuthGoogle];
+    const [main, secondary] = gatewayPorts;
+    const gateways = single
+      ? [launch(main, 'synthetic-client', 'synthetic-secret'), launch(secondary, 'synthetic-client')]
+      : [launch(main, ''), launch(secondary, 'synthetic-client')];
 
-    for (const child of [launch(ports.e2eAuth, ''), launch(ports.e2eAuthGoogle, 'synthetic-client')]) {
+    for (const child of gateways) {
       children.push(child);
       exits.push(
         new Promise<void>((resolve) => {
@@ -192,6 +201,24 @@ async function serve(): Promise<void> {
       }
     }
   }
+}
+
+function gatewayOrigins(port: number) {
+  const split = localWebOrigins(port);
+
+  if (!single) {
+    return { ...split, REDIRECT_AUTH_ORIGIN: '', REDIRECT_APP_ORIGIN: '', REDIRECT_VAULT_ORIGIN: '' };
+  }
+
+  return {
+    ...localSingleWebOrigin(port),
+    AUTH_ORIGIN: '',
+    APP_ORIGIN: '',
+    VAULT_ORIGIN: '',
+    REDIRECT_AUTH_ORIGIN: split.AUTH_ORIGIN,
+    REDIRECT_APP_ORIGIN: split.APP_ORIGIN,
+    REDIRECT_VAULT_ORIGIN: split.VAULT_ORIGIN,
+  };
 }
 void serve().catch(() => {
   process.stderr.write('isolated_auth_ui_startup_failed\n');

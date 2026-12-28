@@ -16,12 +16,14 @@ import {
   type ExampleWorkspacePage,
 } from './example-contracts';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 
 /** Directory of authorized workspaces and the note to open in each one. */
 @Service({ autoProvided: false })
 export class ExampleVaultWorkspaces {
+  private readonly hosts = inject(Hosts);
   private readonly router = inject(Router);
   private readonly navigation = inject(AuthNavigation);
   private readonly api = inject(DatabaseHttp);
@@ -55,7 +57,7 @@ export class ExampleVaultWorkspaces {
         error instanceof HttpErrorResponse &&
         error.status === 401 &&
         error.error?.error === 'reauthentication_required' &&
-        this.navigation.openAuth('/reauthenticate', '/')
+        this.navigation.openAuth('/reauthenticate', this.hosts.vaultPath('/'))
       ) {
         this.deleting.set(null);
 
@@ -133,11 +135,11 @@ export class ExampleVaultWorkspaces {
     }
 
     if (backed) {
-      await this.router.navigate(['/'], { queryParams: { ...target, objectId: target.scopeId } });
+      await this.router.navigate([this.hosts.vaultPath('/')], { queryParams: { ...target, objectId: target.scopeId } });
     } else {
       const objectId = crypto.randomUUID();
 
-      await this.router.navigate(['/db-example', target.tenantId, target.scopeId, objectId]);
+      await this.router.navigate([this.hosts.vaultPath('/db-example'), target.tenantId, target.scopeId, objectId]);
     }
   }
 
@@ -204,7 +206,7 @@ export class ExampleVaultWorkspaces {
 
     current();
 
-    await this.router.navigate(['/'], { queryParams: target });
+    await this.router.navigate([this.hosts.vaultPath('/')], { queryParams: target });
   }
 
   async target({ tenantId, scopeId, objectId }: ExampleWorkspacePage['items'][number], abortSignal: AbortSignal) {

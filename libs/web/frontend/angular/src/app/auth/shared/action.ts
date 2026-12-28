@@ -7,6 +7,8 @@ import { Hosts } from '../../hosts';
 import { Session } from '../session/session';
 import { destination, safeReturnTo } from '../session/navigation';
 
+import { authPath } from '@visomi-stack/web-shared-observability';
+
 @Service({ autoProvided: false })
 export class Action {
   private readonly router = inject(Router);
@@ -111,13 +113,15 @@ export class Action {
     switch (code) {
       case 'reauthentication_required': {
         if (this.session.full()) {
-          const returnTo = safeReturnTo(this.router.url, this.location.prepareExternalUrl('/'));
+          const returnTo = safeReturnTo(this.router.url, this.location.prepareExternalUrl('/'), this.hosts.single);
 
           const path = this.location.prepareExternalUrl('/reauthenticate');
           const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : '';
 
-          if (!this.hosts.navigate((this.hosts.origins?.auth ?? '') + path + query)) {
-            await this.router.navigate(['/reauthenticate'], { queryParams: returnTo ? { returnTo } : {} });
+          if (this.hosts.single || !this.hosts.navigate((this.hosts.origin('auth') ?? '') + path + query)) {
+            await this.router.navigate([authPath('/reauthenticate', this.hosts.single)], {
+              queryParams: returnTo ? { returnTo } : {},
+            });
           }
         } else {
           this.errorState.set(
@@ -135,7 +139,7 @@ export class Action {
       case 'session_expired':
         await this.session.load(true);
 
-        await this.router.navigateByUrl(destination(this.session.snapshot()));
+        await this.router.navigateByUrl(authPath(destination(this.session.snapshot()), this.hosts.single));
 
         break;
       default:

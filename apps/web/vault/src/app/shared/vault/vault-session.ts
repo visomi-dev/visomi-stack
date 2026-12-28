@@ -51,7 +51,7 @@ export class VaultSession {
 
   private readonly alternateScopes = new Map<string, 'opening' | 'ready'>();
   private readonly bindings = new Map<string, WrappingContext>();
-  private readonly cleanup = this.destroyRef.onDestroy(() => this.dispose());
+  private readonly cleanup = this.destroyRef.onDestroy(() => this.dispose(false));
   private readonly enrollment = new AlternateEnrollment();
 
   private observedVersion = this.session.operationVersion();
@@ -584,8 +584,8 @@ export class VaultSession {
     this.removeCancellation = () => abortSignal.removeEventListener('abort', cancel);
   }
 
-  private dispose(): void {
-    this.lock();
+  private dispose(broadcast = true): void {
+    this.lock(broadcast);
     for (const vault of this.scopes.values()) {
       vault.close();
     }

@@ -97,20 +97,25 @@ services:
       target: runtime
       args:
         APP_NAME: ${APP_NAME:-web-gateway}
-    # Browser origins use checkout-specific loopback hosts; services use container DNS.
+    # Browser traffic defaults to stack.localhost on the published port.
+    # Set all four browser origins for split mode. Services use container DNS.
     environment:
       <<: *smtp
       NODE_ENV: development
       HOST: 0.0.0.0
       PORT: '8080'
-      AUTH_ORIGIN: ${AUTH_ORIGIN:?Set AUTH_ORIGIN to the published auth origin}
+      AUTH_ORIGIN: ${AUTH_ORIGIN:-}
       SITE_ORIGIN: ${SITE_ORIGIN:-}
       APP_ORIGIN: ${APP_ORIGIN:-}
       VAULT_ORIGIN: ${VAULT_ORIGIN:-}
       AUTH_RP_ID: ${AUTH_RP_ID:-}
+      REDIRECT_AUTH_ORIGIN: ${REDIRECT_AUTH_ORIGIN:-}
+      REDIRECT_APP_ORIGIN: ${REDIRECT_APP_ORIGIN:-}
+      REDIRECT_VAULT_ORIGIN: ${REDIRECT_VAULT_ORIGIN:-}
       VAULT_RP_ID: ${VAULT_RP_ID:-}
       SESSION_SECRET: ${SESSION_SECRET:?Set a high-entropy SESSION_SECRET of at least 32 bytes}
       QUEUE_REDIS_URL: ${QUEUE_REDIS_URL:-}
+      GOOGLE_AUTH_CLIENT_SECRET: ${GOOGLE_AUTH_CLIENT_SECRET:-}
       GOOGLE_AUTH_CLIENT_ID: ${GOOGLE_AUTH_CLIENT_ID:-}
       AUTH_TOTP_ENCRYPTION_KEY: ${AUTH_TOTP_ENCRYPTION_KEY:-}
       # Set APP_DATABASE_URL for URL-encoded credentials; use postgres:5432 as the host.
@@ -124,9 +129,8 @@ services:
         - -e
         - >
           const gateway = process.env.APP_NAME === 'web-gateway';
-          const legacy = process.env.NODE_ENV === 'test' && !process.env.SITE_ORIGIN;
-          const host = gateway && !legacy ? { host: 'healthcheck.railway.app' } : {};
-          const path = !gateway ? '/' : legacy ? '/api/' : '/healthz';
+          const host = gateway ? { host: 'healthcheck.railway.app' } : {};
+          const path = gateway ? '/healthz' : '/';
           require('node:http').get({ host: '127.0.0.1', port: 8080, path, headers: host },
           (response) => { response.resume(); process.exit(response.statusCode === 200 ? 0 : 1); })
           .on('error', () => process.exit(1));

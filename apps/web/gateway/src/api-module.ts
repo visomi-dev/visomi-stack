@@ -29,6 +29,7 @@ export type ApiModule = {
   createBackupObjects?: (environment: NodeJS.ProcessEnv) => BackupObjects | undefined;
   createApp: (options: {
     observability?: Observability | false;
+    observeRequest?: (request: Request) => boolean;
     trustProxy?: string[] | 1;
     basePath?: string;
     auth?: EmbeddedAuthentication;
@@ -42,9 +43,11 @@ export type ApiModule = {
   authConfig: (input: {
     origin: string;
     rpId: string;
+    singleOrigin?: true;
     destinations?: { app: string; vault: string };
     secret: string;
     googleClientId?: string;
+    googleClientSecret?: string;
     totpKey?: string;
   }) => unknown;
   createAuthentication: (input: {

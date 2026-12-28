@@ -15,6 +15,7 @@ import { DevicesController } from './devices/controller';
 import { EmailController } from './email/controller';
 import { EmailIdentity } from './email/service';
 import { GoogleController } from './google/controller';
+import { Google } from './google/service';
 import { MethodsController } from './methods/controller';
 import { PasskeysController } from './passkeys/controller';
 import { Passkeys } from './passkeys/service';
@@ -109,11 +110,13 @@ const response = {
   },
 };
 
-function routerFixture(csrf: string | null = 'synthetic_csrf') {
+function routerFixture(csrf: string | null = 'synthetic_csrf', singleOrigin?: true) {
   const config = authConfig({
     origin: 'http://localhost',
     rpId: 'localhost',
     secret: 'synthetic-session-secret-with-32-bytes',
+    singleOrigin,
+    ...(singleOrigin && { googleClientId: 'synthetic-client', googleClientSecret: 'synthetic-client-secret' }),
   });
   const passkeys = {
     registrationOptions: vi.fn().mockResolvedValue({ challengeId, options: { challenge: 'synthetic' } }),
@@ -204,7 +207,10 @@ function routerFixture(csrf: string | null = 'synthetic_csrf') {
         vi.spyOn(output, 'end').mockImplementation((chunk?: unknown) => {
           resolve({
             status: output.statusCode,
-            body: chunk ? JSON.parse(String(chunk)) : undefined,
+            body:
+              chunk && output.getHeader('content-type')?.toString().includes('application/json')
+                ? JSON.parse(String(chunk))
+                : chunk,
             headers: output.getHeaders(),
           });
 
@@ -338,6 +344,95 @@ describe('authentication router decisions and delegation', () => {
 
     expect(missingBody.status).toBe(400);
     expect(invalidIntent.body).toEqual({ error: 'intent_invalid' });
+  });
+
+  it.each([{ locale: 'es' }, { returnTo: null }, { signUp: true }])(
+    'rejects redirect-only options in split Google start (%j)',
+    async (body) => {
+      const { dispatch } = routerFixture();
+
+      await expect(dispatch('POST', '/google/start', body)).resolves.toMatchObject({
+        status: 400,
+        body: { error: 'request_invalid' },
+      });
+    },
+  );
+
+  it('defaults an omitted Google destination in single mode and rejects legacy completion', async () => {
+    const { dispatch } = routerFixture(undefined, true);
+    const authorizationUrl = 'https://accounts.google.com/o/oauth2/v2/auth';
+    const start = vi.spyOn(Google.prototype, 'startRedirect').mockResolvedValue({ authorizationUrl });
+
+    try {
+      await expect(dispatch('POST', '/google/start', {})).resolves.toMatchObject({
+        status: 201,
+        body: { authorizationUrl },
+        headers: { 'cache-control': 'no-store' },
+      });
+
+      expect(start).toHaveBeenCalledExactlyOnceWith(
+        'synthetic-session',
+        'login',
+        { locale: 'en', returnTo: null },
+        undefined,
+      );
+    } finally {
+      start.mockRestore();
+    }
+
+    await expect(
+      dispatch('POST', '/google/complete', { flowId: challengeId, idToken: 'synthetic-token' }),
+    ).resolves.toMatchObject({ status: 404, body: { error: 'not_found' }, headers: { 'cache-control': 'no-store' } });
+  });
+
+  it('rejects HEAD and redirects a Google callback without a query to the retry page', async () => {
+    const { dispatch, logIn } = routerFixture(undefined, true);
+    const path = '/google/callback';
+
+    await expect(dispatch('HEAD', path)).resolves.toMatchObject({
+      status: 404,
+      headers: { 'cache-control': 'no-store' },
+    });
+
+    await expect(dispatch('GET', path)).resolves.toMatchObject({
+      status: 303,
+      headers: { location: '/app/en/auth/sign-in?googleResult=failed', 'cache-control': 'no-store' },
+    });
+
+    expect(logIn).not.toHaveBeenCalled();
+  });
+
+  it('redirects to the Google retry page when the application session cannot be saved', async () => {
+    const { dispatch, logIn, save } = routerFixture(undefined, true);
+
+    save.mockImplementationOnce((callback) => callback(new Error('synthetic-session-store-error')));
+    const failureLocation = '/app/es/auth/sign-in?googleResult=failed';
+    const callback = vi.spyOn(Google.prototype, 'callback').mockResolvedValue({
+      user,
+      location: '/app/es/home',
+      failureLocation,
+    });
+
+    try {
+      const state = 's'.repeat(43);
+      const reply = `state=${state}&code=synthetic-code`;
+      const result = await dispatch('GET', `/google/callback?${reply}`);
+
+      expect(result).toMatchObject({
+        status: 303,
+        headers: { location: failureLocation, 'cache-control': 'no-store' },
+      });
+      expect(String(result.body)).not.toMatch(/synthetic-session-store-error|synthetic-code/);
+      expect(callback).toHaveBeenCalledExactlyOnceWith(
+        'synthetic-session',
+        { state, code: 'synthetic-code' },
+        undefined,
+      );
+      expect(logIn).toHaveBeenCalledOnce();
+      expect(save).toHaveBeenCalledOnce();
+    } finally {
+      callback.mockRestore();
+    }
   });
 
   it('uses the runtime database as the only rate-limit source', () => {

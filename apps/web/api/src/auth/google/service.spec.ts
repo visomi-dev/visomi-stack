@@ -6,6 +6,7 @@ import { authService } from '../../../tests/support/injection';
 import { Flows } from '../shared/flows';
 import { digest } from '../shared/secrets';
 
+import { googleVerifier } from './redirect';
 import { Google } from './service';
 
 describe('Google configuration and proof races', () => {
@@ -84,6 +85,81 @@ describe('Google configuration and proof races', () => {
         { provide: Flows, useValue: proofs },
       ]).emailComplete(session.sid, flow.id, '123456', current),
     ).rejects.toMatchObject({ code: 'verification_failed' });
+  });
+});
+
+describe('Google redirect recovery', () => {
+  const redirectConfig = {
+    ...config,
+    singleOrigin: true,
+    googleClientId: 'synthetic-client',
+    googleClientSecret: 'synthetic-client-secret',
+  } as const;
+
+  it.each([
+    { mode: 'split', provider: { ...config, googleClientId: redirectConfig.googleClientId } },
+    { mode: 'disabled single', provider: { ...config, singleOrigin: true } as const },
+  ])('returns no pending redirect proof in $mode mode without querying storage', async ({ provider }) => {
+    const { db, run } = storage();
+    const google = authService(Google, db, provider);
+
+    await expect(google.pending(session.sid)).resolves.toBeNull();
+
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('returns the default reauthentication destination for a pending email proof without a return path', async () => {
+    const { db } = storage();
+    const pending = {
+      ...flow,
+      purpose: 'google_reauth',
+      codeHash: 'synthetic-email-proof',
+      data: { googleDestination: { locale: 'es', returnTo: null } },
+    };
+    const limit = vi.fn().mockResolvedValue([pending]);
+
+    vi.spyOn(db, 'select').mockReturnValue({
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      limit,
+    } as never);
+
+    await expect(authService(Google, db, redirectConfig).pending(session.sid)).resolves.toEqual({
+      flowId: pending.id,
+      expiresAt: pending.expiresAt,
+      returnTo: '/security',
+    });
+
+    expect(limit).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('redirects safely when the provider exchange omits the ID token', async () => {
+    const redirect = {
+      ...flow,
+      purpose: 'google_login',
+      data: { nonce: 'synthetic-nonce', googleDestination: { locale: 'es', returnTo: '/account' } },
+    };
+    const { db } = storage([[redirect]]);
+    const proof = { create: vi.fn() };
+    const google = authService(Google, db, redirectConfig, [{ provide: Flows, useValue: proof }]);
+    const exchange = vi.spyOn(OAuth2Client.prototype, 'getToken').mockResolvedValue({ tokens: {} } as never);
+    const state = 's'.repeat(43);
+    const code = 'synthetic-code';
+
+    try {
+      await expect(google.callback(session.sid, { state, code })).resolves.toEqual({
+        location: '/app/es/auth/sign-in?googleResult=failed&returnTo=%2Faccount',
+      });
+
+      expect(exchange).toHaveBeenCalledExactlyOnceWith({
+        code,
+        codeVerifier: googleVerifier(config.secret, session.sid, state),
+      });
+      expect(proof.create).not.toHaveBeenCalled();
+    } finally {
+      exchange.mockRestore();
+    }
   });
 });
 

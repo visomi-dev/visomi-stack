@@ -16,9 +16,10 @@ import express, { Router } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as AuthRouter from './auth/router';
-import { createApp } from './app';
+import { authConfig, createApp } from './app';
 import { createAuthRouter } from './auth/router';
 import type { AuthRuntime } from './auth/runtime';
+import { rateLimit } from './auth/shared/security';
 
 vi.mock('@visomi-stack/web-backend-shared', async (importOriginal) => {
   const actual = await importOriginal<typeof BackendWeb>();
@@ -70,7 +71,66 @@ beforeEach(() => {
   vi.mocked(currentObservability).mockReturnValue(undefined);
 });
 
+const allow = (_request: Request, _response: Response, next: () => void) => next();
+
 describe('API composition', () => {
+  it.each([
+    { mode: 'single', options: { singleOrigin: true } as const, separate: true, rpId: 'auth.example.test' },
+    {
+      mode: 'split',
+      options: { destinations: { app: 'https://app.example.test', vault: 'https://vault.example.test' } },
+      separate: true,
+      rpId: 'vault.example.test',
+    },
+    { mode: 'standalone', options: {}, separate: false, rpId: 'auth.example.test' },
+  ])('keeps the vault data budget scoped to the $mode router', async ({ options, separate, rpId }) => {
+    const config = authConfig({
+      origin: 'https://auth.example.test',
+      rpId: 'auth.example.test',
+      secret: 'synthetic-session-secret-with-32-bytes',
+      ...options,
+    });
+    const hits = new Map<string, number>();
+    const increment = vi.fn(async (key: string) => {
+      const totalHits = (hits.get(key) ?? 0) + 1;
+
+      hits.set(key, totalHits);
+
+      return { totalHits };
+    });
+    const auth = {
+      config,
+      database: {},
+      middleware: [allow],
+      requireInitialized: allow,
+      requireVerifiedSession: allow,
+      requestLimits: { increment, decrement: vi.fn(), resetKey: vi.fn() },
+    } as unknown as AuthRuntime;
+
+    vi.mocked(createAuthRouter).mockReturnValueOnce(
+      rateLimit(auth.requestLimits, config).get('/session', (_request, response) => response.json({})),
+    );
+    const app = createApp({ auth });
+    const vaultPolicy = '/example/vault/policy';
+
+    await expect(dispatch(app, '/auth/session')).resolves.toMatchObject({ status: 200 });
+
+    const [addressKey] = increment.mock.calls[0];
+
+    await expect(dispatch(app, vaultPolicy)).resolves.toMatchObject({ status: 200, body: { rpId } });
+
+    hits.set(addressKey, 60);
+    const limited = { status: 429, body: { error: 'rate_limited' } };
+
+    await expect(dispatch(app, '/auth/session')).resolves.toMatchObject(limited);
+
+    await expect(dispatch(app, '/example/cloud/policy')).resolves.toMatchObject(limited);
+
+    await expect(dispatch(app, vaultPolicy)).resolves.toMatchObject(separate ? { status: 200 } : limited);
+
+    expect(hits.get('global')).toBe(separate ? 3 : 2);
+  });
+
   it.each(['/example/vault/policy', '/example/cloud/policy'])(
     'leaves %s absent when authentication is unconfigured',
     async (path) => {
@@ -97,6 +157,51 @@ describe('API composition', () => {
     createApp({ observability: supplied });
     expect(httpObservability).toHaveBeenCalledExactlyOnceWith(supplied);
     expect(currentObservability).not.toHaveBeenCalled();
+  });
+
+  it('keeps the single-origin Google callback and explicitly private requests out of telemetry', async () => {
+    const auth = {
+      config: authConfig({
+        origin: 'https://site.example.test',
+        rpId: 'site.example.test',
+        secret: 'synthetic-session-secret-with-32-bytes',
+        singleOrigin: true,
+      }),
+      middleware: [allow],
+      requireInitialized: allow,
+      requireVerifiedSession: allow,
+      database: {},
+    } as unknown as AuthRuntime;
+    const observed = vi.fn(allow);
+    const observeRequest = vi.fn((request: Request) => request.path !== '/example/vault/policy');
+    const headers = vi.fn();
+
+    vi.mocked(httpObservability).mockReturnValueOnce(observed);
+    vi.mocked(createAuthRouter).mockReturnValueOnce(
+      Router().get('/google/callback', (_request, response) => response.json({ handled: true })),
+    );
+    const app = createApp({ auth, observability: {} as Observability, observeRequest });
+
+    await expect(dispatch(app, '/auth/google/callback?code=synthetic', headers)).resolves.toMatchObject({
+      status: 200,
+      body: { handled: true },
+    });
+
+    expect(headers).toHaveBeenCalledWith(
+      expect.objectContaining({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }),
+    );
+    expect(observeRequest).not.toHaveBeenCalled();
+
+    await expect(dispatch(app, '/example/vault/policy')).resolves.toMatchObject({ status: 200 });
+
+    expect(observeRequest).toHaveBeenCalledOnce();
+    expect(observed).not.toHaveBeenCalled();
+    expect(setHttpOperation).not.toHaveBeenCalled();
+
+    await expect(dispatch(app, '/')).resolves.toMatchObject({ status: 200 });
+
+    expect(observed).toHaveBeenCalledOnce();
+    expect(setHttpOperation).toHaveBeenLastCalledWith(expect.anything(), 'api.home');
   });
 
   it('keeps vault API requests outside the shared observability runtime', async () => {

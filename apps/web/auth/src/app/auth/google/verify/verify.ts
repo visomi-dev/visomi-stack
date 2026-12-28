@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { BrowserTelemetry, measureFlow } from '@visomi-stack/web-angular/app/observability/browser-telemetry';
@@ -22,7 +22,12 @@ import { Google } from '@visomi-stack/web-angular/app/auth/google/google';
 export class GoogleVerify {
   private readonly telemetry = inject(BrowserTelemetry, { optional: true });
   private readonly google = inject(Google);
-  private readonly navigation = inject(AuthNavigation);
+
+  private returnTo: string | null = null;
+
+  protected readonly navigation = inject(AuthNavigation);
+
+  protected readonly loading = signal(this.google.single);
 
   readonly journey = inject(Journey);
   readonly action = inject(Action);
@@ -40,9 +45,30 @@ export class GoogleVerify {
 
         this.journey.clear();
 
-        await this.navigation.complete();
+        await this.navigation.complete(undefined, this.returnTo ?? this.navigation.returnPath());
       },
       { name: 'verify' },
     );
   }
+
+  private readonly restore = afterNextRender(() => {
+    if (!this.google.single || this.journey.challenge()) {
+      this.loading.set(false);
+
+      return;
+    }
+
+    void this.action
+      .load(async () => {
+        const pending = await this.google.pending();
+
+        if (!pending) {
+          return;
+        }
+
+        this.returnTo = this.navigation.validateReturnPath(pending.returnTo);
+        this.journey.start('google', pending);
+      })
+      .finally(() => this.loading.set(false));
+  });
 }

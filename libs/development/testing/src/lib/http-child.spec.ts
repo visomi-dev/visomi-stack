@@ -32,6 +32,30 @@ describe('HTTP test child', () => {
     expect(api.stderr).toBe('');
   });
 
+  it('configures the gateway site origin with the port used by real HTTP requests', async () => {
+    const gateway = await startHttpChild(
+      [
+        '-e',
+        `const origin = new URL(process.env.SITE_ORIGIN);
+        require('node:http').createServer((request, response) => {
+          response.statusCode = request.headers.host === origin.host ? 200 : 404;
+          response.end(origin.origin);
+        }).listen(Number(process.env.PORT), process.env.HOST);`,
+      ],
+      { ...options, singleOrigin: true },
+    );
+
+    try {
+      const response = await fetch(gateway.origin);
+
+      expect(response.status).toBe(200);
+
+      await expect(response.text()).resolves.toBe(gateway.origin);
+    } finally {
+      await gateway.cleanup();
+    }
+  });
+
   it.each([
     ['process.exit(7)', 'code=7, signal=null'],
     ["process.kill(process.pid, 'SIGTERM')", 'code=null, signal=SIGTERM'],

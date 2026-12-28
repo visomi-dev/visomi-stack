@@ -44,3 +44,23 @@ export function authCiGroups(job: Selection, inventory: Inventory, durations: Du
 
   return groups.map(({ specs }, index) => ({ ...job, specs: specs.sort(), group: `${index + 1}/${groups.length}` }));
 }
+
+export function authMatrix(jobs: Selection[], inventory: Inventory, durations: Durations): CiSelection[] {
+  const groups = jobs
+    .filter(({ browser }) => browser && !browser.startsWith('single-'))
+    .flatMap((job) => authCiGroups(job, inventory, durations));
+
+  for (const single of jobs.filter(({ browser }) => browser.startsWith('single-'))) {
+    // Use the existing browser container and start the separate single-origin fixture afterward.
+    const splitBrowser = single.browser.replace(/^single-/, 'auth-');
+    const group = groups.findLast(({ browser }) => browser === splitBrowser);
+
+    if (group) {
+      group.single = single;
+    } else {
+      groups.push({ ...single, group: '1/1' });
+    }
+  }
+
+  return groups;
+}

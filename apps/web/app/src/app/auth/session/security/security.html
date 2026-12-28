@@ -64,6 +64,7 @@
           appUI
           class="mt-auto inline-flex min-h-11 items-center self-start"
           [href]="navigation.authLink('/google/manage')"
+          (click)="navigation.follow($event)"
           i18n="@@authManageGoogle"
         >
           Manage Google
