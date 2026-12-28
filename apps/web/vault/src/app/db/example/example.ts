@@ -68,6 +68,7 @@ export class DatabaseExample {
   private readonly accessHeading = viewChild<ElementRef<HTMLHeadingElement>>('accessHeading');
 
   private focusRecoveryResult = false;
+  private accessFocusDeferred = false;
   private accessInvoker = '';
 
   protected readonly hosts = inject(Hosts);
@@ -112,6 +113,7 @@ export class DatabaseExample {
     }
 
     this.accessInvoker = invoker.id;
+    this.accessFocusDeferred = false;
     this.accessFocus.set(null);
     this.accessError.set(false);
 
@@ -263,7 +265,23 @@ export class DatabaseExample {
       const trigger = this.accessTriggers().find(({ nativeElement }) => nativeElement.id === id);
       const target = trigger?.nativeElement ?? this.accessHeading()?.nativeElement;
 
-      target?.focus();
+      if (!target) {
+        this.accessFocusDeferred = true;
+
+        return;
+      }
+
+      if (!this.accessFocusDeferred || this.document.activeElement === this.document.body) {
+        target.focus();
+
+        if (this.document.activeElement !== target) {
+          this.accessFocusDeferred = true;
+
+          return;
+        }
+      }
+
+      this.accessFocusDeferred = false;
       this.accessFocus.set(null);
     },
   });
