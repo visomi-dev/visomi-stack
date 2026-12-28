@@ -12,6 +12,7 @@ import {
   signup,
   test,
 } from './support/fixtures';
+import { expectFocusedWithDiagnostics } from './support/focus-diagnostics';
 import { pin, localPin, confirmPin, makeVault } from './support/vault-recovery-setup';
 
 async function chooseRecoveryPin(page: Page) {
@@ -181,7 +182,7 @@ test(
 
       await expect(dialog).toBeHidden();
 
-      await expect(page.getByRole('heading', { name: 'Vault access', exact: true })).toBeFocused();
+      await expectFocusedWithDiagnostics(page.getByRole('heading', { name: 'Vault access', exact: true }));
 
       await expect(revoke).toHaveCount(0);
 
