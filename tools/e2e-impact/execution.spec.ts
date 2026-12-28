@@ -34,7 +34,7 @@ test.each<CiSelection & { specs: string[] }>([
   {
     project: 'web-gateway',
     browser: '',
-    specs: ['apps/web/gateway/e2e/authentication.e2e.spec.ts', 'apps/web/gateway/e2e/telemetry.e2e.spec.ts'],
+    specs: ['apps/web/gateway/e2e/passkey-authentication.e2e.spec.ts', 'apps/web/gateway/e2e/telemetry.e2e.spec.ts'],
   },
   { project: 'web-api', browser: '', specs: ['apps/web/api/e2e/http-security.e2e.spec.ts'] },
   { project: 'web-site', browser: '', specs: ['apps/web/site/e2e/website.spec.ts'] },
