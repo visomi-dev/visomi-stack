@@ -16,7 +16,7 @@ import {
   type Spec,
   type Suite,
 } from './impact';
-import { ciWorkflow, suites } from './map';
+import { suites } from './map';
 
 const cwd = resolve(import.meta.dirname, '../..');
 const base = process.env['NX_BASE'] ?? 'origin/main';
@@ -73,15 +73,21 @@ function revisions(): { ancestor: string; headCommit: string } {
   return { ancestor, headCommit };
 }
 
-function workspaceFiles(): string[] {
-  return git('ls-files', '-z', '--cached', '--others', '--exclude-standard')
+function workspaceSnapshot(): Snapshot {
+  const files = git('ls-files', '-z', '--cached', '--others', '--exclude-standard')
     .split('\0')
     .filter((file) => file && existsSync(join(cwd, file)));
+  const tracked = new Set(files);
+
+  return {
+    files,
+    read: (file) => (tracked.has(file) ? readFileSync(join(cwd, file), 'utf8') : undefined),
+  };
 }
 
 async function plannedSelection(full: boolean, explicitFiles: string[] = []) {
   if (full) {
-    return { plan: planSelection([], true), workflowChanged: false };
+    return planSelection([], true);
   }
 
   const { ancestor, headCommit } = revisions();
@@ -91,31 +97,17 @@ async function plannedSelection(full: boolean, explicitFiles: string[] = []) {
         .split('\0')
         .filter(Boolean);
   const before = gitSnapshot(cwd, ancestor);
-  let after: Snapshot;
-
-  if (explicitFiles.length) {
-    const worktree = workspaceFiles();
-    const tracked = new Set(worktree);
-
-    after = {
-      files: worktree,
-      read: (file) => (tracked.has(file) ? readFileSync(join(cwd, file), 'utf8') : undefined),
-    };
-  } else {
-    after = gitSnapshot(cwd, headCommit);
-  }
-
+  const after = explicitFiles.length ? workspaceSnapshot() : gitSnapshot(cwd, headCommit);
   const { parseTemplate } = await import('astro-eslint-parser');
   let graphs: ImportGraph[] | undefined;
 
-  const plan = planSelection(files, false, {
+  return planSelection(files, false, {
     before,
     after,
     graphs: () =>
       (graphs ??= [buildImportGraph(cwd, before, parseTemplate), buildImportGraph(cwd, after, parseTemplate)]),
+    affectedProjects: (configs) => nxProjects(['--affected', '--stdin'], `${configs.join('\n')}\n`),
   });
-
-  return { plan, workflowChanged: files.includes(ciWorkflow) };
 }
 
 function explain(plan: ReturnType<typeof planSelection>): void {
@@ -165,11 +157,11 @@ function inventory(suite: Suite): Inventory {
   };
 }
 
-function nxProjects(full: boolean): string[] {
-  const affected = full ? [] : ['--affected', `--base=${base}`, `--head=${head}`];
-  const projects: string[] = JSON.parse(
-    execFileSync('pnpm', ['nx', 'show', 'projects', '-t', 'e2e', '--json', ...affected], {
+function nxProjects(args: string[], input?: string): Suite['project'][] {
+  const projects: Suite['project'][] = JSON.parse(
+    execFileSync('pnpm', ['nx', 'show', 'projects', '-t', 'e2e', '--json', ...args], {
       cwd,
+      input,
       encoding: 'utf8',
       timeout: 120000,
       maxBuffer,
@@ -186,11 +178,11 @@ function nxProjects(full: boolean): string[] {
 }
 
 async function gatedSelection(full: boolean, project?: string) {
-  const { plan, workflowChanged } = await plannedSelection(full);
-  // Exercise the workflow's full E2E wiring when it changes without invalidating Nx tasks.
-  const projects = nxProjects(full || workflowChanged);
+  const plan = await plannedSelection(full);
+  const projects = nxProjects(plan.allProjects ? [] : ['--affected', `--base=${base}`, `--head=${head}`]);
   const eligible = suites.filter(
-    (suite) => projects.includes(suite.project) && (!project || suite.project === project),
+    (suite) =>
+      (projects.includes(suite.project) || plan.projects.has(suite.project)) && (!project || suite.project === project),
   );
 
   explain(plan);
@@ -251,13 +243,26 @@ async function ciMatrix(mode: string | undefined, prBase: string | undefined, pr
   };
 }
 
+async function guardErrors(): Promise<string[]> {
+  const snapshot = workspaceSnapshot();
+  const { files } = snapshot;
+  const { parseTemplate } = await import('astro-eslint-parser');
+  const graph = buildImportGraph(cwd, snapshot, parseTemplate);
+  const errors = [...coverageErrors(files, suites.map(inventory)), ...durationErrors(files, readDurations())];
+
+  if (graph.unreadable) {
+    errors.push(`${graph.unreadable}: keep E2E import targets readable for affected selection`);
+  }
+
+  return errors;
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
 
   switch (command) {
     case 'guard': {
-      const files = workspaceFiles();
-      const errors = [...coverageErrors(files, suites.map(inventory)), ...durationErrors(files, readDurations())];
+      const errors = await guardErrors();
 
       if (errors.length) {
         console.error(errors.join('\n'));
@@ -269,7 +274,7 @@ async function main(): Promise<void> {
       break;
     }
     case 'select': {
-      const { plan } = await plannedSelection(false, args);
+      const plan = await plannedSelection(false, args);
 
       explain(plan);
       console.log(JSON.stringify(selectionJobs(plan, suites.map(inventory)), null, 2));

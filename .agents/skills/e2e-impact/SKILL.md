@@ -67,6 +67,9 @@ reason and check the JSON spec lists on stdout. See the development guide for fu
 selection, map the unclassified path, resolve the reported import or resource, or restore missing translation
 locations. Keep global rules when their impact really is global.
 
+Main pushes select against the last successful main push and run every suite when CI finds no successful base.
+Manual CI runs are full. There is no scheduled nightly run.
+
 ## Refresh timings and run the guard
 
 Refresh timings after splitting or moving specs or when auth group runtimes drift apart. Use the development guide's
@@ -77,5 +80,6 @@ in [auth-groups.ts](../../../tools/e2e-impact/auth-groups.ts).
 pnpm nx run web-app-e2e:e2e-impact-check
 ```
 
-Fix the reported tag, discovery, mapping, or stale timing path and rerun the guard. Never skip, weaken, retry, or untag
-a test to save time. Get the user's decision before adding a nightly suite or scheduling extra full runs.
+Fix the reported tag, discovery, mapping, unreadable import, or stale timing path and rerun the guard. Never skip,
+weaken, retry, or untag a test to save time. Get the user's decision before adding a nightly suite or scheduling extra
+full runs.
