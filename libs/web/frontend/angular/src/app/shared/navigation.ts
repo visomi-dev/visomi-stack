@@ -3,6 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { filter, map, pairwise, skip, startWith } from 'rxjs';
 
+import { isVaultPath } from '@visomi-stack/web-shared-observability';
+
 @Service()
 export class Navigation {
   private readonly router = inject(Router);
@@ -22,23 +24,37 @@ export class Navigation {
   );
 
   private controller = new AbortController();
-
   private readonly cleanup = this.destroyRef.onDestroy(() => this.controller.abort());
 
-  /** Abort the previous context synchronously; effects may run after an old operation resumes. */
+  private contextId = this.router.currentNavigation()?.id ?? 0;
+
+  readonly leavingVault = computed(() => {
+    const destination = this.router.currentNavigation()?.extractedUrl;
+
+    return (
+      destination !== undefined && isVaultPath(this.router.url) && !isVaultPath(this.router.serializeUrl(destination))
+    );
+  });
+
+  /** Keep the vault context alive until the router completes a guarded departure. */
   readonly context = toSignal(
     this.router.events.pipe(
-      filter((event) => event instanceof NavigationStart),
+      filter((event): event is NavigationStart | NavigationEnd =>
+        event instanceof NavigationStart
+          ? !this.leavingVault()
+          : event instanceof NavigationEnd && event.id !== this.contextId,
+      ),
       map((event) => {
         const previous = this.controller;
 
         this.controller = new AbortController();
+        this.contextId = event.id;
         previous.abort();
 
         return { id: event.id, cancellation: this.controller.signal };
       }),
     ),
-    { initialValue: { id: this.router.currentNavigation()?.id ?? 0, cancellation: this.controller.signal } },
+    { initialValue: { id: this.contextId, cancellation: this.controller.signal } },
   );
 
   readonly active = computed(() => this.router.currentNavigation() !== null);

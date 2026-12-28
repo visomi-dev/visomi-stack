@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { authCiGroups } from './auth-groups';
+import { authCiGroups, authMatrix } from './auth-groups';
 import type { Inventory, Selection, Spec } from './impact';
 import { suites } from './map';
 
@@ -80,4 +80,21 @@ test('omits empty groups for a single file or an empty selection', () => {
   expect(authCiGroups({ ...full, browser: firefox }, onlyChromium, {})).toEqual([]);
   expect(authCiGroups({ ...full, specs: 'none' }, onlyChromium, {})).toEqual([]);
   expect(authCiGroups({ ...full, specs: [] }, onlyChromium, {})).toEqual([]);
+});
+
+test('runs single mode on the last existing group for each engine, or by itself when selected alone', () => {
+  const single = { ...full, browser: 'single-chromium', specs: [c, d] };
+  const singleFirefox = { ...full, browser: 'single-firefox', specs: [c] };
+  const all = inventory([
+    spec(a),
+    spec(b),
+    spec(c, [single.browser, singleFirefox.browser]),
+    spec(d, [single.browser]),
+  ]);
+
+  expect(authMatrix([full, single, singleFirefox], all, {})).toEqual([
+    { ...full, specs: [a], group: '1/2' },
+    { ...full, specs: [b], group: '2/2', single },
+    { ...singleFirefox, group: '1/1' },
+  ]);
 });

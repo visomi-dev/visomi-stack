@@ -12,6 +12,8 @@ import { requireFull } from '../auth/shared/identity';
 
 import { cloudSharingContracts as contracts } from './cloud-sharing-contracts';
 
+import { applicationMount } from '@visomi-stack/web-shared-observability';
+
 const actor = (request: Request) => ({ sessionId: request.sessionID, principal: requireFull(request.user) });
 
 const { cloudShareLinks, grants, memberships } = persistenceSchema;
@@ -25,6 +27,12 @@ function requireOwner(context: ScopeAccess): void {
   if (!context.membership.owner || context.scope.kind !== 'resource') {
     throw new HttpError(403, 'scope_access_denied');
   }
+}
+
+export function cloudWorkspaceUrl(origin: string, single: boolean, locale: 'en' | 'es', target: AccessTarget): URL {
+  const mount = single ? applicationMount : '';
+
+  return new URL(`${mount}/${locale}/db-example/cloud/${target.tenantId}/${target.scopeId}`, origin);
 }
 
 export function registerCloudSharing(router: Router, access: Access, auth: AuthRuntime) {
@@ -198,9 +206,11 @@ export function registerCloudSharing(router: Router, access: Access, auth: AuthR
         });
 
         hint(notification.userId);
-        const url = new URL(
-          `/${body.locale}/db-example/cloud/${params.tenantId}/${params.scopeId}`,
+        const url = cloudWorkspaceUrl(
           response.locals['requestOrigin'] ?? auth.config.origin,
+          auth.config.singleOrigin === true,
+          body.locale,
+          params,
         );
         const subject =
           body.locale === 'es' ? 'Te compartieron un espacio en Stack' : 'A Stack workspace was shared with you';

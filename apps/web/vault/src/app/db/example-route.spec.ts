@@ -4,7 +4,15 @@ import { provideLocationMocks } from '@angular/common/testing';
 import { Component, computed, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
-import { NavigationStart, provideRouter, Router, RouterOutlet } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationStart,
+  provideRouter,
+  Router,
+  RouterLink,
+  RouterOutlet,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom } from 'rxjs';
 import { syntheticHybridPolicy, VaultError, type VaultState, type WrappingContext } from '@visomi-stack/shared-db';
@@ -15,6 +23,7 @@ import { appRoutes } from '../app.routes';
 
 import { VaultExampleNavigation } from './example/vault/vault-example-navigation';
 import { DatabaseExample, DatabaseExampleRoute } from './example/example';
+import { confirmVaultExit } from './example/vault-exit';
 import { ExampleWorkspace } from './example-workspace';
 import { ExampleVaultProfile } from './example-vault-profile';
 import { exampleLocalKey } from './example-contracts';
@@ -47,8 +56,10 @@ function fixture(
   intercept?: (path: string, body: unknown, signal?: AbortSignal) => Promise<unknown> | undefined,
   guard: () => boolean | Promise<boolean> = () => true,
   support = 'unavailable',
-  backed = false,
+  mode?: 'backed' | 'joined',
 ) {
+  const backed = mode !== undefined;
+  const joined = mode === 'joined';
   const owner = { id: '77777777-7777-4777-8777-777777777777' };
   const prf = signal(support);
   const capabilities = { prf, unavailable: vi.fn(() => prf.set('unavailable')) };
@@ -154,12 +165,21 @@ function fixture(
       { provide: BrowserRealtimeSession, useValue: { watchVault } },
       provideLocationMocks(),
       provideRouter([
+        ...(joined ? [{ path: 'account', component: TestLayout }] : []),
         {
           ...parent,
+          ...(joined && { path: 'vault' }),
           canActivateChild: [...(parent.canActivateChild ?? []), guard],
           component: TestLayout,
           children: backed
-            ? [{ path: '', component: DatabaseExample, data: { backedSample: true } }]
+            ? [
+                {
+                  path: '',
+                  component: joined ? DatabaseExampleRoute : DatabaseExample,
+                  data: { backedSample: true },
+                  ...(joined && { canDeactivate: [confirmVaultExit] }),
+                },
+              ]
             : secured.children!.filter((route) => route.path?.startsWith('db-example')),
         },
       ]),
@@ -170,7 +190,7 @@ function fixture(
     ],
   });
 
-  TestBed.overrideComponent(backed ? DatabaseExample : DatabaseExampleRoute, {
+  TestBed.overrideComponent(mode === 'backed' ? DatabaseExample : DatabaseExampleRoute, {
     set: {
       providers: [
         ExampleWorkspace,
@@ -191,6 +211,12 @@ function fixture(
       ],
     },
   });
+
+  if (joined) {
+    TestBed.overrideComponent(DatabaseExample, {
+      set: { imports: [RouterLink], template: '<a routerLink="/account">Account</a>' },
+    });
+  }
 
   return { privateResource, requests, capabilities, watchVault, stopWatching };
 }
@@ -253,7 +279,7 @@ async function navigateBacked(harness: RouterTestingHarness) {
 }
 
 it('coalesces Vault hints, preserves the outbox, and checks for missed updates after joining again', async () => {
-  const f = fixture(undefined, () => true, 'available', true);
+  const f = fixture(undefined, () => true, 'available', 'backed');
   const harness = await RouterTestingHarness.create();
   const page = await navigateBacked(harness);
   const header = TestBed.inject(VaultSyncStatus);
@@ -324,7 +350,7 @@ it('coalesces Vault hints, preserves the outbox, and checks for missed updates a
 });
 
 it('starts recovery setup requested during the post-rotation sync as soon as the sync finishes', async () => {
-  const f = fixture(undefined, () => true, 'available', true);
+  const f = fixture(undefined, () => true, 'available', 'backed');
   const harness = await RouterTestingHarness.create();
   const page = await navigateBacked(harness);
 
@@ -395,7 +421,7 @@ it('starts recovery setup requested during the post-rotation sync as soon as the
 });
 
 it('waits for the opening Vault check, protects an empty edit from a remote hint, and cancels pending saves on lock', async () => {
-  const f = fixture(undefined, () => true, 'available', true);
+  const f = fixture(undefined, () => true, 'available', 'backed');
   const harness = await RouterTestingHarness.create();
 
   const page = await navigateBacked(harness);
@@ -626,6 +652,114 @@ it('rebinds browser history without implicit unlock when no opened local binding
 
   expect(f.requests.filter(({ body }) => body !== undefined).map(({ path }) => path)).toEqual([records(a), records(b)]);
 });
+
+it.each(['link', 'back', 'forward', 'navigateByUrl'] as const)(
+  'preserves a joined vault draft when leaving through %s is declined and clears it on acceptance',
+  async (trigger) => {
+    const f = fixture(undefined, () => true, 'available', 'joined');
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+    const harness = await RouterTestingHarness.create('/account');
+    const vaultUrl = `/vault?${new URLSearchParams(a)}`;
+
+    router.setUpLocationChangeListener();
+
+    await harness.navigateByUrl(vaultUrl);
+
+    if (trigger === 'forward') {
+      await harness.navigateByUrl('/account');
+
+      const returning = firstValueFrom(router.events.pipe(filter((event) => event instanceof NavigationEnd)));
+
+      location.back();
+
+      await returning;
+
+      harness.detectChanges();
+    }
+
+    await harness.fixture.whenStable();
+
+    const page = workspace(harness);
+
+    await vi.waitFor(() => expect(page.available() && page.enrolled() && !page.busy()).toBe(true));
+
+    await page.unlock();
+
+    f.privateResource.synchronized.set(true);
+    f.privateResource.verifiedCursor.set(1);
+
+    await harness.fixture.whenStable();
+
+    const note = 'Synthetic unsaved note';
+    const navigation = TestBed.inject(Navigation);
+    const original = navigation.context().cancellation;
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+
+    expect(page.vault.ready()).toBe(true);
+    page.editPrivateText(note);
+
+    expect(page.editor.value()).toBe(note);
+
+    const result = firstValueFrom(
+      router.events.pipe(filter((event) => event instanceof NavigationCancel || event instanceof NavigationEnd)),
+    );
+
+    switch (trigger) {
+      case 'link':
+        harness.routeNativeElement!.querySelector('a')!.click();
+        break;
+      case 'back':
+        location.back();
+        break;
+      case 'forward':
+        location.forward();
+        break;
+      default:
+        void router.navigateByUrl('/account');
+    }
+
+    await result;
+
+    await harness.fixture.whenStable();
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(router.url).toBe(vaultUrl);
+    expect(page.editor.value()).toBe(note);
+    expect(page.vault.ready()).toBe(true);
+    expect(page.target()).toEqual(a);
+    expect(original.aborted).toBe(false);
+
+    await vi.waitFor(() => expect(f.privateResource.save).toHaveBeenCalledExactlyOnceWith(a, note), {
+      timeout: 2000,
+    });
+
+    await harness.fixture.whenStable();
+
+    const write = deferred<undefined>();
+
+    f.privateResource.save.mockReturnValueOnce(write.promise);
+    page.editPrivateText('Synthetic discarded edit');
+    page.pinDraft.set('012345');
+    const saving = page.saveDraft();
+
+    expect(f.privateResource.save).toHaveBeenLastCalledWith(a, 'Synthetic discarded edit');
+
+    const accepted = await router.navigateByUrl('/account');
+
+    expect(accepted).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(original.aborted).toBe(true);
+    expect(page.editor.value()).toBeNull();
+    expect(page.pinDraft()).toBe('');
+    expect(page.vault.ready()).toBe(false);
+    write.resolve(undefined);
+
+    await saving;
+
+    expect(page.editor.value()).toBeNull();
+  },
+);
 
 it('clears PIN drafts and rejects a pending PIN unlock after Router reuses the component for another target', async () => {
   const f = fixture();

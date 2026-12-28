@@ -49,6 +49,11 @@ test.each<CiSelection & { specs: string[] }>([
     group: '1/1',
     specs: authFiles,
   },
+  {
+    project: 'web-app-e2e',
+    browser: 'single-firefox',
+    specs: ['apps/web/app-e2e/auth/single/routing.spec.ts'],
+  },
   stressSelection,
 ])(
   '$project ($browser) lists only the explicit spec files through Nx',

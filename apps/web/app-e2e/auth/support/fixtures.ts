@@ -13,9 +13,15 @@ import {
 import { Pool } from 'pg';
 import { readMailCode } from '@visomi-stack/dev-testing';
 import { resolvePorts } from '@visomi-stack/dev-testing/ports';
-import { localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
+import { localSingleWebOrigin, localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
 
-import { browserConsentKey, type BrowserActivity } from '@visomi-stack/web-shared-observability';
+import {
+  applicationMount,
+  authSegment,
+  browserConsentKey,
+  vaultSegment,
+  type BrowserActivity,
+} from '@visomi-stack/web-shared-observability';
 
 export { expect } from '@playwright/test';
 
@@ -203,19 +209,37 @@ export async function virtualPasskey(page: Page, hasPrf = true) {
 }
 
 export function authPage(path: string): string {
-  return localWebOrigins(resolvePorts().ports.e2eAuth).AUTH_ORIGIN + path;
+  return surfacePage('AUTH', path);
 }
 
 export function appPage(path: string): string {
-  return localWebOrigins(resolvePorts().ports.e2eAuth).APP_ORIGIN + path;
+  return surfacePage('APP', path);
 }
 
 export function sitePage(path: string): string {
-  return localWebOrigins(resolvePorts().ports.e2eAuth).SITE_ORIGIN + path;
+  return surfacePage('SITE', path);
 }
 
 export function vaultPage(path: string): string {
-  return localWebOrigins(resolvePorts().ports.e2eAuth).VAULT_ORIGIN + path;
+  return surfacePage('VAULT', path);
+}
+
+function surfacePage(surface: 'APP' | 'AUTH' | 'SITE' | 'VAULT', path: string): string {
+  const { ports } = resolvePorts();
+
+  if (process.env['E2E_AUTH'] !== 'single') {
+    return localWebOrigins(ports.e2eAuth)[`${surface}_ORIGIN`] + path;
+  }
+
+  const { SITE_ORIGIN: origin } = localSingleWebOrigin(ports.e2eAuthSingle);
+
+  if (surface === 'SITE') {
+    return origin + path;
+  }
+
+  const segment = { AUTH: `/${authSegment}`, APP: '', VAULT: `/${vaultSegment}` }[surface];
+
+  return origin + applicationMount + path.replace(/^(\/(?:en|es))(?=\/|$)/, `$1${segment}`);
 }
 
 export async function signup(page: Page, email = address(), returnTo?: string): Promise<string> {
@@ -223,6 +247,16 @@ export async function signup(page: Page, email = address(), returnTo?: string): 
 
   await page.goto(authPage(`/en/sign-up/password${query}`));
 
+  await completePasswordSignup(page, email);
+
+  await expect(page).toHaveURL(returnTo === '/' ? vaultPage('/en/') : appPage(`/en${returnTo ?? '/home'}`));
+
+  await expect(page.getByRole('heading', { name: returnTo ? 'Vault example' : 'Home', exact: true })).toBeVisible();
+
+  return email;
+}
+
+export async function completePasswordSignup(page: Page, email: string): Promise<void> {
   await page.getByLabel('Email address', { exact: true }).fill(email);
 
   await page.getByLabel('Password', { exact: true }).fill(password);
@@ -239,15 +273,6 @@ export async function signup(page: Page, email = address(), returnTo?: string): 
   const code = await readMailCode(email);
 
   await page.getByLabel('Verification code', { exact: true }).fill(code);
-
-  const origins = localWebOrigins(resolvePorts().ports.e2eAuth);
-  const landing = returnTo === '/' ? origins.VAULT_ORIGIN : origins.APP_ORIGIN;
-
-  await expect(page).toHaveURL(`${landing}/en${returnTo ?? '/home'}`);
-
-  await expect(page.getByRole('heading', { name: returnTo ? 'Vault example' : 'Home', exact: true })).toBeVisible();
-
-  return email;
 }
 
 export async function openAccount(page: Page): Promise<Locator> {

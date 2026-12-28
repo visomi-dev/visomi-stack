@@ -27,13 +27,14 @@ import {
   hasHost,
   legacyRedirect,
   localizedDocument,
+  singleLegacyVaultPath,
   rejectForeignOrigin,
   type Surface,
   type SplitOrigins,
   type WebOrigins,
 } from './web-origins';
 
-import { applicationMount, authPath, legacyVaultPath, vaultPath } from '@visomi-stack/web-shared-observability';
+import { applicationMount, authPath, vaultPath } from '@visomi-stack/web-shared-observability';
 
 type GatewayOptions = {
   api: ApiModule;
@@ -284,7 +285,7 @@ const singleRedirect: RequestHandler = (request, response, next) => {
   if (legacy && localizedDocument(request, request.path.slice(applicationMount.length))) {
     const query = request.originalUrl.slice(request.path.length);
     const path = legacy.path;
-    const target = legacyVaultPath(path, new URLSearchParams(query))
+    const target = singleLegacyVaultPath(path, new URLSearchParams(query))
       ? vaultPath(currentPath('vault', path), true)
       : authPath(path, true);
 

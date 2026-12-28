@@ -13,6 +13,10 @@ export const confirmPin = (page: Page) => page.getByLabel('Confirm your new PIN'
 export async function beginVault(page: Page, label: string) {
   await page.goto(directory);
 
+  await setUpVaultWithPin(page, label);
+}
+
+export async function setUpVaultWithPin(page: Page, label: string) {
   await page.getByRole('button', { name: label, exact: true }).click();
 
   await page.getByRole('button', { name: /^Use a PIN (on this device|instead)$/ }).click();
@@ -34,6 +38,12 @@ export async function makeVault(page: Page, label: string, note: string) {
 
   const words = await saveRecoveryWords(page);
 
+  await saveVaultNote(page, note);
+
+  return { url: page.url(), words };
+}
+
+export async function saveVaultNote(page: Page, note: string) {
   await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
 
   const [stored] = await Promise.all([
@@ -44,6 +54,4 @@ export async function makeVault(page: Page, label: string, note: string) {
   expect(stored.ok()).toBe(true);
 
   await expect(page.locator('app-vault-sync-indicator').getByRole('status')).toHaveText('Vault synced');
-
-  return { url: page.url(), words };
 }

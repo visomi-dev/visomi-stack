@@ -12,6 +12,9 @@ services:
       - AUTH_ORIGIN
       - APP_ORIGIN
       - VAULT_ORIGIN
+      - REDIRECT_AUTH_ORIGIN
+      - REDIRECT_APP_ORIGIN
+      - REDIRECT_VAULT_ORIGIN
       - AUTH_RP_ID
       - VAULT_RP_ID
       - NG_ALLOWED_HOSTS

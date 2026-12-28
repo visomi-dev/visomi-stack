@@ -94,6 +94,15 @@ describe('single public origin', () => {
     expect(redirect).toMatchObject({ status: 302, headers: { location: to, 'cache-control': 'no-store' } });
   });
 
+  it.each([['/app/es/unlock?sample=synthetic', '/app/es/vault/unlock?sample=synthetic']])(
+    'redirects the flat vault unlock alias %s',
+    async (from, to) => {
+      const redirected = await receive(fixture(), from);
+
+      expect(redirected).toMatchObject({ status: 302, headers: { location: to, 'cache-control': 'no-store' } });
+    },
+  );
+
   it.each([
     ['auth.example.test', '/en/sign-in?returnTo=%2Fhome', '/app/en/auth/sign-in?returnTo=%2Fhome'],
     ['app.example.test', '/es/account', '/app/es/account'],

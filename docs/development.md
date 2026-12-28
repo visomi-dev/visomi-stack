@@ -85,35 +85,43 @@ pnpm nx build web-gateway
 ```
 
 Serving watches the gateway source and builds its application dependencies first.
-The gateway mounts the compiled API at `/api` and serves Astro, Angular auth,
-Angular app and Angular vault at their respective host roots. Localized pages
-start with `/en/` or `/es/`. Rebuild a mounted application after changing its
-source, then restart the gateway to load the new artifact.
+The gateway mounts the compiled API at `/api`. Rebuild a mounted application
+after changing its source, then restart the gateway to load the new artifact.
 
-The gateway consumes compiled modules; the override variables are
-`API_APP_PATH`, `SITE_APP_PATH`, `AUTH_APP_PATH`, `APPLICATION_APP_PATH` and
-`VAULT_APP_PATH`. Keep the compiled API, Astro site, Angular auth/app/vault and
-realtime outputs as siblings of the gateway under `dist/apps/web`.
+The gateway consumes compiled modules. Use `API_APP_PATH`, `SITE_APP_PATH` and
+`APPLICATION_APP_PATH` to override them. Split mode also loads
+`AUTH_APP_PATH` and `VAULT_APP_PATH`. Keep the compiled web outputs as siblings
+under `dist/apps/web`.
 
-On the public gateway port, use `site.stack.localhost` for Astro and
-`auth.stack.localhost`, `app.stack.localhost` and `vault.stack.localhost` for
-the Angular surfaces. Their English entry paths are `/en/sign-in`, `/en/home`
-and `/en/`, respectively.
-The gateway chooses its local origins from the configured port; override them
-with `SITE_ORIGIN`, `AUTH_ORIGIN`, `APP_ORIGIN` and `VAULT_ORIGIN` for an
-isolated environment. Auth and vault use their exact hostnames as RP IDs.
-The Compose launcher and browser suite use the checkout’s `DEV_PORT_BASE`.
+On the public gateway port, open `http://stack.localhost:<port>/en/` for
+Astro, `/app/en/auth/sign-in` for sign-in, `/app/en/home` for the account and
+`/app/en/vault` for Vault Example. Use `es` for Spanish. An optional
+`SITE_ORIGIN` overrides the default. Both RP IDs derive from its hostname.
+Local HTTP uses the host-only `visomi.sid` cookie. If Google is configured,
+the API redirect URI is `<SITE_ORIGIN>/api/auth/google/callback`. Both
+`GOOGLE_AUTH_CLIENT_ID` and the server-only `GOOGLE_AUTH_CLIENT_SECRET`
+are required to show the Google option.
 
-Local HTTP uses distinct host-only `visomi.auth`, `visomi.app` and
-`visomi.vault` cookies. Browser-bound PostgreSQL handoffs grant access to the
-app and vault cookies. App and vault CSP allow same-origin assets, and vault
-alone allows WebAssembly. Production uses the explicit HTTPS origins and
-secure `__Host-` cookies described in the [deployment guide](deployment.md#host-and-authentication-configuration).
+For split mode, set all four origin variables on the same gateway port:
 
-The container defaults to `web-gateway`. Set `APP_NAME=web-api` and an
-`AUTH_RP_ID` matching the `AUTH_ORIGIN` hostname to run the standalone API at
-its own origin. Its single-origin configuration is useful for API integration
-without the Angular surfaces.
+```sh
+export SITE_ORIGIN="http://site.stack.localhost:<port>"
+export AUTH_ORIGIN="http://auth.stack.localhost:<port>"
+export APP_ORIGIN="http://app.stack.localhost:<port>"
+export VAULT_ORIGIN="http://vault.stack.localhost:<port>"
+```
+
+Replace `<port>` with the selected listener's port. Auth opens at
+`/en/sign-in`, the app at `/en/home`, and vault at `/en/` on their respective
+origins. Optional `AUTH_RP_ID` and `VAULT_RP_ID` must match those hostnames.
+The three surfaces use their own host-only cookies and browser-bound handoffs.
+To return to single mode, unset the three surface origins and any split RP ID
+overrides, then unset `SITE_ORIGIN` or set it to the intended single origin.
+See the [deployment guide](deployment.md#switch-domain-modes) for HTTPS settings.
+
+The container defaults to `web-gateway`. Set `APP_NAME=web-api` and provide
+`AUTH_ORIGIN` and a matching `AUTH_RP_ID` to run the standalone API at its own
+origin.
 
 ## Template formatting and editor linting
 
@@ -215,7 +223,7 @@ publisher check in step 3 remains.
 Run `pnpm ports` from this checkout to print the resolved base, service ports and
 Compose project name. Use `pnpm --silent ports <service>` to print a single port.
 For example, the integrated dev server is at
-`http://site.stack.localhost:$(pnpm --silent ports dev)` and the auth E2E
+`http://stack.localhost:$(pnpm --silent ports dev)` and the auth E2E
 sign-in origin is `http://auth.stack.localhost:$(pnpm --silent ports e2eAuth)`.
 
 The resolver hashes the real workspace root into one of 560 blocks of 32 ports.
@@ -247,9 +255,9 @@ name is derived from the checkout path independently of the base. Each checkout
 owns its network and named volumes, and published ports bind to loopback. The
 existing `visomi-local` volumes are separate from the new checkout volumes.
 Disposable test projects keep their own per-run names and volumes.
-If you copied an older `.env`, remove the old fixed `APP_PORT`, `AUTH_ORIGIN` and
-`DATABASE_URL` values to use the checkout defaults. Keep any deliberate
-overrides aligned with the actual listener and database.
+To use the checkout defaults, clear fixed port, database and origin overrides in
+`.env` and the shell. Keep deliberate overrides aligned with the listener and
+database.
 
 For Nive, copy the shared resolver and its port/Compose launchers to the same
 paths, wire its dev targets and Playwright configs to the matching service names,
@@ -408,10 +416,10 @@ Ensure `~/.local/bin` precedes `/usr/bin` in `PATH`. This updates the Compose
 provider independently of the Podman engine; it does not upgrade the engine or
 restart unrelated containers.
 
-The Compose launcher defaults all four origins to their `*.stack.localhost`
-hosts on the resolved `dev` port. The local container runs in development
-mode. The gateway derives the auth and vault RP IDs from their origin hostnames.
-Optional `AUTH_RP_ID` and `VAULT_RP_ID` overrides must match those hostnames.
+The Compose launcher defaults to `http://stack.localhost` on the resolved
+`dev` port, or `APP_PORT` when set. The local container runs in development
+mode. Use the [gateway origin configuration](#gateway-development) for
+split mode.
 
 Migration generation stays a development action through `backend-db:db-generate`;
 the initializer only applies the versioned SQL already in the image. There are no
@@ -593,9 +601,10 @@ configuration and directory; no separate E2E project is needed.
 
 The current API uses `HOST` and `PORT` from its process environment for networking;
 standalone startup validates the port. `NODE_ENV` maps to the controlled labels
-`development`, `test`, `production`, or `unknown` for telemetry. It does not load `.env`. PostgreSQL authentication requires `DATABASE_URL`,
-`AUTH_ORIGIN`, `AUTH_RP_ID` and `SESSION_SECRET`; migration and trust-proxy settings
-are explicit. See the [API guide](../apps/web/api/README.md) for configuration and isolated tests.
+`development`, `test`, `production`, or `unknown` for telemetry. It does not load `.env`. PostgreSQL authentication requires `DATABASE_URL` and `SESSION_SECRET`. The
+standalone API also requires `AUTH_ORIGIN` and `AUTH_RP_ID`; the gateway derives
+its auth configuration from the selected domain mode. Migration and trust-proxy
+settings are explicit. See the [API guide](../apps/web/api/README.md) for configuration and isolated tests.
 Container configuration describes additional variables for integrations that
 have not been implemented.
 

@@ -18,16 +18,26 @@ The app is outside the zero-knowledge boundary.
 
 ## Options
 
-| Decision                 | Separate passkeys (Stack)                                             | Vault gateway (Nive)                                     |
-| ------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------- |
-| Credentials              | Account passkeys and dedicated vault unlock passkeys                  | At most one active passkey per account                   |
-| Relying party ID (RP ID) | Auth hostname for account passkeys, vault hostname for vault passkeys | Exact vault hostname for both uses                       |
-| Passkey sign-in          | Only account passkeys can sign in, on the auth origin                 | The vault origin handles passkey sign-in for the product |
-| Vault unlock without PRF | Local PIN                                                             | Local PIN, with the passkey still available for sign-in  |
+| Decision                 | Separate passkeys (Stack)                                                         | Vault gateway (Nive)                                     |
+| ------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Credentials              | Account passkeys and dedicated vault unlock passkeys                              | At most one active passkey per account                   |
+| Relying party ID (RP ID) | Site hostname in single mode. Auth and vault hostnames respectively in split mode | Exact vault hostname for both uses                       |
+| Passkey sign-in          | Only account passkeys can sign in, on the site or split auth origin               | The vault origin handles passkey sign-in for the product |
+| Vault unlock without PRF | Local PIN                                                                         | Local PIN, with the passkey still available for sign-in  |
 
 The Stack stores vault credentials with purpose `vault-unlock`. Verifying one
 requires an existing session and creates no sign-in session. Vault PRF output
 stays in the browser.
+
+In single mode every page shares the vault's origin and RP ID. Code on any page,
+including the public site, can request the vault credential's PRF output subject
+to WebAuthn's user checks. It can also access same-origin browser storage. The
+server's credential-purpose check distinguishes sign-in from unlock without
+isolating browser code. The strict CSP on every shared-origin document excludes
+third-party scripts. Malicious first-party code on that origin still has the
+vault page's browser authority. Use split mode to keep vault storage and
+WebAuthn ceremonies behind a separate browser origin and RP. See the
+[web domain ADR](web-domain-modes.md).
 
 ## When to choose each
 
@@ -102,7 +112,7 @@ Adopting the gateway in the first release avoids a separate-passkey cutover.
 
 ## Moving between options
 
-Treat a change in either direction as a credential and vault migration. Plan
+Treat a change of origin or credential design as a credential and vault migration. Plan
 enrollment for the target RP IDs and preserve vault access through an approved
 device or recovery. Existing passkeys remain tied to their original RP IDs.
 Nive’s migration rejects multiple active credentials per account and retired

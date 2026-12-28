@@ -55,6 +55,7 @@ describe('device approval updates', () => {
   const request = vi.fn();
   const cancel = vi.fn();
   const disconnect = vi.fn();
+  const navigation = { link: (_surface: string, path: string) => path, path: (path: string) => path };
   let notify: (event: 'connected' | 'disconnected' | 'changed') => void;
   const status = vi.fn(
     (id: string, signal: AbortSignal) =>
@@ -74,7 +75,7 @@ describe('device approval updates', () => {
       providers: [
         provideRouter([]),
         { provide: Session, useValue: { full: () => false } },
-        { provide: AuthNavigation, useValue: { link: (_surface: string, path: string) => path } },
+        { provide: AuthNavigation, useValue: navigation },
         {
           provide: BrowserRealtimeSession,
           useValue: {

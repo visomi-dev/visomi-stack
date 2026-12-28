@@ -8,7 +8,7 @@ operational records rather than public documentation.
 ## Build and runtime
 
 The repository-root `Dockerfile` defaults to `APP_NAME=web-gateway`. Its Nx build
-also builds the API, Angular app, Astro site, and realtime application.
+also builds the API, Angular app, auth and vault, Astro site, and realtime application.
 Production dependencies are installed in a separate stage. The final image
 preserves those compiled sibling artifacts, runs as the unprivileged `node`
 user, and omits pnpm and root development tooling. The same Dockerfile can
@@ -49,8 +49,8 @@ activation requirements.
    [PR diff](development.md#affected-end-to-end-specs). Each selected E2E
    project builds its own required artifacts.
 4. The container task builds the worker and gateway images, checks public routes
-   and CSS, runs it with a read-only filesystem and temporary `/tmp`, verifies
-   its unprivileged user and absence of build tools, and checks SIGTERM exit.
+   and CSS in both domain modes, runs the gateway with a read-only filesystem
+   and temporary `/tmp`, verifies its unprivileged user and absence of build tools, and checks SIGTERM exit.
 
 Manual `workflow_dispatch` runs use `run-many` for a full workspace check and
 select every E2E project and the container. Actions are pinned to verified
@@ -95,6 +95,9 @@ pnpm nx run web-gateway:container-check
 CONTAINER_ENGINE=podman pnpm nx run web-gateway:container-check
 ```
 
+The container check exercises both modes by default. Set
+`CONTAINER_CHECK_MODE=single` or `CONTAINER_CHECK_MODE=split` to check one mode.
+
 ### Release selection
 
 Keep release path filters aligned with the runtime dependency graph when adding
@@ -109,47 +112,40 @@ SDK or merging code does not authorize applying a plan or enabling telemetry.
 Keep environment-specific selections and credentials in operator-controlled
 configuration, outside the public documentation.
 
-After a release passes its health checks, verify the four public origins.
+After a release passes its health checks, use the command for the deployed mode.
+Pass only the site URL in single mode when no retired hosts are configured.
+The three extra URLs are in auth, app, vault order. In single mode use an
+empty argument for an unconfigured host before a configured one.
 
 ```sh
-node tools/deployment/smoke.mjs https://stack.visomi.dev https://auth-stack.visomi.dev https://app-stack.visomi.dev https://vault-stack.visomi.dev
+node tools/deployment/smoke.mjs --mode single https://stack.visomi.dev https://auth-stack.visomi.dev https://app-stack.visomi.dev https://vault-stack.visomi.dev
+node tools/deployment/smoke.mjs --mode split https://stack.visomi.dev https://auth-stack.visomi.dev https://app-stack.visomi.dev https://vault-stack.visomi.dev
 ```
 
-The smoke check covers localized Angular documents and assets at each host root
-and 301 redirects from legacy `/app/{en,es}/…` links with their queries intact.
-On the site host, legacy links redirect to the configured origin that owns the
-old path.
-
-The smoke check uses only public requests. Avoid publishing raw HTTP logs,
-headers, exceptions, traces or credentials when diagnosing a deployment.
+The smoke check covers localized Astro and Angular documents, compiled assets,
+CSP, API routing and legacy redirects. In single mode it also checks the
+retired-host redirect through `/moved`, including `Clear-Site-Data: "cache"`.
+It uses public requests. Keep raw HTTP logs, headers and traces private.
 
 ## Host and authentication configuration
 
-The gateway requires these exact HTTPS origins in production.
+Production requires `SITE_ORIGIN`. Use exact HTTPS origins without trailing
+slashes for public hosts. Set all three additional surface origins with distinct hostnames to
+enable split mode. Partial split configuration, RP ID mismatches and combining
+split origins with retired origins fail startup with
+`gateway_configuration_invalid`. Optional retired origins must use distinct
+hostnames in single mode.
 
-| Environment variable | Production origin                |
-| -------------------- | -------------------------------- |
-| `SITE_ORIGIN`        | `https://stack.visomi.dev`       |
-| `AUTH_ORIGIN`        | `https://auth-stack.visomi.dev`  |
-| `APP_ORIGIN`         | `https://app-stack.visomi.dev`   |
-| `VAULT_ORIGIN`       | `https://vault-stack.visomi.dev` |
+The Railway definition targets single mode and keeps all four custom domains
+on the gateway and all four hostnames in `NG_ALLOWED_HOSTS`. Keep their DNS and
+TLS valid while the old domains serve redirects. `/healthz` is the gateway
+health probe on active and retired hosts.
 
-The Railway definition lists all four custom domains on the gateway and their
-hostnames in `NG_ALLOWED_HOSTS`. An operator must provision and verify the
-corresponding DNS records. The gateway derives the relying-party IDs from the
-auth and vault origins. Railway declares the same values as `AUTH_RP_ID`
-(`auth-stack.visomi.dev`) and `VAULT_RP_ID` (`vault-stack.visomi.dev`).
-Account sign-in, passkey enrollment and step-up run on auth. Vault passkeys run
-on vault and can evaluate PRF to open local custody. An existing vault needs
-re-enrollment on the vault host through pairing. Local custody and recovery
-copies are bound to the original origin.
-
-Provision a private PostgreSQL service and supply its connection through
-`DATABASE_URL`. Supply a random `SESSION_SECRET` of at least 32 bytes. Auth
-creates one server session. The app and vault hosts redeem single-use,
-60-second handoffs bound to a browser proof and destination. Their distinct
-host-only `__Host-` cookies share the same server revocation state.
-`/healthz` is the gateway health probe.
+Provision a private PostgreSQL service through `DATABASE_URL` and supply a
+random `SESSION_SECRET` of at least 32 bytes. Single mode uses one host-only
+`__Host-visomi.sid` session cookie. In split mode, app and vault redeem
+single-use, 60-second handoffs bound to a browser proof and destination.
+The three host-only cookies share server revocation state.
 
 The Railway profile and environment example select `AUTH_TRUST_PROXY=1-hop`.
 That policy requires one sanitizing HTTP ingress, restricted private-network
@@ -159,10 +155,11 @@ supported. For HTTPS SSR on each Angular host, requests must carry one matching
 `Host`, `X-Forwarded-Host` and HTTPS `X-Forwarded-Proto`. The gateway rejects
 unknown hosts and foreign browser origins.
 
-The three Angular surfaces use isolated, nonce-based CSP. App and vault allow
-only their own origin, and only vault allows WebAssembly compilation. If Google
-sign-in is configured, its sources are confined to auth. The site keeps its
-separate Astro policy. See [Public and vault origins](architecture.md#public-and-vault-origins).
+Single mode applies CSP with no third-party sources to every document.
+All Angular routes have the nonce and WebAssembly policy needed by the vault
+during client navigation. Split mode uses isolated, nonce-based Angular CSP
+and permits WebAssembly only on vault. Google Identity Services sources are
+confined to the split auth host. See [Public and vault origins](architecture.md#public-and-vault-origins).
 
 The official Angular Node adapter creates a separate Web Request. Network
 identity headers, including `Forwarded`, `X-Forwarded-For` and the listed
@@ -187,36 +184,44 @@ cannot create the role or administer an existing one, have a database administra
 provision the restricted role and grant that login membership with
 `SET TRUE, INHERIT FALSE`. The migration owns the table grants and policies.
 
-### Rolling out the host split
+### Switch domain modes
 
-1. Before shipping the new gateway image, provision the DNS records and Railway
-   domains. Set `SITE_ORIGIN`, `AUTH_ORIGIN`, `APP_ORIGIN`, `VAULT_ORIGIN`,
-   `AUTH_RP_ID`, `VAULT_RP_ID` and `NG_ALLOWED_HOSTS` as above. Change the Railway
-   health check from `/api/` to `/healthz`. If production is missing any of the
-   four origins, the gateway refuses to start and the deployment fails its health check.
+Make the changes together in the gateway environment. Keep the four domain
+attachments, `NG_ALLOWED_HOSTS`, `/healthz`, database and session secret.
 
-   In the Google Cloud OAuth client used by `GOOGLE_AUTH_CLIENT_ID`, add
-   `https://auth-stack.visomi.dev` (`AUTH_ORIGIN`) to the authorized JavaScript
-   origins. Google sign-in is served only on the auth host. If the origin is
-   missing, the Google option fails and Google Identity Services returns a 403
-   for the sign-in button with the message "The given origin is not allowed for
-   the given client ID".
+| Variable                    | Single mode                                                  | Split mode                                        |
+| --------------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| `SITE_ORIGIN`               | `https://stack.visomi.dev`                                   | `https://stack.visomi.dev`                        |
+| `AUTH_ORIGIN`               | Remove                                                       | `https://auth-stack.visomi.dev`                   |
+| `APP_ORIGIN`                | Remove                                                       | `https://app-stack.visomi.dev`                    |
+| `VAULT_ORIGIN`              | Remove                                                       | `https://vault-stack.visomi.dev`                  |
+| `REDIRECT_AUTH_ORIGIN`      | `https://auth-stack.visomi.dev`                              | Remove                                            |
+| `REDIRECT_APP_ORIGIN`       | `https://app-stack.visomi.dev`                               | Remove                                            |
+| `REDIRECT_VAULT_ORIGIN`     | `https://vault-stack.visomi.dev`                             | Remove                                            |
+| `AUTH_RP_ID`                | `stack.visomi.dev`                                           | `auth-stack.visomi.dev`                           |
+| `VAULT_RP_ID`               | `stack.visomi.dev`                                           | `vault-stack.visomi.dev`                          |
+| `GOOGLE_AUTH_CLIENT_ID`     | Keep or supply the OAuth web client ID                       | Keep or supply the GIS web client ID              |
+| `GOOGLE_AUTH_CLIENT_SECRET` | Supply the matching client secret privately to enable Google | Ignored. Keep it for a future switch or remove it |
 
-   A plain Railway redeploy reuses the existing deployment's service settings,
-   including the old `/api/` health check. After changing the health check,
-   deploy the commit again from source with `railway redeploy --commit <sha>`
-   or a new push.
+Before enabling Google in single mode, register this exact authorized redirect
+URI on the OAuth web client: `https://stack.visomi.dev/api/auth/google/callback`.
+The API exchanges the authorization code on the server. If either credential
+is missing, the Google button is hidden and other sign-in methods remain
+available. For split mode, authorize `https://auth-stack.visomi.dev` as a
+JavaScript origin for GIS. The API callback URI is unused in split mode.
 
-2. Sign-in passkeys registered for the old RP ID stop working after the cutover.
-   Sign in with Google if available, or with a password and an email code. If
-   TOTP is enabled, password sign-in requires an authenticator or backup code
-   instead of the email code. Then add a passkey on the auth host. If needed,
-   use account recovery with an emailed code and any required second factor to
-   enroll a replacement passkey.
-3. Everyone signs in again. The split hosts use new host-only cookie names, so
-   the old `__Host-visomi.sid` cookie cannot restore a session after the move.
-4. Re-enroll existing vaults on the vault host by pairing with a device that can
-   already approve on the vault host.
+Before changing modes, confirm that users have a sign-in method or account
+recovery for the destination RP ID and a way to re-enroll their vault devices.
+A switch requires a session on the destination origin.
+Existing passkeys only work with their original RP IDs. Local browser storage
+and custody wrappers stay on their original origin. Plan device enrollment
+through a usable approval path or supported recovery, and verify that the
+recovery copy is usable from the destination before relying on it.
+
+Deploy a new release with the staged configuration and run the smoke command
+for that mode. To go back, apply the split column together and run the split
+smoke check. Credentials and custody created on the shared origin remain
+bound to it.
 
 ## Vault recovery rollout
 
@@ -404,15 +409,16 @@ in whole milliseconds, capped at one hour.
 
 Signup succeeds when account creation returns. Email verification is a separate
 flow. Password and Google sign-in include a verification challenge when required.
-Google timing starts when its SDK returns a credential. Passkey autofill timing
+In split mode, Google timing starts when its SDK returns a credential. Passkey autofill timing
 starts after selection. Recovery completes when full access is restored or a
 password reset is committed. Vault pairing succeeds on the recipient after key
 installation. Vault unlock completes after the selected local open and its
 required checks. Browser delivery is best effort during page exits and browser
 dialogs that close without an SDK callback produce no event.
 
-The vault host does not mount browser telemetry. Historical vault phase events
-may still appear in reports built from events recorded before the host split.
+Browser telemetry is inactive on vault routes in single mode and absent from
+the vault host in split mode. Historical vault phase events can appear in
+reports.
 
 From an authorized workstation, create an OpenSSH alias for the private Jaeger
 service and keep a loopback-only tunnel running. The Railway CLI supports alias

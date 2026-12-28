@@ -53,9 +53,10 @@ For a new template checkout used with coding agents, follow the
 [local agent tooling setup](docs/development.md#local-agent-tooling) after installing dependencies.
 
 Use `pnpm ports` to find the checkout's `api` and `gateway` ports. The standalone
-API responds at `/`. On the gateway port, open `site.stack.localhost` for Astro,
-`auth.stack.localhost/en/sign-in` for sign-in, `app.stack.localhost/en/` for the
-account and Cloud Example, or `vault.stack.localhost/en/` for Vault Example.
+API responds at `/`. On the gateway port, open `stack.localhost/en/` for Astro,
+`/app/en/auth/sign-in` for sign-in, `/app/en/home` for the account and Cloud
+Example, or `/app/en/vault` for Vault Example. See
+[Gateway development](docs/development.md#gateway-development) for split mode.
 If ports are occupied, export `DEV_PORT_BASE` with the start of a free block.
 See [checkout ports](docs/development.md#checkout-ports) for the accepted values.
 `NODE_ENV` selects a controlled telemetry environment
@@ -67,7 +68,7 @@ return 503 while the public site remains available. Set
 [API guide](apps/web/api/README.md) for authentication setup.
 
 For local containers, supply a high-entropy `SESSION_SECRET` of at least 32 bytes
-and run `pnpm dev:compose up --build app` to start the same four hosts. The separate `database-init` service
+and run `pnpm dev:compose up --build app` to start the gateway. The separate `database-init` service
 waits for healthy PostgreSQL and applies checked-in migrations before `app` can
 start. The API never migrates or seeds during startup. See
 [container database initialization](docs/development.md#container-database-initialization)

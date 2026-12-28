@@ -56,6 +56,8 @@ export class ExampleWorkspace {
   private readonly targetState = signal<ExampleTarget | null>(null);
   private readonly watchCursor = signal<number | null>(null);
 
+  private readonly changingRoute = computed(() => this.navigation.active() && !this.navigation.leavingVault());
+
   readonly privateResource = inject(ExamplePrivateResource);
 
   private readonly watchEpoch = computed(() => this.privateResource.membership()?.registry.epoch ?? null);
@@ -299,6 +301,7 @@ export class ExampleWorkspace {
 
   canLeave(): boolean {
     return (
+      !this.sameSession() ||
       this.editor.value() === null ||
       this.document.defaultView?.confirm(
         $localize`:@@vaultDiscardNote:Leave this page and discard the unsaved vault note?`,
@@ -407,7 +410,7 @@ export class ExampleWorkspace {
       !this.ownsOperation(abortSignal) ||
       this.navigationSignal?.aborted ||
       this.navigationSignal !== this.navigation.context().cancellation ||
-      this.navigation.active() ||
+      this.changingRoute() ||
       !this.sameSession()
     ) {
       throw new VaultError('stale-operation');
@@ -553,7 +556,7 @@ export class ExampleWorkspace {
   private readonly routeChanged = effect((onCleanup) => {
     const params = this.params();
     const rendered = this.rendered();
-    const navigating = this.navigation.active();
+    const navigating = this.changingRoute();
     const context = this.navigation.context();
 
     untracked(() => {

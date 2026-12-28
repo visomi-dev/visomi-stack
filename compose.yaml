@@ -97,7 +97,8 @@ services:
       target: runtime
       args:
         APP_NAME: ${APP_NAME:-web-gateway}
-    # Browser origins use checkout-specific loopback hosts; services use container DNS.
+    # Browser traffic defaults to stack.localhost on the published port.
+    # Set all four browser origins for split mode. Services use container DNS.
     environment:
       <<: *smtp
       NODE_ENV: development

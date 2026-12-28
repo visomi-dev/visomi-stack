@@ -154,7 +154,11 @@ export function privateDocument(request: Request): boolean {
   const legacy = legacyDocument(path.toLowerCase());
   const query = new URLSearchParams(request.originalUrl.slice(request.path.length));
 
-  return isVaultPath(path) || Boolean(legacy && legacyVaultPath(currentPath('auth', legacy.path), query));
+  return isVaultPath(path) || Boolean(legacy && singleLegacyVaultPath(currentPath('auth', legacy.path), query));
+}
+
+export function singleLegacyVaultPath(path: string, query: URLSearchParams): boolean {
+  return /^\/unlock\/?$/.test(path) || legacyVaultPath(path, query);
 }
 
 export function legacyRedirect(origins: SplitOrigins, surface: keyof SplitOrigins): RequestHandler {

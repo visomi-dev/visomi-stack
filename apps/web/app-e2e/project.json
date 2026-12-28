@@ -32,6 +32,9 @@
         {
           "env": "E2E_AUTH"
         },
+        {
+          "env": "PW_TEST_CONNECT_WS_ENDPOINT"
+        },
         "{workspaceRoot}/tools/development/ports.mjs",
         {
           "env": "TEST_COMPOSE_CLI"
@@ -48,11 +51,17 @@
           "env": {
             "E2E_AUTH": "true"
           }
+        },
+        "auth-single": {
+          "env": {
+            "E2E_AUTH": "single"
+          }
         }
       },
       "outputs": [
         "{workspaceRoot}/dist/.playwright/apps/web/app-e2e/test-output",
         "{workspaceRoot}/dist/.playwright/apps/web/app-e2e/auth-output",
+        "{workspaceRoot}/dist/.playwright/apps/web/app-e2e/auth-single-output",
         "{workspaceRoot}/dist/.playwright/apps/web/app-e2e/playwright-report"
       ]
     },
@@ -66,7 +75,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "tsx tools/e2e-impact/cli.ts guard",
+          "node --import tsx tools/e2e-impact/cli.ts guard",
           "eslint tools/e2e-impact",
           "tsc -p tools/e2e-impact/tsconfig.json",
           "vitest run --root tools/e2e-impact"

@@ -75,7 +75,7 @@ Each contract's Zod request object supplies native `z.input`/`z.output` types,
 runtime validation and documentation. The controller receives parsed output
 without casts. Operation method/path metadata is shared with route registration;
 response schemas describe the existing wire format. The API assembles its document
-without resources at `/openapi.json` in the standalone API. The split gateway applies its host allowlists. Raw validation errors are
+without resources at `/openapi.json` in the standalone API. The gateway applies route allowlists for the selected mode. Raw validation errors are
 translated to controlled public codes and never captured by telemetry.
 
 `libs/backend/db/drizzle.config.ts` configures Drizzle at the library root.
@@ -118,49 +118,58 @@ translation stays with auth. Where HTTP telemetry is enabled, both bundles share
 one observability instance and emit one completion record per request. Shutdown drains HTTP work, closes owned
 resources, and flushes telemetry. Auth routes fail closed without a configured
 database. The gateway also serves compiled Astro public pages at `/en/` and `/es/`,
-with `/` redirecting to English. It serves Angular SSR on the exact auth, app
-and vault hosts and attaches Socket.IO to the same HTTP listener when authentication is configured. Compiled
-gateway tests exercise real PostgreSQL, valid WebAuthn, and queued email verification.
-Compose runs the database initializer before starting the gateway.
+with `/` redirecting to English. It serves Angular SSR and attaches Socket.IO
+to the same HTTP listener when authentication is configured. Compiled gateway
+tests exercise PostgreSQL, WebAuthn, and queued email verification. Compose
+runs the database initializer before starting the gateway.
 
 ## Public and vault origins
 
-| Surface | Production host          | Gateway routes                                                                          |
-| ------- | ------------------------ | --------------------------------------------------------------------------------------- |
-| Site    | `stack.visomi.dev`       | Astro pages, site assets and site endpoints                                             |
-| Auth    | `auth-stack.visomi.dev`  | Sign-in, sign-up, recovery, account passkey ceremonies, step-up and handoff issuance    |
-| App     | `app-stack.visomi.dev`   | Account, security, devices, sessions, observability, Cloud Example and handoff exchange |
-| Vault   | `vault-stack.visomi.dev` | Vault Example, vault passkey ceremonies, Socket.IO and handoff exchange                 |
+The gateway defaults to one origin. The layouts below use English paths. Spanish
+uses `es` in place of `en`.
 
-The gateway matches the exact configured host and rejects foreign request origins.
-Auth, app and vault start their CSP at `default-src 'none'` and nonce their SSR
-documents. App and vault load network resources from their own origins. Only the vault permits
-WebAssembly compilation. Google Identity Services is allowed only on auth when
-enabled. The gateway excludes the vault surface from HTTP and browser telemetry.
-Browser diagnostics consent is stored by origin. The app and auth each provide
-their own `/{en,es}/privacy/settings`.
+| Surface                   | Single mode at `SITE_ORIGIN`               | Split mode                                             |
+| ------------------------- | ------------------------------------------ | ------------------------------------------------------ |
+| Site                      | `/en/`                                     | `SITE_ORIGIN/en/`                                      |
+| Auth                      | `/app/en/auth/sign-in`                     | `AUTH_ORIGIN/en/sign-in`                               |
+| Account and Cloud Example | `/app/en/home`, `/app/en/db-example/cloud` | `APP_ORIGIN/en/home`, `APP_ORIGIN/en/db-example/cloud` |
+| Vault Example             | `/app/en/vault`, `/app/en/vault/unlock`    | `VAULT_ORIGIN/en/`, `VAULT_ORIGIN/en/unlock`           |
 
-The auth host starts at `/{en,es}/sign-in`, the app host at `/{en,es}/home` and the
-Vault Example at `/{en,es}/` on the vault host. The vault unlock page is
-`/{en,es}/unlock`. Legacy `/app/{en,es}/…` GET and HEAD requests receive a 301 with
-the original query string. The site uses the former route ownership rules to
-select a configured destination host. Each Angular host redirects on its own
-origin. In-flight handoffs and allowlisted sign-in returns accept legacy paths.
+In single mode, one Angular app loads the auth and vault route groups and uses
+one host-only session cookie. Account and vault passkeys share the site's RP ID
+and keep separate credentials and purposes. Every document has a CSP with no
+third-party sources. All Angular documents use nonces and allow WebAssembly
+compilation because client navigation retains the initial document's policy.
+Google uses a top-level authorization redirect and returns to
+`SITE_ORIGIN/api/auth/google/callback`. It requires both `GOOGLE_AUTH_CLIENT_ID`
+and the server-only `GOOGLE_AUTH_CLIENT_SECRET`.
 
-Auth creates the PostgreSQL session. App and vault redeem one-time PostgreSQL
-handoff codes with a 60-second lifetime, bound to their origin and a browser
-proof. Each host has its own host-only, HttpOnly cookie and signing key. HTTPS
-uses the `__Host-` prefix, `Path=/` and `SameSite=Lax`. The three cookies resolve
-to one session, so logout and revocation take effect across the surfaces.
+Split mode keeps three Angular host roots. App and vault redeem one-time
+PostgreSQL handoffs with a 60-second lifetime, bound to the destination origin
+and a browser proof. Separate host-only cookies and signing keys resolve to the
+same session. Account and vault passkeys use their respective hostnames as RP IDs.
+Only the vault allows WebAssembly compilation. When enabled, Google Identity
+Services loads only on auth.
 
-Account passkeys use RP ID `auth-stack.visomi.dev`. Vault unlock passkeys use
-`vault-stack.visomi.dev`. Each credential carries its purpose and RP ID.
-Vault unlock uses the local PRF result to wrap custody. The server validates the
-WebAuthn assertion and receives no PRF result, PIN or clear vault key.
-Vault data requests have a separate per-address rate limit from authentication.
-Both count against the same service-wide limit.
+The gateway checks exact hosts, request origins and API route allowlists. API
+routes run on the single origin or the owning split host. Browser telemetry
+pauses during vault navigation and resumes outside the vault in single mode.
+Split mode excludes the entire vault host from telemetry. Vault documents and
+vault API operations are excluded from HTTP telemetry in both modes.
 
-See [Vault passkey options](architecture/adr/vault-passkey-options.md) for the vault gateway design.
+Vault data requests have a separate per-address rate limit from authentication
+in both modes. Both count against the same service-wide limit.
+
+Legacy localized auth and vault links use 302 redirects with
+`Cache-Control: no-store`. In split mode the site redirects legacy `/app/{en,es}/…`
+links to the configured surface. In single mode optional retired hosts redirect
+document requests through `/moved/{en,es}/…` to the corresponding app page,
+preserving the query. The intermediate response sends `Clear-Site-Data: "cache"`
+to clear a cached permanent redirect from the site to a retired host.
+
+See the [web domain ADR](architecture/adr/web-domain-modes.md) for the change in
+browser isolation and the [deployment guide](deployment.md#switch-domain-modes)
+for the configuration in each direction.
 
 ## Screaming Architecture and Domain-Driven Design
 
@@ -258,9 +267,9 @@ five seconds); failures cannot rewrite application results or expose raw errors.
 | Application | `web-app`      | `apps/web/app`      | Angular SSR for account, security, administration and the Cloud Example.                      |
 | Vault       | `web-vault`    | `apps/web/vault`    | Angular SSR for the Vault Example, device pairing and local custody.                          |
 | API         | `web-api`      | `apps/web/api`      | Express endpoints at `/` standalone and `/api` through the gateway.                           |
-| Gateway     | `web-gateway`  | `apps/web/gateway`  | Exact-host routing for the site, auth, app and vault on one listener.                         |
+| Gateway     | `web-gateway`  | `apps/web/gateway`  | Single-origin or split-origin routing on one listener.                                        |
 | Worker      | `jobs-worker`  | `apps/jobs/worker`  | Separate executable for background delivery. Each domain owns its job contracts and handlers. |
-| Realtime    | `web-realtime` | `apps/web/realtime` | Socket.IO at `/socket.io` on the vault host.                                                  |
+| Realtime    | `web-realtime` | `apps/web/realtime` | Socket.IO at `/socket.io` on the single origin or split vault host.                           |
 
 ## Infrastructure decisions
 

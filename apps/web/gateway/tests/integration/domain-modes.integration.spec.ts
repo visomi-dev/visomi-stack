@@ -90,7 +90,10 @@ describe('compiled gateway domain modes without dependencies', () => {
         expect(signin.body).toContain('href="/app/es/auth/sign-up"');
         expect(signin.headers.get('content-security-policy')).not.toContain('https:');
         expect(vault.headers.get('location')).toMatch(/^\/app\/es\/auth\/sign-in(?:\?|$)/);
-        expect(entryPage.headers.get('location')).toMatch(/^\/app\/es\/auth\/sign-in(?:\?|$)/);
+        expect(entryPage.headers.get('location')).toBe('/app/es/home');
+        const home = await get(child.origin, siteHost, '/app/es/home');
+
+        expect(home.headers.get('location')).toMatch(/^\/app\/es\/auth\/sign-in(?:\?|$)/);
 
         const flat = await get(child.origin, siteHost, '/app/es/sign-in');
         const retired = await get(child.origin, new URL(split.AUTH_ORIGIN).host, '/app/es/auth/sign-in?sample=test');

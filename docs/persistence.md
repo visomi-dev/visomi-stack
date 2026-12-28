@@ -98,11 +98,12 @@ context or RP ID invalidate pending operations, clear drafts/revisions and requi
 explicit unlock again. An explicit lock retains the same object's local revision;
 it never deletes stored ciphertext. Late saves cannot emit into a new context.
 
-For the Stack Vault Example, use a separate vault origin and RP ID. Register
-vault unlock passkeys on that origin and use only their PRF output for local
-custody. Account passkeys belong to the auth RP. When moving an existing vault
-to the vault host, approve a new device through pairing. Local wrappers and encrypted recovery copies
-stay bound to their original origin. The backed Vault Example enrolls a separate recovery identity
+The Stack Vault Example uses dedicated vault unlock credentials. In single
+mode they share the site hostname as RP ID with account passkeys. In split
+mode they use the separate vault hostname. Only vault passkeys supply PRF
+output for local vault custody. Local wrappers and encrypted recovery copies
+stay bound to their original origin. Plan device enrollment before moving
+a vault to another origin. The backed Vault Example enrolls a separate recovery identity
 and stores its encrypted copy server-side after you save 12 generated words.
 See [Vault and Cloud examples](persistence-examples.md#back-up-and-restore-a-vault-note).
 

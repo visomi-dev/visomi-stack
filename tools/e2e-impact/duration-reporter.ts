@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 
 import { workspaceRoot } from '@nx/devkit';
@@ -39,7 +39,11 @@ export default class DurationReporter implements Reporter {
 
     const rows = [...this.files.values()].map(({ row, testIds }) => ({ ...row, tests: testIds.size }));
 
-    writeFileSync(output, `${JSON.stringify(rows, null, 2)}\n`);
+    const previous = existsSync(output) ? (JSON.parse(readFileSync(output, 'utf8')) as DurationSummary) : [];
+    const projects = new Set(rows.map(({ project }) => project));
+    const combined = [...previous.filter(({ project }) => !projects.has(project)), ...rows];
+
+    writeFileSync(output, `${JSON.stringify(combined, null, 2)}\n`);
   }
 
   printsToStdio(): boolean {
