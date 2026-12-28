@@ -1,12 +1,18 @@
+import { resolve } from 'node:path';
+
 import type { Selection } from './impact';
 
-export type CiSelection = Selection & { shard?: string; repeatEach?: number };
+export type CiSelection = Selection & { group?: string; repeatEach?: number };
 
-export function specFilters(specs: Selection['specs']): string[] {
+function specFilters(specs: Selection['specs']): string[] {
   return Array.isArray(specs) ? specs.map((file) => `/${RegExp.escape(file)}$`) : [];
 }
 
-export function e2eNxArgs({ project, browser, specs, shard, repeatEach }: CiSelection): string[] {
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+export function e2eNxArgs({ project, browser, specs, repeatEach }: CiSelection, recordDurations = false): string[] {
   const nxArgs = ['nx', 'run', `${project}:e2e`];
   const playwrightArgs: string[] = [];
 
@@ -21,14 +27,13 @@ export function e2eNxArgs({ project, browser, specs, shard, repeatEach }: CiSele
 
       playwrightArgs.push(`--repeat-each=${repeatEach}`, '--retries=0');
     }
+  }
 
-    if (shard) {
-      if (!/^\d+\/\d+$/.test(shard)) {
-        throw new Error('Expected the auth shard as index/total.');
-      }
-
-      playwrightArgs.push(`--shard=${shard}`);
-    }
+  if (recordDurations && repeatEach === undefined) {
+    // A cached result has no fresh durations to record.
+    nxArgs.push('--skip-nx-cache');
+    // Playwright adds its default console reporter when the configured reporter is silent.
+    playwrightArgs.push(shellQuote(`--reporter=${resolve(import.meta.dirname, 'duration-reporter.ts')}`));
   }
 
   if (specs !== 'all') {
@@ -39,7 +44,7 @@ export function e2eNxArgs({ project, browser, specs, shard, repeatEach }: CiSele
     }
 
     // Nx run-commands passes --args to a shell. Escape both the regex and its shell argument.
-    playwrightArgs.push(...specFilters(specs).map((filter) => `'${filter}'`));
+    playwrightArgs.push(...specFilters(specs).map(shellQuote));
   }
 
   if (playwrightArgs.length) {

@@ -691,10 +691,27 @@ locations, and unclassified changes run all specs for the Nx-affected E2E projec
 Changes to the CI workflow run the full E2E suites through the selector without
 invalidating Nx task caches.
 Pushes to main and manual CI runs execute the full E2E suites.
-CI shards each auth browser's selected tests with Playwright and omits empty shards.
+CI assigns whole auth spec files to up to two groups per browser, placing the
+heaviest remaining file in the lightest group. It uses the browser's median
+recorded duration for unmeasured files and test counts for browsers with no
+timings yet.
 Pull requests also stress the first four directly changed `*.auth.spec.ts` files
 in sorted path order, using the PR diff. Each eligible auth browser runs those
 files with `--repeat-each=3 --retries=0 --fail-on-flaky-tests`. A stress failure
 fails the required CI check. Pushes and manual runs skip the stress pass.
-Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags and selector without browsers.
+
+Regular E2E jobs upload `e2e-durations-*` artifacts for seven days, including
+partial timings when tests fail. Each row records the Playwright project, spec
+path, summed test milliseconds (including retries), and number of tests run.
+Download and extract artifacts from several successful CI runs into separate
+subdirectories under one directory, then regenerate the sorted timings file.
+
+```sh
+pnpm exec tsx tools/e2e-impact/cli.ts merge-durations /path/to/downloaded-artifacts
+```
+
+The command uses the median per project and spec. Review
+[`durations.json`](../tools/e2e-impact/durations.json) before committing it.
+Run `pnpm nx run web-app-e2e:e2e-impact-check` to check the map, tags, selector
+and timing paths without browsers.
 CI runs this check before building, so load compiled applications from test bodies or hooks.
