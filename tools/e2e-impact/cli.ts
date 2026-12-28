@@ -287,14 +287,14 @@ async function main(): Promise<void> {
     case 'run': {
       const [project] = args;
 
-      if (suites.every((suite) => !(suite.project === project))) {
-        throw new Error(`Unknown E2E project: ${project ?? ''}`);
+      if (project !== undefined && suites.every((suite) => suite.project !== project)) {
+        throw new Error(`Unknown E2E project: ${project}`);
       }
 
       const { jobs } = await gatedSelection(false, project);
 
       if (!jobs.length) {
-        console.log(`No affected E2E specs for ${project}.`);
+        console.log(`No affected E2E specs${project ? ` for ${project}` : ''}.`);
       }
 
       for (const job of jobs) {
@@ -304,7 +304,7 @@ async function main(): Promise<void> {
     }
     default:
       throw new Error(
-        'Expected guard, select [files...], ci [affected|full|pull_request <base> <head>], execute <selection>, or run <project>.',
+        'Expected guard, select [files...], ci [affected|full|pull_request <base> <head>], execute <selection>, or run [project].',
       );
   }
 }

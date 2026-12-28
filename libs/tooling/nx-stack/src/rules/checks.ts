@@ -23,8 +23,8 @@ export function runRules(snapshot: Snapshot, config: StackConfig): Record<RuleId
     'versions/nx': nxVersion(manifest),
     'versions/angular': angularVersion(manifest),
     'versions/stack': stackVersion(config),
-    'automation/ci-steps': ciSteps(snapshot),
-    'automation/git-hooks': gitHooks(snapshot),
+    'automation/ci-steps': ciSteps(snapshot, config.checks),
+    'automation/git-hooks': gitHooks(snapshot, config.checks),
     ...imageChecks(snapshot, config.deployables),
   };
 }

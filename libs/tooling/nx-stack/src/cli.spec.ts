@@ -171,9 +171,11 @@ it('runs the executable entry point with command-line arguments', async () => {
 
 it('keeps the checked-in schema and package version in sync with the spec', async () => {
   const schemaPath = new URL('../stack.schema.json', import.meta.url);
-  const actual: unknown = JSON.parse(readFileSync(schemaPath, 'utf8'));
+  const actual = JSON.parse(readFileSync(schemaPath, 'utf8'));
 
   expect(actual).toEqual(JSON.parse(renderStackSchema()));
+  expect(actual.required).not.toContain('checks');
+  expect(actual.properties.checks).toMatchObject({ enum: ['github', 'local'], default: 'github' });
   expect(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))).toMatchObject({
     version: spec.version,
   });

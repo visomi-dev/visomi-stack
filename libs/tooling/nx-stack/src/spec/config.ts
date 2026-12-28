@@ -9,6 +9,7 @@ const decision = z.union([z.url().regex(/^https?:\/\//u), path.regex(/\.md(?:#[\
 export const stackConfigSchema = z.strictObject({
   $schema: text,
   stack: releaseVersion,
+  checks: z.enum(['github', 'local']).default('github'),
   profiles: z.array(profileName).min(1),
   deployables: z.array(
     z.strictObject({
@@ -34,5 +35,5 @@ export type Deployable = StackConfig['deployables'][number];
 export type BaselineEntry = z.infer<typeof baselineSchema>[number];
 
 export function renderStackSchema(): string {
-  return `${JSON.stringify(z.toJSONSchema(stackConfigSchema), null, 2)}\n`;
+  return `${JSON.stringify(z.toJSONSchema(stackConfigSchema, { io: 'input' }), null, 2)}\n`;
 }

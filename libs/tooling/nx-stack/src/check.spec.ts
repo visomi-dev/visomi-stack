@@ -306,6 +306,146 @@ describe('v0 rules', () => {
   });
 });
 
+describe('check location', () => {
+  const hookChecks = 'pnpm nx affected -t lint typecheck test build\npnpm exec stack-check';
+  const local = {
+    'stack.json': config({ checks: 'local' }),
+    '.husky/pre-push': hookChecks,
+    '.github/workflows/verify.yml': undefined,
+  };
+
+  it('defaults to GitHub and accepts an explicit GitHub location', () => {
+    expect(stackConfigSchema.parse(JSON.parse(files['stack.json'])).checks).toBe('github');
+    expect(checkRepository(fixture({ 'stack.json': config({ checks: 'github' }) })).report.failed).toBe(false);
+  });
+
+  it.each([
+    ['nx affected -t lint,typecheck', false],
+    ['nx affected -t lint\nnx run-many -t typecheck', true],
+    ['# nx affected -t lint\nnx affected -t typecheck', true],
+  ])('checks GitHub pre-push targets in a followed script (%s)', (script, failed) => {
+    const { report } = checkRepository(
+      fixture({ '.husky/pre-push': 'run_hook sh tools/push.sh', 'tools/push.sh': script }),
+    );
+
+    expect(report.failed).toBe(failed);
+    expect(report.findings).toEqual(
+      failed ? [expect.objectContaining({ rule: 'automation/git-hooks', path: '.husky/pre-push' })] : [],
+    );
+  });
+
+  it.each(['ci', null, false])('rejects an invalid check location (%s)', (checks) => {
+    expect(() => checkRepository(fixture({ 'stack.json': config({ checks }) }))).toThrow('checks');
+  });
+
+  it('requires all checks in local pre-push even if workflows contain them', () => {
+    const { report } = checkRepository(fixture({ 'stack.json': local['stack.json'], '.husky/pre-push': undefined }));
+
+    expect(report.findings).toEqual([
+      expect.objectContaining({
+        rule: 'automation/ci-steps',
+        path: '.husky/pre-push',
+        message: expect.stringContaining('Run these checks from .husky/pre-push:'),
+      }),
+    ]);
+    expect(report.failed).toBe(true);
+  });
+
+  it.each([
+    'workflow_dispatch',
+    '[workflow_call, workflow_dispatch]',
+    '{workflow_dispatch: {inputs: {}}, workflow_call: {}}',
+  ])('allows manual and reusable workflows (on: %s)', (on) => {
+    const snapshot = fixture({ ...local, '.github/workflows/verify.yml': `on: ${on}\njobs: {}` });
+
+    expect(checkRepository(snapshot).report.failed).toBe(false);
+  });
+
+  it.each([
+    ['push', 'push'],
+    ['[workflow_dispatch, pull_request]', 'pull_request'],
+    ['{workflow_call: {}, schedule: [{cron: "0 0 * * *"}]}', 'schedule'],
+  ])('flags each automatically triggered workflow (on: %s)', (on, trigger) => {
+    const workflow = `on: ${on}\njobs: {}`;
+    const snapshot = fixture({
+      ...local,
+      '.github/workflows/verify.yml': workflow,
+      '.github/workflows/other.yaml': workflow,
+      'docs/workflows/example.yml': workflow,
+    });
+
+    expect(checkRepository(snapshot).report.findings).toEqual(
+      ['.github/workflows/other.yaml', '.github/workflows/verify.yml'].map((path) =>
+        expect.objectContaining({
+          rule: 'automation/ci-steps',
+          path,
+          message: expect.stringContaining(`Remove these triggers: ${trigger}.`),
+        }),
+      ),
+    );
+  });
+
+  it('follows shell scripts in CI and in hooks, including cycles', () => {
+    const scripts = {
+      'tools/verify.sh': './tools/targets.sh\npnpm exec stack-check',
+      'tools/targets.sh': 'sh tools/../tools/verify.sh\npnpm nx affected -t lint typecheck \\\n test build',
+      '.husky/pre-commit': 'run_hook sh tools/staged.sh',
+      'tools/staged.sh': 'pnpm exec lint-staged',
+    };
+
+    expect(
+      checkRepository(fixture({ ...scripts, '.github/workflows/verify.yml': ciWorkflow('sh tools/verify.sh static') }))
+        .report.failed,
+    ).toBe(false);
+    expect(
+      checkRepository(fixture({ ...local, ...scripts, '.husky/pre-push': 'run_hook "./tools/verify.sh" local' })).report
+        .failed,
+    ).toBe(false);
+  });
+
+  it('ignores commented commands and cannot follow missing or external scripts', () => {
+    const snapshot = fixture({
+      ...local,
+      '.husky/pre-push': [
+        '# sh tools/verify.sh',
+        'echo ready # ; sh tools/verify.sh',
+        'echo "see # checks; ./tools/verify.sh"',
+        'sh tools/missing.sh',
+        'sh /tools/verify.sh',
+        'sh ../tools/verify.sh',
+        'sh ..',
+        'pnpm exec stack-check',
+      ].join('\n'),
+      'tools/verify.sh': hookChecks,
+    });
+
+    expect(checkRepository(snapshot).report.findings).toEqual([
+      expect.objectContaining({
+        path: '.husky/pre-push',
+        message: 'Run these checks from .husky/pre-push: Nx lint, Nx typecheck, Nx test, Nx build.',
+      }),
+    ]);
+  });
+
+  it('ignores swallowed checks and scripts in local mode', () => {
+    const snapshot = fixture({
+      ...local,
+      '.husky/pre-push': 'run_hook sh tools/checks.sh || true; pnpm exec stack-check\nsh tools/other.sh',
+      'tools/checks.sh': 'pnpm nx affected -t lint typecheck',
+      'tools/other.sh': 'pnpm nx affected -t test build||echo failed',
+      '.husky/pre-commit': 'run_hook lint-staged || true',
+    });
+
+    expect(checkRepository(snapshot).report.findings).toEqual([
+      expect.objectContaining({
+        path: '.husky/pre-push',
+        message: 'Run these checks from .husky/pre-push: Nx lint, Nx typecheck, Nx test, Nx build.',
+      }),
+      expect.objectContaining({ rule: 'automation/git-hooks', path: '.husky/pre-commit' }),
+    ]);
+  });
+});
+
 describe('baseline and exceptions', () => {
   it('accepts a current entry and rejects a stale entry', () => {
     const baseline = { 'stack-baseline.json': JSON.stringify([drift]) };

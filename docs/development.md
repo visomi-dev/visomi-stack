@@ -560,19 +560,28 @@ historical or unrelated results do not establish current coverage.
 The Husky pre-commit hook runs lint-staged, which formats staged files and lints
 staged code. The commit-message hook runs Commitlint.
 
-The pre-push hook runs affected lint and type checks for each ref being
-pushed, comparing the remote SHA with the local SHA supplied by Git:
+Pre-push runs affected lint and typecheck in both modes. Stack uses the
+default `"checks": "github"` from `stack.json`. In this mode, the hook runs
+those two checks for every pushed ref except deletions, and GitHub runs
+builds, unit and integration tests, E2E, and the remaining checks. On pushes
+to main, GitHub runs Nx targets for affected projects and all E2E specs.
+Manual CI runs cover all projects and E2E specs. Locally, run the minimum
+focused tests for your change and fix any lint or typecheck findings.
 
-```sh
-pnpm exec nx affected -t lint typecheck --base="$base" --head="$local_sha" --nxBail
-```
+Projects that set `"checks": "local"` use the hook to verify each ref whose
+commit is being published for the first time. The hook skips deletions and
+commits already on a remote. Check out the commit being pushed and keep the
+working tree clean, including untracked files. In both modes, the hook uses
+the remote SHA as the base, or the merge base with `origin/main` for new refs
+and when the remote SHA is unavailable locally.
 
-For a new remote ref, the base is its merge base with `origin/main`. Deletions
-skip these checks. The comparison includes committed changes being published;
-staged, unstaged and untracked edits are excluded from affected-file selection.
-Checks execute in the current checkout, so push from the branch being validated
-with a clean working tree. A failed check blocks the push. CI runs the affected
-unit and integration suites and selected E2E checks.
+The hook runs `sh tools/checks/verify.sh local` with `NX_BASE` and `NX_HEAD`
+set for the ref. It checks Stack conformance and E2E impact before builds,
+then runs the shared static and test stages, verifies the Stack package,
+and runs selected E2E and container checks. Local mode uses the same affected
+E2E selection as pull request CI. The extra repeated runs for changed auth
+specs run only in pull request CI. Jaeger checks run when container checks
+are selected. A failed check blocks the push.
 
 The hooks use the Node version in `.node-version` when fnm is available. Otherwise
 they use the Node and pnpm available on `PATH`. The API owns its Playwright E2E
@@ -681,7 +690,7 @@ Global inputs, unresolved dependencies on an impact path, missing translation
 locations, and unclassified changes run all specs for the Nx-affected E2E projects.
 Changes to the CI workflow run the full E2E suites through the selector without
 invalidating Nx task caches.
-Pushes to main and manual CI runs execute the full suites.
+Pushes to main and manual CI runs execute the full E2E suites.
 CI shards each auth browser's selected tests with Playwright and omits empty shards.
 Pull requests also stress the first four directly changed `*.auth.spec.ts` files
 in sorted path order, using the PR diff. Each eligible auth browser runs those

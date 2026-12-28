@@ -20,6 +20,7 @@
       "inputs": [
         "sharedGlobals",
         "{workspaceRoot}/.husky/pre-push",
+        "{workspaceRoot}/.husky/node.sh",
         "{workspaceRoot}/tools/development/**/*",
         "{workspaceRoot}/libs/development/testing/src/lib/ports.cjs",
         "{workspaceRoot}/libs/web/frontend/ui/src/lib/layout.ts",
