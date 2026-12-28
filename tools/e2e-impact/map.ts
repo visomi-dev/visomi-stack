@@ -232,6 +232,7 @@ export const viaImportGraph = [
 
 // Only this test project's Playwright and TypeScript commands consume its tsconfig.
 export const projectConfig = 'apps/web/app-e2e/tsconfig.json';
+export const nxProjectConfig = '{apps,libs}/**/project.json';
 
 // The host and fixture commands load .env or their own compose.env, respectively.
 export const noE2e = [
@@ -241,33 +242,32 @@ export const noE2e = [
   '**/eslint.config.{js,cjs,mjs,ts,cts,mts}',
   'libs/tooling/**',
   '.github/workflows/release-stack.yml',
-  // The manual storage reset and its isolated tests exercise an operator command.
-  'tools/deployment/reset-all-data{,.spec,.integration}.mjs',
+  // Deployment and operator commands have their own checks.
+  'tools/deployment/{affected.spec,bimi-check,bimi-check.spec,branding-cli.spec,jaeger-check,reset-all-data,reset-all-data.spec,reset-all-data.integration,resolve-browser-error,resolve-browser-error.spec,smoke,telemetry-report,telemetry-report.spec}.mjs',
+  'tools/deployment/container.sh',
 ] as const;
 
-export const ciWorkflow = '.github/workflows/ci.yml';
+export const workspaceInputs = [
+  '.github/workflows/ci.yml',
+  '{package.json,tsconfig*.json,project.json,nx.json,.nxignore,.node-version,.postcssrc.json}',
+  'pnpm-{lock,workspace}.yaml',
+  'patches/**',
+] as const;
 
 export const runAll = [
   ...globalEntrypoints,
   'apps/web/app/src/locales/**',
   'libs/web/frontend/angular/src/locales/**',
   'apps/web/site/src/{layouts,styles}/**',
-  'libs/{shared/db,backend/db,web/frontend/{db,angular}}/{project.json,tsconfig*.json,vitest.config.*}',
+  'libs/{shared/db,backend/db,web/frontend/{db,angular}}/{tsconfig*.json,vitest.config.*}',
   'libs/backend/db/{drizzle.config.ts,src/index.ts,src/lib/{database*,schema.ts,migrations/**},tools/migrate.mjs}',
   'apps/web/{edge,realtime}/**',
   'assets/brand/**',
   '**/styles*.css',
   '**/.gitkeep',
-  '{package.json,tsconfig*.json,project.json}',
-  'apps/**/{package.json,tsconfig*.json,project.json}',
+  'apps/**/{package.json,tsconfig*.json}',
   '**/{astro.config.*,rolldown.config.*,standalone.config.*}',
-  'pnpm-{lock,workspace}.yaml',
-  'nx.json',
-  '.nxignore',
-  '.node-version',
-  '.postcssrc.json',
-  'patches/**',
-  ciWorkflow,
+  ...workspaceInputs,
   '**/{Dockerfile,Dockerfile.*,.dockerignore,compose*.yml,compose*.yaml}',
   'tools/development/**',
   'tools/e2e-impact/**',

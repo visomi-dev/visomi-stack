@@ -564,7 +564,9 @@ Pre-push runs affected lint and typecheck in both modes. Stack uses the
 default `"checks": "github"` from `stack.json`. In this mode, the hook runs
 those two checks for every pushed ref except deletions, and GitHub runs
 builds, unit and integration tests, E2E, and the remaining checks. On pushes
-to main, GitHub runs Nx targets for affected projects and all E2E specs.
+to main, GitHub runs Nx targets for affected projects and selects E2E specs
+against the last successful main push. If CI finds no previous successful
+main push, it runs all E2E specs.
 Manual CI runs cover all projects and E2E specs. Locally, run the minimum
 focused tests for your change and fix any lint or typecheck findings.
 
@@ -686,11 +688,19 @@ import graph in both revisions to find importing specs or tagged sources.
 Vitest specs and helpers select no E2E specs when the graph finds no production
 or Playwright importers in either revision. Repository documentation and the
 root `.env.example` template also select no E2E specs.
-Global inputs, unresolved dependencies on an impact path, missing translation
-locations, and unclassified changes run all specs for the Nx-affected E2E projects.
-Changes to the CI workflow run the full E2E suites through the selector without
-invalidating Nx task caches.
-Pushes to main and manual CI runs execute the full E2E suites.
+Changes to a project's `project.json` run all specs for the E2E projects Nx
+marks affected by those config files. The selector also includes specs selected
+by other changes. Deployment commands with their own checks select no Playwright specs.
+Unresolved dependencies on an impact path, missing translation locations, and
+unclassified changes run all specs for the Nx-affected E2E projects. If the
+import graph is unreadable or an import target cannot be determined, the selector
+runs every E2E suite. The impact check rejects unreadable import graphs.
+The CI workflow, lockfile, and workspace-wide configuration also trigger full
+E2E runs. The workflow file itself does not invalidate Nx task caches.
+Pushes to main use the last successful main push as `NX_BASE`, so changes from
+failed or cancelled runs are included in the next comparison. If CI finds no
+previous successful main push, it runs every E2E suite.
+Manual CI runs execute the full suites. There is no scheduled nightly run.
 CI assigns whole auth spec files to up to three WebKit groups and up to two
 groups each for Chromium and Firefox, placing the heaviest remaining file in
 the lightest group. It uses the browser's median recorded duration for
