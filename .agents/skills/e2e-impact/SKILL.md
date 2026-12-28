@@ -70,7 +70,7 @@ locations. Keep global rules when their impact really is global.
 ## Refresh timings and run the guard
 
 Refresh timings after splitting or moving specs or when auth group runtimes drift apart. Use the development guide's
-CI artifact merge procedure. Never invent or hand-edit timings. The per-browser group limit is `authGroupsPerBrowser`
+CI artifact merge procedure. Never invent or hand-edit timings. The per-browser group limits are set in `authGroupLimits`
 in [auth-groups.ts](../../../tools/e2e-impact/auth-groups.ts).
 
 ```sh

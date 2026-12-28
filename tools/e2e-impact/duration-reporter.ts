@@ -11,8 +11,10 @@ export default class DurationReporter implements Reporter {
 
   onTestEnd(test: TestCase, result: TestResult): void {
     const project = test.parent.project()?.name;
+    // Playwright can skip a whole job without starting a worker when every test is marked skipped.
+    const intentionallySkipped = result.status === 'skipped' && test.expectedStatus === 'skipped';
 
-    if (project === undefined || result.status === 'skipped' || result.duration < 0) {
+    if (project === undefined || result.duration < 0 || (result.workerIndex === -1 && !intentionallySkipped)) {
       return;
     }
 

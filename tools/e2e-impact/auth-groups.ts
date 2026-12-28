@@ -2,7 +2,11 @@ import { type Durations, median } from './durations';
 import type { CiSelection } from './execution';
 import type { Inventory, Selection } from './impact';
 
-const authGroupsPerBrowser = 2;
+// CI timings show that WebKit needs an extra group to keep pace with the other browsers.
+const authGroupLimits: { default: number; [browser: string]: number | undefined } = {
+  default: 2,
+  'auth-webkit': 3,
+};
 
 export function authCiGroups(job: Selection, inventory: Inventory, durations: Durations): CiSelection[] {
   if (job.specs === 'none') {
@@ -25,7 +29,8 @@ export function authCiGroups(job: Selection, inventory: Inventory, durations: Du
     .sort()
     .map((file) => ({ file, weight: known[file] ?? fallback ?? counts.get(file)! }))
     .sort((a, b) => b.weight - a.weight);
-  const groups = Array.from({ length: Math.min(authGroupsPerBrowser, files.length) }, () => ({
+  const limit = authGroupLimits[job.browser] ?? authGroupLimits.default;
+  const groups = Array.from({ length: Math.min(limit, files.length) }, () => ({
     weight: 0,
     specs: [] as string[],
   }));

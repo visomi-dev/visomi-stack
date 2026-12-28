@@ -691,10 +691,10 @@ locations, and unclassified changes run all specs for the Nx-affected E2E projec
 Changes to the CI workflow run the full E2E suites through the selector without
 invalidating Nx task caches.
 Pushes to main and manual CI runs execute the full E2E suites.
-CI assigns whole auth spec files to up to two groups per browser, placing the
-heaviest remaining file in the lightest group. It uses the browser's median
-recorded duration for unmeasured files and test counts for browsers with no
-timings yet.
+CI assigns whole auth spec files to up to three WebKit groups and up to two
+groups each for Chromium and Firefox, placing the heaviest remaining file in
+the lightest group. It uses the browser's median recorded duration for
+unmeasured files and test counts for browsers with no timings yet.
 Pull requests also stress the first four directly changed `*.auth.spec.ts` files
 in sorted path order, using the PR diff. Each eligible auth browser runs those
 files with `--repeat-each=3 --retries=0 --fail-on-flaky-tests`. A stress failure
@@ -702,7 +702,8 @@ fails the required CI check. Pushes and manual runs skip the stress pass.
 
 Regular E2E jobs upload `e2e-durations-*` artifacts for seven days, including
 partial timings when tests fail. Each row records the Playwright project, spec
-path, summed test milliseconds (including retries), and number of tests run.
+path, summed test milliseconds (including retries), and number of distinct
+tests recorded, including skips.
 Download and extract artifacts from several successful CI runs into separate
 subdirectories under one directory, then regenerate the sorted timings file.
 After a spec split or move, use artifacts from the new layout so the merge

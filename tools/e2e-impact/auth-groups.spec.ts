@@ -6,31 +6,48 @@ import { suites } from './map';
 
 const browser = 'auth-chromium';
 const firefox = 'auth-firefox';
+const webkit = 'auth-webkit';
 const suite = suites.find(({ auth }) => auth)!;
 const a = 'a.auth.spec.ts';
 const b = 'b.auth.spec.ts';
 const c = 'c.auth.spec.ts';
 const d = 'd.auth.spec.ts';
 
-function spec(file: string, browsers = [browser, firefox]): Spec {
+function spec(file: string, browsers = [browser, firefox, webkit]): Spec {
   return { file, line: 1, tags: [], browsers };
 }
 
 function inventory(specs: Spec[]): Inventory {
-  return { suite, specs, browsers: [browser, firefox] };
+  return { suite, specs, browsers: [browser, firefox, webkit] };
 }
 
 const full = { project: suite.project, browser, specs: 'all' } satisfies Selection;
 
-test('uses path order to break weight ties regardless of discovery order', () => {
+test.each([
+  {
+    browser,
+    groups: [
+      [a, c],
+      [b, d],
+    ],
+  },
+  {
+    browser: firefox,
+    groups: [
+      [a, c],
+      [b, d],
+    ],
+  },
+  { browser: webkit, groups: [[a, d], [b], [c]] },
+])('balances $browser within its group limit and breaks ties by path', ({ browser: projectBrowser, groups }) => {
+  const selection = { ...full, browser: projectBrowser };
   const specs = [spec(d), spec(b), spec(c), spec(a)];
-  const first = authCiGroups(full, inventory(specs), {});
-  const second = authCiGroups(full, inventory(specs.toReversed()), {});
+  const first = authCiGroups(selection, inventory(specs), {});
+  const second = authCiGroups(selection, inventory(specs.toReversed()), {});
 
-  expect(first).toEqual([
-    { ...full, group: '1/2', specs: [a, c] },
-    { ...full, group: '2/2', specs: [b, d] },
-  ]);
+  expect(first).toEqual(
+    groups.map((files, index) => ({ ...selection, group: `${index + 1}/${groups.length}`, specs: files })),
+  );
   expect(second).toEqual(first);
 });
 
