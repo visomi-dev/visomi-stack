@@ -1,4 +1,8 @@
+import type { Request } from 'express';
+
 import type { Surface } from './web-origins';
+
+import { vaultPageHeader } from '@visomi-stack/web-shared-observability';
 
 const accountReads = new Set(['/auth/providers', '/auth/methods', '/auth/sessions', '/auth/passkeys']);
 const accountWrites = new Set([
@@ -111,4 +115,23 @@ function vaultApi(method: string, path: string): boolean {
     (method === 'GET' && path === '/auth/passkeys/vault-credentials') ||
     (method === 'POST' && /^\/auth\/passkeys\/vault\/(?:registration|authentication)\/(?:options|verify)$/.test(path))
   );
+}
+
+export function privateApiRequest(request: Request, mount = ''): boolean {
+  if (mount && !request.path.toLowerCase().startsWith(`${mount}/`)) {
+    return false;
+  }
+
+  const path = request.path.slice(mount.length);
+
+  if (/^\/auth\/google\/callback\/?$/i.test(path)) {
+    return true;
+  }
+
+  if (/^\/(?:example\/vault|auth\/passkeys\/vault(?:-credentials)?)(?:\/|$)/i.test(path)) {
+    return true;
+  }
+
+  // The hint only opts shared session requests out of observation.
+  return request.get(vaultPageHeader) === '1' && /^\/auth\/(?:session|logout)\/?$/i.test(path);
 }

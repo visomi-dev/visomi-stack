@@ -25,6 +25,8 @@
       "@visomi-stack/dev-testing/postgres": ["./libs/development/testing/src/postgres.ts"],
       "@visomi-stack/dev-testing/s3": ["./libs/development/testing/src/s3.ts"],
       "@visomi-stack/dev-testing/telemetry": ["./libs/development/testing/src/telemetry.ts"],
+      "@visomi-stack/web-auth/routes": ["./apps/web/auth/src/app/app.routes.ts"],
+      "@visomi-stack/web-vault/routes": ["./apps/web/vault/src/app/app.routes.ts"],
       "@visomi-stack/web-angular/*": ["./libs/web/frontend/angular/src/*"],
       "@visomi-stack/web-frontend-ui": ["./libs/web/frontend/ui/src/index.ts"],
       "@visomi-stack/web-shared-observability": ["./libs/web/shared/observability/src/index.ts"],

@@ -23,6 +23,7 @@ import { withExamplePin } from '../example-vault-enrollment';
 import { ExampleVaultPairing } from '../example-vault-pairing';
 import { ExampleVaultPairingNotices } from '../example-vault-pairing-notices';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 import { Navigation } from '@visomi-stack/web-angular/app/shared/navigation';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
 import {
@@ -67,6 +68,7 @@ import {
   templateUrl: './example-vault-devices.html',
 })
 export class ExampleVaultDevices {
+  private readonly hosts = inject(Hosts);
   private readonly notices = inject(ExampleVaultPairingNotices, { optional: true });
   private readonly destroy = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -123,7 +125,9 @@ export class ExampleVaultDevices {
   protected readonly resourceLink = computed(() => {
     const { tenantId, scopeId, objectId } = this.target();
 
-    return this.backed() ? ['/'] : ['/db-example', tenantId, scopeId, objectId];
+    return this.backed()
+      ? [this.hosts.vaultPath('/')]
+      : [this.hosts.vaultPath('/db-example'), tenantId, scopeId, objectId];
   });
   protected readonly resourceParams = computed(() => (this.backed() ? this.target() : null));
   protected readonly spokenCode = computed(() => {

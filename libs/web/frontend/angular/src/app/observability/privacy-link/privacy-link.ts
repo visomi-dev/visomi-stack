@@ -8,6 +8,7 @@ import {
   input,
 } from '@angular/core';
 
+import { AuthNavigation } from '../../auth/shared/navigation';
 import { Hosts } from '../../hosts';
 import { Link, NavItem } from '../../ui';
 
@@ -18,7 +19,13 @@ import { browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
   imports: [Link, NavItem],
   template: `
     @if (placement() === 'sidebar') {
-      <a appUI="nav-item" [href]="url()" [compact]="compact()" [attr.title]="compact() ? label : null">
+      <a
+        appUI="nav-item"
+        [href]="url()"
+        (click)="navigation.follow($event)"
+        [compact]="compact()"
+        [attr.title]="compact() ? label : null"
+      >
         <svg
           data-slot="icon"
           viewBox="0 0 24 24"
@@ -33,7 +40,9 @@ import { browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
         <span data-slot="label">{{ label }}</span>
       </a>
     } @else {
-      <a appUI class="inline-flex min-h-11 items-center" [href]="url()">{{ label }}</a>
+      <a appUI class="inline-flex min-h-11 items-center" [href]="url()" (click)="navigation.follow($event)">{{
+        label
+      }}</a>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,9 +51,15 @@ export class PrivacyLink {
   private readonly locale = inject(LOCALE_ID).startsWith('es') ? 'es' : 'en';
   private readonly hosts = inject(Hosts);
 
+  protected readonly navigation = inject(AuthNavigation);
+
   readonly destination = input<string>();
   protected readonly url = computed(
-    () => this.destination() ?? (this.hosts.origins ? `/${this.locale}/privacy/settings` : `/${this.locale}/privacy/`),
+    () =>
+      this.destination() ??
+      (this.hosts.single
+        ? this.navigation.link('app', '/privacy/settings')
+        : `/${this.locale}/privacy${this.hosts.origins ? '/settings' : '/'}`),
   );
 
   protected readonly label = browserPrivacyCopy[this.locale].privacy;

@@ -107,7 +107,9 @@ test('limits source observation and preserves explicit database configuration', 
   assert.equal(new URL(env.DATABASE_URL).username, 'synthetic%40user');
   assert.equal(new URL(env.DATABASE_URL).password, 'synthetic%3Apassword');
   assert.equal(new URL(env.DATABASE_URL).port, '31007');
-  assert.equal(env.AUTH_ORIGIN, 'http://auth.stack.localhost:8123');
+  assert.equal(env.SITE_ORIGIN, 'http://stack.localhost:8123');
+  assert.equal(env.AUTH_ORIGIN, undefined);
+  assert.equal(runtimeEnvironment({ AUTH_ORIGIN: 'http://auth.stack.localhost:8123' }).SITE_ORIGIN, undefined);
   assert.equal(runtimeEnvironment({ DEV_PORT_BASE: '31000' }).PORT, '31000');
   assert.equal(env.NX_DAEMON, 'false');
   assert.equal(runtimeEnvironment({ DATABASE_URL: '' }).DATABASE_URL, '');
@@ -174,7 +176,7 @@ await writeFile('dist/apps/web/gateway/main.js', source);
     });
 
     development = started;
-    const origin = `http://app.stack.localhost:${port}`;
+    const origin = `http://stack.localhost:${port}`;
 
     async function value() {
       const response = await fetch(`${origin}/api/`);
@@ -248,7 +250,7 @@ await writeFile('dist/apps/web/gateway/main.js', source);
       return response.status === 503 && body.includes('live-reload/client.js');
     });
 
-    const loading = await fetch(`${origin}/es/sign-in`);
+    const loading = await fetch(`${origin}/app/es/sign-in`);
     const loadingHtml = await loading.text();
 
     assert.equal(loading.status, 503);

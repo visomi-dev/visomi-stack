@@ -144,6 +144,8 @@ export const rateLimits = pgTable(
 
 export type AuthFlowData = {
   nonce?: string;
+  googleStateHash?: string;
+  googleDestination?: { locale: 'en' | 'es'; returnTo: string | null; signUp?: true };
   passwordHash?: string;
   requiredFactor?: 'email' | 'totp';
   factorId?: string;

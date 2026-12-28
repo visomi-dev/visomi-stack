@@ -7,6 +7,7 @@ import { ExampleVaultDevices } from '../../../db/example-vault-devices/example-v
 import { exampleTargetSchema } from '../../../db/example-contracts';
 import { ExampleVaultProfile } from '../../../db/example-vault-profile';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import { Heading, Link } from '@visomi-stack/web-angular/app/ui';
 
@@ -24,6 +25,8 @@ export class Security {
   private readonly rendered = signal(false);
 
   private readonly vaultProfile = signal<Awaited<ReturnType<ExampleVaultProfile['load']>>>(undefined);
+
+  protected readonly hosts = inject(Hosts);
 
   protected readonly pairingBackedSample = computed(() => this.params().get('sample') === 'vault-backup');
   protected readonly pairingRelyingParty = computed(() => {

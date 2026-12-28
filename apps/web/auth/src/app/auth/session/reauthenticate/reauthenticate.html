@@ -26,6 +26,7 @@
         <a
           appUI
           [href]="navigation.returnLink()"
+          (click)="navigation.follow($event)"
           i18n="@@authCancel"
           class="inline-flex min-h-11 items-center self-start"
         >

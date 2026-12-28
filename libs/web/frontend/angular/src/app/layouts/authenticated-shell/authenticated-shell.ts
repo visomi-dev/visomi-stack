@@ -34,6 +34,7 @@ import { Action } from '../../auth/shared/action';
 import { AuthFeedback } from '../../auth/shared/feedback/feedback';
 import { isAdminSession, Session } from '../../auth/session/session';
 import { Logout } from '../../auth/session/logout';
+import { Hosts } from '../../hosts';
 import { AuthNavigation } from '../../auth/shared/navigation';
 import { LanguageSwitcher } from '../../i18n/language-switcher/language-switcher';
 import { BrowserPrivacy } from '../../observability/browser-privacy/browser-privacy';
@@ -84,6 +85,7 @@ export class AuthenticatedShell {
   private readonly desktopAccount = viewChild.required<ElementRef<HTMLElement>>('desktopAccount');
 
   protected readonly session = inject(Session);
+  protected readonly hosts = inject(Hosts);
 
   protected readonly sidebarCompact = signal(false);
   protected readonly accountOpen = signal(false);
@@ -91,7 +93,8 @@ export class AuthenticatedShell {
 
   readonly surface = input<'app' | 'vault'>('app');
   protected readonly vaultActive = computed(() => {
-    const segment = this.router.lastSuccessfulNavigation()?.finalUrl?.root.children['primary']?.segments[0];
+    const segment =
+      this.router.lastSuccessfulNavigation()?.finalUrl?.root.children['primary']?.segments[this.hosts.single ? 1 : 0];
 
     return this.surface() === 'vault' && (!segment || segment.path === 'unlock');
   });

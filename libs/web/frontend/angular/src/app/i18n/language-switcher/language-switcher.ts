@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Hosts } from '../../hosts';
 import { AuthNavigation } from '../../auth/shared/navigation';
 
+import { applicationMount, unmountAuthPath } from '@visomi-stack/web-shared-observability';
 import { languageSwitcher } from '@visomi-stack/web-frontend-ui';
 
 const authRestarts: Record<string, string> = Object.freeze({
@@ -35,8 +36,8 @@ export class LanguageSwitcher {
   readonly locale = inject(LOCALE_ID);
 
   // Compile-time locales use separate bundles, so switching language requires document navigation.
-  readonly english = computed(() => `/en${this.localizedPath()}`);
-  readonly spanish = computed(() => `/es${this.localizedPath()}`);
+  readonly english = computed(() => `${this.hosts.single ? applicationMount : ''}/en${this.localizedPath()}`);
+  readonly spanish = computed(() => `${this.hosts.single ? applicationMount : ''}/es${this.localizedPath()}`);
 
   readonly languages = [
     { code: 'en', label: 'English' },
@@ -44,7 +45,8 @@ export class LanguageSwitcher {
   ] as const;
 
   private stablePath(): string {
-    const path = this.url().split(/[?#]/, 1)[0];
+    const current = this.url().split(/[?#]/, 1)[0];
+    const path = this.hosts.single ? unmountAuthPath(current) : current;
 
     if (path === '/security/devices/review') {
       const request = this.router.parseUrl(this.url()).queryParams['requestId'];
@@ -56,11 +58,15 @@ export class LanguageSwitcher {
       return path;
     }
 
-    if (this.hosts.isCurrent('auth') || path === '/sign-in') {
+    if (
+      (!this.hosts.single && this.hosts.isCurrent('auth')) ||
+      path === '/sign-in' ||
+      Object.hasOwn(authRestarts, path)
+    ) {
       const restart = authRestarts[path] ?? path;
       const queryParams = this.navigation.returnQuery();
 
-      return this.router.serializeUrl(this.router.createUrlTree([restart], { queryParams }));
+      return this.router.serializeUrl(this.router.createUrlTree([this.navigation.path(restart)], { queryParams }));
     }
 
     return this.url();

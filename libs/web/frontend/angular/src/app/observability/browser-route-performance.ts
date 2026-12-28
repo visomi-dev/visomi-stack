@@ -26,56 +26,59 @@ export class BrowserRoutePerformance {
       return;
     }
 
-    void reporter.performanceReady.then((enabled) => {
-      if (!enabled || lifetime.destroyed) {
+    let initialNavigationCompleted = router.navigated;
+    // Keep only the active operation's internal ID and monotonic start time.
+    let pending: { id: number; started: number } | undefined;
+
+    router.events.pipe(takeUntilDestroyed(lifetime)).subscribe((event) => {
+      if (!reporter.performanceAllowed()) {
+        pending = undefined;
+
         return;
       }
 
-      let initialNavigationCompleted = router.navigated;
-      // Keep only the active operation's internal ID and monotonic start time.
-      let pending: { id: number; started: number } | undefined;
+      if (event instanceof NavigationStart) {
+        pending = initialNavigationCompleted ? { id: event.id, started: performance.now() } : undefined;
 
-      router.events.pipe(takeUntilDestroyed(lifetime)).subscribe((event) => {
-        if (!reporter.performanceAllowed()) {
-          pending = undefined;
+        return;
+      }
 
-          return;
-        }
+      if (event instanceof NavigationEnd) {
+        initialNavigationCompleted = true;
+      }
 
-        if (event instanceof NavigationStart) {
-          pending = initialNavigationCompleted ? { id: event.id, started: performance.now() } : undefined;
+      if (
+        !(
+          event instanceof NavigationEnd ||
+          event instanceof NavigationCancel ||
+          event instanceof NavigationError ||
+          event instanceof NavigationSkipped
+        ) ||
+        pending?.id !== event.id
+      ) {
+        return;
+      }
 
-          return;
-        }
+      const duration = performance.now() - pending.started;
 
-        if (event instanceof NavigationEnd) {
-          initialNavigationCompleted = true;
-        }
+      pending = undefined;
 
+      if (event instanceof NavigationSkipped) {
+        return;
+      }
+
+      const readiness = reporter.performanceReady;
+      const unsuccessful = event instanceof NavigationCancel ? 'route_cancelled' : 'route_failed';
+      const outcome = event instanceof NavigationEnd ? 'route_completed' : unsuccessful;
+
+      void readiness.then((enabled) => {
         if (
-          !(
-            event instanceof NavigationEnd ||
-            event instanceof NavigationCancel ||
-            event instanceof NavigationError ||
-            event instanceof NavigationSkipped
-          ) ||
-          pending?.id !== event.id
+          enabled &&
+          !lifetime.destroyed &&
+          readiness === reporter.performanceReady &&
+          reporter.performanceAllowed()
         ) {
-          return;
-        }
-
-        const duration = performance.now() - pending.started;
-
-        pending = undefined;
-
-        if (!(event instanceof NavigationSkipped)) {
-          if (event instanceof NavigationEnd) {
-            reporter.routeTransition('route_completed', duration);
-          } else {
-            const outcome = event instanceof NavigationCancel ? 'route_cancelled' : 'route_failed';
-
-            reporter.routeTransition(outcome, duration);
-          }
+          reporter.routeTransition(outcome, duration);
         }
       });
     });

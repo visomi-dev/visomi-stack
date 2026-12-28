@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { form, FormField, required, pattern, disabled, submit } from '@angular/forms/signals';
 
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import {
   Button,
@@ -56,6 +57,8 @@ import { Passwords } from '@visomi-stack/web-angular/app/auth/password/passwords
 })
 export class PasswordReset {
   private readonly passwords = inject(Passwords);
+
+  protected readonly navigation = inject(AuthNavigation);
 
   readonly journey = inject(Journey);
   readonly action = inject(Action);

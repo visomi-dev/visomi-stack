@@ -4,7 +4,14 @@
   @if (done()) {
     <p appUI i18n="@@authResetDone">Password reset. Sign in with your new password.</p>
 
-    <a appUI routerLink="/sign-in/password" i18n="@@authSignIn" class="inline-flex min-h-11 items-center">Sign in</a>
+    <a
+      appUI
+      [routerLink]="navigation.path('/sign-in/password')"
+      i18n="@@authSignIn"
+      class="inline-flex min-h-11 items-center"
+    >
+      Sign in
+    </a>
   } @else if (journey.challenge()?.purpose === 'reset') {
     <form novalidate class="space-y-5" [attr.data-submitted]="attempted() ? '' : null" (submit)="save($event)">
       <app-field
@@ -120,7 +127,7 @@
   <a
     appUI="button"
     [variant]="journey.challenge()?.purpose === 'reset' ? 'secondary' : 'primary'"
-    routerLink="/forgot-password"
+    [routerLink]="navigation.path('/forgot-password')"
     class="inline-flex min-h-11 items-center justify-center text-center text-sm"
     i18n="@@authStartAgain"
   >

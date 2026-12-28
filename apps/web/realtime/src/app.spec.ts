@@ -16,7 +16,7 @@ const secondDomain = 'private-notes';
 const ancestor = 'a7f1210d-51ef-409c-a263-45a9087a9d80';
 const secondScope = 'c14ee0fd-744e-4e9e-b95e-94b3257924fa';
 
-async function setup(vaultOrigin?: string) {
+async function setup(vaultOrigin?: string, singleOrigin = false) {
   const app = express();
   const store = new MemoryStore();
   const readSession = session({ secret: 'synthetic-test-secret', store, resave: false, saveUninitialized: false });
@@ -36,6 +36,7 @@ async function setup(vaultOrigin?: string) {
   const realtime = attachRealtimeServer(server, {
     origin,
     vaultOrigin,
+    singleOrigin,
     readSession,
     readUser: async (user) => (typeof user === 'string' ? user : null),
     watchExpiration: async (sid, id) => (owner === sid && id === requestId ? Date.now() + 60_000 : 0),
@@ -368,7 +369,7 @@ it('allows the split vault websocket only for the exact host and origin', async 
       [vaultOrigin, { host, 'x-forwarded-host': 'other.example.test' }],
     ] as const) {
       const denied = f.connect(cookie, from, '/session', headers);
-      const failure = once(denied, 'connect_error');
+      const failure = new Promise<unknown[]>((resolve) => denied.once('connect_error', (...args) => resolve(args)));
 
       denied.connect();
 
@@ -376,7 +377,7 @@ it('allows the split vault websocket only for the exact host and origin', async 
     }
 
     const allowed = f.connect(cookie, vaultOrigin, '/session', { host, 'x-forwarded-host': host });
-    const connected = once(allowed, 'connect');
+    const connected = new Promise<void>((resolve) => allowed.once('connect', resolve));
 
     allowed.connect();
 
@@ -389,5 +390,45 @@ it('allows the split vault websocket only for the exact host and origin', async 
     expect(wrongHost.status).toBe(403);
   } finally {
     await f.close();
+  }
+});
+
+it('uses the shared host and cookie for account, cloud, and vault realtime', async () => {
+  const fixture = await setup(undefined, true);
+  const host = new URL(origin).host;
+
+  try {
+    const { id, cookie } = await fixture.newSession(false, 'synthetic-user');
+
+    fixture.vaultScopes.set(id, { scopeId: vaultScope, domain: vaultDomain, keyScopeId: ancestor });
+    const account = fixture.connect(cookie, origin, '/session', { host });
+    const vault = fixture.connect(cookie, origin, '/vault', { host });
+
+    vault.auth = { proof: vaultScope };
+
+    await Promise.all(
+      [account, vault].map((socket) => new Promise<void>((resolve) => socket.once('connect', resolve).connect())),
+    );
+
+    await expect(account.timeout(1000).emitWithAck('session:check')).resolves.toBe(true);
+
+    const cloud = new Promise<unknown[]>((resolve) => account.once('cloud:changed', (...args) => resolve(args)));
+    const note = new Promise<unknown[]>((resolve) => vault.once('vault:changed', (...args) => resolve(args)));
+
+    await fixture.notifyCloud('synthetic-user');
+
+    await fixture.notifyVault?.(vaultScope, vaultDomain, 3);
+
+    await expect(cloud).resolves.toEqual([]);
+
+    await expect(note).resolves.toEqual([3]);
+
+    const retired = await fetch(`${fixture.url}/socket.io/?EIO=4&transport=polling`, {
+      headers: { origin, host: 'retired.example.test' },
+    });
+
+    expect(retired.status).toBe(404);
+  } finally {
+    await fixture.close();
   }
 });

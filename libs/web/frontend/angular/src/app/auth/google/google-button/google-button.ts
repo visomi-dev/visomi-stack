@@ -1,3 +1,4 @@
+import { ActivatedRoute } from '@angular/router';
 import type { ElementRef } from '@angular/core';
 import {
   Component,
@@ -37,6 +38,7 @@ export class GoogleButton {
   readonly action = inject(Action);
 
   readonly checking = input(false);
+
   protected readonly loading = computed(
     () =>
       !this.action.error() &&
@@ -47,7 +49,13 @@ export class GoogleButton {
         this.google.rendering()),
   );
 
+  protected readonly single = this.google.single;
+  protected readonly redirectResult = this.single
+    ? inject(ActivatedRoute).snapshot.queryParamMap.get('googleResult')
+    : null;
+
   readonly intent = input<'login' | 'link' | 'reauth'>('login');
+  readonly signup = input(false);
   readonly disabled = input(false);
   readonly completed = output<SessionView | (Pending & { factor: 'email' })>();
   readonly processing = output<boolean>();
@@ -84,8 +92,12 @@ export class GoogleButton {
     );
   }
 
+  protected redirect(): void {
+    void this.action.run(() => this.google.redirect(this.intent(), this.signup()), { name: 'redirect' });
+  }
+
   private readonly initialize = afterRenderEffect(() => {
-    if (!this.checking()) {
+    if (!this.single && !this.checking()) {
       untracked(() => this.render());
     }
   });

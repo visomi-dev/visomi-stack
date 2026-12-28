@@ -11,6 +11,7 @@ import { createSsrProxyPolicy } from './ssr-proxy-policy';
 import { createSsrRequest } from './ssr-request';
 import type { WebOrigins } from './app/hosts';
 
+import { applicationMount } from '@visomi-stack/web-shared-observability';
 import {
   type Observability,
   type createBrowserTelemetry,
@@ -35,9 +36,13 @@ export function createAngularApp(
   } = {},
 ) {
   const app = express();
+  const mount = options.origins?.mode === 'single' ? applicationMount : '';
+  const origin = publicOrigin(options.origins, surface);
+  const localPath = (request: Request) => request.path.slice(mount.length);
+
   const proxyPolicy = createSsrProxyPolicy({
     ...process.env,
-    AUTH_ORIGIN: options.origins?.[surface] ?? process.env['AUTH_ORIGIN'],
+    AUTH_ORIGIN: origin ?? process.env['AUTH_ORIGIN'],
   });
   let engine: AngularNodeAppEngine | undefined;
 
@@ -101,9 +106,9 @@ export function createAngularApp(
 
   const serveAssets = serveStatic(clientDirectory, { index: false, redirect: false });
 
-  app.use('/brand', serveStatic(resolve(clientDirectory, 'en/brand'), { index: false, redirect: false }));
+  app.use(`${mount}/brand`, serveStatic(resolve(clientDirectory, 'en/brand'), { index: false, redirect: false }));
 
-  app.use((request, response, next) => {
+  app.use(mount || '/', (request, response, next) => {
     // The preceding guard validates encoding; HTML must pass through Angular and nonce substitution.
     if (decodeURIComponent(request.path).toLowerCase().endsWith('.html')) {
       next();
@@ -125,7 +130,7 @@ export function createAngularApp(
   const documents = Router();
 
   documents.use((request, response, next) => {
-    if (!/^\/(?:en|es)(?:\/|$)/.test(request.path)) {
+    if (!/^\/(?:en|es)(?:\/|$)/.test(localPath(request))) {
       next('router');
 
       return;
@@ -171,11 +176,16 @@ export function createAngularApp(
 
     engine ??= new AngularNodeAppEngine({
       ...proxyPolicy?.engineOptions,
-      ...(options.origins ? { allowedHosts: [new URL(options.origins[surface]).hostname] } : {}),
+      ...(origin ? { allowedHosts: [new URL(origin).hostname] } : {}),
+      ...(mount
+        ? {
+            trustProxyHeaders: [...(proxyPolicy?.engineOptions.trustProxyHeaders ?? []), 'x-forwarded-prefix'],
+          }
+        : {}),
     });
 
     engine
-      .handle(createSsrRequest(request, proxyPolicy?.engineOptions.trustProxyHeaders), {
+      .handle(mountedRequest(request, mount, proxyPolicy?.engineOptions.trustProxyHeaders), {
         origins: options.origins,
         auth: options.authContext?.(request) ?? { available: false, session: null },
       })
@@ -200,7 +210,7 @@ export function createAngularApp(
           const headers = new Headers(rendered.headers);
 
           headers.delete('content-length');
-          const base = /^\/(?:en|es)\//.exec(request.path)?.[0] ?? '/en/';
+          const base = mount + (/^\/(?:en|es)(?:\/|$)/.exec(localPath(request))?.[0]?.replace(/\/?$/, '/') ?? '/en/');
           // Resolve CLI assets without a base element, which the document policy forbids.
           const document = html
             .replace(/<base\b[^>]*>/i, '')
@@ -226,4 +236,23 @@ export function createAngularApp(
   }
 
   return app;
+}
+
+function publicOrigin(origins: WebOrigins | undefined, surface: 'app' | 'auth' | 'vault'): string | undefined {
+  return origins?.mode === 'single' ? origins.site : origins?.[surface];
+}
+
+function mountedRequest(request: Request, mount: string, trust?: string[]) {
+  const incoming = createSsrRequest(request, trust);
+
+  if (!mount) {
+    return incoming;
+  }
+
+  const url = new URL(incoming.url);
+
+  url.pathname = url.pathname.slice(mount.length);
+  incoming.headers.set('x-forwarded-prefix', mount);
+
+  return new globalThis.Request(url, incoming);
 }

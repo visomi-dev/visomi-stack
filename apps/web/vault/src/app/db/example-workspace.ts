@@ -297,6 +297,15 @@ export class ExampleWorkspace {
     );
   }
 
+  canLeave(): boolean {
+    return (
+      this.editor.value() === null ||
+      this.document.defaultView?.confirm(
+        $localize`:@@vaultDiscardNote:Leave this page and discard the unsaved vault note?`,
+      ) === true
+    );
+  }
+
   lock(): void {
     this.editor.clear();
     this.privateDraft.set('');

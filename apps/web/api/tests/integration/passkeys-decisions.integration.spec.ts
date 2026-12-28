@@ -341,6 +341,53 @@ describe('passkey persistence decisions with real PostgreSQL', () => {
     });
   });
 
+  it('registers and authenticates a single-origin vault passkey without accepting it for sign-in', async () => {
+    const owner = await registered();
+    const email = `${owner.user.id}@example.test`;
+    const user = { ...owner.user, email, level: 'full' as const, emailVerified: true };
+    const setup = authService(Passkeys, resource.db, authConfig({ ...config, singleOrigin: true }));
+
+    await resource.db
+      .update(authSchema.users)
+      .set({ email, emailVerifiedAt: new Date() })
+      .where(eq(authSchema.users.id, user.id));
+
+    const device = authenticator();
+    const registration = await setup.registrationOptions(owner.sid, user, undefined, 'vault-unlock');
+
+    expect(registration.options.rp.id).toBe(config.rpId);
+    expect(registration.options.user).toMatchObject({
+      name: `${email} (Visomi Stack Vault)`,
+      displayName: `${email} (Visomi Stack Vault)`,
+    });
+    const created = device.register(registration.options.challenge, config.origin, config.rpId);
+
+    await setup.register(owner.sid, registration.challengeId, created, { vaultOwner: user });
+
+    const vault = await setup.vaultAuthenticationOptions(owner.sid, user);
+
+    expect(vault.options.allowCredentials?.map(({ id }) => id)).toEqual([created.id]);
+
+    await expect(
+      setup.verifyVaultAuthentication(
+        owner.sid,
+        user,
+        vault.challengeId,
+        device.authenticate(vault.options.challenge, config.origin, config.rpId),
+      ),
+    ).resolves.toBeUndefined();
+
+    const signIn = await setup.authenticationOptions(owner.sid);
+
+    await expect(
+      setup.authenticate(
+        owner.sid,
+        signIn.challengeId,
+        device.authenticate(signIn.options.challenge, config.origin, config.rpId),
+      ),
+    ).rejects.toMatchObject({ code: 'passkey_invalid' });
+  });
+
   it('consumes an enrollment challenge but rejects a different authenticated subject', async () => {
     const first = await registered();
     const other = await registered();

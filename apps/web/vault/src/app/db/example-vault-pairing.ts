@@ -22,6 +22,7 @@ import { ExamplePairingExchange, PairingCodeReadUnavailable } from './example-pa
 import { RecoveryCopiesRateLimited, RecoveryWordsRejected } from './example-vault-recovery';
 import { examplePrivatePath, type ExampleTarget } from './example-contracts';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 import { DatabaseHttp } from '@visomi-stack/web-angular/app/shared/db/http';
 import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 import { Session } from '@visomi-stack/web-angular/app/auth/session/session';
@@ -41,6 +42,7 @@ type PendingPairing = {
 
 @Service({ autoProvided: false })
 export class ExampleVaultPairing {
+  private readonly hosts = inject(Hosts);
   private readonly telemetry = inject(BrowserTelemetry, { optional: true });
   private readonly navigation = inject(AuthNavigation);
   private readonly auth = inject(AuthHttp);
@@ -133,7 +135,17 @@ export class ExampleVaultPairing {
 
   async initialize(target: ExampleTarget, rpId: string, backed: boolean): Promise<void> {
     this.target = target;
-    this.drafts = new ExamplePairingDraft(target, this.view, this.router, this.location, this.api);
+    this.drafts = new ExamplePairingDraft(
+      target,
+      this.view,
+      {
+        router: this.router,
+        location: this.location,
+        reviewPath: this.hosts.vaultPath('/security'),
+      },
+      this.api,
+    );
+
     this.rpId = rpId;
     this.backed = backed;
     this.enrollment = new ExamplePairingEnrollment({
@@ -265,7 +277,7 @@ export class ExampleVaultPairing {
     this.recoveryWords.set('');
     const query = new URLSearchParams({ ...this.target, sample: 'vault-backup', recover: 'words' });
 
-    this.navigation.openAuth('/reauthenticate', `/security?${query}`);
+    this.navigation.openAuth('/reauthenticate', this.hosts.vaultPath(`/security?${query}`));
   }
 
   async request(usePin = false, createNew = false): Promise<void> {

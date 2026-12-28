@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import { Heading, Text, Link } from '@visomi-stack/web-angular/app/ui';
 import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
@@ -21,6 +22,8 @@ export class ResetRequest {
   private readonly journey = inject(Journey);
   private readonly router = inject(Router);
 
+  protected readonly navigation = inject(AuthNavigation);
+
   readonly action = inject(Action);
 
   request(email: string): void {
@@ -30,7 +33,7 @@ export class ResetRequest {
 
         this.journey.start('reset', pending);
 
-        await this.router.navigate(['/reset-password']);
+        await this.router.navigate([this.navigation.path('/reset-password')]);
       },
       { name: 'request' },
     );

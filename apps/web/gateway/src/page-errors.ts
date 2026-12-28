@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { HttpError, httpErrorHandler } from '@visomi-stack/web-backend-shared';
 import type { ErrorRequestHandler } from 'express';
 
+import { applicationMount, authPath } from '@visomi-stack/web-shared-observability';
+
 async function loadDocuments(clientDirectory?: string, authOrigin?: string) {
   const documents = new Map<string, Buffer>();
 
@@ -27,7 +29,13 @@ async function loadDocuments(clientDirectory?: string, authOrigin?: string) {
               // Prerendered pages have no runtime Astro locals.
               const document = authOrigin
                 ? Buffer.from(
-                    body.toString().replace(`href="${signIn}"`, () => `href="${new URL(signIn, authOrigin).href}"`),
+                    body
+                      .toString()
+                      .replace(
+                        `href="${signIn}"`,
+                        () =>
+                          `href="${`${authOrigin}/${locale}${authPath('/sign-in', authOrigin === applicationMount)}`}"`,
+                      ),
                   )
                 : body;
 

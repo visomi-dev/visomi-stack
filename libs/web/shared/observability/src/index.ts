@@ -63,3 +63,5 @@ export type {
 } from './lib/activity';
 
 export { telemetryFeatures, type TelemetryFeature } from './lib/features';
+export * from './lib/application-paths';
+export * from './lib/return-path';

@@ -24,7 +24,7 @@ const browserConfig: ApplicationConfig = {
   providers: [
     {
       provide: APP_BASE_HREF,
-      useFactory: () => /^\/(?:en|es)\//.exec(inject(DOCUMENT).location?.pathname ?? '')?.[0] ?? '/en/',
+      useFactory: () => /^\/(?:app\/)?(?:en|es)\//.exec(inject(DOCUMENT).location?.pathname ?? '')?.[0] ?? '/en/',
     },
     BrowserSession,
     { provide: Session, useExisting: BrowserSession },

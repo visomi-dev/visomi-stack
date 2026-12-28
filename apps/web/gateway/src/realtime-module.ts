@@ -7,7 +7,7 @@ import type { EmbeddedAuthentication } from './api-module';
 type RealtimeModule = {
   attachRealtimeServer: (
     server: Server,
-    access: NonNullable<EmbeddedAuthentication['realtime']> & { vaultOrigin?: string },
+    access: NonNullable<EmbeddedAuthentication['realtime']> & { vaultOrigin?: string; singleOrigin?: boolean },
   ) => RealtimeRuntime;
 };
 

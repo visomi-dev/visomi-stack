@@ -28,6 +28,7 @@ export const exampleApiVersion = 1;
 
 export type AppOptions = {
   observability?: Observability | false;
+  observeRequest?: (request: Parameters<RequestHandler>[0]) => boolean;
   auth?: AuthRuntime;
   surface?: 'auth' | 'app' | 'vault';
   authMode?: 'managed' | 'inherited';
@@ -52,7 +53,7 @@ export function createApp(options: AppOptions = {}) {
     app.set('trust proxy', options.trustProxy);
   }
 
-  observeApi(app, options.observability, examples?.contracts);
+  observeApi(app, options, examples?.contracts);
 
   if ((options.helmetMode ?? 'managed') === 'managed') {
     app.use(securityHeaders());
@@ -80,6 +81,13 @@ export function createApp(options: AppOptions = {}) {
 }
 
 function registerAuthentication(app: ReturnType<typeof express>, options: AppOptions): void {
+  if (options.auth?.config.singleOrigin) {
+    app.use(/^\/auth\/google\/callback\/?$/i, (_request, response, next) => {
+      response.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer');
+      next();
+    });
+  }
+
   app.use(observabilityPath, privateObservability);
 
   if (options.auth) {
@@ -101,14 +109,25 @@ const unavailableAuthentication: RequestHandler = (_request, _response, next) =>
 
 function observeApi(
   app: ReturnType<typeof express>,
-  configured?: Observability | false,
+  { observability: configured, observeRequest, auth }: AppOptions,
   contracts?: readonly RouteContract[],
 ) {
   const observability = configured === false ? undefined : (configured ?? currentObservability());
 
-  if (observability) {
-    app.use(httpObservability(observability), operationRoutes(contracts));
+  if (!observability) {
+    return;
   }
+
+  const instrumentation = Router();
+  const observe = httpObservability(observability);
+
+  instrumentation.use((request, _response, next) => {
+    const callback = auth?.config.singleOrigin && /^\/auth\/google\/callback\/?$/i.test(request.path);
+
+    next(callback || observeRequest?.(request) === false ? 'router' : undefined);
+  });
+  instrumentation.use(observe, operationRoutes(contracts));
+  app.use(instrumentation);
 }
 
 // Match the same static templates before auth, CSRF, and body validation can reject the request.

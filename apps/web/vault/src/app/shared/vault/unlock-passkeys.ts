@@ -7,6 +7,7 @@ import {
 import { VaultError } from '@visomi-stack/shared-db';
 import { vaultPasskeyError } from '@visomi-stack/web-frontend-db';
 
+import { isMountedVaultPath, vaultPageHeader } from '@visomi-stack/web-shared-observability';
 import type { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
 
 const endpoint = '/api/auth/passkeys/vault';
@@ -122,7 +123,11 @@ export function verifyVaultPasskey(view: Window) {
 }
 
 async function vaultCeremony(view: Window, signal: AbortSignal) {
-  const session = await view.fetch('/api/auth/session', { signal, cache: 'no-store' });
+  const session = await view.fetch('/api/auth/session', {
+    signal,
+    cache: 'no-store',
+    headers: isMountedVaultPath(view.location.pathname) ? { [vaultPageHeader]: '1' } : undefined,
+  });
 
   if (!session.ok) {
     throw new VaultError('unavailable');

@@ -5,8 +5,11 @@ import { VaultError } from '@visomi-stack/shared-db';
 
 import type { ExampleTarget } from '../../example-contracts';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
+
 @Service({ autoProvided: false })
 export class VaultExampleNavigation {
+  private readonly hosts = inject(Hosts);
   private readonly router = inject(Router);
 
   private destination: { tree: UrlTree; target: ExampleTarget } | undefined;
@@ -19,12 +22,12 @@ export class VaultExampleNavigation {
         : error instanceof VaultError && error.code === 'device-approval-required';
 
     if (queryParams && needsDevice) {
-      await this.router.navigate(['/security'], { queryParams });
+      await this.router.navigate([this.hosts.vaultPath('/security')], { queryParams });
     }
   }
 
   async switchView(locked: boolean, target: ExampleTarget): Promise<void> {
-    const path = locked ? '/unlock' : '/';
+    const path = locked ? this.hosts.vaultPath('/unlock') : this.hosts.vaultPath('/');
     const tree = this.router.createUrlTree([path], { queryParams: target });
     const destination = { tree, target };
 

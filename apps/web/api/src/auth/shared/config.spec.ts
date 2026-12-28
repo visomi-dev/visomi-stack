@@ -58,3 +58,33 @@ it.each(['http', 'https'])('uses separate session-signing keys and cookie names 
   expect(new Set(cookies.map(({ secret: key }) => key)).size).toBe(3);
   expect(cookies.every(({ secret: key }) => key !== secret)).toBe(true);
 });
+
+it('keeps a secure Lax session cookie for a cross-site top-level Google GET', () => {
+  const config = authConfig({
+    origin: 'https://stack.example.test',
+    rpId: 'stack.example.test',
+    secret: 'synthetic-session-secret-used-only-for-tests',
+    singleOrigin: true,
+    googleClientId: 'synthetic-client',
+    googleClientSecret: 'synthetic-secret',
+  });
+
+  expect(sessionCookieOptions(config)).toMatchObject({
+    sameSite: 'lax',
+    secure: true,
+    httpOnly: true,
+    path: '/',
+  });
+});
+
+it('exposes no Google client ID in single mode without the server secret', () => {
+  const options = {
+    origin: 'https://stack.example.test',
+    rpId: 'stack.example.test',
+    secret: 'synthetic-session-secret-used-only-for-tests',
+    googleClientId: 'synthetic-client',
+  };
+
+  expect(authConfig({ ...options, singleOrigin: true }).googleClientId).toBeUndefined();
+  expect(authConfig(options).googleClientId).toBe('synthetic-client');
+});

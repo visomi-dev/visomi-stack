@@ -174,7 +174,7 @@ export class BrowserRealtimeSession {
   }
 
   private open(namespace: string, configure: (socket: Socket) => void, failed?: () => void): () => void {
-    if (this.hosts.origins && this.document.location?.origin !== this.hosts.origins.vault) {
+    if (this.hosts.origins && !this.hosts.isCurrent('vault')) {
       return () => undefined;
     }
 

@@ -9,6 +9,10 @@ export class BrowserErrors implements ErrorHandler {
   private readonly telemetry = inject(BrowserTelemetry);
 
   handleError(error: unknown): void {
+    if (this.telemetry.paused) {
+      return;
+    }
+
     if (isDevMode()) {
       console.error(error);
     }

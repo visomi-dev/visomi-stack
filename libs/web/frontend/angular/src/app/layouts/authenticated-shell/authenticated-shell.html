@@ -183,7 +183,9 @@
         Your session changed or we couldn’t verify it. Sign in again to continue.
       </p>
 
-      <a appUI [href]="navigation.authLink('/sign-in')" i18n="@@authBackSignIn">Back to sign in</a>
+      <a appUI [href]="navigation.authLink('/sign-in')" (click)="navigation.follow($event)" i18n="@@authBackSignIn">
+        Back to sign in
+      </a>
     }
   </div>
 
@@ -283,7 +285,12 @@
 
 <ng-template #brandLink let-image="image" let-classes="classes" let-centered="centered" let-drawer="drawer">
   @if (surface() === 'vault') {
-    <a [href]="navigation.link('app', '/home')" [class]="classes" [class.justify-center]="centered">
+    <a
+      [href]="navigation.link('app', '/home')"
+      (click)="navigation.follow($event)"
+      [class]="classes"
+      [class.justify-center]="centered"
+    >
       <ng-container [ngTemplateOutlet]="image" />
     </a>
   } @else {
@@ -337,6 +344,7 @@
     <a
       appUI="nav-item"
       [href]="navigation.link(item.surface, item.path)"
+      (click)="navigation.follow($event)"
       [placement]="placement ?? 'sidebar'"
       [compact]="compact"
       [attr.title]="compact ? item.label : null"
@@ -346,7 +354,7 @@
   } @else if (item.surface === 'vault') {
     <a
       appUI="nav-item"
-      [routerLink]="item.path"
+      [routerLink]="hosts.vaultPath(item.path)"
       [attr.aria-current]="vaultActive() ? 'page' : null"
       [class.active]="vaultActive()"
       [placement]="placement ?? 'sidebar'"
@@ -395,11 +403,11 @@
 <ng-template #accountLinks let-desktop="desktop">
   <nav class="space-y-1" [attr.aria-label]="accountMenu">
     @if (surface() === 'vault') {
-      <a appUI="nav-item" [href]="navigation.link('app', '/account')">
+      <a appUI="nav-item" [href]="navigation.link('app', '/account')" (click)="navigation.follow($event)">
         <ng-container [ngTemplateOutlet]="accountLabel" />
       </a>
 
-      <a appUI="nav-item" [href]="navigation.link('app', '/security')">
+      <a appUI="nav-item" [href]="navigation.link('app', '/security')" (click)="navigation.follow($event)">
         <ng-container [ngTemplateOutlet]="securityLabel" />
       </a>
     } @else {
@@ -458,7 +466,9 @@
       <div class="ms-3 border-s border-zinc-200 ps-2 dark:border-zinc-700">
         @for (item of securityItems; track item.path) {
           @if (surface() === 'vault') {
-            <a appUI="nav-item" [href]="navigation.link('app', item.path)">{{ item.label }}</a>
+            <a appUI="nav-item" [href]="navigation.link('app', item.path)" (click)="navigation.follow($event)">
+              {{ item.label }}
+            </a>
           } @else {
             <a
               appUI="nav-item"

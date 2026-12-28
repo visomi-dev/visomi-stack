@@ -8,15 +8,23 @@ const nonceSource = (_request: unknown, response: ServerResponse) =>
   `'nonce-${(response as Response).locals['cspNonce']}'`;
 
 export function securityHeaders(
-  options: { production?: boolean; nonce?: boolean; isolated?: boolean; google?: boolean; wasm?: boolean } = {},
+  options: {
+    production?: boolean;
+    nonce?: boolean;
+    isolated?: boolean;
+    google?: boolean;
+    wasm?: boolean;
+    singleOrigin?: boolean;
+  } = {},
 ): RequestHandler {
+  const isolated = isolatedPolicy(options.singleOrigin, options.isolated, options.google);
   const production = options.production ?? process.env['NODE_ENV'] === 'production';
   const sources = ["'self'", ...(options.nonce ? [nonceSource] : [])];
   const headers = helmet({
     contentSecurityPolicy: {
-      useDefaults: !options.isolated,
+      useDefaults: !isolated,
       directives: {
-        ...(options.isolated
+        ...(isolated
           ? {
               defaultSrc: ["'none'"],
               baseUri: ["'none'"],
@@ -63,4 +71,12 @@ export function securityHeaders(
 
     headers(request, response, next);
   };
+}
+
+function isolatedPolicy(single?: boolean, isolated?: boolean, google?: boolean): boolean | undefined {
+  if (single && google) {
+    throw new Error('Third-party CSP sources require split mode');
+  }
+
+  return single ? true : isolated;
 }

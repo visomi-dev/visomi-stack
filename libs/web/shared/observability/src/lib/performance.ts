@@ -20,13 +20,18 @@ export function createBrowserPerformance(
   screen: BrowserScreen,
   browser: Window,
   configuration: () => Promise<BrowserTelemetryConfig | undefined>,
-  allowed: () => boolean,
+  options: { allowed: () => boolean; documentMeasurements: boolean; signal: AbortSignal },
 ) {
+  const { allowed, signal } = options;
   const transport = browser.fetch.bind(browser);
   let windowStart = Date.now();
   let count = 0;
   let stopped = false;
-  const runtime = startBrowserPerformance((measurements) => void send(measurements), allowed);
+  const runtime = startBrowserPerformance(
+    (measurements) => void send(measurements),
+    allowed,
+    options.documentMeasurements,
+  );
 
   async function send(measurements: BrowserPerformanceMeasurement[]): Promise<void> {
     try {
@@ -52,7 +57,7 @@ export function createBrowserPerformance(
         ...telemetryPost,
         headers: { 'content-type': 'application/json', 'x-browser-telemetry': config.token },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
       });
     } catch {
       // Performance delivery never reports its own failures or retries on unload.
@@ -111,6 +116,7 @@ export function performanceMeasurements(record: {
 export function startBrowserPerformance(
   send: (measurements: BrowserPerformanceMeasurement[]) => void,
   allowed: () => boolean,
+  documentMeasurements = true,
 ) {
   let stopped = false;
   const capturing = () => !stopped && allowed();
@@ -173,18 +179,20 @@ export function startBrowserPerformance(
   };
 
   try {
-    navigation.setLoggerProvider(filteredProvider);
-    navigation.enable();
-    const vitalLogger = filteredProvider.getLogger('visomi-stack.browser-vitals');
+    if (documentMeasurements) {
+      navigation.setLoggerProvider(filteredProvider);
+      navigation.enable();
+      const vitalLogger = filteredProvider.getLogger('visomi-stack.browser-vitals');
 
-    stopVitals = observeWebVitals(
-      (name, value) =>
-        vitalLogger.emit({
-          eventName: 'browser.web_vital',
-          attributes: { 'browser.web_vital.name': name, 'browser.web_vital.value': value },
-        }),
-      capturing,
-    );
+      stopVitals = observeWebVitals(
+        (name, value) =>
+          vitalLogger.emit({
+            eventName: 'browser.web_vital',
+            attributes: { 'browser.web_vital.name': name, 'browser.web_vital.value': value },
+          }),
+        capturing,
+      );
+    }
   } catch {
     stop();
   }

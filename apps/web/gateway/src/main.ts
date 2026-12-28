@@ -37,7 +37,7 @@ import { loadApplication } from './application-module';
 import { loadRealtime } from './realtime-module';
 import { webOrigins, type WebOrigins } from './web-origins';
 
-import { stackVisitPages } from '@visomi-stack/web-shared-observability';
+import { applicationMount, stackVisitPages } from '@visomi-stack/web-shared-observability';
 
 const observability = initializeObservability({
   service: 'web-gateway',
@@ -59,7 +59,10 @@ let stopping = false;
 const browserTelemetry: ReturnType<typeof createBrowserTelemetry>[] = [];
 const visitAnalytics: ReturnType<typeof createVisitAnalytics>[] = [];
 
-async function stop(exitCode: number): Promise<void> {
+async function stop(
+  exitCode: number,
+  reason: 'startup_failed' | 'gateway_configuration_invalid' = 'startup_failed',
+): Promise<void> {
   if (stopping) {
     return;
   }
@@ -105,7 +108,7 @@ async function stop(exitCode: number): Promise<void> {
   if (!listenerClosed || !databaseClosed) {
     observability.event('runtime.failed', 'shutdown_failed');
   } else if (exitCode) {
-    observability.event('runtime.failed', 'startup_failed');
+    observability.event('runtime.failed', reason);
   } else {
     observability.event('runtime.stopped', 'none');
   }
@@ -142,7 +145,7 @@ server.once('error', () => void stop(1));
 const host = process.env.HOST ?? 'localhost';
 const port = process.env.PORT === undefined ? 3000 : Number(process.env.PORT);
 
-async function configureAuthentication(api: ApiModule, databaseUrl: string, origins?: WebOrigins): Promise<void> {
+async function configureAuthentication(api: ApiModule, databaseUrl: string, origins: WebOrigins): Promise<void> {
   if (process.env.REALTIME_REDIS_URL) {
     realtimeTransport = createRedisRealtimeTransport(process.env.REALTIME_REDIS_URL, () =>
       observability.event('runtime.failed'),
@@ -151,11 +154,14 @@ async function configureAuthentication(api: ApiModule, databaseUrl: string, orig
 
   const { GOOGLE_AUTH_CLIENT_ID: googleClientId, AUTH_TOTP_ENCRYPTION_KEY: totpKey } = process.env;
   const config = api.authConfig({
-    origin: origins?.auth ?? process.env.AUTH_ORIGIN!,
-    rpId: origins ? new URL(origins.auth).hostname : process.env.AUTH_RP_ID!,
-    ...(origins ? { destinations: { app: origins.app, vault: origins.vault } } : {}),
+    origin: origins.mode === 'split' ? origins.auth : origins.site,
+    rpId: new URL(origins.mode === 'split' ? origins.auth : origins.site).hostname,
+    ...(origins.mode === 'split'
+      ? { destinations: { app: origins.app, vault: origins.vault } }
+      : { singleOrigin: true as const }),
     secret: process.env.SESSION_SECRET!,
     googleClientId: googleClientId?.length ? googleClientId : undefined,
+    ...(origins.mode === 'single' ? { googleClientSecret: process.env['GOOGLE_AUTH_CLIENT_SECRET'] } : {}),
     totpKey: totpKey?.length ? totpKey : undefined,
   });
 
@@ -197,10 +203,10 @@ type WebModules = {
 async function configureApplication(
   { api, site, angular, authApplication, vaultApplication }: WebModules,
   origin: string,
-  origins?: WebOrigins,
+  origins: WebOrigins,
 ) {
   const [applicationAssets, siteAssets, authAssets] = await Promise.all([
-    browserAssets(angular.clientDirectory),
+    browserAssets(angular.clientDirectory, origins.mode === 'single' ? applicationMount : ''),
     site ? browserAssets(site.clientDirectory) : undefined,
     authApplication ? browserAssets(authApplication.clientDirectory) : undefined,
   ]);
@@ -212,7 +218,7 @@ async function configureApplication(
   const siteTelemetry = createBrowserTelemetry({
     observability,
     assets: {
-      ...(origins ? {} : { 'web-app': applicationAssets }),
+      ...(origins.mode === 'single' ? { 'web-app': applicationAssets } : {}),
       ...(siteAssets ? { 'web-site': siteAssets } : {}),
     },
     origin,
@@ -227,7 +233,7 @@ async function configureApplication(
   backupObjects = api.exampleApiVersion === 1 ? api.createBackupObjects?.(process.env) : undefined;
 
   return createGatewayApp({
-    ...configureVisits(origin, origins?.app, database?.pool),
+    ...configureVisits(origin, origins.mode === 'split' ? origins.app : undefined, database?.pool),
     ...(exampleHarness ? { exampleHarness } : {}),
     ...(backupObjects ? { backupObjects } : {}),
     api,
@@ -281,11 +287,11 @@ function configureVisits(
 }
 
 function createHostTelemetry(
-  origins: WebOrigins | undefined,
+  origins: WebOrigins,
   applicationAssets: Awaited<ReturnType<typeof browserAssets>>,
   authAssets: Awaited<ReturnType<typeof browserAssets>> | undefined,
 ) {
-  if (!origins || !authAssets) {
+  if (origins.mode !== 'split' || !authAssets) {
     return undefined;
   }
 
@@ -307,7 +313,7 @@ function createHostTelemetry(
 
 async function configureRealtime(
   access: NonNullable<EmbeddedAuthentication['realtime']>,
-  origins?: WebOrigins,
+  origins: WebOrigins,
 ): Promise<void> {
   const module = await loadRealtime(new URL('../realtime/app.js', import.meta.url));
 
@@ -315,21 +321,12 @@ async function configureRealtime(
     return;
   }
 
-  realtime = module.attachRealtimeServer(server, origins ? { ...access, vaultOrigin: origins.vault } : access);
+  realtime = module.attachRealtimeServer(
+    server,
+    origins.mode === 'split' ? { ...access, vaultOrigin: origins.vault } : { ...access, singleOrigin: true },
+  );
 
   await subscribeRealtime(realtimeTransport, realtime);
-}
-
-function gatewayOrigin(): string {
-  const configuredOrigin = process.env['AUTH_ORIGIN'];
-  const publicUrl = new URL(configuredOrigin?.length ? configuredOrigin : `http://site.stack.localhost:${port}`);
-  const origin = publicUrl.origin;
-
-  if (!['http:', 'https:'].includes(publicUrl.protocol) || publicUrl.href !== `${origin}/`) {
-    throw new Error('gateway_configuration_invalid');
-  }
-
-  return origin;
 }
 
 async function loadWebModules(split: boolean): Promise<WebModules> {
@@ -347,24 +344,15 @@ async function loadWebModules(split: boolean): Promise<WebModules> {
   return { api, site, angular, authApplication, vaultApplication };
 }
 
-function configuredOrigins(): WebOrigins | undefined {
-  // Existing standalone integration tests exercise the single-origin API composition.
-  const standalone =
-    process.env.NODE_ENV === 'test' &&
-    ['SITE_ORIGIN', 'APP_ORIGIN', 'VAULT_ORIGIN'].every((name) => !process.env[name]);
-
-  return standalone ? undefined : webOrigins(process.env, port);
-}
-
 async function bootstrap() {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error('gateway_configuration_invalid');
   }
 
-  const origins = configuredOrigins();
-  const origin = origins?.site ?? gatewayOrigin();
+  const origins = webOrigins(process.env, port);
+  const origin = origins.site;
 
-  const modules = await loadWebModules(origins !== undefined);
+  const modules = await loadWebModules(origins.mode === 'split');
 
   if (stopping) {
     return;
@@ -404,10 +392,17 @@ async function bootstrap() {
   });
 }
 
-void bootstrap().catch(() => {
-  if (!stopping) {
-    void stop(1);
+void bootstrap().catch((error: unknown) => {
+  if (stopping) {
+    return;
   }
+
+  const code =
+    error instanceof Error && error.message === 'gateway_configuration_invalid'
+      ? 'gateway_configuration_invalid'
+      : 'startup_failed';
+
+  void stop(1, code);
 });
 
 async function signalReadiness(): Promise<void> {

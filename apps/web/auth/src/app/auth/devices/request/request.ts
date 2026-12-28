@@ -20,7 +20,6 @@ import { Devices, type DeviceRequest, type DeviceStatus } from '@visomi-stack/we
 })
 export class DeviceApproval {
   private readonly api = inject(Devices);
-  private readonly navigation = inject(AuthNavigation);
   private readonly realtime = inject(BrowserRealtimeSession, { optional: true });
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
@@ -32,6 +31,8 @@ export class DeviceApproval {
   private disconnect: (() => void) | undefined;
   private live = false;
   private refreshQueued = false;
+
+  protected readonly navigation = inject(AuthNavigation);
 
   readonly action = inject(Action);
 

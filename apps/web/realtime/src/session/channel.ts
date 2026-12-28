@@ -6,7 +6,12 @@ import { reloadSocketSession } from './identity';
 
 export type ReadSessionUser = (serialized: unknown) => Promise<string | null>;
 
-export function attachSessionChannel(io: Server, readUser: ReadSessionUser, vaultHost?: string) {
+export function attachSessionChannel(
+  io: Server,
+  readUser: ReadSessionUser,
+  vaultHost?: string,
+  observeVaultPairing = vaultHost === undefined,
+) {
   const recordsEvents = (socket: Socket) => socket.request.headers.host !== vaultHost || vaultHost === undefined;
   const sessions = io.of('/session');
 
@@ -120,7 +125,7 @@ export function attachSessionChannel(io: Server, readUser: ReadSessionUser, vaul
         'realtime.vault.pairing.notify',
         () => notify(`user:${userId}`, 'vault-pairing:changed'),
         undefined,
-        vaultHost === undefined,
+        observeVaultPairing,
       ),
   };
 }

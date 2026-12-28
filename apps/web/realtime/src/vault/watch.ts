@@ -9,7 +9,12 @@ export type VaultWatch = (
   proof: unknown,
 ) => Promise<VaultWatchTarget>;
 
-export function attachVaultWatch(io: Server, verify: VaultWatch, vaultHost?: string) {
+export function attachVaultWatch(
+  io: Server,
+  verify: VaultWatch,
+  vaultHost?: string,
+  observe = vaultHost === undefined,
+) {
   const vault = io.of('/vault');
 
   async function authorize(socket: Socket): Promise<VaultWatchTarget | undefined> {
@@ -29,7 +34,7 @@ export function attachVaultWatch(io: Server, verify: VaultWatch, vaultHost?: str
       return;
     }
 
-    void observeRealtime('realtime.vault.subscribe', () => authorize(socket), Boolean, vaultHost === undefined).then(
+    void observeRealtime('realtime.vault.subscribe', () => authorize(socket), Boolean, observe).then(
       (target) => {
         if (!target) {
           next(new Error('subscription_unavailable'));
@@ -93,7 +98,7 @@ export function attachVaultWatch(io: Server, verify: VaultWatch, vaultHost?: str
         );
       },
       undefined,
-      vaultHost === undefined,
+      observe,
     );
 }
 

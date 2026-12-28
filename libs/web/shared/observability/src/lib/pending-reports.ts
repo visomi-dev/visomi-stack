@@ -66,6 +66,10 @@ export function createPendingReports() {
       return () => listeners.delete(listener);
     },
     refresh,
+    reset(): void {
+      pending.length = 0;
+      refresh();
+    },
     clear(): void {
       pending.length = 0;
       clearTimeout(timer);

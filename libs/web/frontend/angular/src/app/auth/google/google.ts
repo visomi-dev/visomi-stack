@@ -5,7 +5,11 @@ import { BrowserTelemetry, measureFlow } from '../../observability/browser-telem
 import { AuthHttp } from '../shared/http';
 import { Session } from '../session/session';
 import type { Pending, SessionView, SessionResult } from '../session/models';
+import { Hosts } from '../../hosts';
+import { AuthNavigation } from '../shared/navigation';
 import { Theme } from '../../ui/theme/theme';
+
+type GoogleIntent = 'login' | 'link' | 'reauth';
 
 type GoogleApi = {
   accounts: {
@@ -55,7 +59,40 @@ export class Google {
   private buttonLifetime: AbortController | undefined;
   private readonly cleanup = this.destroyRef.onDestroy(() => this.buttonLifetime?.abort());
 
+  readonly single = inject(Hosts).single;
+  private readonly navigation = this.single ? inject(AuthNavigation) : null;
+
   readonly rendering = this.renderingState.asReadonly();
+
+  async redirect(intent: GoogleIntent, signUp: boolean): Promise<void> {
+    const browser = this.document.defaultView;
+
+    if (!browser) {
+      return;
+    }
+
+    const navigation = this.navigation;
+
+    if (!navigation) {
+      return;
+    }
+
+    const { authorizationUrl } = await this.http.request<{ authorizationUrl: string }>('POST', '/google/start', {
+      intent,
+      locale: this.language,
+      returnTo: intent === 'link' ? '/auth/google/manage' : navigation.returnPath(),
+      ...(signUp ? { signUp: true } : {}),
+    });
+    const url = new URL(authorizationUrl);
+
+    if (url.origin !== 'https://accounts.google.com' || url.pathname !== '/o/oauth2/v2/auth') {
+      throw new Error('google_unavailable');
+    }
+
+    if (!this.destroyRef.destroyed) {
+      browser.location.assign(url.href);
+    }
+  }
 
   async button(
     element: HTMLElement,
@@ -123,11 +160,7 @@ export class Google {
         used = true;
         active = true;
         processing(true);
-        const finish = () =>
-          this.http.request<SessionView | (Pending & { factor: 'email' })>('POST', '/google/complete', {
-            flowId: pending.flowId,
-            idToken: result.credential,
-          });
+        const finish = () => this.complete(pending.flowId, result.credential);
 
         void (
           intent === 'login'
@@ -201,6 +234,14 @@ export class Google {
     element.addEventListener('focusin', () => this.focused.set(true), { signal: lifetime });
     element.addEventListener('focusout', () => this.focused.set(false), { signal: lifetime });
     lifetime.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
+
+  complete(flowId: string, idToken: string): Promise<SessionView | (Pending & { factor: 'email' })> {
+    return this.http.request('POST', '/google/complete', { flowId, idToken });
+  }
+
+  pending(): Promise<(Pending & { returnTo: string | null }) | null> {
+    return this.http.request('GET', '/google/pending');
   }
 
   verify(flowId: string, code: string): Promise<SessionView> {

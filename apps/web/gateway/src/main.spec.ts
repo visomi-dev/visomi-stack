@@ -29,7 +29,7 @@ describe('gateway executable ownership', () => {
   it.each([undefined, 'https://synthetic.example.test'])(
     'owns visit intake independently of technical telemetry for %s',
     async (origin) => {
-      vi.stubEnv('AUTH_ORIGIN', origin);
+      vi.stubEnv('SITE_ORIGIN', origin);
 
       await start();
 
@@ -141,7 +141,7 @@ describe('gateway executable ownership', () => {
     await start();
 
     expect(boundary.loadRealtime.mock.calls[0][0].pathname).toMatch(/\/realtime\/app.js$/);
-    expect(boundary.attachRealtime).toHaveBeenCalledWith(boundary.server, approvals);
+    expect(boundary.attachRealtime).toHaveBeenCalledWith(boundary.server, { ...approvals, singleOrigin: true });
     expect(boundary.attachRealtime.mock.invocationCallOrder[0]).toBeLessThan(
       boundary.server.listen.mock.invocationCallOrder[0],
     );
@@ -176,7 +176,7 @@ describe('gateway executable ownership', () => {
   it.each([undefined, 'https://frontend.example.test'])(
     'mounts browser telemetry by default using origin %s',
     async (origin) => {
-      vi.stubEnv('AUTH_ORIGIN', origin);
+      vi.stubEnv('SITE_ORIGIN', origin);
 
       await start();
 
@@ -184,7 +184,7 @@ describe('gateway executable ownership', () => {
       expect(boundary.browserTelemetry).toHaveBeenCalledWith({
         observability: boundary.observability,
         assets: { 'web-site': new Map(), 'web-app': new Map() },
-        origin: origin ?? 'http://site.stack.localhost:3456',
+        origin: origin ?? 'http://stack.localhost:3456',
       });
       expect(boundary.createGatewayApp).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -305,6 +305,11 @@ describe('gateway executable ownership', () => {
       api: boundary.api,
       site: boundary.site,
       database: undefined,
+      appVisits: undefined,
+      origins: { mode: 'single', site: 'http://stack.localhost:3456' },
+      authApplication: undefined,
+      vaultApplication: undefined,
+      hostTelemetry: undefined,
       application: boundary.application,
       auth: undefined,
       observability: boundary.observability,
@@ -379,6 +384,10 @@ describe('gateway executable ownership', () => {
 
     await start();
 
+    expect(boundary.observability.event).toHaveBeenCalledExactlyOnceWith(
+      'runtime.failed',
+      'gateway_configuration_invalid',
+    );
     expect(boundary.loadApi).not.toHaveBeenCalled();
     expect(boundary.server.listen).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);

@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Recovery } from '../recovery';
 
+import { AuthNavigation } from '@visomi-stack/web-angular/app/auth/shared/navigation';
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import { Heading, Text, Link } from '@visomi-stack/web-angular/app/ui';
 import { AuthHttp } from '@visomi-stack/web-angular/app/auth/shared/http';
@@ -22,6 +23,8 @@ export class RecoveryRequest {
   private readonly journey = inject(Journey);
   private readonly router = inject(Router);
 
+  protected readonly navigation = inject(AuthNavigation);
+
   readonly action = inject(Action);
 
   request(email: string): void {
@@ -31,7 +34,7 @@ export class RecoveryRequest {
 
         this.journey.start('recovery', pending);
 
-        await this.router.navigate(['/recovery/verify']);
+        await this.router.navigate([this.navigation.path('/recovery/verify')]);
       },
       { name: 'request' },
     );

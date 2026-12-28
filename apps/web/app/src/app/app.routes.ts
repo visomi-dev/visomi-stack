@@ -1,22 +1,40 @@
+import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 
 import { adminGuard, fullGuard } from '@visomi-stack/web-angular/app/auth/session/navigation';
 import { NotFound } from '@visomi-stack/web-angular/app/not-found/not-found';
 import { HostEntry } from '@visomi-stack/web-angular/app/host-entry/host-entry';
 import { PrivacySettings } from '@visomi-stack/web-angular/app/observability/privacy-settings';
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
+import { authPage, authSegment, vaultSegment } from '@visomi-stack/web-shared-observability';
+
+const single = () => inject(Hosts).single;
 
 export const appRoutes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'home' },
+  {
+    path: authSegment,
+    canMatch: [single],
+    loadChildren: () => import('@visomi-stack/web-auth/routes').then((m) => m.authRoutes),
+  },
+  {
+    path: vaultSegment,
+    canMatch: [single],
+    loadChildren: () => import('@visomi-stack/web-vault/routes').then((m) => m.vaultRoutes),
+  },
   {
     path: 'sign-in',
+    canMatch: [() => !single()],
     component: HostEntry,
     data: { path: '/sign-in' },
   },
   {
     path: 'security/google',
+    canMatch: [() => !single()],
     component: HostEntry,
     data: { path: '/google/manage' },
   },
-  { path: '', pathMatch: 'full', redirectTo: 'home' },
+  { path: 'security/google', canMatch: [single], redirectTo: `${authSegment}/${authPage.manageGoogle}` },
   {
     path: 'privacy/settings',
     component: PrivacySettings,

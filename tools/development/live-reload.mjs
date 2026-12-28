@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { portInUseMessage, resolvePorts } from '../../libs/development/testing/src/lib/ports.cjs';
-import { localWebOrigins } from '../../libs/development/testing/src/loopback-origins.cjs';
+import { defaultLocalWebOrigin } from '../../libs/development/testing/src/loopback-origins.cjs';
 
 import { createLoadingPage, loadingPrefix as prefix } from './loading-page.mjs';
 
@@ -134,8 +134,8 @@ export function runtimeEnvironment(env) {
   database.pathname = `/${encodeURIComponent(env.POSTGRES_DB || 'visomi')}`;
 
   return {
-    ...localWebOrigins(port),
     ...env,
+    ...defaultLocalWebOrigin(port, env),
     PORT: String(port),
     NODE_ENV: 'development',
     DATABASE_URL: env.DATABASE_URL ?? database.href,
@@ -182,7 +182,15 @@ export async function startDevelopment({ cwd = root, env = process.env } = {}) {
   const loading = await createLoadingPage();
   const port = Number(runtime.PORT);
   const host = env.HOST || '127.0.0.1';
-  const hosts = ['SITE_ORIGIN', 'AUTH_ORIGIN', 'APP_ORIGIN', 'VAULT_ORIGIN'].map((key) => new URL(runtime[key]).host);
+  const hosts = [
+    'SITE_ORIGIN',
+    'AUTH_ORIGIN',
+    'APP_ORIGIN',
+    'VAULT_ORIGIN',
+    'REDIRECT_AUTH_ORIGIN',
+    'REDIRECT_APP_ORIGIN',
+    'REDIRECT_VAULT_ORIGIN',
+  ].flatMap((key) => (runtime[key]?.trim() ? [new URL(runtime[key]).host] : []));
   const clients = new Set();
   const watchers = [];
   let revision = randomUUID();

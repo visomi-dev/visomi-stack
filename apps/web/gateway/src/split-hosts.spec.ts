@@ -10,9 +10,10 @@ import { dispatch } from '../tests/support/dispatch';
 import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import { createGatewayApp } from './app';
 import type { ApplicationModule, AuthSnapshot } from './application-module';
-import type { WebOrigins } from './web-origins';
+import type { SplitOrigins } from './web-origins';
 
 const origins = {
+  mode: 'split' as const,
   auth: 'https://auth.example.test',
   app: 'https://app.example.test',
   site: 'https://site.example.test',
@@ -78,7 +79,7 @@ function fixture(options: Partial<Parameters<typeof createGatewayApp>[0]> = {}) 
   });
 
   async function request(
-    surface: keyof WebOrigins | 'unknown' | 'probe',
+    surface: keyof SplitOrigins | 'unknown' | 'probe',
     path: string,
     headers: Record<string, string> = {},
     method?: string,
@@ -87,7 +88,7 @@ function fixture(options: Partial<Parameters<typeof createGatewayApp>[0]> = {}) 
     const host =
       surface === 'unknown' || surface === 'probe'
         ? special[surface]
-        : new URL((options.origins ?? origins)[surface]).host;
+        : new URL(((options.origins ?? origins) as SplitOrigins)[surface]).host;
     const received = vi.fn<(value: ReturnType<ServerResponse['getHeaders']>) => void>();
     const result = await dispatch(app, path, received, { host, ...headers }, method);
 
@@ -220,13 +221,13 @@ describe('split gateway', () => {
     ['site', '/app/en/security?tenantId=synthetic', `${origins.vault}/en/security?tenantId=synthetic`],
     ['site', '/app/en/security?sample=other', `${origins.app}/en/security?sample=other`],
     ['site', '/app/en//outside.example.test', `${origins.app}/en//outside.example.test`],
-  ] as const)('permanently redirects legacy %s documents at %s', async (surface, path, location) => {
+  ] as const)('redirects legacy %s documents at %s', async (surface, path, location) => {
     const { request } = fixture();
 
     for (const method of ['GET', 'HEAD']) {
       await expect(request(surface, path, {}, method)).resolves.toMatchObject({
-        status: 301,
-        headers: { location },
+        status: 302,
+        headers: { location, 'cache-control': 'no-store' },
       });
     }
   });
@@ -408,6 +409,7 @@ describe('browser handoff redirects', () => {
 
   it('uses localhost-compatible proof cookies and scoped middleware', async () => {
     const local = {
+      mode: 'split' as const,
       site: 'http://site.stack.localhost:47800',
       auth: 'http://auth.stack.localhost:47800',
       app: 'http://app.stack.localhost:47800',

@@ -717,7 +717,12 @@
       <h2 appUI i18n="@@vaultHeading">Private resource</h2>
 
       @if (workspace.canPair()) {
-        <a appUI routerLink="/security" [queryParams]="workspace.pairingParams()" i18n="@@vaultDevicesTitle">
+        <a
+          appUI
+          [routerLink]="hosts.vaultPath('/security')"
+          [queryParams]="workspace.pairingParams()"
+          i18n="@@vaultDevicesTitle"
+        >
           Vault devices
         </a>
       }
@@ -893,7 +898,7 @@
     appUI="button"
     variant="secondary"
     class="w-full sm:w-fit"
-    routerLink="/security"
+    [routerLink]="hosts.vaultPath('/security')"
     [queryParams]="workspace.pairingParams()"
     i18n="@@vaultLinkDevice"
   >

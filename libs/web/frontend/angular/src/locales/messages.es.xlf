@@ -2813,6 +2813,22 @@
         <source>Example operations</source>
         <target>Operaciones de ejemplo</target>
       </trans-unit>
+      <trans-unit id="authGoogleCallback" datatype="html">
+        <source>Continue with Google</source>
+        <target>Continuar con Google</target>
+      </trans-unit>
+      <trans-unit id="authGoogleCallbackCancelled" datatype="html">
+        <source>Google authentication was cancelled.</source>
+        <target>Se canceló la autenticación con Google.</target>
+      </trans-unit>
+      <trans-unit id="authGoogleCallbackUnavailable" datatype="html">
+        <source>Google authentication could not continue. Start again to get a new request.</source>
+        <target>No se pudo continuar con la autenticación con Google. Vuelve a empezar para obtener una nueva solicitud.</target>
+      </trans-unit>
+      <trans-unit id="vaultDiscardNote" datatype="html">
+        <source>Leave this page and discard the unsaved vault note?</source>
+        <target>¿Salir de esta página y descartar la nota de la bóveda sin guardar?</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

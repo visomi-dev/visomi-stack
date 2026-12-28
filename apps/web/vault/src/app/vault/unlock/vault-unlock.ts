@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { ExampleWorkspace } from '../../db/example-workspace';
 
+import { Hosts } from '@visomi-stack/web-angular/app/hosts';
 import { NavigationHeading } from '@visomi-stack/web-angular/app/shared/navigation-heading';
 import { busyIndicator } from '@visomi-stack/web-angular/app/ui/feedback/busy-indicator';
 import {
@@ -41,6 +42,8 @@ export class VaultUnlock {
   private readonly document = inject(DOCUMENT);
 
   private readonly pin = viewChild(PinInput);
+
+  protected readonly hosts = inject(Hosts);
 
   protected readonly pending = signal<'passkey' | 'pin' | null>(null);
 

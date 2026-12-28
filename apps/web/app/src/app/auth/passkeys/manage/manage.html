@@ -15,6 +15,7 @@
     appUI="button"
     class="w-full sm:w-fit"
     [href]="navigation.authLink('/passkeys/enroll', '/security/passkeys')"
+    (click)="navigation.follow($event)"
     i18n="@@authAddPasskey"
   >
     Add a passkey

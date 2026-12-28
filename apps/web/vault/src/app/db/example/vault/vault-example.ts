@@ -17,6 +17,10 @@ export class VaultExample {
   private readonly navigation = inject(VaultExampleNavigation);
   private readonly workspace = inject(ExampleWorkspace);
 
+  canLeave(): boolean {
+    return this.workspace.canLeave();
+  }
+
   private readonly showWorkspaceOrUnlock = effect(() => {
     if (this.workspace.busy() || !this.workspace.bindingLoaded()) {
       return;
