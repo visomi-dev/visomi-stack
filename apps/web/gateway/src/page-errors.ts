@@ -6,7 +6,7 @@ import type { ErrorRequestHandler } from 'express';
 
 import { applicationMount, authPath } from '@visomi-stack/web-shared-observability';
 
-async function loadDocuments(clientDirectory?: string, authOrigin?: string) {
+async function loadDocuments(clientDirectory: string | undefined, authOrigin: string) {
   const documents = new Map<string, Buffer>();
 
   if (!clientDirectory) {
@@ -27,17 +27,8 @@ async function loadDocuments(clientDirectory?: string, authOrigin?: string) {
               const signIn = `/${locale}/sign-in`;
 
               // Prerendered pages have no runtime Astro locals.
-              const document = authOrigin
-                ? Buffer.from(
-                    body
-                      .toString()
-                      .replace(
-                        `href="${signIn}"`,
-                        () =>
-                          `href="${`${authOrigin}/${locale}${authPath('/sign-in', authOrigin === applicationMount)}`}"`,
-                      ),
-                  )
-                : body;
+              const signInUrl = `${authOrigin}/${locale}${authPath('/sign-in', authOrigin === applicationMount)}`;
+              const document = Buffer.from(body.toString().replace(`href="${signIn}"`, () => `href="${signInUrl}"`));
 
               documents.set(`${locale}/${entry.name}`, document);
             } catch {
@@ -51,7 +42,7 @@ async function loadDocuments(clientDirectory?: string, authOrigin?: string) {
   return documents;
 }
 
-export function pageErrors(clientDirectory?: string, authOrigin?: string): ErrorRequestHandler {
+export function pageErrors(clientDirectory: string | undefined, authOrigin: string): ErrorRequestHandler {
   // Compiled documents are immutable for an app instance; requests only read the bounded cache.
   const documents = loadDocuments(clientDirectory, authOrigin);
 

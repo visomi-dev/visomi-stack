@@ -544,7 +544,7 @@ describe('gateway composition', () => {
     const request = { path: '/app/en/home', accepts: () => 'html' } as unknown as Request;
     const response = { set: vi.fn().mockReturnThis(), vary: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn() };
 
-    await pageErrors('/synthetic/missing')(
+    await pageErrors('/synthetic/missing', '/app')(
       new HttpError(502, 'bad_gateway'),
       request,
       response as unknown as Response,
@@ -558,7 +558,7 @@ describe('gateway composition', () => {
   it('closes an already started response when a document fails', async () => {
     const response = { headersSent: true, destroy: vi.fn() };
 
-    await pageErrors('/synthetic/client')(
+    await pageErrors('/synthetic/client', '/app')(
       new Error('synthetic_error'),
       {} as Request,
       response as unknown as Response,

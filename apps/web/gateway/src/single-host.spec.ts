@@ -94,6 +94,15 @@ describe('single public origin', () => {
     expect(redirect).toMatchObject({ status: 302, headers: { location: to, 'cache-control': 'no-store' } });
   });
 
+  it('redirects the application mount to the default locale with its query intact', async () => {
+    const redirect = await receive(fixture(), '/app?fixture=safe');
+
+    expect(redirect).toMatchObject({
+      status: 302,
+      headers: { location: '/app/en/?fixture=safe', 'cache-control': 'no-store' },
+    });
+  });
+
   it.each([['/app/es/unlock?sample=synthetic', '/app/es/vault/unlock?sample=synthetic']])(
     'redirects the flat vault unlock alias %s',
     async (from, to) => {
@@ -110,6 +119,10 @@ describe('single public origin', () => {
     ['auth.example.test', '/app/en/auth/sign-in', '/app/en/auth/sign-in'],
     ['app.example.test', '/app/en/home', '/app/en/home'],
     ['vault.example.test', '/app/en/vault/unlock', '/app/en/vault/unlock'],
+    ['auth.example.test', '/', '/app/en/auth/sign-in'],
+    ['vault.example.test', '/es', '/app/es/vault'],
+    ['vault.example.test', '/en/vault', '/app/en/vault'],
+    ['vault.example.test', '/es/sign-in', '/app/es/auth/sign-in'],
   ])('retires %s for document requests only', async (host, from, to) => {
     const app = fixture();
 
@@ -146,6 +159,38 @@ describe('single public origin', () => {
     const health = await receive(app, '/healthz', host);
 
     expect(health).toMatchObject({ status: 200 });
+  });
+
+  it('relocates a retired document URL only when the fetch destination permits navigation', async () => {
+    const app = fixture();
+    const path = '/en/sign-in';
+    const host = 'auth.example.test';
+    const document = await receive(app, path, host, 'GET', { 'sec-fetch-dest': 'document' });
+    const script = await receive(app, path, host, 'GET', { 'sec-fetch-dest': 'script' });
+
+    expect(document).toMatchObject({
+      status: 302,
+      headers: { location: `${origins.site}/moved/en/auth/sign-in`, 'cache-control': 'no-store' },
+    });
+    expect(script).toMatchObject({
+      status: 404,
+      body: { error: 'not_found' },
+      headers: { 'cache-control': 'no-store' },
+    });
+    expect(script.headers.location).toBeUndefined();
+  });
+
+  it('serves the Railway health probe without accepting the health host for document requests', async () => {
+    const app = fixture();
+    const host = 'healthcheck.railway.app';
+
+    await expect(receive(app, '/healthz', host)).resolves.toMatchObject({ status: 200 });
+
+    await expect(receive(app, '/en/', host)).resolves.toMatchObject({
+      status: 404,
+      body: { error: 'not_found' },
+      headers: { 'cache-control': 'no-store' },
+    });
   });
 
   it.each([

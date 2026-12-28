@@ -65,6 +65,13 @@ describe('web origins', () => {
     );
   });
 
+  it.each(['invalid origin', 'ftp://stack.localhost', 'http://site.example.test'])(
+    'rejects a malformed or insecure configured origin (%s)',
+    (site) => {
+      expect(() => webOrigins({ SITE_ORIGIN: site }, 47800)).toThrow('gateway_configuration_invalid');
+    },
+  );
+
   it('requires a public site origin in production and refuses partial split in development', () => {
     expect(() => webOrigins({ NODE_ENV: 'production' }, 47800)).toThrow('gateway_configuration_invalid');
     expect(() => webOrigins({ AUTH_ORIGIN: production.AUTH_ORIGIN }, 47800)).toThrow('gateway_configuration_invalid');

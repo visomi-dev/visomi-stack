@@ -159,6 +159,51 @@ describe('API composition', () => {
     expect(currentObservability).not.toHaveBeenCalled();
   });
 
+  it('keeps the single-origin Google callback and explicitly private requests out of telemetry', async () => {
+    const auth = {
+      config: authConfig({
+        origin: 'https://site.example.test',
+        rpId: 'site.example.test',
+        secret: 'synthetic-session-secret-with-32-bytes',
+        singleOrigin: true,
+      }),
+      middleware: [allow],
+      requireInitialized: allow,
+      requireVerifiedSession: allow,
+      database: {},
+    } as unknown as AuthRuntime;
+    const observed = vi.fn(allow);
+    const observeRequest = vi.fn((request: Request) => request.path !== '/example/vault/policy');
+    const headers = vi.fn();
+
+    vi.mocked(httpObservability).mockReturnValueOnce(observed);
+    vi.mocked(createAuthRouter).mockReturnValueOnce(
+      Router().get('/google/callback', (_request, response) => response.json({ handled: true })),
+    );
+    const app = createApp({ auth, observability: {} as Observability, observeRequest });
+
+    await expect(dispatch(app, '/auth/google/callback?code=synthetic', headers)).resolves.toMatchObject({
+      status: 200,
+      body: { handled: true },
+    });
+
+    expect(headers).toHaveBeenCalledWith(
+      expect.objectContaining({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }),
+    );
+    expect(observeRequest).not.toHaveBeenCalled();
+
+    await expect(dispatch(app, '/example/vault/policy')).resolves.toMatchObject({ status: 200 });
+
+    expect(observeRequest).toHaveBeenCalledOnce();
+    expect(observed).not.toHaveBeenCalled();
+    expect(setHttpOperation).not.toHaveBeenCalled();
+
+    await expect(dispatch(app, '/')).resolves.toMatchObject({ status: 200 });
+
+    expect(observed).toHaveBeenCalledOnce();
+    expect(setHttpOperation).toHaveBeenLastCalledWith(expect.anything(), 'api.home');
+  });
+
   it('keeps vault API requests outside the shared observability runtime', async () => {
     vi.mocked(currentObservability).mockReturnValue({} as Observability);
 
