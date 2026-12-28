@@ -705,6 +705,8 @@ partial timings when tests fail. Each row records the Playwright project, spec
 path, summed test milliseconds (including retries), and number of tests run.
 Download and extract artifacts from several successful CI runs into separate
 subdirectories under one directory, then regenerate the sorted timings file.
+After a spec split or move, use artifacts from the new layout so the merge
+reflects the current paths and timings.
 
 ```sh
 pnpm exec tsx tools/e2e-impact/cli.ts merge-durations /path/to/downloaded-artifacts

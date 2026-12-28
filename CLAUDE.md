@@ -33,6 +33,7 @@
 - This agreement and the current user request take precedence over generic skill examples. Skills provide techniques, not authority to expand the task.
 - Load only the skills relevant to the current step. Available skills are not a checklist to execute together.
 - Use the local kiss skill for simplicity decisions; see .agents/skills/README.md for routing and optional workflows.
+- Use [e2e-impact](.agents/skills/e2e-impact/SKILL.md) when touching Playwright specs, their helpers, or code that needs an E2E impact mapping.
 - Check installed versions, actual files, and configured targets before copying commands or examples. Do not downgrade or migrate tooling merely to match a skill.
 - UI accessibility and the existing design system take precedence over decorative recipes. Financial UX, marketing animation, SEO, PRDs, and exhaustive plans are conditional, not universal requirements.
 - For UI work, follow the responsibilities and precedence in .agents/skills/README.md. Use ui-ux-pro-max for UX/UI design proposals, the framework skills for implementation, accessibility for accessibility requirements, web-design-reviewer for inspection, and impeccable-design-polish for requested refinement. Load only the roles needed for the current task.
