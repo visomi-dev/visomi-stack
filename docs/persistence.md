@@ -106,6 +106,8 @@ stay bound to their original origin. The backed Vault Example enrolls a separate
 and stores its encrypted copy server-side after you save 12 generated words.
 See [Vault and Cloud examples](persistence-examples.md#back-up-and-restore-a-vault-note).
 
+See [Vault passkey options](architecture/adr/vault-passkey-options.md) for the vault gateway design.
+
 ## Optional offline PIN unlock
 
 Devices without passkey PRF can explicitly select the short-PIN adapter. This
