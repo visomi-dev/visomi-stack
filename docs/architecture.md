@@ -160,6 +160,8 @@ WebAuthn assertion and receives no PRF result, PIN or clear vault key.
 Vault data requests have a separate per-address rate limit from authentication.
 Both count against the same service-wide limit.
 
+See [Vault passkey options](architecture/adr/vault-passkey-options.md) for the vault gateway design.
+
 ## Screaming Architecture and Domain-Driven Design
 
 This is the architectural direction for feature development. Top-level feature
