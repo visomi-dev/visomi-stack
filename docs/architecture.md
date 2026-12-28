@@ -159,6 +159,11 @@ vault API operations are excluded from HTTP telemetry in both modes.
 
 Vault data requests have a separate per-address rate limit from authentication
 in both modes. Both count against the same service-wide limit.
+The gateway limits requests that reach its application session middleware
+to 300 per minute per client address, including single-mode requests to
+`/app` and `/app/` that restore a session. This in-memory budget is separate
+from the API budgets, with one for the single-mode app and one per Angular
+host in split mode.
 
 Legacy localized auth and vault links use 302 redirects with
 `Cache-Control: no-store`. In split mode the site redirects legacy `/app/{en,es}/…`

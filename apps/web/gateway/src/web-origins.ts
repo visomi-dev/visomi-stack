@@ -124,6 +124,18 @@ export function localizedDocument(request: Request, path = request.path): boolea
   );
 }
 
+export function applicationDocument(request: Request, path?: string): boolean {
+  const destination = request.get('sec-fetch-dest');
+
+  return (!destination || ['document', 'frame', 'iframe'].includes(destination)) && localizedDocument(request, path);
+}
+
+export function redirectQuery(originalUrl: string): string {
+  const start = originalUrl.indexOf('?');
+
+  return start === -1 ? '' : `?${originalUrl.slice(start + 1)}`;
+}
+
 export function documentOwner(path: string, query: Request['query']): Surface {
   if (/^\/auth(?:\/|$)/.test(path)) {
     return 'auth';
@@ -176,7 +188,7 @@ export function legacyRedirect(origins: SplitOrigins, surface: keyof SplitOrigin
     const { locale, path } = legacy;
     const owner = surface === 'site' ? documentOwner(path, request.query) : surface;
     const origin = surface === 'site' ? origins[owner] : '';
-    const query = request.originalUrl.slice(request.path.length);
+    const query = redirectQuery(request.originalUrl);
 
     return response
       .set('cache-control', 'no-store')
@@ -187,7 +199,7 @@ export function legacyRedirect(origins: SplitOrigins, surface: keyof SplitOrigin
 export function legacyDocument(value: string) {
   const match = /^\/app\/(en|es)(\/.*)?$/.exec(value);
 
-  return match ? { locale: match[1], path: match[2] ?? '/' } : undefined;
+  return match ? { locale: match[1] === 'es' ? 'es' : 'en', path: match[2] ?? '/' } : undefined;
 }
 
 export function currentPath(surface: Surface, path: string): string {

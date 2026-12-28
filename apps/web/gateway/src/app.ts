@@ -10,6 +10,7 @@ import {
   type Observability,
 } from '@visomi-stack/web-backend-shared';
 import express, { Router, static as serveStatic, type RequestHandler, type Express } from 'express';
+import { rateLimit } from 'express-rate-limit';
 
 import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import type { SiteModule } from './site-module';
@@ -19,6 +20,7 @@ import { pageErrors } from './page-errors';
 import { sessionContinuation } from './session-continuation';
 import { privateApiRequest, servesApi } from './surface-api';
 import {
+  applicationDocument,
   continuationPath,
   privateDocument,
   currentPath,
@@ -27,6 +29,7 @@ import {
   hasHost,
   legacyRedirect,
   localizedDocument,
+  redirectQuery,
   singleLegacyVaultPath,
   rejectForeignOrigin,
   type Surface,
@@ -164,6 +167,25 @@ export function createGatewayApp(options: GatewayOptions) {
   return app;
 }
 
+function documentLimiter(): RequestHandler {
+  return rateLimit({
+    windowMs: 60_000,
+    limit: 300,
+    legacyHeaders: false,
+    standardHeaders: false,
+    // Keep the library's default checks and proxy-aware IPv6 subnet keys.
+    logger: { error: discardLimitDiagnostic, warn: discardLimitDiagnostic },
+    handler: (_request, response, next) => {
+      response.set('retry-after', '60').set('cache-control', 'no-store');
+      next(new HttpError(429, 'rate_limited'));
+    },
+  });
+}
+
+function discardLimitDiagnostic(): void {
+  // Raw library diagnostics can contain client addresses.
+}
+
 function registerSite(app: Express, options: GatewayOptions, origins: SplitOrigins | undefined): void {
   const site = options.site;
 
@@ -228,7 +250,7 @@ function registerSingleApplication(app: Express, options: GatewayOptions): void 
     app.get(applicationMount, (request, response) =>
       response
         .set('cache-control', 'no-store')
-        .redirect(302, `${applicationMount}/en/${request.originalUrl.slice(request.path.length)}`),
+        .redirect(302, `${applicationMount}/en/${redirectQuery(request.originalUrl)}`),
     );
     app.use(singleRedirect);
   }
@@ -237,19 +259,21 @@ function registerSingleApplication(app: Express, options: GatewayOptions): void 
     // Public assets and error documents remain available during an authentication outage.
     const authentication = Router();
 
-    authentication.use(
-      (request, _response, next) => {
-        const path = request.path.slice(applicationMount.length);
+    authentication.use((request, _response, next) => {
+      const path = request.path.slice(applicationMount.length);
 
-        next(
-          (request.path === applicationMount || request.path.startsWith(`${applicationMount}/`)) &&
-            (path === '/' || path === '' || localizedDocument(request, path))
-            ? undefined
-            : 'router',
-        );
-      },
-      ...options.auth.middleware,
-    );
+      next(
+        (request.path === applicationMount || request.path.startsWith(`${applicationMount}/`)) &&
+          (path === '/' || path === '' || applicationDocument(request, path))
+          ? undefined
+          : 'router',
+      );
+    });
+    authentication.use(documentLimiter());
+    for (const middleware of options.auth.middleware) {
+      authentication.use(middleware);
+    }
+
     app.use(authentication);
   }
 
@@ -283,7 +307,7 @@ const singleRedirect: RequestHandler = (request, response, next) => {
   const legacy = legacyDocument(request.path);
 
   if (legacy && localizedDocument(request, request.path.slice(applicationMount.length))) {
-    const query = request.originalUrl.slice(request.path.length);
+    const query = redirectQuery(request.originalUrl);
     const path = legacy.path;
     const target = singleLegacyVaultPath(path, new URLSearchParams(query))
       ? vaultPath(currentPath('vault', path), true)
@@ -388,13 +412,13 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: Spli
         }
 
         const path = request.path.slice(3);
-        const language = request.path.slice(1, 3);
+        const language = request.path.startsWith('/es') ? '/es' : '/en';
 
         if (path === '' || (path === '/' && surface !== 'vault')) {
           const entry = { auth: '/sign-in', app: '/home', vault: '/' };
-          const query = request.originalUrl.slice(request.path.length);
+          const query = redirectQuery(request.originalUrl);
 
-          return response.set('cache-control', 'no-store').redirect(302, `/${language}${entry[surface]}${query}`);
+          return response.set('cache-control', 'no-store').redirect(302, `${language}${entry[surface]}${query}`);
         }
 
         return next();
@@ -404,11 +428,12 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: Spli
         const authentication = Router();
 
         authentication.use((request, _response, next) => {
-          next(localizedDocument(request) ? undefined : 'router');
+          next(applicationDocument(request) ? undefined : 'router');
         });
 
         const middleware = options.auth.surfaces?.[surface] ?? options.auth.middleware;
 
+        authentication.use(documentLimiter());
         authentication.use(...middleware, sessionDocuments(surface, options.auth, continuation, origins));
         router.use(authentication);
       }

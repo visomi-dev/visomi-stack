@@ -1,6 +1,6 @@
 import type { Request, RequestHandler } from 'express';
 
-import { currentPath, legacyDocument, localizedDocument, type Surface } from './web-origins';
+import { currentPath, legacyDocument, localizedDocument, redirectQuery, type Surface } from './web-origins';
 
 import { applicationMount, authPath, vaultPath } from '@visomi-stack/web-shared-observability';
 
@@ -23,7 +23,7 @@ export function retiredLocation(request: Request, surface: Surface, site: string
     return undefined;
   }
 
-  const locale = match?.[1] ?? 'en';
+  const locale = match?.[1] === 'es' ? 'es' : 'en';
   const oldPath = match?.[2] ?? '/';
 
   if (!safePath.test(oldPath)) {
@@ -31,7 +31,7 @@ export function retiredLocation(request: Request, surface: Surface, site: string
   }
 
   const target = movedPath(surface, oldPath);
-  const query = request.originalUrl.slice(request.path.length);
+  const query = redirectQuery(request.originalUrl);
 
   return `${site}${mount}/${locale}${target}${query}`;
 }
@@ -60,7 +60,7 @@ export const movedDocument: RequestHandler = (request, response, next) => {
     return response.status(404).set('cache-control', 'no-store').json({ error: 'not_found' });
   }
 
-  const query = request.originalUrl.slice(request.path.length);
+  const query = redirectQuery(request.originalUrl);
 
   return response
     .set('clear-site-data', '"cache"')

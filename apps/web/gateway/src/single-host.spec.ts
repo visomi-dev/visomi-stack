@@ -84,6 +84,10 @@ describe('single public origin', () => {
 
   it.each([
     ['/app/es/sign-up?returnTo=%2Fhome', '/app/es/auth/sign-up?returnTo=%2Fhome'],
+    [
+      '/app/es/sign-up?next=//evil.example&next=%2F%2Fevil.example',
+      '/app/es/auth/sign-up?next=//evil.example&next=%2F%2Fevil.example',
+    ],
     ['/app/en/db-example?fixture=safe', '/app/en/vault/db-example?fixture=safe'],
     ['/app/es/db-example/vault?example=safe', '/app/es/vault?example=safe'],
     ['/app/en/security?tenantId=synthetic', '/app/en/vault/security?tenantId=synthetic'],

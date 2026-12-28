@@ -232,6 +232,34 @@ describe('split gateway', () => {
     }
   });
 
+  it.each([
+    ['auth', '/en', '/en/sign-in'],
+    [
+      'app',
+      '/es/?next=https://evil.example&next=%2F%2Fevil.example',
+      '/es/home?next=https://evil.example&next=%2F%2Fevil.example',
+    ],
+    ['vault', '/es?next=//evil.example&next=%2f', '/es/?next=//evil.example&next=%2f'],
+    ['app', '/app/es//evil.example?next=%2F%2Fevil.example', '/es//evil.example?next=%2F%2Fevil.example'],
+  ] as const)('keeps the %s redirect for %s on its configured host', async (surface, path, location) => {
+    const { request } = fixture();
+    const response = await request(surface, path);
+
+    expect(response).toMatchObject({ status: 302, headers: { location, 'cache-control': 'no-store' } });
+    expect(new URL(String(response.headers.location), origins[surface]).origin).toBe(origins[surface]);
+  });
+
+  it.each(['/es//evil.example', '/es/%2F%2Fevil.example'])(
+    'does not treat %s as a locale entry redirect',
+    async (path) => {
+      const { request } = fixture();
+      const response = await request('app', path);
+
+      expect(response).toMatchObject({ status: 200, body: { origin: origins.app } });
+      expect(response.headers.location).toBeUndefined();
+    },
+  );
+
   it('requires an exact host, a known locale and a read method for legacy redirects', async () => {
     const { request } = fixture();
 
