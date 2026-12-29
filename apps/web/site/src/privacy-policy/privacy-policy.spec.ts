@@ -35,7 +35,8 @@ it.each([
   { locale: 'es', effective: 'Vigente desde el 1 de enero de 2027.' },
 ] as const)('includes the contact and effective date without draft markers in $locale', ({ locale, effective }) => {
   expect(policies[locale]).toContain(effective);
-  expect(policies[locale]).toContain('[visomi.dev@gmail.com](mailto:visomi.dev@gmail.com)');
+  expect(policies[locale]).toContain('[hi@visomi.dev](mailto:hi@visomi.dev)');
+  expect(policies[locale]).not.toContain('visomi.dev@gmail.com');
   expect(policies[locale]).not.toMatch(/\b(?:UNCONFIRMED|SIN CONFIRMAR|TODO)\b/);
 });
 
