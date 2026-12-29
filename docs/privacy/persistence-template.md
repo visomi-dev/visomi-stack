@@ -7,7 +7,9 @@ publication. It is not a certification or a published notice. Replace every
 features. See the [integration guide](../persistence.md) and
 [executed evidence](../reviews/persistence-milestone.md).
 
-See the unpublished Stack notice drafts in [English](stack-notice.en.md) and [Spanish](stack-notice.es.md).
+See the Stack policy in [English](../../apps/web/site/src/privacy-policy/en.md) and
+[Spanish](../../apps/web/site/src/privacy-policy/es.md), and its
+[code and deployment evidence](stack-notice-evidence.md).
 
 ## Product notice base
 

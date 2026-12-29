@@ -1,0 +1,20 @@
+---
+import { browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
+
+import { sitePath, type SiteLocale } from '../../content/site';
+import Link from '../link.astro';
+
+type Props = { locale: SiteLocale };
+const { locale } = Astro.props;
+const copy = browserPrivacyCopy[locale];
+---
+
+<div class="flex flex-wrap gap-x-4">
+  <Link href={sitePath(locale, 'privacy')} variant="muted" class="inline-flex min-h-11 items-center">
+    {copy.title}
+  </Link>
+
+  <Link href={sitePath(locale, 'privacy-policy')} variant="muted" class="inline-flex min-h-11 items-center">
+    {copy.policy}
+  </Link>
+</div>

@@ -113,7 +113,7 @@ test(
 
     await expect(page.getByRole('heading', { name: site.copy.manualHeading })).toBeVisible();
 
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: site.copy.privacy })).toBeVisible();
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: site.copy.title, exact: true })).toBeVisible();
 
     expect(observed).toEqual([]);
 
@@ -244,7 +244,7 @@ test(
 
     expect(returnVisit.status()).toBe(204);
 
-    await page.locator('app-sidebar').getByRole('link', { name: site.copy.privacy }).click();
+    await page.locator('app-sidebar').getByRole('link', { name: site.copy.privacy, exact: true }).click();
 
     await expect(page).toHaveURL(appPage('/en/privacy/settings'));
 

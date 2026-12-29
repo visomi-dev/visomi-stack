@@ -4,8 +4,9 @@ import SiteLayout from '../../../layouts/site.astro';
 import ConsentNotice from '../../../components/site/consent-notice.astro';
 import Container from '../../../components/container.astro';
 import Heading from '../../../components/heading.astro';
+import Link from '../../../components/link.astro';
 import Text from '../../../components/text.astro';
-import type { SiteLocale } from '../../../content/site';
+import { sitePath, type SiteLocale } from '../../../content/site';
 
 const locale: SiteLocale = Astro.params.locale === 'es' ? 'es' : 'en';
 const copy = browserPrivacyCopy[locale];
@@ -44,5 +45,9 @@ const copy = browserPrivacyCopy[locale];
 
       <ConsentNotice locale={locale} settings />
     </section>
+
+    <Link href={sitePath(locale, 'privacy-policy')} class="inline-flex min-h-11 items-center justify-self-start">
+      {copy.policy}
+    </Link>
   </Container>
 </SiteLayout>

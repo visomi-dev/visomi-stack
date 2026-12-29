@@ -2,6 +2,7 @@ export const browserPrivacyCopy = {
   en: {
     title: 'Privacy settings',
     privacy: 'Privacy',
+    policy: 'Privacy policy',
     reportsTitle: 'Error reports',
     invitation: 'You can share visit counts, feature activity, performance data, and errors to improve Visomi Stack.',
     manualHeading: 'Send one error report',
@@ -20,7 +21,7 @@ export const browserPrivacyCopy = {
     telemetry:
       'We record predefined feature activity and use timings and predefined outcomes to find slow pages, diagnose errors, and check that sign-in and vault operations work. We don’t send URLs, IDs for people or resources, account or vault data, or original error messages or stack traces.',
     revoke:
-      'Choose No thanks here to stop automatic sharing in this browser. You can return using the Privacy link. Your choice doesn’t affect account access or server diagnostics.',
+      'Choose No thanks here to stop automatic sharing in this browser. You can return using the link to your privacy settings. Your choice doesn’t affect account access or server diagnostics.',
     pending: 'Error report available',
     reports: 'Pending error reports',
     manual:
@@ -45,6 +46,7 @@ export const browserPrivacyCopy = {
   es: {
     title: 'Configuración de privacidad',
     privacy: 'Privacidad',
+    policy: 'Política de privacidad',
     reportsTitle: 'Reportes de error',
     invitation: 'Puedes compartir datos de visitas, uso de funciones, rendimiento y errores para mejorar Visomi Stack.',
     manualHeading: 'Enviar un reporte de error',
@@ -63,7 +65,7 @@ export const browserPrivacyCopy = {
     telemetry:
       'Registramos eventos predefinidos de uso de funciones y usamos mediciones de tiempo y resultados predefinidos para detectar páginas lentas, diagnosticar errores y comprobar que el inicio de sesión y las operaciones del vault funcionan. No enviamos direcciones web, identificadores de personas o recursos, datos de tu cuenta o del vault, ni mensajes originales o trazas de error.',
     revoke:
-      'Elige No compartir aquí para detener el envío automático en este navegador. Puedes volver desde el enlace Privacidad. Tu decisión no afecta el acceso a tu cuenta ni los diagnósticos del servidor.',
+      'Elige No compartir aquí para detener el envío automático en este navegador. Puedes volver desde el enlace a tu configuración de privacidad. Tu decisión no afecta el acceso a tu cuenta ni los diagnósticos del servidor.',
     pending: 'Reporte de error disponible',
     reports: 'Reportes de error pendientes',
     manual:

@@ -1,11 +1,11 @@
 ---
-import { browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
 import Container from '../container.astro';
 import Text from '../text.astro';
 import Heading from '../heading.astro';
 import Brand from './brand.astro';
 import Link from '../link.astro';
 import Icon from './icon.astro';
+import PrivacyLinks from './privacy-links.astro';
 import { applicationPath, repositoryUrl, siteCopy, sitePath, type SiteLocale } from '../../content/site';
 type Props = { locale: SiteLocale };
 const { locale } = Astro.props;
@@ -106,9 +106,7 @@ const copy = siteCopy[locale];
         © {new Date().getUTCFullYear()} Visomi Stack
       </Text>
 
-      <Link href={`/${locale}/privacy/`} variant="muted" class="inline-flex min-h-11 items-center">
-        {browserPrivacyCopy[locale].privacy}
-      </Link>
+      <PrivacyLinks locale={locale} />
 
       <Link href="#top" variant="muted" underline="none" class="inline-flex min-h-11 items-center">
         {copy.backTop}

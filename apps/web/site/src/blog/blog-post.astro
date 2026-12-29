@@ -1,9 +1,8 @@
 ---
-import { text } from '@visomi-stack/web-frontend-ui';
-
 import Container from '../components/container.astro';
 import Heading from '../components/heading.astro';
 import Link from '../components/link.astro';
+import Prose from '../components/prose.astro';
 import Text from '../components/text.astro';
 import type { SiteLocale } from '../content/site';
 import SiteLayout from '../layouts/site.astro';
@@ -95,33 +94,12 @@ const schema =
           </Text>
         </header>
 
-        <div
-          class:list={[
-            'blog-prose space-y-4 wrap-anywhere [&_a]:text-blue-700 [&_a]:underline [&_a]:underline-offset-4 [&_a]:focus-visible:outline-2 [&_a]:dark:text-blue-300 [&_h2]:mt-9 [&_h3]:mt-6 [&_li]:ms-6 [&_li+li]:mt-2 [&_ol]:list-decimal [&_pre]:overflow-auto [&_ul]:list-disc',
-            text.classes({ leading: 'relaxed' }),
-          ]}
-        >
+        <Prose>
           <Fragment set:html={post.bodyHtml} />
-        </div>
+        </Prose>
       </article>
     </Container>
   </SiteLayout>
 ) : (
   <BlogStatus locale={locale} status={result.status === 404 ? 404 : 503} />
 )}
-
-<style>
-  .blog-prose :global(h2),
-  .blog-prose :global(h3) {
-    font-weight: 600;
-    line-height: 1.25;
-  }
-
-  .blog-prose :global(h2) {
-    font-size: 1.5rem;
-  }
-
-  .blog-prose :global(h3) {
-    font-size: 1.25rem;
-  }
-</style>

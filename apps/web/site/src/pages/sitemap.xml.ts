@@ -6,13 +6,13 @@ import { publishedBlogPaths } from '../blog/blog-posts';
 import { buildSitemap } from '../blog/xml';
 import { sitePath, type SitePage } from '../content/site';
 
-const pages: SitePage[] = ['home', 'architecture', 'docs', 'ui', 'foundations', 'blog'];
+const pages: SitePage[] = ['home', 'architecture', 'docs', 'ui', 'foundations', 'blog', 'privacy', 'privacy-policy'];
 
 export const GET: APIRoute = async ({ locals, site, url }) => {
   const posts = await readBlog(locals, publishedBlogPaths);
   const absolute = (path: string) => new URL(path, site ?? url).href;
   const publicPages = (['en', 'es'] as const).flatMap((locale) =>
-    [...pages.map((page) => sitePath(locale, page)), `/${locale}/privacy/`].map((path) => ({ url: absolute(path) })),
+    pages.map((page) => ({ url: absolute(sitePath(locale, page)) })),
   );
   const publicPosts = posts.available
     ? posts.value.map(({ locale, slug, lastModified }) => ({ url: absolute(blogPostPath(locale, slug)), lastModified }))

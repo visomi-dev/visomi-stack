@@ -1,4 +1,33 @@
-import { expect, test, address, authPage } from './support/fixtures';
+import { expect, test, address, authPage, sitePage } from './support/fixtures';
+
+for (const { path, locale, label, settings } of [
+  { path: 'sign-in', locale: 'en', label: 'Privacy policy', settings: 'Privacy' },
+  { path: 'sign-up', locale: 'es', label: 'Política de privacidad', settings: 'Privacidad' },
+] as const) {
+  test(`${path} links to the localized public policy`, { tag: ['@sign-in', '@sign-up'] }, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+
+    await page.goto(authPage(`/${locale}/${path}`));
+
+    const footer = page.getByRole('contentinfo');
+    const policy = footer.getByRole('link', { name: label, exact: true });
+    const destination = sitePage(`/${locale}/privacy-policy/`);
+
+    await expect(footer.getByRole('link', { name: settings, exact: true })).toBeVisible();
+
+    await expect(policy).toHaveAttribute('href', destination);
+
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+    expect(scrollWidth).toBeLessThanOrEqual(320);
+
+    await policy.click();
+
+    await expect(page).toHaveURL(destination);
+
+    await expect(page.getByRole('heading', { name: label, level: 1, exact: true })).toBeVisible();
+  });
+}
 
 test(
   'keeps the device review destination when changing the sign-in language',

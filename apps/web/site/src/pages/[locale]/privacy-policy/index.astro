@@ -1,0 +1,71 @@
+---
+import { browserPrivacyCopy } from '@visomi-stack/web-shared-observability';
+
+import Container from '../../../components/container.astro';
+import Heading from '../../../components/heading.astro';
+import Link from '../../../components/link.astro';
+import Prose from '../../../components/prose.astro';
+import Text from '../../../components/text.astro';
+import { isSiteLocale, sitePath } from '../../../content/site';
+import SiteLayout from '../../../layouts/site.astro';
+import * as english from '../../../privacy-policy/en.md';
+import * as spanish from '../../../privacy-policy/es.md';
+
+const { locale } = Astro.params;
+
+if (!isSiteLocale(locale)) return new Response(null, { status: 404 });
+
+const { Content, getHeadings } = locale === 'en' ? english : spanish;
+const sections = getHeadings().filter(({ depth }) => depth === 2);
+const title = browserPrivacyCopy[locale].policy;
+const description =
+  locale === 'en'
+    ? 'Learn how Visomi Stack uses and protects your data and how to exercise your privacy rights.'
+    : 'Conoce cómo Visomi Stack usa y protege tus datos y cómo ejercer tus derechos de privacidad.';
+const toc = locale === 'en' ? 'On this page' : 'En esta página';
+const alternates = {
+  en: new URL(sitePath('en', 'privacy-policy'), Astro.site ?? Astro.url).href,
+  es: new URL(sitePath('es', 'privacy-policy'), Astro.site ?? Astro.url).href,
+};
+const canonical = alternates[locale];
+---
+
+<SiteLayout locale={locale} page="privacy-policy" title={title} description={description}>
+  <Fragment slot="head">
+    <link rel="canonical" href={canonical} />
+
+    <meta property="og:url" content={canonical} />
+
+    <link rel="alternate" hreflang="en" href={alternates.en} />
+
+    <link rel="alternate" hreflang="es" href={alternates.es} />
+
+    <link rel="alternate" hreflang="x-default" href={alternates.en} />
+  </Fragment>
+
+  <Container width="md" gutter="compact" class="space-y-8 py-8 sm:py-12">
+    <Heading as="h1" ui-size="hero" class="wrap-anywhere">
+      {title}
+    </Heading>
+
+    <nav aria-labelledby="privacy-policy-contents" class="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+      <Text id="privacy-policy-contents" weight="semibold">
+        {toc}
+      </Text>
+
+      <ul class="mt-2 grid sm:grid-cols-2 sm:gap-x-4">
+        {sections.map(({ slug, text }) => (
+          <li class="min-w-0">
+            <Link href={`#${slug}`} class="inline-flex min-h-11 items-center py-1 wrap-anywhere">
+              {text}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <Prose>
+      <Content />
+    </Prose>
+  </Container>
+</SiteLayout>

@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Footer from '../components/site/footer.astro';
 import SiteTelemetry from '../components/site/telemetry.astro';
 import favicon from '../../../../../assets/brand/favicon.svg?url';
 import darkFavicon from '../../../../../assets/brand/favicon-dark.svg?url';
@@ -9,11 +10,12 @@ type Props = {
   title: string;
   description?: string;
   telemetry?: boolean;
+  footer?: boolean;
   lang?: 'en' | 'es' | 'es-MX';
   ogType?: 'website' | 'article';
 };
 
-const { locale, title, description, telemetry = true, lang = locale, ogType = 'website' } = Astro.props;
+const { locale, title, description, telemetry = true, footer = true, lang = locale, ogType = 'website' } = Astro.props;
 ---
 
 <!doctype html>
@@ -46,7 +48,9 @@ const { locale, title, description, telemetry = true, lang = locale, ogType = 'w
     {telemetry && <SiteTelemetry />}
   </head>
 
-  <body class="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+  <body id="top" class="min-h-screen bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
     <slot />
+
+    {footer && <Footer locale={locale} />}
   </body>
 </html>
