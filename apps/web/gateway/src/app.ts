@@ -198,14 +198,17 @@ function registerSite(app: Express, options: GatewayOptions, origins: SplitOrigi
   app.use(/^\/(?:en|es)\/blog(?:\/|$)/, markOperation('blog.index'));
   app.use(/^\/(?:en|es)\/blog\/[^/]+\/?$/, markOperation('blog.article'));
   app.use(/^\/(?:en|es)\/blog\/rss\.xml\/?$/, markOperation('blog.feed'));
-  app.use((request, response, next) =>
-    site.handler(request, response, next, {
+  app.use((request, response, next) => {
+    // Google has the URL without a trailing slash, and the site requires one.
+    request.url = request.url.replace(/^(\/(?:en|es)\/privacy-policy)(?=\?|$)/, '$1/');
+
+    return site.handler(request, response, next, {
       database: options.database,
       cspNonce: response.locals['cspNonce'],
       appOrigin: origins?.app ?? applicationMount,
       authOrigin: origins?.auth ?? applicationMount,
-    }),
-  );
+    });
+  });
 }
 
 function singleHosts(origins: Extract<WebOrigins, { mode: 'single' }>): RequestHandler {

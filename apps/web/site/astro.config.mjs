@@ -9,6 +9,7 @@ export default defineConfig({
   output: 'server',
   outDir: '../../../dist/apps/web/site',
   trailingSlash: 'always',
+  markdown: { smartypants: false },
   build: { inlineStylesheets: 'never' },
   i18n: {
     defaultLocale: 'en',

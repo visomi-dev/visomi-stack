@@ -4,7 +4,7 @@ import { es } from './es';
 import { applicationMount } from '@visomi-stack/web-shared-observability';
 
 export type SiteLocale = 'en' | 'es';
-export type SitePage = 'home' | 'architecture' | 'docs' | 'ui' | 'foundations' | 'blog';
+export type SitePage = 'home' | 'architecture' | 'docs' | 'ui' | 'foundations' | 'blog' | 'privacy' | 'privacy-policy';
 
 export const repositoryUrl = 'https://github.com/visomi-dev/visomi-stack';
 const paths: Record<SitePage, string> = {
@@ -14,6 +14,8 @@ const paths: Record<SitePage, string> = {
   ui: 'ui/',
   foundations: 'foundations/',
   blog: 'blog/',
+  privacy: 'privacy/',
+  'privacy-policy': 'privacy-policy/',
 };
 
 export function sitePath(locale: SiteLocale, page: SitePage): string {

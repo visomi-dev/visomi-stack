@@ -6,6 +6,7 @@ import Text from '../../../components/text.astro';
 import Heading from '../../../components/heading.astro';
 import BaseLayout from '../../../layouts/base.astro';
 import BrowserPrivacy from '../../../components/site/browser-privacy.astro';
+import PrivacyLinks from '../../../components/site/privacy-links.astro';
 import AppShell from '../../../components/app-shell.astro';
 import Sidebar from '../../../components/sidebar.astro';
 import Topbar from '../../../components/topbar.astro';
@@ -30,7 +31,7 @@ const destinations = [
 ];
 ---
 
-<BaseLayout locale={locale} title={labels.names['app-shell']} description={labels.shellNote}>
+<BaseLayout locale={locale} title={labels.names['app-shell']} description={labels.shellNote} footer={false}>
   <AppShell content-id="shell-main" skip-label={labels.skipContent}>
     <Sidebar slot="sidebar" label={labels.primaryNavigation}>
       <a
@@ -167,9 +168,11 @@ const destinations = [
 
     <footer
       slot="footer"
-      class="border-t border-zinc-200 px-5 py-6 text-xs text-zinc-600 sm:px-8 dark:border-zinc-800 dark:text-zinc-400"
+      class="flex flex-wrap items-center justify-between gap-x-4 border-t border-zinc-200 px-5 py-3 text-xs text-zinc-600 sm:px-8 dark:border-zinc-800 dark:text-zinc-400"
     >
       {labels.shellFooter}
+
+      <PrivacyLinks locale={locale} />
     </footer>
 
     <Navbar slot="mobile" aria-label={labels.primaryNavigation}>

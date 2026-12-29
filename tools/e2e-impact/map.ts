@@ -32,6 +32,7 @@ export const crossFeatureSpecs: Readonly<Record<string, readonly string[]>> = {}
 
 export const sourceTags = {
   'apps/web/auth/src/app/auth/**': authTags,
+  'apps/web/auth/src/app/auth/layouts/auth-layout/**': ['@consent'],
   'apps/web/vault/src/app/**': vaultTags,
   'apps/web/vault/src/app/shared/vault/unlock-passkeys.ts': ['@passkeys', ...vaultTags],
   'libs/web/frontend/angular/src/app/auth/**': authTags,
@@ -154,6 +155,8 @@ export const sourceTags = {
   'apps/web/site/src/pages/{404.astro,500.astro,*/{foundations,button,ui}.astro,*/{system-errors,ui}/**}': ['@site'],
   'apps/web/site/src/pages/*/ui/shell.astro': ['@shell'],
   'apps/web/site/src/pages/*/privacy/**': ['@consent'],
+  'apps/web/site/src/{privacy-policy/**,pages/*/privacy-policy/**}': ['@site-pages'],
+  'apps/web/site/src/components/prose.astro': ['@blog'],
   'apps/web/site/src/components/{site/**,app-shell.astro,nav-item.astro,navbar.astro,sidebar.astro,theme-*.astro,topbar.astro}':
     ['@shell', '@i18n', '@consent'],
   'apps/web/site/src/{content/**,i18n.ts}': ['@site', '@site-pages', '@i18n'],

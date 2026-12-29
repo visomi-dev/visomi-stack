@@ -291,7 +291,7 @@ test(
 
     await page.keyboard.press('Tab');
 
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: copy.privacy })).toBeFocused();
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: copy.privacy, exact: true })).toBeFocused();
   },
 );
 
@@ -302,7 +302,7 @@ test('lets desktop keyboard focus reach the page behind the card', area, async (
 
   const copy = browserPrivacyCopy.en;
   const card = page.getByRole('region', { name: copy.title });
-  const privacy = page.getByRole('contentinfo').getByRole('link', { name: copy.privacy });
+  const privacy = page.getByRole('contentinfo').getByRole('link', { name: copy.title, exact: true });
 
   await expect(card).toHaveCSS('position', 'fixed');
 
@@ -321,7 +321,7 @@ test('lets desktop keyboard focus reach the page behind the card', area, async (
   await expect(card).toHaveCSS('opacity', '1');
 });
 
-async function openPrivacySettings(page: Page, locale: 'en' | 'es', drawer: boolean) {
+async function openPrivacySettings(page: Page, locale: 'en' | 'es', label: string, drawer: boolean) {
   if (drawer) {
     await page
       .locator('nav[appUI="navbar"]')
@@ -329,7 +329,7 @@ async function openPrivacySettings(page: Page, locale: 'en' | 'es', drawer: bool
       .click();
   }
 
-  await page.getByRole('link', { name: browserPrivacyCopy[locale].privacy, exact: true }).click();
+  await page.getByRole('link', { name: label, exact: true }).click();
 }
 
 for (const surface of surfaces.slice(0, 2)) {
@@ -440,7 +440,12 @@ for (const surface of surfaces.slice(0, 2)) {
 
         await expect(choice).toBeHidden();
 
-        await openPrivacySettings(page, appearance.locale, surface.name === 'app' && appearance.viewport === mobile);
+        await openPrivacySettings(
+          page,
+          appearance.locale,
+          surface.name === 'website' ? copy.title : copy.privacy,
+          surface.name === 'app' && appearance.viewport === mobile,
+        );
 
         await expect(page).toHaveURL(settings);
 

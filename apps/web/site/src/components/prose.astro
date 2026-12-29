@@ -1,0 +1,28 @@
+---
+import { text } from '@visomi-stack/web-frontend-ui';
+---
+
+<div
+  class:list={[
+    'site-prose space-y-4 wrap-anywhere [&_a]:text-blue-700 [&_a]:underline [&_a]:underline-offset-4 [&_a]:focus-visible:outline-2 [&_a]:dark:text-blue-300 [&_h2]:mt-9 [&_h3]:mt-6 [&_li]:ms-6 [&_li+li]:mt-2 [&_ol]:list-decimal [&_pre]:overflow-auto [&_ul]:list-disc',
+    text.classes({ leading: 'relaxed' }),
+  ]}
+>
+  <slot />
+</div>
+
+<style>
+  .site-prose :global(h2),
+  .site-prose :global(h3) {
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .site-prose :global(h2) {
+    font-size: 1.5rem;
+  }
+
+  .site-prose :global(h3) {
+    font-size: 1.25rem;
+  }
+</style>

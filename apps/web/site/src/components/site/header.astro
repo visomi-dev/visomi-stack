@@ -10,7 +10,7 @@ import LinkButton from '../link-button.astro';
 import Icon from './icon.astro';
 import { blogLanguage } from '../../blog/blog-copy';
 import { applicationPath, siteCopy, sitePath, type SiteLocale, type SitePage } from '../../content/site';
-type Props = { locale: SiteLocale; page: SitePage | 'privacy'; languagePath?: string };
+type Props = { locale: SiteLocale; page: SitePage; languagePath?: string };
 const { locale, page, languagePath } = Astro.props;
 const copy = siteCopy[locale];
 const pages = ['home', 'architecture', 'docs', 'ui', 'blog'] as const;
