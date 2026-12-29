@@ -35,6 +35,13 @@ Astro shell previews, Angular authentication and error layouts, authenticated
 navigation and the foundations shell. Textual product names, page titles and
 technical references to Nx remain ordinary content.
 
+## Google sign-in
+
+`google-g.png` is the full-colour Google G, downscaled to 80 × 82 pixels from
+[Google's official PNG](https://developers.google.com/static/identity/images/g-logo.png).
+The single-domain Angular app copies it to `brand/` for the Google authentication
+button, served from the same origin at `/brand/google-g.png`.
+
 ## Loading indicators
 
 `visomi-loader.svg` is the owner's original editable animation source, preserved

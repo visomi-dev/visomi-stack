@@ -11,6 +11,59 @@ const google = (page: Page) => page.getByRole('button', { name: 'Continue with G
 const callbackPath = '/api/auth/google/callback';
 const authorizeOrigin = 'https://accounts.google.com';
 
+for (const [locale, label] of [
+  ['en', 'Continue with Google'],
+  ['es', 'Continuar con Google'],
+]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(
+      `fits the Google logo and label at 320px in ${locale} and ${colorScheme}`,
+      { tag: '@google' },
+      async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 750 });
+
+        await page.goto(authPage(`/${locale}/sign-in`));
+
+        // Playwright Firefox drops the emulated color scheme on the first navigation.
+        await page.emulateMedia({ colorScheme });
+
+        const button = page.getByRole('button', { name: label, exact: true });
+        const logo = button.locator('img');
+
+        await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+
+        await expect(button).toBeEnabled();
+
+        await expect(logo).toBeVisible();
+
+        await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+        await page.evaluate(() => document.fonts.ready);
+
+        const dimensions = await logo.evaluate((image: HTMLImageElement) => {
+          const { width, height } = image.getBoundingClientRect();
+
+          return { width, height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight };
+        });
+
+        expect(dimensions.width).toBe(20);
+        expect(dimensions.height).toBeCloseTo(
+          (dimensions.width * dimensions.naturalHeight) / dimensions.naturalWidth,
+          1,
+        );
+
+        await expect(logo.locator('..')).toHaveCSS('column-gap', '10px');
+
+        await expect(button.locator('img + span')).toHaveCSS('white-space', 'nowrap');
+
+        const overflow = await button.evaluate((element) => element.scrollWidth - element.clientWidth);
+
+        expect(overflow).toBeLessThanOrEqual(0);
+      },
+    );
+  }
+}
+
 test(
   'completes Google login, linking and reauthentication through the API callback',
   { tag: '@google' },

@@ -19,6 +19,11 @@
             "glob": "*.svg",
             "input": "assets/brand",
             "output": "brand"
+          },
+          {
+            "glob": "google-g.png",
+            "input": "assets/brand",
+            "output": "brand"
           }
         ],
         "styles": ["libs/web/frontend/angular/src/styles.css"],
@@ -205,6 +210,11 @@
     }
   },
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/assets/brand/*.svg"]
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "{workspaceRoot}/assets/brand/*.svg",
+      "{workspaceRoot}/assets/brand/google-g.png"
+    ]
   }
 }

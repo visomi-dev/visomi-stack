@@ -1,6 +1,6 @@
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CSP_NONCE, Component, computed, signal, type Type } from '@angular/core';
+import { CSP_NONCE, REQUEST_CONTEXT, Component, computed, signal, type Type } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 
@@ -224,6 +224,55 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('labels the single-domain Google button with text and a decorative same-origin logo', async () => {
+  const pending = deferred<void>();
+  const redirect = vi.spyOn(Google.prototype, 'redirect').mockReturnValue(pending.promise);
+
+  TestBed.overrideProvider(REQUEST_CONTEXT, {
+    useValue: { origins: { mode: 'single', site: document.location.origin } },
+  });
+
+  const fixture = TestBed.createComponent(GoogleButton);
+
+  await fixture.whenStable();
+
+  const root = fixture.nativeElement as HTMLElement;
+  const button = root.querySelector('button')!;
+  const logo = button.querySelector('img')!;
+
+  expect(button.textContent?.trim()).toBe('Continue with Google');
+  expect(button.hasAttribute('aria-label')).toBe(false);
+  expect(button.hasAttribute('aria-labelledby')).toBe(false);
+  expect(logo.getAttribute('alt')).toBe('');
+  expect(logo.getAttribute('src')).toBe('/brand/google-g.png');
+  expect(new URL(logo.src).origin).toBe(document.location.origin);
+
+  fixture.componentRef.setInput('disabled', true);
+
+  await fixture.whenStable();
+
+  expect(button.disabled).toBe(true);
+
+  fixture.componentRef.setInput('disabled', false);
+
+  await fixture.whenStable();
+
+  expect(button.disabled).toBe(false);
+  button.click();
+
+  await fixture.whenStable();
+
+  expect(button.getAttribute('aria-busy')).toBe('true');
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+
+  button.click();
+  expect(redirect).toHaveBeenCalledExactlyOnceWith('login', false);
+
+  pending.resolve(undefined);
+
+  await vi.waitFor(() => expect(button.getAttribute('aria-busy')).toBe('false'));
+});
+
 it('uses the server nonce and submits a Google credential only once', async () => {
   const api = TestBed.inject(Google);
   const http = TestBed.inject(HttpTestingController);
@@ -409,6 +458,7 @@ it('starts a fresh Google flow after linking and can link a second account witho
   const fixture = TestBed.createComponent(GoogleButton);
   const http = TestBed.inject(HttpTestingController);
   const completed = vi.fn();
+  const root = fixture.nativeElement as HTMLElement;
 
   fixture.componentRef.setInput('intent', 'link');
   fixture.componentInstance.completed.subscribe(completed);
@@ -425,6 +475,8 @@ it('starts a fresh Google flow after linking and can link a second account witho
   await fixture.whenStable();
 
   await vi.waitFor(() => expect(renderButton).toHaveBeenCalledOnce());
+
+  expect(root.querySelector('img')).toBeNull();
 
   const firstCallback = callback;
 
