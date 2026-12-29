@@ -9,13 +9,17 @@
 
   <button
     appUI
+    class="max-[360px]:px-1 max-[360px]:text-sm"
     variant="secondary"
     [disabled]="disabled() || checking() || action.busy()"
     [busy]="action.busy()"
     (click)="redirect()"
-    i18n="@@authGoogleCallback"
   >
-    Continue with Google
+    <span class="inline-flex items-center gap-2.5 whitespace-nowrap">
+      <img src="/brand/google-g.png" alt="" width="80" height="82" class="h-auto w-5 shrink-0" />
+
+      <span i18n="@@authGoogleCallback">Continue with Google</span>
+    </span>
   </button>
 
   <app-auth-feedback [action]="action" />
