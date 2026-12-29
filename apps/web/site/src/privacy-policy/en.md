@@ -8,11 +8,11 @@ This policy explains what data Stack uses, why it uses it and what you can ask f
 - If you sign in with Google, we receive your email address and your Google account identifier. We don't ask for access to your Gmail, contacts or files.
 - The server can read Cloud Example notes. Vault Example notes are encrypted in your browser, and the server doesn't have the keys to read them.
 - We don't sell your data or use it for advertising.
-- To see, correct or delete your data, write to [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com).
+- To see, correct or delete your data, write to [hi@visomi.dev](mailto:hi@visomi.dev).
 
 ## Who is responsible for your data
 
-Stack is run by an individual in Mexico City, Mexico. For any privacy question or request, write to [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com).
+Stack is run by an individual in Mexico City, Mexico. For any privacy question or request, write to [hi@visomi.dev](mailto:hi@visomi.dev).
 
 ## Your account data
 
@@ -35,7 +35,7 @@ This option only appears when it is available. When you choose it, you go to a G
 - **Who it is shared with.** We don't sell this data, use it for advertising or use it to train artificial intelligence models. It only passes through the providers that host Stack and send its emails.
 - **How it is protected.** The data travels over HTTPS. The server checks Google's response and uses the tokens only for that step.
 - **How long we keep it.** We keep it with your account. If you disconnect Google, the link stops working, but a record marked as removed stays until it is deleted. Records of each sign-in attempt, including your identifier and email address, are not deleted automatically, even if you don't finish creating the account.
-- **How to ask for deletion.** Write to [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com). You can also remove Stack's access from [your Google account](https://myaccount.google.com/connections). That doesn't delete what Stack has already kept.
+- **How to ask for deletion.** Write to [hi@visomi.dev](mailto:hi@visomi.dev). You can also remove Stack's access from [your Google account](https://myaccount.google.com/connections). That doesn't delete what Stack has already kept.
 
 ## Cloud Example
 
@@ -93,7 +93,7 @@ Deleting data in Stack doesn't immediately remove copies that may exist in a pro
 
 You can ask to access your data, have us correct it, have us delete it, have us stop using it for certain purposes, or withdraw your consent. In Mexico, the first four are known as ARCO rights.
 
-Write to [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com) from your account's email address and tell us what you need. We may ask you to confirm that the account is yours. Don't send passwords, codes or recovery words.
+Write to [hi@visomi.dev](mailto:hi@visomi.dev) from your account's email address and tell us what you need. We may ask you to confirm that the account is yours. Don't send passwords, codes or recovery words.
 
 You can also change your sign-in methods, close sessions and delete a vault from the app.
 

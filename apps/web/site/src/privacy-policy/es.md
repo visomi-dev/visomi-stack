@@ -8,11 +8,11 @@ Esta política explica qué datos usa Stack, para qué los usa y qué puedes ped
 - Si entras con Google, recibimos tu correo y el identificador de tu cuenta de Google. No pedimos acceso a tu Gmail, tus contactos ni tus archivos.
 - El servidor puede leer las notas de Cloud Example. Las de Vault Example se cifran en tu navegador y el servidor no tiene las claves para leerlas.
 - No vendemos tus datos ni los usamos para publicidad.
-- Para ver, corregir o borrar tus datos, escribe a [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com).
+- Para ver, corregir o borrar tus datos, escribe a [hi@visomi.dev](mailto:hi@visomi.dev).
 
 ## Quién es responsable de tus datos
 
-Stack está a cargo de una persona física en Ciudad de México, México. Para cualquier duda o solicitud sobre privacidad, escribe a [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com).
+Stack está a cargo de una persona física en Ciudad de México, México. Para cualquier duda o solicitud sobre privacidad, escribe a [hi@visomi.dev](mailto:hi@visomi.dev).
 
 ## Datos de tu cuenta
 
@@ -35,7 +35,7 @@ Esta opción solo aparece cuando está disponible. Al elegirla, vas a una págin
 - **Con quién se comparte.** No vendemos estos datos, no los usamos para publicidad ni para entrenar modelos de inteligencia artificial. Solo pasan por los proveedores que alojan Stack y envían sus correos.
 - **Cómo se protegen.** Los datos viajan por HTTPS. El servidor comprueba la respuesta de Google y usa los tokens solo para ese paso.
 - **Cuánto se guardan.** Los conservamos con tu cuenta. Si desconectas Google, la vinculación deja de funcionar, pero queda un registro marcado como retirado hasta que se borre. Los registros de cada intento de acceso, que incluyen tu identificador y tu correo, no se borran de forma automática, aunque no termines de crear la cuenta.
-- **Cómo pedir que se borren.** Escribe a [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com). También puedes quitar el acceso de Stack desde [tu cuenta de Google](https://myaccount.google.com/connections). Eso no borra lo que ya guardamos en Stack.
+- **Cómo pedir que se borren.** Escribe a [hi@visomi.dev](mailto:hi@visomi.dev). También puedes quitar el acceso de Stack desde [tu cuenta de Google](https://myaccount.google.com/connections). Eso no borra lo que ya guardamos en Stack.
 
 ## Cloud Example
 
@@ -93,7 +93,7 @@ El borrado en Stack no quita de inmediato las copias que pueda haber en los resp
 
 Puedes pedir acceso a tus datos, que los corrijamos, que los borremos, que dejemos de usarlos para ciertos fines o retirar tu consentimiento. En México, los cuatro primeros se conocen como derechos ARCO.
 
-Escribe a [visomi.dev@gmail.com](mailto:visomi.dev@gmail.com) desde el correo de tu cuenta y dinos qué necesitas. Podemos pedirte que confirmes que la cuenta es tuya. No envíes contraseñas, códigos ni palabras de recuperación.
+Escribe a [hi@visomi.dev](mailto:hi@visomi.dev) desde el correo de tu cuenta y dinos qué necesitas. Podemos pedirte que confirmes que la cuenta es tuya. No envíes contraseñas, códigos ni palabras de recuperación.
 
 Desde la app también puedes cambiar tus métodos de acceso, cerrar sesiones y eliminar una bóveda.
 

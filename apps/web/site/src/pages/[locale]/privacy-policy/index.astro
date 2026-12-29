@@ -65,7 +65,12 @@ const canonical = alternates[locale];
     </nav>
 
     <Prose>
+      {/* Disable Cloudflare email obfuscation so the contact stays readable without JavaScript. */}
+      <Fragment set:html={'<!--email_off-->'} />
+
       <Content />
+
+      <Fragment set:html={'<!--/email_off-->'} />
     </Prose>
   </Container>
 </SiteLayout>

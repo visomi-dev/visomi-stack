@@ -30,10 +30,17 @@ for (const policy of policies) {
   test(`${policy.locale} serves the exact policy URL through the gateway`, area, async ({ request }) => {
     const response = await request.get(path, { maxRedirects: 0 });
     const body = await response.text();
+    const openingMarker = body.indexOf('<!--email_off-->');
+    const closingMarker = body.indexOf('<!--/email_off-->');
+    const mailto = 'mailto:hi@visomi.dev';
 
     expect(response.status()).toBe(200);
     expect(response.headers()['location']).toBeUndefined();
     expect(body).toContain(policy.title);
+    expect(openingMarker).toBeGreaterThanOrEqual(0);
+    expect(body.indexOf(mailto)).toBeGreaterThan(openingMarker);
+    expect(closingMarker).toBeGreaterThan(body.lastIndexOf(mailto));
+    expect(body).toContain('>hi@visomi.dev</a>');
   });
 
   for (const width of [320, 390]) {
