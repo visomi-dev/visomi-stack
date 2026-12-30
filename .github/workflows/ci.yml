@@ -638,6 +638,69 @@ jobs:
           disable-animations: *android-disable-animations
           script: pnpm nx run android-app-e2e:e2e
 
+  native-apple:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.native-platforms || '[]'), 'apple')
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+      IOS_SIMULATOR_OS: '26.5'
+    steps:
+      - *vault-checkout
+      - *native-node
+      - *native-pnpm
+      - *native-install-node-dependencies
+      - name: Verify Xcode and install SwiftLint
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+          archive="$RUNNER_TEMP/portable_swiftlint.zip"
+          destination="$RUNNER_TEMP/swiftlint"
+          curl --fail --silent --show-error --location \
+            https://github.com/realm/SwiftLint/releases/download/0.63.2/portable_swiftlint.zip -o "$archive"
+          printf '%s  %s\n' 'c59a405c85f95b92ced677a500804e081596a4cae4a6a485af76065557d6ed29' "$archive" |
+            shasum -a 256 -c
+          unzip -q "$archive" -d "$destination"
+          echo "$destination" >> "$GITHUB_PATH"
+      - name: Verify the Apple app and UI tests
+        run: |
+          pnpm nx run-many -p apple-app,apple-app-e2e -t lint typecheck --parallel=1
+          pnpm nx run-many -p apple-app -t test build --parallel=1
+      - name: Run the SwiftUI title test on macOS and the iOS simulator
+        run: pnpm nx run apple-app-e2e:e2e
+
+  native-windows:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.native-platforms || '[]'), 'windows')
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - *vault-checkout
+      - *native-node
+      - *native-pnpm
+      - *native-install-node-dependencies
+      - uses: actions/setup-dotnet@2016bd2012dba4e32de620c46fe006a3ac9f0602 # v5.0.1
+        with:
+          global-json-file: apps/windows/global.json
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.nuget/packages
+          key: native-windows-${{ runner.arch }}-${{ hashFiles('apps/windows/global.json', 'apps/windows/Directory.Build.props', 'apps/windows/**/*.csproj') }}
+      - name: Verify the Windows app and UI tests
+        run: |
+          pnpm nx run-many -p windows-app,windows-app-e2e -t lint typecheck --parallel=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm nx run windows-app:test
+      - name: Build the Windows app and run the UI Automation title test
+        run: pnpm nx run windows-app-e2e:e2e
+
   required:
     if: always()
     needs:
@@ -652,6 +715,8 @@ jobs:
         vault-csharp,
         native-linux,
         native-android,
+        native-apple,
+        native-windows,
       ]
     runs-on: ubuntu-latest
     steps:
@@ -673,6 +738,8 @@ jobs:
           NATIVE_PLATFORMS: ${{ needs.verify.outputs.native-platforms }}
           NATIVE_LINUX_RESULT: ${{ needs.native-linux.result }}
           NATIVE_ANDROID_RESULT: ${{ needs.native-android.result }}
+          NATIVE_APPLE_RESULT: ${{ needs.native-apple.result }}
+          NATIVE_WINDOWS_RESULT: ${{ needs.native-windows.result }}
         run: |
           test "$VERIFY_RESULT" = success
           if [ "$HAS_E2E" = true ]; then
@@ -706,7 +773,7 @@ jobs:
             fi
           done
           # Validate the selector's output before comparing job results.
-          jq -e 'type == "array" and all(.[]; . == "linux" or . == "android")' <<< "$NATIVE_PLATFORMS" > /dev/null
+          jq -e 'type == "array" and all(.[]; . == "linux" or . == "android" or . == "apple" or . == "windows")' <<< "$NATIVE_PLATFORMS" > /dev/null
           require_platform() {
             local platform=$1 result=$2 expected=skipped
             if jq -e --arg platform "$platform" 'index($platform) != null' <<< "$NATIVE_PLATFORMS" > /dev/null; then
@@ -716,3 +783,5 @@ jobs:
           }
           require_platform linux "$NATIVE_LINUX_RESULT"
           require_platform android "$NATIVE_ANDROID_RESULT"
+          require_platform apple "$NATIVE_APPLE_RESULT"
+          require_platform windows "$NATIVE_WINDOWS_RESULT"
