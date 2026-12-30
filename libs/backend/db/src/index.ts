@@ -7,3 +7,4 @@ export * as schema from './lib/schema';
 export { blogPosts } from './lib/schema-blog';
 export { DATABASE, DATABASE_POOL } from './lib/tokens';
 export type { BackupObjects } from './lib/backup-objects';
+export * as notificationSchema from './lib/schema-notifications';

@@ -51,6 +51,10 @@ function returnRoute(path: string, single: boolean) {
 function validateReturnRoute(path: string): string | null {
   const pathname = path.split(/[?#]/, 1)[0];
 
+  if (/^\/notifications\/?$/.test(pathname)) {
+    return path === pathname ? '/notifications' : null;
+  }
+
   if (/^\/(?:db-example\/vault\/?|(?:vault\/)?unlock\/?|)$/.test(pathname)) {
     return vaultReturn(path, pathname);
   }

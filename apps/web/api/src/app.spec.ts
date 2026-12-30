@@ -40,7 +40,7 @@ vi.mock('./auth/router', async (importOriginal) => {
 });
 
 function dispatch(
-  app: ReturnType<typeof createApp>,
+  app: ReturnType<typeof express>,
   url: string,
   inspectHeaders?: (headers: ReturnType<ServerResponse['getHeaders']>) => void,
   method = 'GET',
@@ -192,6 +192,12 @@ describe('API composition', () => {
     );
     expect(observeRequest).not.toHaveBeenCalled();
 
+    await expect(dispatch(app, '/notifications/push?synthetic=private')).resolves.toMatchObject({ status: 401 });
+
+    expect(observeRequest).not.toHaveBeenCalled();
+    expect(observed).not.toHaveBeenCalled();
+    expect(setHttpOperation).not.toHaveBeenCalled();
+
     await expect(dispatch(app, '/example/vault/policy')).resolves.toMatchObject({ status: 200 });
 
     expect(observeRequest).toHaveBeenCalledOnce();
@@ -247,6 +253,7 @@ describe('API composition', () => {
     const auth = {
       middleware: [legacy],
       surfaces: { vault: [scoped] },
+      requireInitialized: allow,
       requireVerifiedSession: legacy,
       config: {},
       passkeys: {},
@@ -269,6 +276,20 @@ describe('API composition', () => {
 
     expect(result).toEqual({ status: 503, body: { error: 'authentication_unavailable' }, poweredBy: undefined });
   });
+
+  it('serves a private push-unavailable response when authentication is unconfigured', async () => {
+    const app = createApp({ push: {} });
+    const headers = vi.fn();
+
+    await expect(dispatch(app, '/notifications/push', headers)).resolves.toMatchObject({
+      status: 503,
+      body: { error: 'push_unavailable' },
+    });
+
+    expect(headers).toHaveBeenCalledWith(expect.objectContaining({ 'cache-control': 'private, no-store' }));
+    expect(app.webPushEnabled).toBe(false);
+  });
+
   it('trusts forwarded headers only for explicitly configured proxy addresses', () => {
     expect(createApp().get('trust proxy')).toBe(false);
     expect(createApp({ trustProxy: ['127.0.0.1'] }).get('trust proxy')).toEqual(['127.0.0.1']);

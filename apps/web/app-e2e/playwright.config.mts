@@ -60,7 +60,8 @@ const authMode = process.env['E2E_AUTH'];
 const single = authMode === 'single';
 const inventory = authMode === 'inventory';
 const windows = process.platform === 'win32';
-const singleSpecs = '**/single/*.spec.ts';
+const pushSpec = '**/push-notifications.auth.spec.ts';
+const singleSpecs = ['**/single/*.spec.ts', pushSpec];
 const singleOrigin = localSingleWebOrigin(ports.e2eAuthSingle).SITE_ORIGIN;
 
 if (authMode === 'true' || single || inventory) {
@@ -115,6 +116,7 @@ export default defineConfig(
                   name: 'auth-firefox',
                   testMatch: '**/*.auth.spec.ts',
                   testIgnore: [
+                    pushSpec,
                     '**/passkeys.auth.spec.ts',
                     '**/persistence.auth.spec.ts',
                     '**/persistence-pairing.auth.spec.ts',
@@ -125,6 +127,7 @@ export default defineConfig(
                   name: 'auth-webkit',
                   testMatch: '**/*.auth.spec.ts',
                   testIgnore: [
+                    pushSpec,
                     '**/passkeys.auth.spec.ts',
                     '**/persistence.auth.spec.ts',
                     '**/persistence-pairing.auth.spec.ts',
@@ -142,13 +145,13 @@ export default defineConfig(
                 {
                   name: 'single-firefox',
                   testMatch: singleSpecs,
-                  testIgnore: '**/vault-passkey.spec.ts',
+                  testIgnore: ['**/vault-passkey.spec.ts', pushSpec],
                   use: { ...devices['Desktop Firefox'], baseURL: singleOrigin },
                 },
                 {
                   name: 'single-webkit',
                   testMatch: singleSpecs,
-                  testIgnore: '**/vault-passkey.spec.ts',
+                  testIgnore: ['**/vault-passkey.spec.ts', pushSpec],
                   use: { ...devices['Desktop Safari'], baseURL: singleOrigin },
                 },
               ]

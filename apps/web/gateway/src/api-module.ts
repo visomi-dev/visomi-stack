@@ -39,7 +39,7 @@ export type ApiModule = {
     helmetMode: 'inherited';
     exampleHarness?: boolean;
     backupObjects?: BackupObjects;
-  }) => RequestHandler;
+  }) => RequestHandler & { webPushEnabled?: boolean };
   authConfig: (input: {
     origin: string;
     rpId: string;

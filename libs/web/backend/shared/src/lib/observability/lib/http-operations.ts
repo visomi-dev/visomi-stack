@@ -4,6 +4,10 @@ type FeatureOperation = `${TelemetryFeature}.${string}`;
 
 /** Reviewed operation names keyed by static OpenAPI operation ID. */
 export const httpOperations = {
+  notifications_readPush: 'vault.push.read',
+  notifications_registerPush: 'vault.push.register',
+  notifications_removePush: 'vault.push.remove',
+  notifications_testPush: 'vault.push.test',
   api_home: 'api.home',
   api_openapi: 'api.openapi',
   observability_snapshot: 'observability.snapshot',

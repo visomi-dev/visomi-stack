@@ -1,0 +1,11 @@
+<section class="flex max-w-4xl min-w-0 flex-col gap-6">
+  <h1 appUI appNavigationHeading i18n="@@pushNotifications">Notifications</h1>
+
+  <app-push-preference />
+
+  <div role="status">
+    @if (push.availability() === 'unavailable') {
+      <p i18n="@@pushUnavailable">Notifications are not available here.</p>
+    }
+  </div>
+</section>

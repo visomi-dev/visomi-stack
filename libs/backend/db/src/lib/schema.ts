@@ -3,3 +3,4 @@ export * from './schema-persistence';
 export * from './schema-vault';
 export * from './schema-visits';
 export * from './schema-blog';
+export * from './schema-notifications';

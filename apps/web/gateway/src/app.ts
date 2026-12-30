@@ -245,7 +245,8 @@ function singleHosts(origins: Extract<WebOrigins, { mode: 'single' }>): RequestH
 function registerSingleApplication(app: Express, options: GatewayOptions): void {
   const router = Router();
 
-  registerSurfaceApi(router, 'single', options);
+  const webPushEnabled = registerSurfaceApi(router, 'single', options);
+
   app.use(movedDocument);
   app.use(router);
 
@@ -287,6 +288,7 @@ function registerSingleApplication(app: Express, options: GatewayOptions): void 
   app.use('/brand', serveStatic(`${options.application.clientDirectory}/en/brand`, { index: false, redirect: false }));
   const application = options.application.createApp({
     origins: options.origins,
+    webPushEnabled,
     errorMode: 'inherited',
     helmetMode: 'inherited',
     trustProxy: options.trustProxy,
@@ -391,13 +393,14 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: Spli
       });
     }
 
-    registerSurfaceApi(router, surface, options);
+    const webPushEnabled = registerSurfaceApi(router, surface, options);
 
     router.get(['/', '/app'], (_request, response) => response.set('cache-control', 'no-store').redirect(302, '/en/'));
 
     if (module) {
       const application = module.createApp({
         origins: { ...origins, mode: 'split' },
+        webPushEnabled,
         observability,
         errorMode: 'inherited',
         helmetMode: 'inherited',
@@ -491,7 +494,7 @@ function anonymousDocument(path: string): boolean {
   );
 }
 
-function registerSurfaceApi(router: Router, surface: Surface | 'single', options: GatewayOptions): void {
+function registerSurfaceApi(router: Router, surface: Surface | 'single', options: GatewayOptions): boolean {
   const api = options.api.createApp({
     basePath: '/api',
     authMode: 'managed',
@@ -524,6 +527,8 @@ function registerSurfaceApi(router: Router, surface: Surface | 'single', options
 
     return api(request, response, next);
   });
+
+  return (surface === 'single' || surface === 'vault') && api.webPushEnabled === true;
 }
 
 function singleApi(method: string, path: string): boolean {

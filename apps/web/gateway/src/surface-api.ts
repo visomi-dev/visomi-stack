@@ -95,6 +95,14 @@ function accountApi(method: string, path: string): boolean {
 }
 
 function vaultApi(method: string, path: string): boolean {
+  if (path === '/notifications/push') {
+    return ['GET', 'PUT', 'DELETE'].includes(method);
+  }
+
+  if (path === '/notifications/push/test') {
+    return method === 'POST';
+  }
+
   if (path === '/example/vault/recovery-authentication') {
     return method === 'GET';
   }
@@ -128,7 +136,7 @@ export function privateApiRequest(request: Request, mount = ''): boolean {
     return true;
   }
 
-  if (/^\/(?:example\/vault|auth\/passkeys\/vault(?:-credentials)?)(?:\/|$)/i.test(path)) {
+  if (/^\/(?:notifications|example\/vault|auth\/passkeys\/vault(?:-credentials)?)(?:\/|$)/i.test(path)) {
     return true;
   }
 
