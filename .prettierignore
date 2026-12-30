@@ -7,6 +7,8 @@
 pnpm-lock.yaml
 resources
 /Dockerfile
+# Generated OpenAPI contract
+/libs/shared/api-contract/openapi.json
 # open-design skills are vendored documentation shipped as-is
 .opencode
 

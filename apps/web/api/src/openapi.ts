@@ -1,5 +1,6 @@
 import { createApiDocument, defineRoute, type RouteContract } from '@visomi-stack/web-backend-shared';
 import { z } from 'zod';
+import type { ZodOpenApiComponentsObject } from 'zod-openapi';
 
 import { devicesContracts } from './auth/devices/contract';
 import { emailContracts } from './auth/email/contract';
@@ -67,19 +68,28 @@ export const authContracts = [
 ].map((contract) => ({ ...contract, path: `/auth${contract.path}` }));
 
 export function createOpenApiDocument(basePath = '/', examples: readonly RouteContract[] = []) {
+  return createDocumentForContracts(basePath, [
+    homeContract,
+    documentationContract,
+    ...authContracts,
+    ...Object.values(pushContracts),
+    ...examples,
+    ...observabilityContracts,
+  ]);
+}
+
+export function createDocumentForContracts(
+  basePath: string,
+  contracts: readonly RouteContract[],
+  schemas?: ZodOpenApiComponentsObject['schemas'],
+) {
   return createApiDocument({
     title: 'Visomi Stack API',
     version: '0.1.0',
     basePath,
-    contracts: [
-      homeContract,
-      documentationContract,
-      ...authContracts,
-      ...Object.values(pushContracts),
-      ...examples,
-      ...observabilityContracts,
-    ],
+    contracts,
     components: {
+      schemas,
       securitySchemes: {
         sessionCookie: {
           type: 'apiKey',

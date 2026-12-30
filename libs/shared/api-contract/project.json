@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "shared-api-contract",
+  "projectType": "library",
+  "tags": ["scope:shared", "type:util"]
+}
