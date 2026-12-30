@@ -68,6 +68,12 @@ repository uses the plugin from source and runs `stack-check` on itself first.
    This requires one move each in the stack, Pixora and visomi.dev. Nive has no
    worker.
 
+   **2026-12-30 update.** The platform list now includes `apple` for native iOS
+   and macOS apps from one Swift code base, `android` for native Android apps,
+   `windows` for native Windows apps, and `linux` for native Linux apps. Keep
+   E2E projects in `<name>-e2e` siblings and derive their Nx names from their
+   paths. See [Native applications](native-apps.md).
+
 4. **Versions.** All repositories share the same major.minor for Nx and
    `@nx/*`, and the same major.minor for Angular. Patch versions may differ.
    TypeScript and Node follow the ranges declared by each Stack release.
