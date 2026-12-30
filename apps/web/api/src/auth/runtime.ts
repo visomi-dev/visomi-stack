@@ -26,6 +26,8 @@ import { GoogleController } from './google/controller';
 import { Google } from './google/service';
 import { MethodsController } from './methods/controller';
 import { Methods } from './methods/service';
+import { nativeAssociations } from './native/config';
+import { NativeSignInController } from './native/router';
 import { PasskeysController } from './passkeys/controller';
 import { Passkeys } from './passkeys/service';
 import { PasswordController } from './password/controller';
@@ -101,6 +103,7 @@ export function createAuthentication(options: {
     TotpController,
     RecoveryController,
     SessionsController,
+    NativeSignInController,
     MethodsController,
     PasskeysController,
   ]);
@@ -160,6 +163,7 @@ export function createAuthentication(options: {
       google: injector.get<GoogleController>(GoogleController),
       totp: injector.get<TotpController>(TotpController),
       recovery: injector.get<RecoveryController>(RecoveryController),
+      native: injector.get<NativeSignInController>(NativeSignInController),
       sessions: injector.get<SessionsController>(SessionsController),
       methods: injector.get<MethodsController>(MethodsController),
       passkeys: injector.get<PasskeysController>(PasskeysController),
@@ -170,6 +174,7 @@ export function createAuthentication(options: {
     config,
     middleware,
     surfaces,
+    nativeAssociations: nativeAssociations(config.nativeApps, config.origin),
     handoff: sessionHandoff(pool, database, config),
     realtime: {
       origin: config.origin,

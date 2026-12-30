@@ -1545,8 +1545,57 @@
           <context context-type="linenumber">65</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="authNativeHeading" datatype="html">
+        <source>Sign in to an app</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/auth/src/app/auth/native/sign-in.html</context>
+          <context context-type="linenumber">2</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authNativeLoading" datatype="html">
+        <source>Checking the app sign-in request…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/auth/src/app/auth/native/sign-in.html</context>
+          <context context-type="linenumber">5</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authNativeConfirm" datatype="html">
+        <source> Sign in to <x id="INTERPOLATION" equiv-text="{{ request.name }}"/> as <x id="INTERPOLATION_1" equiv-text="{{ user()?.email }}"/>? </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/auth/src/app/auth/native/sign-in.html</context>
+          <context context-type="linenumber">11</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authNativeContinue" datatype="html">
+        <source> Continue to <x id="INTERPOLATION" equiv-text="{{ request.name }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/auth/src/app/auth/native/sign-in.html</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authNativeInvalid" datatype="html">
+        <source>This app sign-in request couldn’t be verified. Start again from the app.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/auth/src/app/auth/native/sign-in.ts</context>
+          <context context-type="linenumber">90</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authPlatform" datatype="html">
+        <source>Platform</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/session/sessions/sessions.html</context>
+          <context context-type="linenumber">82</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="authPlatformWeb" datatype="html">
+        <source>Web</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/app/src/app/auth/session/sessions/sessions.ts</context>
+          <context context-type="linenumber">40</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="authSessionsPrivacy" datatype="html">
-        <source> See when each session started and which sign-in method it used. We don’t collect device details or locations for this list. </source>
+        <source> See when each session started, its platform, and which sign-in method it used. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">apps/web/app/src/app/auth/session/sessions/sessions.html</context>
           <context context-type="linenumber">6,11</context>

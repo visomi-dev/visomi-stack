@@ -10,7 +10,7 @@ import { destination, safeReturnTo } from '../session/navigation';
 
 import type { Journey } from './journey';
 
-import { authPath, isVaultPath } from '@visomi-stack/web-shared-observability';
+import { authPath, isNativeReturnPath, isVaultPath } from '@visomi-stack/web-shared-observability';
 
 @Service()
 export class AuthNavigation {
@@ -115,7 +115,20 @@ export class AuthNavigation {
       return this.router.navigateByUrl(this.path('/sign-in'));
     }
 
-    if (this.session.full() && !this.hosts.single && this.hosts.isCurrent('auth') && this.telemetry) {
+    const target = returnTo ?? '/home';
+    const native = isNativeReturnPath(target);
+
+    if (!this.session.full()) {
+      const restricted = this.path(destination(this.session.snapshot()));
+
+      return native
+        ? this.router.navigate([restricted], { queryParams: { returnTo } })
+        : this.router.navigateByUrl(restricted);
+    }
+
+    const authHost = this.hosts.isCurrent('auth');
+
+    if (!this.hosts.single && authHost && this.telemetry) {
       const version = this.session.operationVersion();
 
       // Leaving auth can interrupt a completed flow's report even with keepalive.
@@ -126,13 +139,7 @@ export class AuthNavigation {
       }
     }
 
-    const target = this.session.full() ? (returnTo ?? '/home') : destination(this.session.snapshot());
-
-    if (
-      this.session.full() &&
-      !this.hosts.single &&
-      this.hosts.navigateWithProgress(this.destinationLink(target, this.hosts.isCurrent('auth')))
-    ) {
+    if (!native && !this.hosts.single && this.hosts.navigateWithProgress(this.destinationLink(target, authHost))) {
       return true;
     }
 
@@ -157,6 +164,10 @@ export class AuthNavigation {
   }
 
   private destinationLink(path: string, handoff = false): string {
+    if (isNativeReturnPath(path)) {
+      return this.link('auth', path);
+    }
+
     const { pathname, searchParams } = new URL(path, 'https://internal.invalid');
     const surface =
       isVaultPath(pathname) ||

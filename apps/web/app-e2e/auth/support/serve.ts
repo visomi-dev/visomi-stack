@@ -134,6 +134,9 @@ async function serve(): Promise<void> {
           PORT: String(port),
           DATABASE_URL: database.url,
           REALTIME_REDIS_URL: '',
+          NATIVE_APPS: JSON.stringify([
+            { id: 'desktop', name: 'Visomi Desktop', returnUrls: ['https://native-return.example.test/auth/return'] },
+          ]),
           SESSION_SECRET: 'synthetic-auth-ui-session-secret-32-bytes',
           ...gatewayOrigins(port),
           AUTH_TRUST_PROXY: '127.0.0.1',

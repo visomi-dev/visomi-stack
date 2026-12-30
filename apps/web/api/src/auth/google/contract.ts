@@ -14,6 +14,8 @@ import {
   verificationBody,
 } from '../shared/contracts';
 
+import { isNativeReturnPath } from '@visomi-stack/web-shared-observability';
+
 function defaultIntent(value: 'login' | 'link' | 'reauth' | null | undefined) {
   return value ?? 'login';
 }
@@ -31,7 +33,11 @@ export const googleContracts = {
     request: z.object({
       body: z.strictObject({
         locale: z.enum(['en', 'es']).optional(),
-        returnTo: z.string().max(512).nullish(),
+        returnTo: z
+          .string()
+          .max(8192)
+          .refine((path) => path.length <= 512 || isNativeReturnPath(path))
+          .nullish(),
         signUp: z.literal(true).optional(),
         intent: z.enum(['login', 'link', 'reauth'], { error: 'intent_invalid' }).nullish().transform(defaultIntent),
       }),

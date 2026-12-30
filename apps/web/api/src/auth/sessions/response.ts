@@ -9,6 +9,8 @@ import { AUTH_CONFIG, clearSessionCookie, type AuthConfig } from '../shared/conf
 import { destroySession, saveSession, sessionView } from '../shared/http';
 import { requireFull, type Principal } from '../shared/identity';
 
+import { sessionPlatform } from './platform';
+
 export class SessionResponses {
   private readonly config = inject<AuthConfig>(AUTH_CONFIG);
   private readonly realtime = inject<RealtimePublisher>(REALTIME_PUBLISHER, { optional: true });
@@ -22,6 +24,7 @@ export class SessionResponses {
     );
 
     request.session.csrf = randomBytes(32).toString('base64url');
+    request.session.platform = sessionPlatform(request.get('x-client-platform'));
 
     await saveSession(request);
 

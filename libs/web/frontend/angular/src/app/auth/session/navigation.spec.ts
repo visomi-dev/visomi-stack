@@ -181,3 +181,14 @@ it('allows the vault recovery screen and rejects additional continuation paramet
   expect(safeReturnTo(`${target}&phrase=abacus`, '/es/')).toBeNull();
   expect(safeReturnTo(target.replace('recover=words', 'recover=phrase'), '/es/')).toBeNull();
 });
+
+it('preserves native sign-in parameters through auth navigation in both deployment modes', () => {
+  const path =
+    '/native/sign-in?app=desktop&redirect=dev.example.desktop%3A%2Fauth%2Freturn&state=synthetic-state&challenge=synthetic-challenge';
+
+  expect(safeReturnTo(path, '/en/')).toBe(path);
+  expect(safeReturnTo(`/app/es/auth${path}`, '/app/es/', true)).toBe(path);
+  expect(safeReturnTo(`/en${path}`, '/en/')).toBe(path);
+  expect(safeReturnTo(`${path}#external`, '/en/')).toBeNull();
+  expect(safeReturnTo(path.replace('/native/', '/other/'), '/en/')).toBeNull();
+});

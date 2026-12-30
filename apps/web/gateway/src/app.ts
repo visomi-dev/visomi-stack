@@ -16,9 +16,10 @@ import type { ApiModule, EmbeddedAuthentication } from './api-module';
 import type { SiteModule } from './site-module';
 import type { ApplicationModule } from './application-module';
 import { movedDocument, retiredLocation } from './moved-documents';
+import { nativeAssociationRoutes, nativeEntry } from './native-sign-in';
 import { pageErrors } from './page-errors';
 import { sessionContinuation } from './session-continuation';
-import { privateApiRequest, servesApi } from './surface-api';
+import { privateApiRequest, servesApi, singleApi } from './surface-api';
 import {
   applicationDocument,
   continuationPath,
@@ -75,7 +76,7 @@ export function createGatewayApp(options: GatewayOptions) {
   if (split) {
     registerSplitHosts(app, options, split);
   } else if (options.origins?.mode === 'single') {
-    app.use(singleHosts(options.origins));
+    app.use(singleHosts(options.origins, options.auth));
   }
 
   registerSecurity(app, options, !split);
@@ -211,7 +212,9 @@ function registerSite(app: Express, options: GatewayOptions, origins: SplitOrigi
   });
 }
 
-function singleHosts(origins: Extract<WebOrigins, { mode: 'single' }>): RequestHandler {
+function singleHosts(origins: WebOrigins & { mode: 'single' }, auth?: EmbeddedAuthentication): RequestHandler {
+  const documents = nativeAssociationRoutes('single', auth).use(rejectForeignOrigin(origins.site));
+
   return (request, response, next) => {
     const site = hasHost(request, origins.site);
     const retired = (['auth', 'app', 'vault'] as const).find((surface) => {
@@ -229,7 +232,7 @@ function singleHosts(origins: Extract<WebOrigins, { mode: 'single' }>): RequestH
     }
 
     if (site) {
-      return rejectForeignOrigin(origins.site)(request, response, next);
+      return documents(request, response, next);
     }
 
     const location = retired && retiredLocation(request, retired, origins.site);
@@ -249,6 +252,8 @@ function registerSingleApplication(app: Express, options: GatewayOptions): void 
 
   app.use(movedDocument);
   app.use(router);
+
+  app.use(nativeEntry());
 
   if (options.application) {
     app.get(applicationMount, (request, response) =>
@@ -381,6 +386,8 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: Spli
         }),
       );
     }
+
+    router.use(nativeAssociationRoutes(surface, options.auth));
 
     router.use(rejectForeignOrigin(origins[surface]));
     router.use(legacyRedirect(origins, surface));
@@ -529,21 +536,6 @@ function registerSurfaceApi(router: Router, surface: Surface | 'single', options
   });
 
   return (surface === 'single' || surface === 'vault') && api.webPushEnabled === true;
-}
-
-function singleApi(method: string, path: string): boolean {
-  if (/^\/auth\/google\/(?:callback|pending)\/?$/.test(path)) {
-    return method === 'GET';
-  }
-
-  if (path.replace(/\/$/, '') === '/auth/google/complete') {
-    return false;
-  }
-
-  return (
-    (['GET', 'HEAD'].includes(method) && /^\/(?:openapi\.json)?$/.test(path)) ||
-    (['auth', 'app', 'vault'] as const).some((owner) => servesApi(owner, method, path))
-  );
 }
 
 function registerSecurity(app: Express, options: GatewayOptions, single: boolean): void {

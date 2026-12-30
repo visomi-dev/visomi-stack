@@ -12,7 +12,7 @@ import { createApp, createAuthentication, authConfig, type AppOptions } from '..
 export const password = 'Synthetic password 42!';
 
 export function authenticationFixture(
-  options: Pick<Parameters<typeof authConfig>[0], 'singleOrigin' | 'googleClientSecret'> = {},
+  options: Pick<Parameters<typeof authConfig>[0], 'singleOrigin' | 'googleClientSecret' | 'nativeAppsJson'> = {},
   appOptions: Pick<AppOptions, 'push' | 'observability'> = {},
 ) {
   let postgres: Awaited<ReturnType<typeof testPostgres>>;

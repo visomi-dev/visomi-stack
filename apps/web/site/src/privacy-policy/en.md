@@ -19,8 +19,9 @@ Stack is run by an individual in Mexico City, Mexico. For any privacy question o
 - **Account.** We keep an identifier, your email address, the date you verified it, the date the account was created, its role and its security status.
 - **Password.** If you set one, we keep a cryptographic hash to check it. We don't keep the password.
 - **Passkeys.** We keep the public key, an identifier, the passkey's name, what it is used for, technical details about the authenticator, a use counter and the dates it was added, used and removed. The private key stays on your device or with your passkey provider. We don't receive your fingerprint or face.
-- **Sessions.** We keep a session identifier, the account, how you signed in and the dates. A session lasts 30 days at most.
+- **Sessions.** We keep a session identifier, the account, how you signed in and the dates. We also keep the type of app you used (web, Android, iOS, macOS, Windows or Linux). If the app sends no recognized type, we record web. A session lasts 30 days at most.
 - **Codes and sign-in requests.** The codes we email last up to 10 minutes. We keep a cryptographic hash of the code, what it is for, the attempts, the dates and the related email address.
+- **Native app sign-in.** When you approve the sign-in, we keep the original session identifier and a copy of your sign-in details. We also keep a cryptographic hash made from the one-time code, the app identifier, its return address and a verification value from the app. The code expires after 60 seconds. We delete the record when the code is exchanged or, if it expires unused, when another native sign-in is approved. If Stack redirects you to Google to sign in, we also keep the link back to the confirmation page with the sign-in request. That link includes the app identifier, its return address and two verification values from the app.
 - **Abuse prevention.** We limit repeated attempts with temporary counters. Some are calculated from your IP address or account data.
 
 We use this data to create your account, check your identity, keep you signed in, help you recover access and prevent abuse.

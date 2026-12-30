@@ -21,6 +21,9 @@ const accountWrites = new Set([
   '/auth/recovery-codes/regenerate',
 ]);
 const authWrites = new Set([
+  '/auth/native/validate',
+  '/auth/native/authorize',
+  '/auth/native/exchange',
   '/auth/email/request',
   '/auth/email/verify',
   '/auth/challenges/resend',
@@ -64,6 +67,21 @@ export function servesApi(surface: Surface, method: string, path: string): boole
     case 'app':
       return /^\/(?:example\/cloud|admin\/observability)(?:\/|$)/.test(path) || accountApi(verb, path);
   }
+}
+
+export function singleApi(method: string, path: string): boolean {
+  if (/^\/auth\/google\/(?:callback|pending)\/?$/.test(path)) {
+    return method === 'GET';
+  }
+
+  if (path.replace(/\/$/, '') === '/auth/google/complete') {
+    return false;
+  }
+
+  return (
+    (['GET', 'HEAD'].includes(method) && /^\/(?:openapi\.json)?$/.test(path)) ||
+    (['auth', 'app', 'vault'] as const).some((owner) => servesApi(owner, method, path))
+  );
 }
 
 function authApi(method: string, path: string): boolean {

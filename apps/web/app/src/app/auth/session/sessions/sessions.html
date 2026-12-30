@@ -3,8 +3,7 @@
     <h1 appUI appNavigationHeading i18n="@@authSessions">Sessions</h1>
 
     <p appUI tone="muted" i18n="@@authSessionsPrivacy">
-      See when each session started and which sign-in method it used. We don’t collect device details or locations for
-      this list.
+      See when each session started, its platform, and which sign-in method it used.
     </p>
   </header>
 
@@ -79,6 +78,10 @@
         <dt i18n="@@authMethod">Method</dt>
 
         <dd class="min-w-0 break-words">{{ methodLabel(entry.method) }}</dd>
+
+        <dt i18n="@@authPlatform">Platform</dt>
+
+        <dd class="min-w-0 break-words">{{ platforms[entry.platform] }}</dd>
 
         <dt i18n="@@authStarted">Started</dt>
 

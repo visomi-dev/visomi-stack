@@ -49,6 +49,7 @@ try {
       secret: process.env.SESSION_SECRET!,
       googleClientId: googleClientId?.length ? googleClientId : undefined,
       totpKey: totpKey?.length ? totpKey : undefined,
+      nativeAppsJson: process.env['NATIVE_APPS'],
       androidPasskeyOrigins: androidPasskeyOrigins ? androidPasskeyOrigins.split(',') : undefined,
     });
 

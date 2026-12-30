@@ -3,6 +3,8 @@ import { createHmac } from 'node:crypto';
 import { InjectionToken } from '@visomi-stack/backend-shared';
 import type { Response } from 'express';
 
+import { parseNativeApps } from '../native/config';
+
 export type AuthConfig = ReturnType<typeof authConfig>;
 
 export const AUTH_CONFIG = new InjectionToken<AuthConfig>('authentication config');
@@ -16,6 +18,7 @@ export function authConfig(input: {
   googleClientId?: string;
   googleClientSecret?: string;
   totpKey?: string;
+  nativeAppsJson?: string;
   androidPasskeyOrigins?: readonly string[];
 }) {
   let origin: URL;
@@ -42,9 +45,11 @@ export function authConfig(input: {
   }
 
   const secure = requiresSecureSessionCookie(origin);
+  const { nativeAppsJson, ...settings } = input;
 
   return Object.freeze({
-    ...input,
+    ...settings,
+    nativeApps: parseNativeApps(nativeAppsJson),
     androidPasskeyOrigins: validatedAndroidPasskeyOrigins(input.androidPasskeyOrigins),
     ...(input.singleOrigin && !(input.googleClientId?.trim() && input.googleClientSecret?.trim())
       ? { googleClientId: undefined }

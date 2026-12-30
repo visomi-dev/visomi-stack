@@ -810,9 +810,37 @@
         <source>Not enabled</source>
         <target>Sin activar</target>
       </trans-unit>
+      <trans-unit id="authNativeHeading" datatype="html">
+        <source>Sign in to an app</source>
+        <target>Inicia sesión en una aplicación</target>
+      </trans-unit>
+      <trans-unit id="authNativeLoading" datatype="html">
+        <source>Checking the app sign-in request…</source>
+        <target>Comprobando la solicitud de inicio de sesión…</target>
+      </trans-unit>
+      <trans-unit id="authNativeConfirm" datatype="html">
+        <source> Sign in to <x id="INTERPOLATION" equiv-text="{{ request.name }}"/> as <x id="INTERPOLATION_1" equiv-text="{{ user()?.email }}"/>? </source>
+        <target>¿Quieres iniciar sesión en <x id="INTERPOLATION"/> como <x id="INTERPOLATION_1"/>?</target>
+      </trans-unit>
+      <trans-unit id="authNativeContinue" datatype="html">
+        <source> Continue to <x id="INTERPOLATION" equiv-text="{{ request.name }}"/> </source>
+        <target>Continuar a <x id="INTERPOLATION"/></target>
+      </trans-unit>
+      <trans-unit id="authNativeInvalid" datatype="html">
+        <source>This app sign-in request couldn’t be verified. Start again from the app.</source>
+        <target>No pudimos verificar esta solicitud de inicio de sesión. Vuelve a empezar desde la aplicación.</target>
+      </trans-unit>
+      <trans-unit id="authPlatform" datatype="html">
+        <source>Platform</source>
+        <target>Plataforma</target>
+      </trans-unit>
+      <trans-unit id="authPlatformWeb" datatype="html">
+        <source>Web</source>
+        <target>Web</target>
+      </trans-unit>
       <trans-unit id="authSessionsPrivacy" datatype="html">
-        <source>See when each session started and which sign-in method it used. We don’t collect device details or locations for this list.</source>
-        <target>Consulta cuándo empezó cada sesión y cómo se inició. Para esta lista no recopilamos información de tus dispositivos ni ubicaciones.</target>
+        <source>See when each session started, its platform, and which sign-in method it used.</source>
+        <target>Consulta cuándo empezó cada sesión, su plataforma y el método de inicio de sesión.</target>
       </trans-unit>
       <trans-unit id="authEndOtherSessions" datatype="html">
         <source>End other sessions</source>

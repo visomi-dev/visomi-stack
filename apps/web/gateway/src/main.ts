@@ -167,6 +167,7 @@ async function configureAuthentication(api: ApiModule, databaseUrl: string, orig
     googleClientId: googleClientId?.length ? googleClientId : undefined,
     ...(origins.mode === 'single' ? { googleClientSecret: process.env['GOOGLE_AUTH_CLIENT_SECRET'] } : {}),
     totpKey: totpKey?.length ? totpKey : undefined,
+    nativeAppsJson: process.env['NATIVE_APPS'],
     androidPasskeyOrigins: androidPasskeyOrigins ? androidPasskeyOrigins.split(',') : undefined,
   });
 

@@ -15,6 +15,13 @@ describe('native API contract', () => {
     expect(document.openapi).toBe('3.1.0');
     expect(document.servers).toEqual([{ url: '/api' }]);
     expect(paths['/auth/session'].get?.operationId).toBe('sessions_getSession');
+    for (const operation of ['validate', 'authorize', 'exchange']) {
+      expect(paths[`/auth/native/${operation}`].post?.operationId).toBe(`native_${operation}`);
+      expect(paths[`/auth/native/${operation}`].post?.security).toEqual([
+        { sessionCookie: [], csrf: [] },
+        { localSessionCookie: [], csrf: [] },
+      ]);
+    }
     expect(paths['/auth/passkeys/vault-credentials'].get?.operationId).toBe('passkeys_vaultCredentialIds');
     expect(paths['/example/cloud/workspaces'].get?.operationId).toBe('cloud_example_persistence_example_workspaces');
     expect(paths['/example/cloud/sharing/join'].post?.operationId).toBe('cloud_redeem_share_link');

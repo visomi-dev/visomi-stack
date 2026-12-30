@@ -36,6 +36,15 @@ export class Sessions {
 
   protected readonly loading = signal(true);
 
+  protected readonly platforms: Record<SessionEntry['platform'], string> = {
+    web: $localize`:@@authPlatformWeb:Web`,
+    android: 'Android',
+    ios: 'iOS',
+    macos: 'macOS',
+    windows: 'Windows',
+    linux: 'Linux',
+  };
+
   readonly action = inject(Action);
 
   readonly entries = signal<SessionEntry[]>([]);

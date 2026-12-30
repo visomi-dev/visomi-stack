@@ -701,3 +701,26 @@ may remain installed due to the upstream library's lifecycle limits. Error captu
 continues to use the existing custom path. See the
 [browser library](../libs/web/shared/observability/README.md#browser-performance)
 for the capture and lifecycle policy.
+
+## Native sign-in
+
+Set public gateway configuration `NATIVE_APPS` to a JSON array of apps. Leave it empty
+or use `[]` to disable native sign-in. Invalid JSON or invalid registrations fail auth startup.
+
+Each app needs a unique lowercase slug `id` (up to 32 characters), a display `name`,
+and `returnUrls`. Use exact HTTPS URLs or reverse-domain schemes such as
+`dev.visomi.stack:/auth/return`. To support a desktop listener on an ephemeral
+port, register `http://127.0.0.1/auth/return`. Only the port can vary for this
+entry. The port chosen by the app must match between authorization and exchange.
+See [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html#section-7.3).
+
+For Android association, optionally supply `android.package` and `android.sha256`
+(an array of colon-separated SHA-256 signing certificate fingerprints). For
+Apple, optionally supply `apple.appId` as `TEAMID.bundle`. The gateway publishes
+the applicable JSON documents under `/.well-known` on the split auth host or on
+`SITE_ORIGIN` in single mode. These are also the auth passkey RP ID hosts in the
+respective modes. Apple universal links cover only literal HTTPS return paths
+registered on that origin. A separate HTTPS callback domain needs its own
+association file. Configure the native app's link handlers for its return path.
+[Android credential sharing](https://developers.google.com/identity/credential-sharing/set-up) ·
+[Apple associated domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains)

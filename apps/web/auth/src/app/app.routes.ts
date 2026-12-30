@@ -29,6 +29,10 @@ export const authRoutes: Routes = [
         loadComponent: () => import('./auth/google/manage/manage').then((m) => m.ManageGoogle),
       },
       {
+        path: authPage.nativeSignIn,
+        loadComponent: () => import('./auth/native/sign-in').then((m) => m.NativeSignIn),
+      },
+      {
         path: authPage.signIn,
         pathMatch: 'full',
         canActivate: [anonymousGuard],
