@@ -232,6 +232,9 @@ API process or on the gateway process when it embeds the API.
 - `WEB_PUSH_SUBJECT` is the operator contact as a `mailto:` address or an
   `https:` URL. Keep the private key in the deployment's secret store.
 
+The Railway definition in `.railway/railway.ts` preserves all three values on
+`web-gateway` when applying the configuration.
+
 Leave all three unset to disable delivery, hide the switch, and suppress
 installation metadata. Partial or invalid configuration prevents startup. The
 gateway uses the embedded API's validated configuration to enable install links,
