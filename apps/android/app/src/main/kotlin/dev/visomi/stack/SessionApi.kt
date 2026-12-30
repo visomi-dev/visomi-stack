@@ -17,10 +17,7 @@ private const val NO_CONTENT = 204
 
 internal data class SessionAccount(val id: String, val email: String)
 
-internal class SessionApi(
-    private val origin: String,
-    private val vaultPage: Boolean = false
-) {
+internal class SessionApi(private val origin: String, private val vaultPage: Boolean = false) {
     fun exchange(attempt: BrowserSignIn, code: String, cookies: SessionCookies): SessionAccount {
         val anonymous = request(SESSION, cookies)
         val body = JSONObject(attempt.exchange(code))

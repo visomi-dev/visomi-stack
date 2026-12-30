@@ -152,11 +152,8 @@ internal class VaultCrypto : AutoCloseable {
     fun obj(operation: String, argument: JSONObject = JSONObject()): JSONObject =
         bytes(operation, argument).useBytes { JSONObject(it.toString(Charsets.UTF_8)) }
 
-    fun identity(
-        operation: String,
-        material: ByteArray,
-        argument: JSONObject? = null
-    ): JSONObject = obj(operation, json("material" to material.wire(), "argument" to argument))
+    fun identity(operation: String, material: ByteArray, argument: JSONObject? = null): JSONObject =
+        obj(operation, json("material" to material.wire(), "argument" to argument))
 
     fun operationId(): String = bytes(
         "new-operation",

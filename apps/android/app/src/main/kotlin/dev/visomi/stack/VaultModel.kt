@@ -15,8 +15,10 @@ internal class VaultModel(
 ) {
     val inactivity = VaultDeadline(main, ::expire)
     private var owner: String? = null
+
     @Volatile
     private var lifetime = 0
+
     // Owned by the session executor, including its teardown.
     private var active: OpenVault? = null
     var visible by mutableStateOf(false)

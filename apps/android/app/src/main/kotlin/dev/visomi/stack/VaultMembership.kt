@@ -141,7 +141,12 @@ private fun sameKeys(left: JSONObject, right: JSONObject): Boolean =
 private fun sameBinding(left: JSONObject, right: JSONObject): Boolean {
     // The recovered key scope was authenticated by the copy and verified against this vault.
     val fields = listOf(
-        "ownerId", "deviceId", "requestId", "challenge", "fingerprint", "encryption"
+        "ownerId",
+        "deviceId",
+        "requestId",
+        "challenge",
+        "fingerprint",
+        "encryption"
     )
     val generation = right.getJSONObject("key").getInt("generation")
     return fields.all { left.getString(it) == right.getString(it) } &&
