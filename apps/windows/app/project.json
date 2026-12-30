@@ -1,0 +1,65 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "windows-app",
+  "sourceRoot": "apps/windows/app",
+  "projectType": "application",
+  "tags": ["scope:windows", "type:app", "platform:windows"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "...",
+        "{workspaceRoot}/apps/windows/global.json",
+        "{workspaceRoot}/apps/windows/Directory.Build.props",
+        "{workspaceRoot}/apps/windows/.editorconfig"
+      ],
+      "options": {
+        "cwd": "apps/windows/app",
+        "command": "node check.mjs windows-app lint"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "...",
+        "{workspaceRoot}/apps/windows/global.json",
+        "{workspaceRoot}/apps/windows/Directory.Build.props",
+        "{workspaceRoot}/apps/windows/.editorconfig"
+      ],
+      "options": {
+        "cwd": "apps/windows/app",
+        "command": "node check.mjs windows-app typecheck"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "...",
+        "{workspaceRoot}/apps/windows/global.json",
+        "{workspaceRoot}/apps/windows/Directory.Build.props",
+        "{workspaceRoot}/apps/windows/.editorconfig"
+      ],
+      "options": {
+        "cwd": "apps/windows/app",
+        "command": "node check.mjs windows-app test"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "...",
+        "{workspaceRoot}/apps/windows/global.json",
+        "{workspaceRoot}/apps/windows/Directory.Build.props",
+        "{workspaceRoot}/apps/windows/.editorconfig"
+      ],
+      "options": {
+        "cwd": "apps/windows/app",
+        "command": "node check.mjs windows-app build"
+      }
+    }
+  }
+}

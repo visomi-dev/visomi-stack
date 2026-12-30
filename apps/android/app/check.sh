@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+
+project=${1:?expected an Android project}
+target=${2:?expected an Android target}
+
+missing() {
+  if [ "${CI:-}" != true ] && { [ "$target" = lint ] || [ "$target" = typecheck ]; }; then
+    echo "Warning: $1 is unavailable. $project:$target was skipped and is uncached." >&2
+    exit 0
+  fi
+  echo "$1 is required for $project:$target." >&2
+  exit 1
+}
+
+command -v java >/dev/null 2>&1 || missing "Java"
+command -v gradle >/dev/null 2>&1 || missing "Gradle 8.13"
+sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+if [ -z "$sdk" ] || [ ! -f "$sdk/platforms/android-35/android.jar" ] ||
+  [ ! -d "$sdk/build-tools/35.0.0" ]; then
+  missing "Android SDK platform 35 and build tools 35.0.0"
+fi
+
+case "$project:$target" in
+  android-app:lint) set -- :ktlintCheck :detekt :lintDebug ;;
+  android-app:typecheck) set -- :compileDebugKotlin :compileDebugUnitTestKotlin ;;
+  android-app:test) set -- :testDebugUnitTest ;;
+  android-app:build) set -- :assembleDebug ;;
+  android-app-e2e:lint) set -- :app-e2e:ktlintCheck :app-e2e:detekt ;;
+  android-app-e2e:typecheck) set -- :app-e2e:compileDebugKotlin ;;
+  android-app-e2e:e2e)
+    [ -x "$sdk/platform-tools/adb" ] || missing "Android SDK platform tools"
+    command -v python3 >/dev/null 2>&1 || missing "Python 3"
+    gradle --no-daemon :app-e2e:connectedDebugAndroidTest
+    python3 - <<'PY'
+from pathlib import Path
+from xml.etree.ElementTree import parse
+
+reports = Path("../app-e2e/build/outputs/androidTest-results").rglob("TEST-*.xml")
+cases = [case for path in reports for case in parse(path).iter("testcase")]
+if not any(
+    case.get("name") == "showsAccessibleTitle"
+    and all(case.find(status) is None for status in ("skipped", "error", "failure"))
+    for case in cases
+):
+    raise SystemExit("The Compose title test did not pass on the emulator.")
+PY
+    exit 0
+    ;;
+  *)
+    echo "Unknown Android target: $project:$target" >&2
+    exit 1
+    ;;
+esac
+
+exec gradle --no-daemon "$@"
