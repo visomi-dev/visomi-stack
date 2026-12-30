@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 
 import { readMailCode } from '@visomi-stack/dev-testing';
 import { resolvePorts } from '@visomi-stack/dev-testing/ports';
-import { chromium, expect, type Browser } from '@playwright/test';
+import { chromium, expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 import { password, saveRecoveryWords, signup, vaultPage, vaultUnlockUrl } from './fixtures';
 import { localPin, pin, saveVaultNote, setUpVaultWithPin } from './vault-recovery-setup';
@@ -32,6 +32,66 @@ async function seedAccount(browser: Browser) {
     return email;
   } finally {
     await context.close();
+  }
+}
+
+function vaultVerificationFacts(editor: Locator) {
+  return editor
+    .evaluateAll(
+      ([field], { before, after }) => {
+        const value = field instanceof HTMLTextAreaElement ? field.value : undefined;
+        let note = 'other';
+
+        if (value === undefined) {
+          note = 'missing';
+        } else if (value === before) {
+          note = 'before';
+        } else if (value === after) {
+          note = 'after';
+        }
+
+        const status = document.querySelector('app-vault-sync-indicator [role="status"]')?.textContent?.trim();
+        const knownStatuses = [
+          'Syncing Vault…',
+          'Vault synced',
+          'Vault sync failed',
+          'Waiting for backup',
+          'Vault offline',
+        ];
+
+        return { note, sync: status && knownStatuses.includes(status) ? status : 'unknown' };
+      },
+      { before: beforeEdit, after: afterEdit },
+    )
+    .catch(() => ({ note: 'unavailable', sync: 'unavailable' }));
+}
+
+async function verifyVault(page: Page, workspace: string): Promise<void> {
+  const editor = page.getByLabel('Your note', { exact: true });
+  const unlockUrl = vaultUnlockUrl(workspace);
+  let stage = 'reload';
+
+  try {
+    await page.reload();
+
+    stage = 'unlock-url';
+
+    await expect(page).toHaveURL(unlockUrl);
+
+    stage = 'enter-pin';
+
+    await localPin(page).fill(pin);
+
+    stage = 'edited-note';
+
+    await expect(editor).toHaveValue(afterEdit);
+  } catch {
+    const facts = await vaultVerificationFacts(editor);
+    const details = JSON.stringify({ ...facts, atUnlockUrl: page.url() === unlockUrl });
+
+    process.stderr.write(`Android vault web verification failed at ${stage}. ${details}\n`);
+
+    throw new Error('android_vault_web_verification_failed');
   }
 }
 
@@ -64,15 +124,7 @@ async function seedVault(browser: Browser, origin: string) {
       afterEdit,
       session: `${Math.floor(session.expires * 1000)}\n${session.name}=${session.value}`,
     },
-    async verify() {
-      await page.reload();
-
-      await expect(page).toHaveURL(vaultUnlockUrl(url));
-
-      await localPin(page).fill(pin);
-
-      await expect(page.getByLabel('Your note', { exact: true })).toHaveValue(afterEdit);
-    },
+    verify: () => verifyVault(page, url),
   };
 }
 

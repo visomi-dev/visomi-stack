@@ -144,7 +144,7 @@ export async function startVaultRecovery(page: Page): Promise<void> {
 export function vaultUnlockUrl(workspace: string | URL): string {
   const url = new URL(workspace);
 
-  url.pathname = `${url.pathname}unlock`;
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/unlock`;
 
   return url.href;
 }
