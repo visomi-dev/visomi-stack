@@ -52,11 +52,14 @@ activation requirements.
    and CSS in both domain modes, runs the gateway with a read-only filesystem
    and temporary `/tmp`, verifies its unprivileged user and absence of build tools, and checks SIGTERM exit.
 
+Pushes to `main` skip the native app, native client generation, and vault
+binding jobs so Railway can deploy without waiting for native runners.
 Manual `workflow_dispatch` runs use `run-many` for a full workspace check and
-select every E2E project and the container. Actions are pinned to verified
-upstream commit SHAs; update those SHAs deliberately with their version comments.
+select every E2E project, the container, and all native and vault jobs. Actions
+are pinned to verified upstream commit SHAs; update those SHAs deliberately with
+their version comments.
 
-The `required` job always runs. It accepts a skipped E2E/container job only when
+The `required` job always runs. It accepts a skipped conditional job only when
 selection explicitly said there was no work for that job. Missing selection,
 failed verification, failed jobs, and cancelled jobs fail the gate. A docs-only
 change can therefore pass without building unrelated applications. Do not add
