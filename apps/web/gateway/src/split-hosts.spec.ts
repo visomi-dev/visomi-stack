@@ -220,6 +220,7 @@ describe('split gateway', () => {
     ['site', '/app/en/security?sample=vault-backup', `${origins.vault}/en/security?sample=vault-backup`],
     ['site', '/app/en/security?tenantId=synthetic', `${origins.vault}/en/security?tenantId=synthetic`],
     ['site', '/app/en/security?sample=other', `${origins.app}/en/security?sample=other`],
+    ['site', '/app/en/notifications', `${origins.vault}/en/notifications`],
     ['site', '/app/en//outside.example.test', `${origins.app}/en//outside.example.test`],
   ] as const)('redirects legacy %s documents at %s', async (surface, path, location) => {
     const { request } = fixture();
@@ -345,6 +346,25 @@ describe('split gateway', () => {
         headers: { location: `${origins.vault}/es${review}` },
       },
     );
+  });
+
+  it('continues sign-in to the vault notifications page', async () => {
+    const { request } = fixture();
+    const path = '/es/notifications';
+    const pending = await request('vault', path);
+
+    expect(pending.status).toBe(303);
+
+    const issue = new URL(String(pending.headers.location));
+
+    expect(issue.origin).toBe(origins.auth);
+    expect(issue.searchParams.get('target')).toBe(path);
+
+    await expect(
+      request('auth', '/es/sign-in?returnTo=%2Fnotifications', { 'x-fixture-authenticated': 'true' }),
+    ).resolves.toMatchObject({ status: 302, headers: { location: origins.vault + path } });
+
+    await expect(request('vault', path, { 'x-fixture-authenticated': 'true' })).resolves.toMatchObject({ status: 200 });
   });
 });
 

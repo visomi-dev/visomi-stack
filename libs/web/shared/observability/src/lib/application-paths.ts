@@ -68,6 +68,10 @@ export function unmountVaultPath(path: string): string {
 }
 
 export function legacyVaultPath(path: string, query: URLSearchParams): boolean {
+  if (/^\/notifications\/?$/.test(path)) {
+    return true;
+  }
+
   if (/^\/security\/?$/.test(path)) {
     return query.has('tenantId') || query.get('sample') === 'vault-backup';
   }

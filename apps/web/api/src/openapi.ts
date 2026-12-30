@@ -12,6 +12,7 @@ import { sessionsContracts } from './auth/sessions/contract';
 import { totpContracts } from './auth/totp/contract';
 import { exampleVaultDeleteContract } from './db/contracts';
 import { examplePath } from './example/router';
+import { pushContracts } from './notifications/contract';
 import { observabilityContracts } from './observability/router';
 
 export const homeContract = defineRoute({
@@ -70,7 +71,14 @@ export function createOpenApiDocument(basePath = '/', examples: readonly RouteCo
     title: 'Visomi Stack API',
     version: '0.1.0',
     basePath,
-    contracts: [homeContract, documentationContract, ...authContracts, ...examples, ...observabilityContracts],
+    contracts: [
+      homeContract,
+      documentationContract,
+      ...authContracts,
+      ...Object.values(pushContracts),
+      ...examples,
+      ...observabilityContracts,
+    ],
     components: {
       securitySchemes: {
         sessionCookie: {
@@ -103,6 +111,7 @@ export function apiOperationContracts(examples: readonly RouteContract[]) {
     homeContract,
     documentationContract,
     ...authContracts,
+    ...Object.values(pushContracts),
     ...observabilityContracts,
     ...examples,
     ...(examples.length

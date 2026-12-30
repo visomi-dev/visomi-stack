@@ -4,5 +4,10 @@
     "outDir": "../../../dist/out-tsc",
     "types": ["vitest/globals", "@angular/localize"]
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "../../../libs/web/frontend/angular/src/**/*.spec.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.d.ts",
+    "../../../libs/web/frontend/angular/src/**/*.spec.ts",
+    "../../../libs/web/frontend/angular/src/push-locales.d.ts"
+  ]
 }

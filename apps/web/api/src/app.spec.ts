@@ -40,7 +40,7 @@ vi.mock('./auth/router', async (importOriginal) => {
 });
 
 function dispatch(
-  app: ReturnType<typeof createApp>,
+  app: ReturnType<typeof express>,
   url: string,
   inspectHeaders?: (headers: ReturnType<ServerResponse['getHeaders']>) => void,
   method = 'GET',
@@ -192,6 +192,12 @@ describe('API composition', () => {
     );
     expect(observeRequest).not.toHaveBeenCalled();
 
+    await expect(dispatch(app, '/notifications/push?synthetic=private')).resolves.toMatchObject({ status: 401 });
+
+    expect(observeRequest).not.toHaveBeenCalled();
+    expect(observed).not.toHaveBeenCalled();
+    expect(setHttpOperation).not.toHaveBeenCalled();
+
     await expect(dispatch(app, '/example/vault/policy')).resolves.toMatchObject({ status: 200 });
 
     expect(observeRequest).toHaveBeenCalledOnce();
@@ -247,6 +253,7 @@ describe('API composition', () => {
     const auth = {
       middleware: [legacy],
       surfaces: { vault: [scoped] },
+      requireInitialized: allow,
       requireVerifiedSession: legacy,
       config: {},
       passkeys: {},
