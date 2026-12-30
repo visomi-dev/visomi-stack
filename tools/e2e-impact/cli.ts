@@ -159,7 +159,7 @@ function inventory(suite: Suite): Inventory {
 
 function nxProjects(args: string[], input?: string): Suite['project'][] {
   const projects: Suite['project'][] = JSON.parse(
-    execFileSync('pnpm', ['nx', 'show', 'projects', '-t', 'e2e', '--json', ...args], {
+    execFileSync('pnpm', ['nx', 'show', 'projects', '-t', 'e2e', '--exclude=tag:platform:*', '--json', ...args], {
       cwd,
       input,
       encoding: 'utf8',

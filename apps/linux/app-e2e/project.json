@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "linux-app-e2e",
+  "sourceRoot": "apps/linux/app-e2e",
+  "projectType": "application",
+  "tags": ["scope:linux", "type:e2e", "platform:linux"],
+  "implicitDependencies": ["linux-app"],
+  "targets": {
+    "e2e": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "cwd": "apps/linux/app-e2e",
+        "command": "sh check.sh"
+      }
+    }
+  }
+}

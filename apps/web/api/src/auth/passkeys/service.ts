@@ -122,7 +122,7 @@ export class Passkeys {
     const label = vault ? undefined : registration;
 
     const user = vault ? registration.vaultOwner : initiatingUser;
-    const { origin, rpId } = this.scope(purpose);
+    const { expectedOrigin, rpId } = this.scope(purpose);
     const pending = await this.consume(sid, challengeId, this.registrationPurpose(purpose, user));
 
     this.requireEnrollment(user, purpose);
@@ -137,7 +137,7 @@ export class Passkeys {
       const result = await verifyRegistrationResponse({
         response,
         expectedChallenge: (value) => hash(value) === pending.challengeHash,
-        expectedOrigin: origin,
+        expectedOrigin,
         expectedRPID: rpId,
         requireUserPresence: true,
         requireUserVerification: true,
@@ -273,7 +273,7 @@ export class Passkeys {
             transports: credential.transports,
           },
           expectedChallenge: (value) => hash(value) === pending.challengeHash,
-          expectedOrigin: this.config.origin,
+          expectedOrigin: this.scope('sign-in').expectedOrigin,
           expectedRPID: this.config.rpId,
           requireUserVerification: true,
         });
@@ -431,7 +431,7 @@ export class Passkeys {
     challengeId: string,
     response: AuthenticationResponseJSON,
   ): Promise<void> {
-    const { origin, rpId } = this.scope('vault-unlock');
+    const { expectedOrigin, rpId } = this.scope('vault-unlock');
     const pending = await this.consume(sid, challengeId, 'vault-authentication');
 
     if (pending.subjectId !== user.id) {
@@ -460,7 +460,7 @@ export class Passkeys {
           transports: credential.transports,
         },
         expectedChallenge: (value) => hash(value) === pending.challengeHash,
-        expectedOrigin: origin,
+        expectedOrigin,
         expectedRPID: rpId,
         requireUserVerification: true,
       }).catch(() => {
@@ -487,17 +487,19 @@ export class Passkeys {
   }
 
   private scope(purpose: CredentialPurpose) {
-    if (purpose === 'sign-in') {
-      return { origin: this.config.origin, rpId: this.config.rpId };
-    }
-
-    const origin = this.config.destinations?.vault ?? (this.config.singleOrigin ? this.config.origin : undefined);
+    const origin =
+      purpose === 'sign-in'
+        ? this.config.origin
+        : (this.config.destinations?.vault ?? (this.config.singleOrigin ? this.config.origin : undefined));
 
     if (!origin) {
       throw new HttpError(404, 'not_found');
     }
 
-    return { origin, rpId: new URL(origin).hostname };
+    return {
+      expectedOrigin: [origin, ...this.config.androidPasskeyOrigins],
+      rpId: purpose === 'sign-in' ? this.config.rpId : new URL(origin).hostname,
+    };
   }
 
   private requireEnrollment(user: Express.User | undefined, purpose: CredentialPurpose): void {

@@ -49,6 +49,7 @@ export type ApiModule = {
     googleClientId?: string;
     googleClientSecret?: string;
     totpKey?: string;
+    androidPasskeyOrigins?: readonly string[];
   }) => unknown;
   createAuthentication: (input: {
     database: Database;

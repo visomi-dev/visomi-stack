@@ -1,0 +1,41 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "linux-app",
+  "sourceRoot": "apps/linux/app",
+  "projectType": "application",
+  "tags": ["scope:linux", "type:app", "platform:linux"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/linux/app",
+        "command": "sh check.sh lint"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/linux/app",
+        "command": "sh check.sh typecheck"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/linux/app",
+        "command": "sh check.sh test"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/linux/app",
+        "command": "sh check.sh build"
+      }
+    }
+  }
+}
