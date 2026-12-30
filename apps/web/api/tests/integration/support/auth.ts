@@ -7,12 +7,13 @@ import type { MailTransport } from '@visomi-stack/backend-shared';
 import { testPostgres } from '@visomi-stack/dev-testing/postgres';
 import { beforeAll, afterAll, beforeEach, expect } from 'vitest';
 
-import { createApp, createAuthentication, authConfig } from '../../../src/app';
+import { createApp, createAuthentication, authConfig, type AppOptions } from '../../../src/app';
 
 export const password = 'Synthetic password 42!';
 
 export function authenticationFixture(
   options: Pick<Parameters<typeof authConfig>[0], 'singleOrigin' | 'googleClientSecret' | 'nativeAppsJson'> = {},
+  appOptions: Pick<AppOptions, 'push' | 'observability'> = {},
 ) {
   let postgres: Awaited<ReturnType<typeof testPostgres>>;
   let resource: ReturnType<typeof createDatabase>;
@@ -53,7 +54,7 @@ export function authenticationFixture(
     });
 
     runtime = createAuthentication({ database: resource.db, pool: resource.pool, config, mail });
-    server.on('request', createApp({ auth: runtime }));
+    server.on('request', createApp({ auth: runtime, ...appOptions }));
   }, 120000);
   beforeEach(async () => {
     await resource.db.delete(authSchema.rateLimits);
@@ -80,9 +81,15 @@ export function authenticationFixture(
   const client = async () => {
     let cookie = '';
     let csrf = '';
-    const call = async (method: string, path: string, input?: unknown, headers?: Record<string, string>) => {
+    const call = async (
+      method: string,
+      path: string,
+      input?: unknown,
+      headers?: Record<string, string>,
+      mount = '/auth',
+    ) => {
       const callback = path.split('?', 1)[0] === '/google/callback';
-      const response = await fetch(`${origin}/auth${path}`, {
+      const response = await fetch(`${origin}${mount}${path}`, {
         method,
         ...(callback ? { redirect: 'manual' } : {}),
         headers: {

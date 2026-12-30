@@ -285,6 +285,7 @@ describe('gateway composition', () => {
     expect(application.createApp).toHaveBeenCalledExactlyOnceWith({
       authContext: expect.any(Function),
       origins: undefined,
+      webPushEnabled: false,
       trustProxy: undefined,
       errorMode: 'inherited',
       helmetMode: 'inherited',

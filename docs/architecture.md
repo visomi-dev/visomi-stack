@@ -337,3 +337,22 @@ browser error; arbitrary incoming client trace context is never trusted. Source
 maps remain private build artifacts and can be resolved locally using the
 operator tool described in [Deployment and telemetry](deployment.md#browser-error-reporting).
 The complete capture and delivery limits are documented there.
+
+## Web Push
+
+The vault's Notifications page owns the browser preference. The same settings and
+API run under the Angular mount in single-origin mode and on the vault host in
+split mode. The API stores one subscription per session and one owner per
+endpoint. Logout, session and device revocation, device deletion, and user
+deletion remove the corresponding registrations.
+
+The delivery module in `@visomi-stack/backend-shared/web-push` can be imported
+without loading the API. The transport accepts only known push-service hosts
+and sends only a version and an application-defined notice kind. Stack's
+definition provides the icon, message IDs and routes for `test` and
+`activity`. The locale-scoped browser service worker presents a system
+notification. A click routes inside an open Angular document or opens the
+localized target when no app window handles the click. Push requests, delivery,
+and browser events stay outside telemetry.
+
+See [Web Push deployment](deployment.md#web-push) for configuration and removal.

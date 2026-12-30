@@ -19,7 +19,7 @@ import { movedDocument, retiredLocation } from './moved-documents';
 import { nativeAssociationRoutes, nativeEntry } from './native-sign-in';
 import { pageErrors } from './page-errors';
 import { sessionContinuation } from './session-continuation';
-import { privateApiRequest, servesApi } from './surface-api';
+import { privateApiRequest, servesApi, singleApi } from './surface-api';
 import {
   applicationDocument,
   continuationPath,
@@ -248,7 +248,8 @@ function singleHosts(origins: WebOrigins & { mode: 'single' }, auth?: EmbeddedAu
 function registerSingleApplication(app: Express, options: GatewayOptions): void {
   const router = Router();
 
-  registerSurfaceApi(router, 'single', options);
+  const webPushEnabled = registerSurfaceApi(router, 'single', options);
+
   app.use(movedDocument);
   app.use(router);
 
@@ -292,6 +293,7 @@ function registerSingleApplication(app: Express, options: GatewayOptions): void 
   app.use('/brand', serveStatic(`${options.application.clientDirectory}/en/brand`, { index: false, redirect: false }));
   const application = options.application.createApp({
     origins: options.origins,
+    webPushEnabled,
     errorMode: 'inherited',
     helmetMode: 'inherited',
     trustProxy: options.trustProxy,
@@ -398,13 +400,14 @@ function registerSplitHosts(app: Express, options: GatewayOptions, origins: Spli
       });
     }
 
-    registerSurfaceApi(router, surface, options);
+    const webPushEnabled = registerSurfaceApi(router, surface, options);
 
     router.get(['/', '/app'], (_request, response) => response.set('cache-control', 'no-store').redirect(302, '/en/'));
 
     if (module) {
       const application = module.createApp({
         origins: { ...origins, mode: 'split' },
+        webPushEnabled,
         observability,
         errorMode: 'inherited',
         helmetMode: 'inherited',
@@ -498,7 +501,7 @@ function anonymousDocument(path: string): boolean {
   );
 }
 
-function registerSurfaceApi(router: Router, surface: Surface | 'single', options: GatewayOptions): void {
+function registerSurfaceApi(router: Router, surface: Surface | 'single', options: GatewayOptions): boolean {
   const api = options.api.createApp({
     basePath: '/api',
     authMode: 'managed',
@@ -531,21 +534,8 @@ function registerSurfaceApi(router: Router, surface: Surface | 'single', options
 
     return api(request, response, next);
   });
-}
 
-function singleApi(method: string, path: string): boolean {
-  if (/^\/auth\/google\/(?:callback|pending)\/?$/.test(path)) {
-    return method === 'GET';
-  }
-
-  if (path.replace(/\/$/, '') === '/auth/google/complete') {
-    return false;
-  }
-
-  return (
-    (['GET', 'HEAD'].includes(method) && /^\/(?:openapi\.json)?$/.test(path)) ||
-    (['auth', 'app', 'vault'] as const).some((owner) => servesApi(owner, method, path))
-  );
+  return (surface === 'single' || surface === 'vault') && api.webPushEnabled === true;
 }
 
 function registerSecurity(app: Express, options: GatewayOptions, single: boolean): void {

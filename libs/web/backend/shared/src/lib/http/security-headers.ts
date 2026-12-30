@@ -35,6 +35,7 @@ export function securityHeaders(
               frameSrc: ["'none'"],
               imgSrc: ["'self'", 'data:', ...(options.wasm ? ['blob:'] : [])],
               objectSrc: ["'none'"],
+              manifestSrc: ["'self'"],
               workerSrc: ["'self'"],
             }
           : {}),
