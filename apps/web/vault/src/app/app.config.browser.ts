@@ -1,10 +1,9 @@
 import { APP_BASE_HREF } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { inject, mergeApplicationConfig, provideEnvironmentInitializer, type ApplicationConfig } from '@angular/core';
+import { mergeApplicationConfig, type ApplicationConfig } from '@angular/core';
 
 import { appConfig } from './app.config';
 
-import { PushPreferences } from '@visomi-stack/web-angular/app/notifications/push-preferences';
 import { authInterceptor } from '@visomi-stack/web-angular/app/auth/session/interceptor';
 import { BrowserRealtimeSession } from '@visomi-stack/web-angular/app/auth/session/browser-realtime-session';
 import { BrowserSession } from '@visomi-stack/web-angular/app/auth/session/browser-session';
@@ -24,9 +23,6 @@ const browserConfig: ApplicationConfig = {
     BrowserRealtimeSession,
     provideHttpClient(withInterceptors([authInterceptor])),
     provideInitialNavigationRender(),
-    provideEnvironmentInitializer(() => {
-      inject(PushPreferences);
-    }),
   ],
 };
 
