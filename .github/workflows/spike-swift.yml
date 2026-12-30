@@ -1,0 +1,41 @@
+name: VIS-684 Swift client spike
+on:
+  push:
+    branches: [spike/vis-684-swift-client]
+permissions:
+  contents: read
+jobs:
+  swift:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Diagnose
+        shell: bash
+        run: |
+          set +e
+          contract="$GITHUB_WORKSPACE/libs/shared/api-contract"
+          cp -R "$contract/clients/swift" "$RUNNER_TEMP/client-smoke"
+          cd "$RUNNER_TEMP/client-smoke"
+          src=Sources/ContractSmoke
+          jq 'walk(if type == "object" and .contentEncoding == "base64url"
+            then del(.contentEncoding) else . end)' "$contract/openapi.json" > $src/openapi.json
+          swift --version
+          swift build > build.log 2>&1; echo "build exit $?"; tail -c 3000 build.log
+          find .build -type f -perm +111 -name 'swift-openapi-generator*'
+          tool=$(find .build -type f -perm +111 -name 'swift-openapi-generator*' ! -name '*.*' | head -1)
+          run() { "$tool" generate "$1" --config $src/openapi-generator-config.yaml --output-directory "$2" > "$2.log" 2>&1; }
+          mkdir -p out one
+          run $src/openapi.json out; echo "generator exit $?"
+          grep -v '^- ' out.log | cut -c1-400 | sort | uniq -c | sort -rn | head -60
+          ls -la out
+          jq -r '.paths | to_entries[] | .key as $p | .value | keys[] | [$p, .] | @tsv' $src/openapi.json > ops.tsv
+          while IFS=$'\t' read -r p m; do
+            jq --arg p "$p" --arg m "$m" '.paths = {($p): {($m): .paths[$p][$m]}}' $src/openapi.json > one.json
+            run one.json one; code=$?
+            [ $code = 0 ] || { echo "FAIL $code $m $p"; tail -c 400 one.log; }
+          done < ops.tsv
+          echo "second build"; swift build 2>&1 | grep -E 'error' | cut -c1-400 | sort -u | head -60
+          exit 0
