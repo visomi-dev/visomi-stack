@@ -484,9 +484,10 @@ an unavailable client capability never switches a domain to server-readable mode
 Policy hashes reject silent manifest changes. Reader/key scope/recovery/schema/
 envelope changes require an explicit reviewed migration and rollback plan.
 
-Shared contracts contain no platform runtime types. Native clients implement their
-own crypto, secure custody and transport, match canonical bytes and vectors, and
-execute lifecycle/two-client tests on real runtimes. Swift, Kotlin and desktop
+Shared contracts contain no platform runtime types. Native clients share one Go
+protocol core and keep secure custody, transport and UI per platform. They match
+canonical bytes and vectors and execute lifecycle/two-client tests on real
+runtimes. See [Native applications](../adr/native-apps.md). Swift, Kotlin and desktop
 applications do not exist in this repository and remain unimplemented/unverified.
 No new native applications are implicitly included in the web port.
 

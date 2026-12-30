@@ -7,7 +7,8 @@ import { readJson, type Snapshot } from '../snapshot';
 type Project = { root: string; name: string; e2e: boolean };
 
 const kebabCase = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-const appPathPattern = /^apps\/(?:web|jobs|cli)\/[^/]+$/u;
+const appPlatforms = 'web|jobs|cli|apple|android|windows|linux';
+const appPathPattern = new RegExp(`^apps/(?:${appPlatforms})/[^/]+$`, 'u');
 const projectFile = /^(?:apps|libs)\/.+\/project\.json$/u;
 
 const projectSchema = z.object({
@@ -31,7 +32,7 @@ export function appPath(projects: Project[]) {
     .filter(({ root }) => root.startsWith('apps/') && !appPathPattern.test(root))
     .map(({ root }) => ({
       path: root,
-      message: 'Place the application at apps/<web|jobs|cli>/<name>.',
+      message: `Place the application at apps/<${appPlatforms}>/<name>.`,
     }));
 }
 
