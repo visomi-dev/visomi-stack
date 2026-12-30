@@ -17,22 +17,28 @@ export function createNativeApiDocument() {
   ]);
 }
 
-function sortKeys(_key: string, value: unknown) {
+function serializeDocumentValue(_key: string, value: unknown) {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     const fields = value as Record<string, unknown>;
-
-    return Object.fromEntries(
+    const sorted = Object.fromEntries(
       Object.keys(fields)
         .sort()
         .map((name) => [name, fields[name]]),
     );
+
+    // An integer constant has the same accepted value with the narrower type.
+    if (fields['type'] === 'number' && Number.isInteger(fields['const'])) {
+      sorted['type'] = 'integer';
+    }
+
+    return sorted;
   }
 
   return value;
 }
 
 export function updateApiContract(path: string, check: boolean) {
-  const expected = `${JSON.stringify(createNativeApiDocument(), sortKeys, 2)}\n`;
+  const expected = `${JSON.stringify(createNativeApiDocument(), serializeDocumentValue, 2)}\n`;
 
   if (!check) {
     writeFileSync(path, expected);

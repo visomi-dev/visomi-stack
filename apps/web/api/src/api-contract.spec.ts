@@ -60,6 +60,23 @@ describe('native API contract', () => {
 
       const expected = readFileSync(path, 'utf8');
 
+      expect(JSON.parse(expected)).toHaveProperty(
+        [
+          'paths',
+          '/example/cloud/policy',
+          'get',
+          'responses',
+          '200',
+          'content',
+          'application/json',
+          'schema',
+          'properties',
+          'policy',
+          'properties',
+          'version',
+        ],
+        { const: 1, type: 'integer' },
+      );
       expect(updateApiContract(path, true)).toBeUndefined();
 
       const drifted = `${expected}\n`;

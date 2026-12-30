@@ -16650,7 +16650,7 @@
                         },
                         "version": {
                           "const": 1,
-                          "type": "number"
+                          "type": "integer"
                         }
                       },
                       "required": [
@@ -22112,7 +22112,7 @@
                         },
                         "version": {
                           "const": 1,
-                          "type": "number"
+                          "type": "integer"
                         }
                       },
                       "required": [
@@ -23335,7 +23335,7 @@
                   },
                   "version": {
                     "const": 1,
-                    "type": "number"
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -23531,7 +23531,7 @@
                     },
                     "version": {
                       "const": 1,
-                      "type": "number"
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -24242,7 +24242,7 @@
                     },
                     "version": {
                       "const": 1,
-                      "type": "number"
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -25635,7 +25635,7 @@
                                               },
                                               "version": {
                                                 "const": 1,
-                                                "type": "number"
+                                                "type": "integer"
                                               }
                                             },
                                             "required": [
@@ -25838,7 +25838,7 @@
                                               },
                                               "version": {
                                                 "const": 1,
-                                                "type": "number"
+                                                "type": "integer"
                                               }
                                             },
                                             "required": [
@@ -26026,7 +26026,7 @@
                                                 },
                                                 "version": {
                                                   "const": 1,
-                                                  "type": "number"
+                                                  "type": "integer"
                                                 }
                                               },
                                               "required": [
@@ -26224,7 +26224,7 @@
                                               },
                                               "version": {
                                                 "const": 1,
-                                                "type": "number"
+                                                "type": "integer"
                                               }
                                             },
                                             "required": [
@@ -26453,7 +26453,7 @@
                                                 },
                                                 "version": {
                                                   "const": 1,
-                                                  "type": "number"
+                                                  "type": "integer"
                                                 }
                                               },
                                               "required": [
@@ -26640,7 +26640,7 @@
                               },
                               "version": {
                                 "const": 2,
-                                "type": "number"
+                                "type": "integer"
                               }
                             },
                             "required": [
@@ -27130,7 +27130,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -27333,7 +27333,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -27521,7 +27521,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -27719,7 +27719,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -27948,7 +27948,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -28359,7 +28359,7 @@
                       },
                       "version": {
                         "const": 1,
-                        "type": "number"
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -28383,7 +28383,7 @@
                   },
                   "version": {
                     "const": 2,
-                    "type": "number"
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -28881,7 +28881,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -29084,7 +29084,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -29272,7 +29272,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -29470,7 +29470,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -29699,7 +29699,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -29886,7 +29886,7 @@
                       },
                       "version": {
                         "const": 2,
-                        "type": "number"
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -30092,7 +30092,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -30295,7 +30295,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -30483,7 +30483,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -30681,7 +30681,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -30910,7 +30910,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -31097,7 +31097,7 @@
                       },
                       "version": {
                         "const": 2,
-                        "type": "number"
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -31339,7 +31339,7 @@
                       },
                       "version": {
                         "const": 1,
-                        "type": "number"
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -31849,7 +31849,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -32052,7 +32052,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -32240,7 +32240,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -32438,7 +32438,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -32667,7 +32667,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -32854,7 +32854,7 @@
                       },
                       "version": {
                         "const": 2,
-                        "type": "number"
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -33060,7 +33060,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -33263,7 +33263,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -33451,7 +33451,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -33649,7 +33649,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -33878,7 +33878,7 @@
                                         },
                                         "version": {
                                           "const": 1,
-                                          "type": "number"
+                                          "type": "integer"
                                         }
                                       },
                                       "required": [
@@ -34065,7 +34065,7 @@
                       },
                       "version": {
                         "const": 2,
-                        "type": "number"
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -34581,7 +34581,7 @@
                     },
                     "version": {
                       "const": 1,
-                      "type": "number"
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -35046,7 +35046,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -35249,7 +35249,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -35437,7 +35437,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -35635,7 +35635,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -35864,7 +35864,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -36051,7 +36051,7 @@
                   },
                   "version": {
                     "const": 2,
-                    "type": "number"
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -36560,7 +36560,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -36763,7 +36763,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -36951,7 +36951,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -37149,7 +37149,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -37378,7 +37378,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -37565,7 +37565,7 @@
                   },
                   "version": {
                     "const": 2,
-                    "type": "number"
+                    "type": "integer"
                   }
                 },
                 "required": [
@@ -38071,7 +38071,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -38274,7 +38274,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -38462,7 +38462,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -38660,7 +38660,7 @@
                                     },
                                     "version": {
                                       "const": 1,
-                                      "type": "number"
+                                      "type": "integer"
                                     }
                                   },
                                   "required": [
@@ -38889,7 +38889,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -39076,7 +39076,7 @@
                     },
                     "version": {
                       "const": 2,
-                      "type": "number"
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -39587,7 +39587,7 @@
                           },
                           "version": {
                             "const": 1,
-                            "type": "number"
+                            "type": "integer"
                           }
                         },
                         "required": [
@@ -41367,7 +41367,7 @@
                                   },
                                   "version": {
                                     "const": 1,
-                                    "type": "number"
+                                    "type": "integer"
                                   }
                                 },
                                 "required": [
@@ -41448,7 +41448,7 @@
                         },
                         "protocol": {
                           "const": 1,
-                          "type": "number"
+                          "type": "integer"
                         },
                         "writerAccepted": {
                           "maximum": 2147483647,
@@ -41792,7 +41792,7 @@
                         },
                         "protocol": {
                           "const": 1,
-                          "type": "number"
+                          "type": "integer"
                         },
                         "units": {
                           "items": {
@@ -42073,7 +42073,7 @@
                                       },
                                       "version": {
                                         "const": 1,
-                                        "type": "number"
+                                        "type": "integer"
                                       }
                                     },
                                     "required": [
@@ -42903,7 +42903,7 @@
                       },
                       "version": {
                         "const": 1,
-                        "type": "number"
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -43009,7 +43009,7 @@
                         },
                         "protocol": {
                           "const": 1,
-                          "type": "number"
+                          "type": "integer"
                         }
                       },
                       "required": [
