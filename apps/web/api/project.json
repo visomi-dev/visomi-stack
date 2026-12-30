@@ -4,7 +4,16 @@
   "sourceRoot": "apps/web/api/src",
   "projectType": "application",
   "tags": ["scope:web-backend"],
+  "implicitDependencies": ["shared-api-contract"],
   "targets": {
+    "api-contract-generate": {
+      "executor": "nx:run-commands",
+      "options": { "cwd": "apps/web/api", "command": "node --import tsx tools/api-contract.mjs" }
+    },
+    "api-contract-check": {
+      "executor": "nx:run-commands",
+      "options": { "cwd": "apps/web/api", "command": "node --import tsx tools/api-contract.mjs --check" }
+    },
     "test": {
       "dependsOn": ["build"],
       "inputs": [
