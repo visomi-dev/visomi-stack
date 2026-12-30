@@ -23,19 +23,9 @@ jobs:
           jq 'walk(if type == "object" and .contentEncoding == "base64url"
             then del(.contentEncoding) else . end)' "$contract/openapi.json" > $src/openapi.json
           swift --version
-          swift build > build.log 2>&1; echo "build exit $?"; tail -c 3000 build.log
-          find .build -type f -perm +111 -name 'swift-openapi-generator*'
-          tool=$(find .build -type f -perm +111 -name 'swift-openapi-generator*' ! -name '*.*' | head -1)
-          run() { "$tool" generate "$1" --config $src/openapi-generator-config.yaml --output-directory "$2" > "$2.log" 2>&1; }
-          mkdir -p out one
-          run $src/openapi.json out; echo "generator exit $?"
-          grep -v '^- ' out.log | cut -c1-400 | sort | uniq -c | sort -rn | head -60
-          ls -la out
-          jq -r '.paths | to_entries[] | .key as $p | .value | keys[] | [$p, .] | @tsv' $src/openapi.json > ops.tsv
-          while IFS=$'\t' read -r p m; do
-            jq --arg p "$p" --arg m "$m" '.paths = {($p): {($m): .paths[$p][$m]}}' $src/openapi.json > one.json
-            run one.json one; code=$?
-            [ $code = 0 ] || { echo "FAIL $code $m $p"; tail -c 400 one.log; }
-          done < ops.tsv
-          echo "second build"; swift build 2>&1 | grep -E 'error' | cut -c1-400 | sort -u | head -60
+          cp $src/openapi.json full.json
+          echo "== release"; swift build -c release > r.log 2>&1; echo "release exit $?"; grep -E 'error|rror:' r.log | cut -c1-400 | sort -u | head -20; tail -3 r.log | cut -c1-300
+          rm -rf .build
+          python3 "$GITHUB_WORKSPACE/hoist.py" full.json $src/openapi.json
+          echo "== hoisted debug"; time swift build > h.log 2>&1; echo "hoisted exit $?"; grep -E 'error|warning: ' h.log | cut -c1-400 | sort -u | head -40; tail -3 h.log | cut -c1-300
           exit 0
