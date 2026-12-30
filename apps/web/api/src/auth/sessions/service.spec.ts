@@ -18,3 +18,20 @@ it('publishes only for sessions that were revoked, even if delivery fails', asyn
 
   expect(notifySession).toHaveBeenCalledExactlyOnceWith(other.sid);
 });
+
+it('lists the client platform and defaults sessions with older or invalid data to web', async () => {
+  const state = storage([
+    [
+      { ...session, sess: { platform: 'linux', passport: { user: current } } },
+      { ...session, sid: 'older-session', sess: {} },
+      { ...session, sid: 'invalid-platform', sess: { platform: 'unknown', passport: {} } },
+    ],
+  ]);
+  const sessions = authService(Sessions, state.db, config);
+
+  await expect(sessions.listSessions(session.sid, current)).resolves.toEqual([
+    expect.objectContaining({ current: true, method: current.method, platform: 'linux' }),
+    expect.objectContaining({ current: false, method: undefined, platform: 'web' }),
+    expect.objectContaining({ current: false, method: undefined, platform: 'web' }),
+  ]);
+});

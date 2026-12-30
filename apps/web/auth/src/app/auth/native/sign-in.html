@@ -1,0 +1,27 @@
+<section class="flex min-w-0 flex-col gap-5">
+  <h1 appUI appNavigationHeading i18n="@@authNativeHeading">Sign in to an app</h1>
+
+  @if (loading()) {
+    <p appUI role="status" i18n="@@authNativeLoading">Checking the app sign-in request…</p>
+  }
+
+  <app-auth-feedback [action]="action" />
+
+  @if (confirmation(); as request) {
+    <p appUI class="break-words" i18n="@@authNativeConfirm">Sign in to {{ request.name }} as {{ user()?.email }}?</p>
+
+    <button
+      appUI
+      type="button"
+      class="min-h-11 w-full"
+      [disabled]="action.busy()"
+      [busy]="action.pending() === 'authorize'"
+      (click)="continue()"
+      i18n="@@authNativeContinue"
+    >
+      Continue to {{ request.name }}
+    </button>
+  }
+
+  <a appUI [href]="cancelLink()" class="inline-flex min-h-11 items-center justify-center" i18n="@@authCancel">Cancel</a>
+</section>

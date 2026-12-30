@@ -1,11 +1,14 @@
 /* eslint-disable @typescript-eslint/consistent-type-definitions -- Declaration merging is required. */
 import 'express-session';
 import 'passport';
+import type { SessionPlatform } from '../sessions/platform';
+
 import type { Principal } from './identity';
 
 declare module 'express-session' {
   interface SessionData {
     csrf?: string;
+    platform?: SessionPlatform;
     passport?: { user: Express.User };
   }
 }

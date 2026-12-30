@@ -333,6 +333,16 @@ describe('split gateway', () => {
     });
   });
 
+  it('keeps native confirmation and its query on the auth host during sign-in', async () => {
+    const { request } = fixture();
+    const path =
+      '/native/sign-in?app=desktop&redirect=dev.example.desktop%3A%2Fauth%2Freturn&challenge=synthetic&state=synthetic';
+
+    await expect(
+      request('auth', `/es/sign-in?${new URLSearchParams({ returnTo: path })}`, { 'x-fixture-authenticated': 'true' }),
+    ).resolves.toMatchObject({ status: 302, headers: { location: `${origins.auth}/es${path}` } });
+  });
+
   it('returns a signed-in visitor to a vault security review with a relative target', async () => {
     const { request } = fixture();
     const id = '11111111-1111-4111-8111-111111111111';

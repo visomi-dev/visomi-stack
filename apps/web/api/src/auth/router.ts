@@ -5,6 +5,7 @@ import { createDeviceRouter } from './devices/router';
 import { createEmailRouter } from './email/router';
 import { createGoogleRouter } from './google/router';
 import { createMethodRouter } from './methods/router';
+import { createNativeRouter } from './native/router';
 import { createPasskeyRouter } from './passkeys/router';
 import { createPasswordRouter } from './password/router';
 import { createRecoveryRouter } from './recovery/router';
@@ -31,6 +32,11 @@ export function createAuthRouter(auth: AuthRuntime): Router {
   router.use(createDeviceRouter(auth.controllers.devices, auth.authenticated));
   router.use(createMethodRouter(auth.controllers.methods, auth.authenticated));
   router.use(createSessionRouter(auth.controllers.sessions, auth.authenticated));
+
+  if (auth.config.nativeApps.length) {
+    router.use(createNativeRouter(auth.controllers.native, auth.authenticated));
+  }
+
   router.use(createPasskeyRouter(auth.controllers.passkeys, auth.authenticated));
 
   return router;

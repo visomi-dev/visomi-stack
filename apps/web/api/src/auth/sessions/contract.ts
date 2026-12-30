@@ -12,9 +12,12 @@ import {
   validationErrors,
 } from '../shared/contracts';
 
+import { platformSchema } from './platform';
+
 const sessionEntrySchema = z.object({
   id: z.string(),
   current: z.boolean(),
+  platform: platformSchema,
   createdAt: expirySchema,
   expiresAt: expirySchema,
   method: z.enum(['passkey', 'password', 'google', 'recovery', 'device']).optional(),

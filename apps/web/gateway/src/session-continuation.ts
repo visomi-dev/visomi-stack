@@ -5,6 +5,8 @@ import type { Request, Response, Router } from 'express';
 import type { EmbeddedAuthentication } from './api-module';
 import { continuationPath, continuationSurface, type Surface, type SplitOrigins } from './web-origins';
 
+import { isNativeReturnPath, safeReturnTo } from '@visomi-stack/web-shared-observability';
+
 const handoffMaxAge = 60_000;
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
 const validProof = (value: unknown): value is string => typeof value === 'string' && proofPattern.test(value);
@@ -106,6 +108,12 @@ export function sessionContinuation(
   function destination(request: Request): string {
     const language = request.path.slice(1, 3);
     const requested = request.query['returnTo'];
+    const native = typeof requested === 'string' ? safeReturnTo(requested, `/${language}/`) : null;
+
+    if (native && isNativeReturnPath(native)) {
+      return `${origins.auth}/${language}${native}`;
+    }
+
     const allowed =
       typeof requested === 'string'
         ? (continuationPath(requested) ?? continuationPath(`/app/${language}${requested}`))

@@ -1,10 +1,19 @@
-import { isVaultPath, legacyVaultPath, unmountVaultPath, vaultPath } from './application-paths';
+import { authPage, isVaultPath, legacyVaultPath, unmountVaultPath, vaultPath } from './application-paths';
 
 const uuidPathSegment = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const cloudReturnPath = new RegExp(`^/db-example/cloud(?:/(?:join|${uuidPathSegment}/${uuidPathSegment}))?$`);
 const hybridReturnPath = new RegExp(`^/db-example(?:/${uuidPathSegment}/${uuidPathSegment}/${uuidPathSegment})?$`);
 const vaultReturnUuid =
   /^(?:[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
+
+export function isNativeReturnPath(path: string): boolean {
+  return Boolean(
+    path.length <= 8192 &&
+    path.startsWith(`/${authPage.nativeSignIn}?`) &&
+    !path.includes('#') &&
+    path.length > authPage.nativeSignIn.length + 2,
+  );
+}
 
 export function safeReturnTo(value: string | null, base: string, single = false): string | null {
   if (
@@ -23,6 +32,12 @@ export function safeReturnTo(value: string | null, base: string, single = false)
 
   if (!path.startsWith('/') || path.startsWith('//')) {
     return null;
+  }
+
+  const native = single && path.startsWith('/auth/') ? path.slice('/auth'.length) : path;
+
+  if (isNativeReturnPath(native)) {
+    return native;
   }
 
   const { vault, normalized } = returnRoute(path, single);

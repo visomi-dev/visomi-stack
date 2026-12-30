@@ -2,11 +2,14 @@ import { authSchema, DATABASE, type Database } from '@visomi-stack/backend-db';
 import { inject, REALTIME_PUBLISHER, type RealtimePublisher } from '@visomi-stack/backend-shared';
 import { HttpError } from '@visomi-stack/web-backend-shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import type { SessionData } from 'express-session';
 
 import { AUTH_CONFIG, type AuthConfig } from '../shared/config';
-import { lockIdentity, requireFull, type Principal } from '../shared/identity';
+import { lockIdentity, requireFull } from '../shared/identity';
 import { digest } from '../shared/secrets';
 import { requireFresh } from '../shared/security';
+
+import { sessionPlatform } from './platform';
 
 const { sessions } = authSchema;
 
@@ -28,13 +31,18 @@ export class Sessions {
         ),
       );
 
-    return rows.map((row) => ({
-      id: this.sessionHandle(row.sid),
-      current: row.sid === sid,
-      createdAt: row.createdAt,
-      expiresAt: row.expire,
-      method: (row.sess as { passport?: { user?: Principal } }).passport?.user?.method,
-    }));
+    return rows.map((row) => {
+      const { passport, platform } = row.sess as Partial<SessionData>;
+
+      return {
+        id: this.sessionHandle(row.sid),
+        current: row.sid === sid,
+        createdAt: row.createdAt,
+        expiresAt: row.expire,
+        method: passport?.user?.method,
+        platform: sessionPlatform(platform),
+      };
+    });
   }
 
   async closeSessions(sid: string, current: Express.User, handle?: string) {
