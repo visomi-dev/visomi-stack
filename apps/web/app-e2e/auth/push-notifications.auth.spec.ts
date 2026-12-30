@@ -154,6 +154,14 @@ test(
 
     await expect(toggle).not.toBeChecked();
 
+    const registrationCount = await page.evaluate(async () => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+
+      return registrations.length;
+    });
+
+    expect(registrationCount).toBe(0);
+
     await expect(page.locator('head link[rel="manifest"]')).toHaveAttribute(
       'href',
       new URL('push.webmanifest', scope).pathname,

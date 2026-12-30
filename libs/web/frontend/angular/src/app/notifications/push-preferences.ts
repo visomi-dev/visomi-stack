@@ -51,12 +51,16 @@ export class PushPreferences {
     const context = this.context;
     const view = this.view();
 
-    if (!context?.registration || !context.status || !view || !this.ready() || this.busy()) {
+    if (!context?.status || !view || !this.ready() || this.busy()) {
       return;
     }
 
-    const { registration, status } = context;
+    const { status } = context;
     const turnOn = !this.on();
+
+    if (!turnOn && !context.registration) {
+      return;
+    }
 
     void this.run(context, async () => {
       if (turnOn && view.Notification.permission !== 'granted') {
@@ -71,6 +75,7 @@ export class PushPreferences {
         }
       }
 
+      const registration = await this.register(view, context);
       const prior = await registration.pushManager.getSubscription();
 
       context.cancel.throwIfAborted();
@@ -103,6 +108,8 @@ export class PushPreferences {
 
         this.feedback.set('sent');
       } catch (error) {
+        context.cancel.throwIfAborted();
+
         if (!(error instanceof HttpErrorResponse) || ![404, 410].includes(error.status)) {
           throw error;
         }
@@ -111,6 +118,8 @@ export class PushPreferences {
         this.feedback.set('expired');
 
         const local = await context.registration?.pushManager.getSubscription();
+
+        context.cancel.throwIfAborted();
 
         await local?.unsubscribe().catch(() => undefined);
       }
@@ -133,7 +142,11 @@ export class PushPreferences {
     void this.run(context, () => this.refreshStatus(context, view, support), false);
   }
 
-  private async refreshStatus(context: Context, view: Window, support: ReturnType<typeof pushSupport>): Promise<void> {
+  private async refreshStatus(
+    context: Context,
+    view: Window & typeof globalThis,
+    support: ReturnType<typeof pushSupport>,
+  ): Promise<void> {
     let status: Status;
 
     try {
@@ -141,6 +154,8 @@ export class PushPreferences {
 
       status = result;
     } catch (error) {
+      context.cancel.throwIfAborted();
+
       if (error instanceof HttpErrorResponse && error.error?.error === 'push_unavailable') {
         this.availability.set('unavailable');
         this.ready.set(false);
@@ -155,47 +170,66 @@ export class PushPreferences {
     context.status = status;
     this.availability.set('available');
 
-    if (support !== 'available' || this.permission() === 'denied') {
+    if (support === 'available' && view.Notification.permission === 'granted') {
+      await this.register(view, context);
+    }
+
+    const permission = view.Notification?.permission ?? 'default';
+
+    this.permission.set(permission);
+
+    if (support !== 'available' || permission === 'denied') {
       this.ready.set(false);
       this.on.set(false);
 
       return;
     }
 
-    const registration = context.registration ?? this.register(view, context.cancel);
-    const active = await registration;
-
-    context.cancel.throwIfAborted();
-    context.registration = active;
-
-    await this.reconcile(context, active, status);
+    await this.reconcile(context, permission === 'granted' ? context.registration : undefined, status);
   }
 
-  private async register(view: Window, cancel: AbortSignal): Promise<ServiceWorkerRegistration> {
+  private async register(view: Window, context: Context): Promise<ServiceWorkerRegistration> {
+    if (context.registration) {
+      return context.registration;
+    }
+
+    const { cancel } = context;
     const workers = view.navigator.serviceWorker;
     const scope = new URL(this.base, view.location.origin);
     const url = new URL('push-worker.js', scope);
     const registration = await workers.register(url, { scope: scope.href, updateViaCache: 'none' });
+
+    cancel.throwIfAborted();
+
     const ready = registration.active
       ? registration
       : firstValueFrom(from(workers.ready).pipe(timeout(8000), takeUntil(fromEvent(cancel, 'abort'))));
     const active = await ready;
 
+    cancel.throwIfAborted();
+
     if (active.scope !== scope.href || active.active?.scriptURL !== url.href) {
       throw new Error('push_registration_invalid');
     }
 
+    context.registration = active;
+
     return active;
   }
 
-  private async reconcile(context: Context, registration: ServiceWorkerRegistration, status: Status): Promise<void> {
-    const local = await registration.pushManager.getSubscription();
+  private async reconcile(
+    context: Context,
+    registration: ServiceWorkerRegistration | undefined,
+    status: Status,
+  ): Promise<void> {
+    const subscription = await registration?.pushManager.getSubscription();
+    const local = subscription ?? null;
 
     context.cancel.throwIfAborted();
 
-    const on =
-      this.permission() === 'granted' &&
-      Boolean(local && local.endpoint === status.subscription?.endpoint && usesApplicationKey(local, status.publicKey));
+    const on = Boolean(
+      local && local.endpoint === status.subscription?.endpoint && usesApplicationKey(local, status.publicKey),
+    );
     const expired = this.on() || this.feedback() === 'expired';
 
     this.on.set(on);
@@ -206,6 +240,8 @@ export class PushPreferences {
     } else if (!status.subscription && local) {
       // A restored browser endpoint needs opt-in from this session.
       await local.unsubscribe();
+
+      context.cancel.throwIfAborted();
     }
 
     if ((on && this.feedback() === 'expired') || this.feedback() === 'error') {
@@ -237,6 +273,8 @@ export class PushPreferences {
     const locale = this.base.endsWith('/es/') ? 'es' : 'en';
 
     try {
+      context.cancel.throwIfAborted();
+
       const vaultDeviceId = await deviceId(context.ownerId, context.cancel);
 
       await this.request(context, 'PUT', endpoint, {
@@ -271,6 +309,8 @@ export class PushPreferences {
 
     try {
       const registration = await view.navigator.serviceWorker.getRegistration(url.href);
+
+      cancel.throwIfAborted();
 
       if (registration?.scope === url.href && registration.active?.scriptURL === new URL('push-worker.js', url).href) {
         const subscription = await registration.pushManager.getSubscription();
