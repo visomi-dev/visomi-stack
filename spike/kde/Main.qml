@@ -17,14 +17,37 @@ Kirigami.ApplicationWindow {
             anchors.fill: parent
             spacing: Kirigami.Units.largeSpacing
 
-            Controls.TextField {
+            Controls.Label {
+                id: pinLabel
+                text: "Synthetic PIN"
+                Accessible.name: text
+            }
+
+            // TextField sets an attached flag that suppresses the name in Qt 6.10.2.
+            // TextInput retains the password role through its echo mode.
+            TextInput {
                 id: pin
                 Layout.fillWidth: true
-                placeholderText: "Synthetic PIN"
-                Accessible.name: "Synthetic PIN"
+                Accessible.role: Accessible.EditableText
+                Accessible.name: pinLabel.text
+                Accessible.labelledBy: pinLabel
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhDigitsOnly
                 maximumLength: 4
+                activeFocusOnTab: true
+                padding: Kirigami.Units.smallSpacing
+                clip: true
+                color: palette.text
+                selectionColor: palette.highlight
+                selectedTextColor: palette.highlightedText
+
+                Rectangle {
+                    anchors.fill: parent
+                    z: -1
+                    color: pin.palette.base
+                    border.color: pin.activeFocus ? pin.palette.highlight : pin.palette.mid
+                    border.width: pin.activeFocus ? 2 : 1
+                }
             }
 
             Controls.Button {

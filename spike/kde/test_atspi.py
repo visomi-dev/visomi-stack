@@ -106,7 +106,10 @@ def event_in(log_file, event):
 
 
 def check_pin_flow(app, log_file):
-    field = wait_for("Synthetic PIN field", lambda: find_named(app, "Synthetic PIN"))
+    field = wait_for(
+        "Synthetic PIN password field",
+        lambda: find_named(app, "Synthetic PIN", Atspi.Role.PASSWORD_TEXT),
+    )
     button = wait_for(
         "Submit PIN button",
         lambda: find_named(app, "Submit PIN", pyatspi.ROLE_PUSH_BUTTON),
@@ -117,8 +120,11 @@ def check_pin_flow(app, log_file):
 
     # Qt Quick handles SetTextContents via Qt's AT-SPI fallback but does not advertise
     # EditableText on this item, so call the libatspi method directly on the accessible.
-    if not Atspi.EditableText.set_text_contents(field, "2468"):
+    pin = "2468"
+    if not Atspi.EditableText.set_text_contents(field, pin):
         raise AssertionError("AT-SPI could not set the synthetic PIN")
+    if Atspi.Text.get_character_count(field) != len(pin):
+        raise AssertionError("AT-SPI password field did not report the expected character count after writing")
     actions = button.queryAction()
     for index in range(actions.nActions):
         if actions.getName(index).casefold() == "press":
