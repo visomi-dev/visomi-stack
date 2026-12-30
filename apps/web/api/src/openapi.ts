@@ -66,11 +66,21 @@ export const authContracts = [
 ].map((contract) => ({ ...contract, path: `/auth${contract.path}` }));
 
 export function createOpenApiDocument(basePath = '/', examples: readonly RouteContract[] = []) {
+  return createDocumentForContracts(basePath, [
+    homeContract,
+    documentationContract,
+    ...authContracts,
+    ...examples,
+    ...observabilityContracts,
+  ]);
+}
+
+export function createDocumentForContracts(basePath: string, contracts: readonly RouteContract[]) {
   return createApiDocument({
     title: 'Visomi Stack API',
     version: '0.1.0',
     basePath,
-    contracts: [homeContract, documentationContract, ...authContracts, ...examples, ...observabilityContracts],
+    contracts,
     components: {
       securitySchemes: {
         sessionCookie: {

@@ -242,6 +242,8 @@ export const nxProjectConfig = '{apps,libs}/**/project.json';
 export const noE2e = [
   'docs/**',
   '**/*.md',
+  'apps/web/api/{src/api-contract*.ts,tools/api-contract.mjs}',
+  'libs/shared/api-contract/**',
   '.env.example',
   '**/eslint.config.{js,cjs,mjs,ts,cts,mts}',
   'libs/tooling/**',

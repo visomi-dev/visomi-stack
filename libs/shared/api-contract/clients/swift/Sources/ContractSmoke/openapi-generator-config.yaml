@@ -1,0 +1,7 @@
+generate:
+  - types
+  - client
+nameOverrides:
+  vault_pairing_requests: vaultPairingRequests
+  sessions_getSession: sessionsGetSession
+  cloud_example_persistence_example_workspaces: cloudWorkspaces

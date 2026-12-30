@@ -31,6 +31,7 @@ jobs:
       has-e2e: ${{ steps.selection.outputs.has-e2e }}
       has-auth-e2e: ${{ steps.selection.outputs.has-auth-e2e }}
       has-container: ${{ steps.selection.outputs.has-container }}
+      has-api-contract: ${{ steps.selection.outputs.has-api-contract }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +66,7 @@ jobs:
         run: |
           test ! -e dist
           pnpm nx run web-app-e2e:e2e-impact-check
-      - name: Select affected E2E and container checks
+      - name: Select affected E2E, container and native client checks
         id: selection
         env:
           FULL_CHECK: ${{ github.event_name == 'workflow_dispatch' }}
@@ -83,12 +84,14 @@ jobs:
           fi
           pnpm exec tsx tools/e2e-impact/cli.ts ci "$E2E_MODE" "$PR_BASE_SHA" "$PR_HEAD_SHA" > "$RUNNER_TEMP/e2e-selection.json"
           pnpm nx show projects "${selection[@]}" -t container-check --json > "$RUNNER_TEMP/container-projects.json"
+          pnpm nx show projects "${selection[@]}" -p shared-api-contract --json > "$RUNNER_TEMP/api-contract-projects.json"
           echo "e2e-projects=$(jq -c .e2e "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "auth-e2e-projects=$(jq -c .auth "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-e2e=$(jq '.e2e | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-auth-e2e=$(jq '.auth | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-container=$(jq 'length > 0' "$RUNNER_TEMP/container-projects.json")" >> "$GITHUB_OUTPUT"
-      - name: Check formatting, lint, types, email templates, deployment and vectors
+          echo "has-api-contract=$(jq 'length > 0' "$RUNNER_TEMP/api-contract-projects.json")" >> "$GITHUB_OUTPUT"
+      - name: Check formatting, lint, types and generated contracts
         # Check email freshness before builds and tests can regenerate the templates.
         run: sh tools/checks/verify.sh static
       - name: Install Chromium for integration tests
@@ -246,9 +249,95 @@ jobs:
       - name: Verify private trace storage and capture policy
         run: pnpm nx run web-gateway:jaeger-check
 
+  native-clients:
+    name: Native client (${{ matrix.language }})
+    needs: verify
+    if: needs.verify.outputs.has-api-contract == 'true'
+    permissions:
+      contents: read
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      KIOTA_CLI_TELEMETRY_OPTOUT: 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: swift
+            runner: macos-26
+          - language: kotlin
+            runner: ubuntu-latest
+          - language: csharp
+            runner: ubuntu-latest
+          - language: go
+            runner: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the smoke build
+        run: |
+          contract="$GITHUB_WORKSPACE/libs/shared/api-contract"
+          cp -R "$contract/clients/${{ matrix.language }}" "$RUNNER_TEMP/client-smoke"
+          echo "OPENAPI_DOCUMENT=$contract/openapi.json" >> "$GITHUB_ENV"
+      - name: Generate and compile Swift
+        if: matrix.language == 'swift'
+        run: |
+          cd "$RUNNER_TEMP/client-smoke"
+          cp "$OPENAPI_DOCUMENT" Sources/ContractSmoke/openapi.json
+          swift build
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        if: matrix.language == 'kotlin'
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      - name: Generate and compile Kotlin
+        if: matrix.language == 'kotlin'
+        run: |
+          cd "$RUNNER_TEMP/client-smoke"
+          curl --fail --silent --show-error --location --output generator.jar \
+            https://github.com/OpenAPITools/openapi-generator/releases/download/v7.29.0/openapi-generator-cli-7.29.0.jar
+          echo '0187de7dd05ee00cd8c0d34ef8d8f1cef97ecdf6c94da5bb7df7512b81cec21f  generator.jar' | sha256sum --check
+          java -jar generator.jar generate -i "$OPENAPI_DOCUMENT" -g kotlin --library jvm-okhttp4 -o generated \
+            --global-property apiTests=false,modelTests=false,apiDocs=false,modelDocs=false \
+            --operation-id-name-mappings vault_pairing_requests=vaultPairingRequests,sessions_getSession=sessionsGetSession,cloud_example_persistence_example_workspaces=cloudWorkspaces
+          cp Smoke.kt generated/src/main/kotlin/
+          cd generated
+          bash gradlew --no-daemon compileKotlin
+      - uses: actions/setup-dotnet@2016bd2012dba4e32de620c46fe006a3ac9f0602 # v5.0.1
+        if: matrix.language == 'csharp' || matrix.language == 'go'
+        with:
+          dotnet-version: '10.0.405'
+      - name: Install Kiota
+        if: matrix.language == 'csharp' || matrix.language == 'go'
+        run: dotnet tool install Microsoft.OpenApi.Kiota --version 1.40.0 --tool-path "$RUNNER_TEMP/kiota"
+      - name: Generate and compile C#
+        if: matrix.language == 'csharp'
+        run: |
+          cd "$RUNNER_TEMP/client-smoke"
+          "$RUNNER_TEMP/kiota/kiota" generate -l CSharp -c ApiClient -n ContractSmoke.Client \
+            -d "$OPENAPI_DOCUMENT" -o Client
+          dotnet build
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        if: matrix.language == 'go'
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Generate and compile Go
+        if: matrix.language == 'go'
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          cd "$RUNNER_TEMP/client-smoke"
+          "$RUNNER_TEMP/kiota/kiota" generate -l Go -c ApiClient -n contractsmoke/client \
+            -d "$OPENAPI_DOCUMENT" -o client
+          go mod tidy
+          go build ./...
+
   required:
     if: always()
-    needs: [verify, e2e, auth-e2e, container]
+    needs: [verify, e2e, auth-e2e, container, native-clients]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected verification job
@@ -257,9 +346,11 @@ jobs:
           E2E_RESULT: ${{ needs.e2e.result }}
           AUTH_E2E_RESULT: ${{ needs.auth-e2e.result }}
           CONTAINER_RESULT: ${{ needs.container.result }}
+          NATIVE_CLIENTS_RESULT: ${{ needs.native-clients.result }}
           HAS_E2E: ${{ needs.verify.outputs.has-e2e }}
           HAS_AUTH_E2E: ${{ needs.verify.outputs.has-auth-e2e }}
           HAS_CONTAINER: ${{ needs.verify.outputs.has-container }}
+          HAS_API_CONTRACT: ${{ needs.verify.outputs.has-api-contract }}
         run: |
           test "$VERIFY_RESULT" = success
           if [ "$HAS_E2E" = true ]; then
@@ -277,4 +368,10 @@ jobs:
             test "$CONTAINER_RESULT" = success
           else
             test "$HAS_CONTAINER" = false && test "$CONTAINER_RESULT" = skipped
+          fi
+          if [ "$HAS_API_CONTRACT" = true ]; then
+            test "$NATIVE_CLIENTS_RESULT" = success
+          else
+            test "$HAS_API_CONTRACT" = false
+            test "$NATIVE_CLIENTS_RESULT" = skipped
           fi

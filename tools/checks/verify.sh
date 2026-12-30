@@ -6,7 +6,7 @@ NX_TASK_COMMAND=${NX_TASK_COMMAND:-affected}
 static_checks() {
   pnpm nx format:check --base="$NX_BASE" --head="$NX_HEAD"
   cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)
-  pnpm nx "$NX_TASK_COMMAND" -t lint typecheck typecheck-tests emails-check deployment-check vectors-check --parallel="$((cores > 3 ? 3 : cores))"
+  pnpm nx "$NX_TASK_COMMAND" -t lint typecheck typecheck-tests emails-check deployment-check vectors-check api-contract-check --parallel="$((cores > 3 ? 3 : cores))"
 }
 
 tests() {
