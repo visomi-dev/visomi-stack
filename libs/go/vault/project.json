@@ -1,0 +1,30 @@
+{
+  "name": "go-vault",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/go/vault",
+  "projectType": "library",
+  "tags": ["scope:shared", "type:util"],
+  "implicitDependencies": ["!web-vault", "!web-frontend-db"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": { "cwd": "libs/go/vault", "command": "sh check.sh lint" }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": { "cwd": "libs/go/vault", "command": "sh check.sh typecheck" }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": { "cwd": "libs/go/vault", "command": "sh check.sh test" }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": { "cwd": "libs/go/vault", "command": "sh check.sh build" }
+    }
+  }
+}

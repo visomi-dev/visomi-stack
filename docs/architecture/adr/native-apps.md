@@ -76,13 +76,32 @@ it distributes. [Stack licence](../../../libs/tooling/nx-stack/LICENSE).
 
 ## What MIQT covers and what needs our own layer
 
-A separate experiment with MIQT 0.15, Qt 6.10 and Kirigami 6.24 on Ubuntu 26.04
-used a test compositor. It opened a Kirigami window on Wayland and exchanged a
-PIN and list rows between QML and Go. The accessibility layer detected the field,
-which had no accessible name, and pressed the button.
+The experiment used MIQT 0.15, Qt 6.10.2, Kirigami 6.24 and Go 1.26.8 in Ubuntu
+26.04 CI containers. Testing was limited to two virtual sessions.
 
-Results for Plasma and Xfce are pending and will be added here. The experiment
-has yet to establish which bindings need the thin C layer.
+- Plasma ran `kwin_wayland` nested on a virtual X display with `plasmashell`
+  running.
+- Xfce ran `xfce4-session` on `labwc` with a headless backend. Ubuntu 26.04
+  lacks an `xfwl4` package, so Xfce's own Wayland compositor went untested.
+
+In both sessions, Qt reported the `wayland` platform and the Kirigami window
+rendered. The tests used AT-SPI (the Linux accessibility interface) to find the
+named PIN field, submit a PIN and observe the reply and a new list row. QML and
+Go used a property map for the PIN round trip and a list model to show the new
+row in QML. The experiment worked without a C layer.
+
+MIQT 0.15 covers property maps, context properties, list models, Qt resources
+and the translator. It lacks bindings for Qt D-Bus, `QQuickStyle`, the Quick
+Controls C++ API and `qmlRegisterType`. It also lacks a public API to declare
+custom signals or expose Go slots to QML. Write the thin C layer only when a
+screen needs one of these.
+
+In Qt 6.10.2, a Quick Controls `TextField` in password mode always has an empty
+accessible name, even when one is assigned. The Linux app needs its own password
+field based on `TextInput` with a visible label. The experiment used that field.
+Qt Quick text fields expose the AT-SPI `Text` interface and omit `EditableText`
+from the advertised interfaces. UI tests must allow for this. Setting the text
+directly through AT-SPI still worked.
 
 ## Consequences and risks
 
