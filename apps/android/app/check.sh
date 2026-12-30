@@ -22,7 +22,18 @@ if [ -z "$sdk" ] || [ ! -f "$sdk/platforms/android-35/android.jar" ] ||
 fi
 
 case "$project:$target" in
-  android-app:lint) set -- :ktlintCheck :detekt :lintDebug ;;
+  android-app:lint)
+    report=build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+    rm -f "$report"
+    gradle --no-daemon :ktlintCheck :detekt :lintDebug || {
+      status=$?
+      if [ -f "$report" ]; then
+        grep -E '(^|: )Error: ' "$report" >&2 || :
+      fi
+      exit "$status"
+    }
+    exit 0
+    ;;
   android-app:typecheck) set -- :compileDebugKotlin :compileDebugUnitTestKotlin ;;
   android-app:test) set -- :testDebugUnitTest ;;
   android-app:build) set -- :assembleDebug ;;
