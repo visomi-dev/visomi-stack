@@ -38,7 +38,7 @@ case "$target" in
     trap 'rm -f "$formatted"' EXIT
     qmlformat --ignore-settings Main.qml > "$formatted"
     diff -u Main.qml "$formatted"
-    qmllint Main.qml
+    qmllint --max-warnings 0 Main.qml
     go vet -mod=readonly ./...
     golangci-lint run --modules-download-mode=readonly ./...
     ;;

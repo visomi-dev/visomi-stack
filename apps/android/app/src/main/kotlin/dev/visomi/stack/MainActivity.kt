@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 BasicText(
                     text = stringResource(R.string.app_name),
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.semantics { heading() }
                 )
             }
         }
