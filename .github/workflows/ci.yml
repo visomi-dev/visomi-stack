@@ -291,7 +291,7 @@ jobs:
         if: matrix.language == 'kotlin'
         with:
           distribution: temurin
-          java-version: '21.0.13+9'
+          java-version: '21.0.13+9.0.LTS'
       - name: Generate and compile Kotlin
         if: matrix.language == 'kotlin'
         run: |
@@ -330,8 +330,12 @@ jobs:
           GOTOOLCHAIN: local
         run: |
           cd "$RUNNER_TEMP/client-smoke"
+          # Go's Kiota runtime has no writer for collections of byte arrays.
+          jq 'walk(if type == "object" and .type == "array" and
+            (.items | type == "object" and .type == "string" and .format == "base64url")
+            then del(.items.format) else . end)' "$OPENAPI_DOCUMENT" > openapi-go.json
           "$RUNNER_TEMP/kiota/kiota" generate -l Go -c ApiClient -n contractsmoke/client \
-            -d "$OPENAPI_DOCUMENT" -o client
+            -d openapi-go.json -o client
           go mod tidy
           go build ./...
 

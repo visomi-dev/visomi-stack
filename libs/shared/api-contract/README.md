@@ -35,3 +35,13 @@ The [CI workflow](../../../.github/workflows/ci.yml) generates each client in a 
 - **Kiota 1.40.0** generates C# and Go request builders from the same OpenAPI 3.1 document. [Support history](https://github.com/microsoft/kiota/blob/main/CHANGELOG.md#1240---2025-03-12), [Release](https://github.com/microsoft/kiota/releases/tag/v1.40.0), [C# quickstart](https://learn.microsoft.com/en-us/openapi/kiota/quickstarts/dotnet), [Go quickstart](https://learn.microsoft.com/en-us/openapi/kiota/quickstarts/go)
 
 Configure generator compatibility in the client build. The contract uses the API's request and response schemas as defined.
+
+### Kiota limitations
+
+The Go smoke build removes the `base64url` format hint from string array items in a temporary copy. Kiota otherwise treats the vault passkey `credentialIds` as a collection of byte arrays, for which the Go runtime lacks a serialization writer method. The Go client handles these IDs as strings. The copy preserves the encoding and pattern, and the published document retains the format hint. [Kiota type mappings](https://learn.microsoft.com/en-us/openapi/kiota/serialization#types-mapping), [Go writer interface](https://github.com/microsoft/kiota-abstractions-go/blob/v1.12.4/serialization/serialization_writer.go)
+
+The C# and Go smoke builds check compilation. For vault sync, use explicit JSON request and response models. Kiota treats the untagged `anyOf` variants as a combined model, initializing both response variants and assigning shared fields to only one. The active variant can be incomplete.
+
+- `POST …/sync/pull` accepts either a single `protocol` or a `protocols` offer. Send exactly one. The HTTP 200 body is either an event page (`events`) or a recovery snapshot (`units`). Both carry `protocol: 1`.
+- `POST …/sync/push` returns either a negotiated receipt or the legacy head in HTTP 200. Read `cursor` and `checkpoint` from the JSON object and use the presence of `protocol` to distinguish the receipt.
+- The pull and push bodies also contain nested scope objects, and pull can return them in events and recovery data. Dispatch those objects using their existing `kind` field. Kiota requires discriminator metadata to select the concrete object automatically. [Kiota discriminator behavior](https://learn.microsoft.com/en-us/openapi/kiota/experience#heterogeneous-collection)
