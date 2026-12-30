@@ -253,6 +253,8 @@ export const noE2e = [
   // Native vault conformance runs in the platform CI jobs.
   'libs/go/vault/.gitignore',
   'libs/go/vault/**',
+  // The Android browser-session orchestrator runs only in the native Android job.
+  'apps/web/app-e2e/auth/support/android-session.ts',
   // Native apps have their own E2E projects.
   'apps/{apple,android,windows,linux}/**',
   'tools/checks/native-platforms{,.spec}.sh',

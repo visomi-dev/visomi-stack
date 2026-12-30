@@ -2,6 +2,9 @@ package dev.visomi.stack.e2e
 
 import android.app.Activity
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -24,7 +27,9 @@ class TitleTest {
             .setClassName(context, "dev.visomi.stack.MainActivity")
 
         ActivityScenario.launch<Activity>(launch).use {
-            compose.onNodeWithText("Visomi Stack").assertIsDisplayed()
+            compose.onNodeWithText("Visomi Stack")
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+                .assertIsDisplayed()
         }
     }
 }

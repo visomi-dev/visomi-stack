@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Visomi Stack</string>
+    <string name="checking_session">Comprobando tu sesión…</string>
+    <string name="signed_out">Sesión cerrada</string>
+    <string name="sign_in">Iniciar sesión</string>
+    <string name="signing_in">Iniciando sesión…</string>
+    <string name="cancel_sign_in">Cancelar</string>
+    <string name="signed_in_as">Sesión iniciada como %1$s</string>
+    <string name="sign_out">Cerrar sesión</string>
+    <string name="signing_out">Cerrando sesión…</string>
+    <string name="sign_in_failed">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
+    <string name="session_read_failed">No se pudo comprobar tu sesión. Inténtalo de nuevo.</string>
+    <string name="retry">Volver a intentar</string>
+</resources>
