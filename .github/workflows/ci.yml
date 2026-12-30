@@ -31,6 +31,7 @@ jobs:
       has-e2e: ${{ steps.selection.outputs.has-e2e }}
       has-auth-e2e: ${{ steps.selection.outputs.has-auth-e2e }}
       has-container: ${{ steps.selection.outputs.has-container }}
+      has-go-vault: ${{ steps.selection.outputs.has-go-vault }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +66,7 @@ jobs:
         run: |
           test ! -e dist
           pnpm nx run web-app-e2e:e2e-impact-check
-      - name: Select affected E2E and container checks
+      - name: Select affected E2E, container, and native vault checks
         id: selection
         env:
           FULL_CHECK: ${{ github.event_name == 'workflow_dispatch' }}
@@ -88,6 +89,28 @@ jobs:
           echo "has-e2e=$(jq '.e2e | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-auth-e2e=$(jq '.auth | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-container=$(jq 'length > 0' "$RUNNER_TEMP/container-projects.json")" >> "$GITHUB_OUTPUT"
+          vault=false
+          if [ "$E2E_MODE" = full ]; then
+            vault=true
+          else
+            # These imports belong to the interoperability check, outside the Go project graph.
+            git diff --name-only "$NX_BASE" "$NX_HEAD" -- \
+              libs/go/vault \
+              libs/shared/db/fixtures \
+              apps/web/vault/src/app/db/example-pairing-code.ts \
+              libs/shared/db/src/index.ts \
+              libs/shared/db/src/lib/crypto-contract.ts \
+              libs/shared/db/src/lib/device-contract.ts \
+              libs/shared/db/src/lib/vault-contract.ts \
+              libs/web/frontend/db/src/index.ts \
+              libs/web/frontend/db/src/lib/crypto/cipher.ts \
+              libs/web/frontend/db/src/lib/crypto/devices.ts > "$RUNNER_TEMP/vault-paths"
+            git diff --name-only -G'@serenity-kit/opaque' "$NX_BASE" "$NX_HEAD" -- package.json >> "$RUNNER_TEMP/vault-paths"
+            if [ -s "$RUNNER_TEMP/vault-paths" ]; then
+              vault=true
+            fi
+          fi
+          echo "has-go-vault=$vault" >> "$GITHUB_OUTPUT"
       - name: Check formatting, lint, types, email templates, deployment and vectors
         # Check email freshness before builds and tests can regenerate the templates.
         run: sh tools/checks/verify.sh static
@@ -246,9 +269,165 @@ jobs:
       - name: Verify private trace storage and capture policy
         run: pnpm nx run web-gateway:jaeger-check
 
+  go-vault:
+    needs: verify
+    if: needs.verify.outputs.has-go-vault == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - &vault-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &vault-setup-go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: vault-setup-go
+        with:
+          go-version-file: libs/go/vault/go.mod
+          cache-dependency-path: |
+            libs/go/vault/go.mod
+            libs/go/vault/go.sum
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build, vet, and run Go conformance with the race detector
+        run: pnpm nx run-many -p go-vault -t typecheck build test
+      - name: Lint the Node interoperability suite
+        run: pnpm exec eslint libs/go/vault/tests/interoperability.test.mjs
+      - name: Exercise the web reference against Go
+        working-directory: libs/go/vault
+        run: |
+          go build -o "$RUNNER_TEMP/vault-interop" ./cmd/vault-interop
+          cd "$GITHUB_WORKSPACE"
+          VAULT_INTEROP_BINARY="$RUNNER_TEMP/vault-interop" \
+            pnpm exec tsx --tsconfig tsconfig.base.json --test libs/go/vault/tests/interoperability.test.mjs
+      - name: Lint Go
+        if: ${{ !cancelled() && steps.vault-setup-go.outcome == 'success' }}
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          pnpm nx run go-vault:lint
+      - name: Require reproducible module files
+        if: ${{ !cancelled() && steps.vault-setup-go.outcome == 'success' }}
+        working-directory: libs/go/vault
+        run: go mod tidy -diff
+
+  vault-mobile:
+    name: Vault ${{ matrix.platform }}
+    needs: verify
+    if: needs.verify.outputs.has-go-vault == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Swift
+            runner: macos-26
+          - platform: Kotlin
+            runner: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+      VAULT_FIXTURES: ${{ github.workspace }}/libs/shared/db/fixtures
+    steps:
+      - *vault-checkout
+      - *vault-setup-go
+      - name: Install pinned gomobile and gobind
+        working-directory: libs/go/vault
+        run: |
+          mobile_version=$(go list -m -f '{{.Version}}' golang.org/x/mobile)
+          go install "golang.org/x/mobile/cmd/gomobile@$mobile_version" "golang.org/x/mobile/cmd/gobind@$mobile_version"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Bind Apple platforms and run the Swift suite
+        if: matrix.platform == 'Swift'
+        working-directory: libs/go/vault
+        run: |
+          gomobile bind -target=ios,iossimulator,macos -macosversion=14.0 \
+            -o tests/swift/VaultMobile.xcframework ./vaultbridge ./conformancebridge
+          swift test --package-path tests/swift
+      - name: Set Android Java version
+        if: matrix.platform == 'Kotlin'
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        if: matrix.platform == 'Kotlin'
+        with:
+          gradle-version: '8.13'
+          dependency-graph: disabled
+      - name: Build the Android binding
+        if: matrix.platform == 'Kotlin'
+        working-directory: libs/go/vault
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.0.12077973'
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973" \
+            gomobile bind -target=android/amd64 -androidapi=24 \
+            -o tests/android/vault.aar ./vaultbridge ./conformancebridge
+      - name: Grant the emulator KVM access
+        if: matrix.platform == 'Kotlin'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Run Kotlin conformance on the Android emulator
+        if: matrix.platform == 'Kotlin'
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash libs/go/vault/tests/android/run-connected.sh
+
+  vault-csharp:
+    needs: verify
+    if: needs.verify.outputs.has-go-vault == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      CGO_ENABLED: '1'
+      GOTOOLCHAIN: local
+      VAULT_FIXTURES: ${{ github.workspace }}/libs/shared/db/fixtures
+    steps:
+      - *vault-checkout
+      - *vault-setup-go
+      - name: Verify the production C ABI and run P/Invoke conformance
+        working-directory: libs/go/vault
+        shell: pwsh
+        run: |
+          $env:CC = 'gcc'
+          Get-Command gcc -ErrorAction Stop
+          go build -buildmode=c-shared -o "$env:RUNNER_TEMP/vault-production.dll" ./capi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:VAULT_LIBRARY = "$env:RUNNER_TEMP/vault.dll"
+          go build -tags conformance -buildmode=c-shared -o "$env:VAULT_LIBRARY" ./capi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/csharp/VaultTests.csproj --logger "trx;LogFileName=vault.trx" --results-directory "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content "$env:RUNNER_TEMP/vault.trx"
+          $counters = $report.TestRun.ResultSummary.Counters
+          if ($counters.executed -ne '2' -or $counters.passed -ne '2') {
+            throw "Expected two passing xUnit tests"
+          }
+
   required:
     if: always()
-    needs: [verify, e2e, auth-e2e, container]
+    needs: [verify, e2e, auth-e2e, container, go-vault, vault-mobile, vault-csharp]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected verification job
@@ -260,6 +439,10 @@ jobs:
           HAS_E2E: ${{ needs.verify.outputs.has-e2e }}
           HAS_AUTH_E2E: ${{ needs.verify.outputs.has-auth-e2e }}
           HAS_CONTAINER: ${{ needs.verify.outputs.has-container }}
+          HAS_GO_VAULT: ${{ needs.verify.outputs.has-go-vault }}
+          GO_VAULT_RESULT: ${{ needs.go-vault.result }}
+          VAULT_MOBILE_RESULT: ${{ needs.vault-mobile.result }}
+          VAULT_CSHARP_RESULT: ${{ needs.vault-csharp.result }}
         run: |
           test "$VERIFY_RESULT" = success
           if [ "$HAS_E2E" = true ]; then
@@ -278,3 +461,11 @@ jobs:
           else
             test "$HAS_CONTAINER" = false && test "$CONTAINER_RESULT" = skipped
           fi
+          for result in "$GO_VAULT_RESULT" "$VAULT_MOBILE_RESULT" "$VAULT_CSHARP_RESULT"; do
+            if [ "$HAS_GO_VAULT" = true ]; then
+              test "$result" = success
+            else
+              test "$HAS_GO_VAULT" = false
+              test "$result" = skipped
+            fi
+          done
