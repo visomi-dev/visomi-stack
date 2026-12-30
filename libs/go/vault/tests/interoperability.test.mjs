@@ -6,10 +6,14 @@ import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 
 import { ready } from '@serenity-kit/opaque';
-import { deserializeDataEnvelope, serializeDataEnvelope } from '@visomi-stack/shared-db';
-import { WebCryptoCipher } from '@visomi-stack/web-frontend-db';
+import sharedDb from '@visomi-stack/shared-db';
+import webDb from '@visomi-stack/web-frontend-db';
 
 import { ApproverPairingCode, RecipientPairingCode } from '../../../../apps/web/vault/src/app/db/example-pairing-code';
+
+// tsx loads these workspace modules as CommonJS, including their star re-exports.
+const { deserializeDataEnvelope, serializeDataEnvelope } = sharedDb;
+const { WebCryptoCipher } = webDb;
 
 const fixture = (name) =>
   JSON.parse(readFileSync(new URL(`../../../shared/db/fixtures/${name}-v1.json`, import.meta.url), 'utf8'));
@@ -45,16 +49,20 @@ async function withGo(run) {
     return Buffer.from(output ?? '', 'base64');
   };
 
+  let status;
+
   try {
     await run(call);
   } finally {
     child.stdin.end();
     lines.close();
 
-    const status = await closed;
+    const result = await closed;
 
-    assert.deepEqual(status, [0, null]);
+    status = result;
   }
+
+  assert.deepEqual(status, [0, null]);
 }
 
 test('Go recipient and web approver, including wrong code', { timeout: 30_000 }, async () => {

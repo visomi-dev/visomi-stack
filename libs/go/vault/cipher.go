@@ -73,7 +73,7 @@ type DataEnvelope struct {
 }
 
 func (e DataEnvelope) valid() bool {
-	n := len(e.Ciphertext)*6/8
+	n := len(e.Ciphertext) * 6 / 8
 	return e.Format == dataFormat && e.Version == 1 && e.Algorithm == gcmAlgorithm && e.Context.valid() &&
 		encoded(e.Nonce, 12) && n >= 16 && n <= MaxPlaintext+16 && isBase64(e.Ciphertext)
 }

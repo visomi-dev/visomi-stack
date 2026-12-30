@@ -2,9 +2,9 @@ package vault
 
 import (
 	"bytes"
-	"slices"
 	json "encoding/json/v2"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )

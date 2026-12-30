@@ -102,8 +102,7 @@ func isBase64(value string) bool {
 		return false
 	}
 	for i := 0; i < len(value); i++ {
-		c := value[i]
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+		if !strings.ContainsRune(alphabet, rune(value[i])) {
 			return false
 		}
 	}

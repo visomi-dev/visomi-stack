@@ -368,7 +368,9 @@ jobs:
         if: matrix.platform == 'Kotlin'
         working-directory: libs/go/vault
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.0.12077973'
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.0.12077973'
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973" \
             gomobile bind -target=android/amd64 -androidapi=24 \
             -o tests/android/vault.aar ./vaultbridge ./conformancebridge

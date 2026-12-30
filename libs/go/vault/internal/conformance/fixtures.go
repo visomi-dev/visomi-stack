@@ -268,11 +268,11 @@ func (s *suite) history() {
 
 func (s *suite) pin() {
 	f := read[struct {
-		Format   string `json:"format"`
-		Version  int    `json:"version"`
-		Method   string `json:"method"`
-		PIN      string `json:"pin"`
-		MethodID string `json:"methodId"`
+		Format     string `json:"format"`
+		Version    int    `json:"version"`
+		Method     string `json:"method"`
+		PIN        string `json:"pin"`
+		MethodID   string `json:"methodId"`
 		Parameters struct {
 			Parallelism int `json:"parallelism"`
 			Memory      int `json:"memory"`

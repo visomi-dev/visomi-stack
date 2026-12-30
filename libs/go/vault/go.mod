@@ -5,7 +5,6 @@ go 1.27.5
 require (
 	github.com/bytemare/opaque v0.18.0
 	golang.org/x/crypto v0.61.0
-	golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
 	golang.org/x/text v0.45.0
 )
 
@@ -18,6 +17,7 @@ require (
 	github.com/bytemare/ksf v0.5.0 // indirect
 	github.com/bytemare/secp256k1 v0.3.0 // indirect
 	github.com/gtank/ristretto255 v0.2.0 // indirect
+	golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

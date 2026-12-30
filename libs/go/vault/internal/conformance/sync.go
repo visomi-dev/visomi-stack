@@ -17,16 +17,16 @@ func (s *suite) checkpoint() {
 		Key           vault.KeyDomain     `json:"key"`
 		Live          raw                 `json:"live"`
 		Deleted       raw                 `json:"deleted"`
-		Messages struct {
+		Messages      struct {
 			State  string `json:"state"`
 			Body   string `json:"body"`
 			Action string `json:"action"`
 		} `json:"messages"`
 		Negative []struct {
-			ID       string        `json:"id"`
+			ID       string         `json:"id"`
 			Pin      *vault.SyncPin `json:"pin"`
-			Response raw           `json:"response"`
-			Expected string        `json:"expected"`
+			Response raw            `json:"response"`
+			Expected string         `json:"expected"`
 		} `json:"negative"`
 	}](s, s.file("checkpoint-v1.json"))
 	log := read[vault.MembershipLog](s, f.Membership)
@@ -85,7 +85,7 @@ type step struct {
 	LostReceipt bool     `json:"lostReceipt"`
 	Pulls       []string `json:"pulls"`
 	Complete    bool     `json:"complete"`
-	Expected struct {
+	Expected    struct {
 		Error   string `json:"error"`
 		Pin     string `json:"pin"`
 		Unit    string `json:"unit"`
@@ -94,16 +94,16 @@ type step struct {
 }
 
 type syncFixture struct {
-	Format   string                     `json:"format"`
-	Version  int                        `json:"version"`
-	CSRF     string                     `json:"csrf"`
-	Signing  string                     `json:"signing"`
-	DataKeys map[string]string          `json:"dataKeys"`
-	Events   map[string]vault.SyncEvent `json:"events"`
-	Pins     map[string]vault.SyncPin   `json:"pins"`
-	Requests map[string]raw             `json:"requests"`
-	Pulls    map[string]pull            `json:"pulls"`
-	Pushes   map[string]push            `json:"pushes"`
+	Format      string                     `json:"format"`
+	Version     int                        `json:"version"`
+	CSRF        string                     `json:"csrf"`
+	Signing     string                     `json:"signing"`
+	DataKeys    map[string]string          `json:"dataKeys"`
+	Events      map[string]vault.SyncEvent `json:"events"`
+	Pins        map[string]vault.SyncPin   `json:"pins"`
+	Requests    map[string]raw             `json:"requests"`
+	Pulls       map[string]pull            `json:"pulls"`
+	Pushes      map[string]push            `json:"pushes"`
 	Transcripts []struct {
 		ID    string `json:"id"`
 		Steps []step `json:"steps"`
