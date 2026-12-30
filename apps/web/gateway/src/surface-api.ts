@@ -21,6 +21,9 @@ const accountWrites = new Set([
   '/auth/recovery-codes/regenerate',
 ]);
 const authWrites = new Set([
+  '/auth/native/validate',
+  '/auth/native/authorize',
+  '/auth/native/exchange',
   '/auth/email/request',
   '/auth/email/verify',
   '/auth/challenges/resend',

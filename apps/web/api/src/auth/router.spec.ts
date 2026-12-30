@@ -2,6 +2,7 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 
+import { DATABASE_POOL } from '@visomi-stack/backend-db';
 import { AuthHttpError, HttpError, httpErrorHandler } from '@visomi-stack/web-backend-shared';
 import type { Request, Response } from 'express';
 import express from 'express';
@@ -17,6 +18,7 @@ import { EmailIdentity } from './email/service';
 import { GoogleController } from './google/controller';
 import { Google } from './google/service';
 import { MethodsController } from './methods/controller';
+import { NativeSignInController } from './native/router';
 import { PasskeysController } from './passkeys/controller';
 import { Passkeys } from './passkeys/service';
 import { PasswordController } from './password/controller';
@@ -110,12 +112,13 @@ const response = {
   },
 };
 
-function routerFixture(csrf: string | null = 'synthetic_csrf', singleOrigin?: true) {
+function routerFixture(csrf: string | null = 'synthetic_csrf', singleOrigin?: true, nativeAppsJson?: string) {
   const config = authConfig({
     origin: 'http://localhost',
     rpId: 'localhost',
     secret: 'synthetic-session-secret-with-32-bytes',
     singleOrigin,
+    nativeAppsJson,
     ...(singleOrigin && { googleClientId: 'synthetic-client', googleClientSecret: 'synthetic-client-secret' }),
   });
   const passkeys = {
@@ -141,6 +144,8 @@ function routerFixture(csrf: string | null = 'synthetic_csrf', singleOrigin?: tr
     emailStart: vi.fn().mockResolvedValue({ flowId: challengeId }),
   };
   const injector = authInjector(database, config, [
+    NativeSignInController,
+    { provide: DATABASE_POOL, useValue: { query: vi.fn() } },
     { provide: Passkeys, useValue: passkeys },
     { provide: EmailIdentity, useValue: email },
     { provide: SecurityNotifications, useValue: notifications },
@@ -153,6 +158,7 @@ function routerFixture(csrf: string | null = 'synthetic_csrf', singleOrigin?: tr
       email: injector.get<EmailController>(EmailController),
       google: injector.get<GoogleController>(GoogleController),
       methods: injector.get<MethodsController>(MethodsController),
+      native: injector.get<NativeSignInController>(NativeSignInController),
       passkeys: injector.get<PasskeysController>(PasskeysController),
       password: injector.get<PasswordController>(PasswordController),
       recovery: injector.get<RecoveryController>(RecoveryController),
@@ -231,6 +237,43 @@ function routerFixture(csrf: string | null = 'synthetic_csrf', singleOrigin?: tr
 }
 
 describe('authentication router decisions and delegation', () => {
+  it('validates native requests before consent and applies the normal origin, session and CSRF policies', async () => {
+    const redirect = 'dev.example.desktop:/auth/return';
+    const f = routerFixture(
+      undefined,
+      undefined,
+      JSON.stringify([{ id: 'desktop', name: 'Desktop', returnUrls: [redirect] }]),
+    );
+    const body = { app: 'desktop', redirect, challenge: 'c'.repeat(43), state: 's'.repeat(16) };
+
+    await expect(f.dispatch('POST', '/native/validate', body)).resolves.toMatchObject({
+      status: 200,
+      body: { name: 'Desktop' },
+    });
+
+    await expect(f.dispatch('POST', '/native/validate', { ...body, state: 'short' })).resolves.toMatchObject({
+      status: 400,
+    });
+
+    await expect(
+      f.dispatch('POST', '/native/validate', { ...body, redirect: `${redirect}/other` }),
+    ).resolves.toMatchObject({ status: 400 });
+
+    await expect(f.dispatch('POST', '/native/authorize', body)).resolves.toMatchObject({ status: 401 });
+
+    await expect(f.dispatch('POST', '/native/exchange', {}, { origin: 'https://other.test' })).resolves.toMatchObject({
+      status: 403,
+      body: { error: 'csrf_invalid' },
+    });
+
+    await expect(
+      f.dispatch('POST', '/native/exchange', { app: 'desktop', redirect, code: 'c'.repeat(43), verifier: 'invalid' }),
+    ).resolves.toMatchObject({
+      status: 401,
+      body: { error: 'native_exchange_invalid' },
+    });
+  });
+
   it('persists the CSRF token for a new session', async () => {
     const fixture = routerFixture(null);
     const result = await fixture.dispatch('GET', '/session');

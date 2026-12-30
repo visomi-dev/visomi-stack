@@ -8,7 +8,14 @@ export type MethodsView = {
   passkeys: { id: string; label: string }[];
   totp: boolean;
 };
-export type SessionEntry = { id: string; current: boolean; createdAt: string; expiresAt: string; method?: string };
+export type SessionEntry = {
+  id: string;
+  current: boolean;
+  createdAt: string;
+  expiresAt: string;
+  method?: string;
+  platform: 'web' | 'android' | 'ios' | 'macos' | 'windows' | 'linux';
+};
 
 @Service({ autoProvided: false })
 export class Methods {

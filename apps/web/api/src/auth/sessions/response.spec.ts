@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import { expect, it, vi } from 'vitest';
 
 import { authService } from '../../../tests/support/injection';
+import { Recovery } from '../recovery/service';
 import { authConfig } from '../shared/config';
 import type { Principal } from '../shared/identity';
 
@@ -26,10 +27,13 @@ const current: Principal = {
   version: 1,
 };
 
-function fixture(origin: string) {
+function fixture(origin: string, realtime = true) {
   const notifySession = vi.fn().mockRejectedValue(new Error('synthetic_notification_unavailable'));
+  const bindGrant = vi.fn();
+  const logIn = vi.fn((_user: Express.User, done: (error?: Error) => void) => done());
   const sessionResponses = authService(SessionResponses, {} as Database, config, [
-    { provide: REALTIME_PUBLISHER, useValue: { notifySession } },
+    ...(realtime ? [{ provide: REALTIME_PUBLISHER, useValue: { notifySession } }] : []),
+    { provide: Recovery, useValue: { bindGrant } },
   ]);
   const session = {
     csrf: 'synthetic-csrf',
@@ -39,9 +43,10 @@ function fixture(origin: string) {
   const request = {
     sessionID: 'synthetic-session',
     isAuthenticated: () => true,
+    get: vi.fn(),
     session,
     user: current,
-    logIn: vi.fn(),
+    logIn,
   } as unknown as Request;
   const response = {
     locals: { requestOrigin: origin },
@@ -50,7 +55,7 @@ function fixture(origin: string) {
     status: vi.fn().mockReturnValue({ end: vi.fn() }),
   } as unknown as Response;
 
-  return { sessionResponses, request, response, session, notifySession };
+  return { sessionResponses, request, response, session, notifySession, bindGrant };
 }
 
 it('updates the same principal on an account mutation without replacing host cookies', async () => {
@@ -92,4 +97,36 @@ it('destroys the shared session before clearing the vault cookie even when notif
     path: '/',
   });
   expect(f.response.status).toHaveBeenCalledWith(204);
+});
+
+it('rotates the CSRF token and records the platform during session establishment', async () => {
+  const f = fixture(config.origin);
+
+  vi.mocked(f.request.get).mockReturnValue('linux');
+
+  await f.sessionResponses.establish(f.request, current);
+
+  expect(f.request.logIn).toHaveBeenCalledOnce();
+  expect(f.request.session.csrf).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(f.request.session.platform).toBe('linux');
+  expect(f.session.save).toHaveBeenCalledOnce();
+});
+
+it('saves replacement sessions and binds a restricted grant to the new session', async () => {
+  const f = fixture(config.origin);
+  const grant = { ...current, grantId: 'synthetic-grant', level: 'recovery' as const };
+
+  await f.sessionResponses.send(f.request, f.response, grant);
+
+  expect(f.bindGrant).toHaveBeenCalledExactlyOnceWith(f.request.sessionID, f.request.sessionID, grant);
+  expect(f.request.session.platform).toBe('web');
+});
+
+it('can sign out without a realtime publisher', async () => {
+  const f = fixture(config.origin, false);
+
+  await f.sessionResponses.send(f.request, f.response, null);
+
+  expect(f.response.status).toHaveBeenCalledWith(204);
+  expect(f.notifySession).not.toHaveBeenCalled();
 });

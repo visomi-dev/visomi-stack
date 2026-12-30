@@ -4,6 +4,7 @@ export const authSegment = 'auth';
 
 export const authPage = {
   signIn: 'sign-in',
+  nativeSignIn: 'native/sign-in',
   passwordSignIn: 'sign-in/password',
   verifySignIn: 'sign-in/verify',
   signUp: 'sign-up',

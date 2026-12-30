@@ -11,6 +11,7 @@ export type EmbeddedAuthentication = {
   middleware: RequestHandler[];
   snapshot?: (request: Request) => AuthSnapshot;
   googleEnabled?: boolean;
+  nativeAssociations?: { android?: unknown; apple?: unknown };
   surfaces?: Record<'auth' | 'app' | 'vault', RequestHandler[]>;
   handoff?: {
     issue: (request: Request, challenge: string, origin: string, target: string) => Promise<string>;
@@ -49,6 +50,7 @@ export type ApiModule = {
     googleClientId?: string;
     googleClientSecret?: string;
     totpKey?: string;
+    nativeAppsJson?: string;
   }) => unknown;
   createAuthentication: (input: {
     database: Database;

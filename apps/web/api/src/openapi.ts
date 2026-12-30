@@ -6,6 +6,7 @@ import { devicesContracts } from './auth/devices/contract';
 import { emailContracts } from './auth/email/contract';
 import { googleContracts } from './auth/google/contract';
 import { methodsContracts } from './auth/methods/contract';
+import { nativeContracts } from './auth/native/contract';
 import { passkeysContracts } from './auth/passkeys/contract';
 import { passwordContracts } from './auth/password/contract';
 import { recoveryContracts } from './auth/recovery/contract';
@@ -63,6 +64,7 @@ export const authContracts = [
   ...Object.values(devicesContracts),
   ...Object.values(methodsContracts),
   ...Object.values(sessionsContracts),
+  ...Object.values(nativeContracts),
   ...Object.values(passkeysContracts),
 ].map((contract) => ({ ...contract, path: `/auth${contract.path}` }));
 

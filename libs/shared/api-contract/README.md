@@ -26,6 +26,26 @@ The production vault router mounts its recovery, pairing, device, and sync opera
 
 The served `/openapi.json` keeps its existing document and its standalone or embedded base path.
 
+## Native browser sign-in
+
+Generate a PKCE verifier and random state in the app. Open `/{locale}/native/sign-in`
+on the auth origin (the site origin in single mode) with `app`, `redirect`, `challenge`
+(the base64url SHA-256 digest of the verifier), and `state`. After sign-in and explicit
+confirmation, check the returned state and exchange the code within 60 seconds.
+
+In the app's separate cookie jar, get a CSRF token from `GET /api/auth/session`.
+Send `POST /api/auth/native/exchange` with `app`, the original `redirect`, `code`,
+and `verifier`. Set `Origin` to the auth origin, include `X-CSRF-Token`, and optionally
+identify the client with `X-Client-Platform` (`android`, `ios`, `macos`, `windows`,
+`linux`, or `web`). Retain the new cookie and CSRF token from the exchange.
+
+On split deployments, use that same jar to follow redirects from
+`APP_ORIGIN/session/start?target=%2Fen%2Fhome` and
+`VAULT_ORIGIN/session/start?target=%2Fen%2F`. The handoff sets host-specific cookies
+for the app's session ID. Use `GET /api/auth/session` on each destination to read
+its session view, and send that destination's Origin for mutations. In single
+mode, the exchange cookie already applies to the combined host.
+
 ## Native client smoke builds
 
 The [CI workflow](../../../.github/workflows/ci.yml) generates each client in a runner temporary directory and compiles it with a smoke source that resolves a vault pairing, auth session, and cloud workspace operation. Generated code and build outputs stay in the runner's temporary directory.
