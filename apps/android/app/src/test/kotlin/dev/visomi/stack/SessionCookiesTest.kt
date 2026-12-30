@@ -40,8 +40,11 @@ class SessionCookiesTest {
     fun acceptsAnExpressLoopbackCookieWithExpires() {
         val url = URI("http://127.0.0.1:4206")
         val jar = SessionCookies(url.toString())
-        jar.receive(url, "visomi.sid=s%3Asynthetic.signature; Path=/; HttpOnly; SameSite=Lax; " +
-            "Expires=Fri, 01 Jan 2038 00:00:00 GMT")
+        jar.receive(
+            url,
+            "visomi.sid=s%3Asynthetic.signature; Path=/; HttpOnly; SameSite=Lax; " +
+                "Expires=Fri, 01 Jan 2038 00:00:00 GMT"
+        )
         assertEquals("visomi.sid=s%3Asynthetic.signature", jar.header(url))
     }
 }

@@ -15,6 +15,8 @@ import { password, signup } from './fixtures';
 
 const exec = promisify(execFile);
 const fixturePort = 'tcp:8766';
+const chromePackage = 'com.android.chrome';
+const chromeCommandLine = '/data/local/tmp/chrome-command-line';
 
 async function seedAccount() {
   const browser = await chromium.launch();
@@ -51,6 +53,7 @@ async function run() {
   });
   const lines = createInterface({ input: gateway.stdout });
   let email: string | undefined;
+  let chromeSetupStarted = false;
   const fixtures = createServer((request, response) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Content-Type', 'application/json');
@@ -102,6 +105,23 @@ async function run() {
 
     await exec('adb', ['reverse', fixturePort, `tcp:${address.port}`]);
 
+    chromeSetupStarted = true;
+
+    await exec('adb', [
+      'shell',
+      [
+        // Hide preinstalled app ANR dialogs that could cover our UI. A hang in our app still fails the UI wait.
+        'settings put global hide_error_dialogs 1',
+        // Fit the sign-in form at phone dimensions with fewer pixels to render.
+        'wm size 412x915',
+        'wm density 160',
+        `am set-debug-app --persistent ${chromePackage}`,
+        `echo '_ --disable-fre --no-default-browser-check --no-first-run' > ${chromeCommandLine}`,
+        `pm grant ${chromePackage} android.permission.POST_NOTIFICATIONS`,
+        `am force-stop ${chromePackage}`,
+      ].join(' && '),
+    ]);
+
     const tests = spawn('pnpm', ['nx', 'run', 'android-app-e2e:e2e'], {
       stdio: 'inherit',
       env: { ...process.env, ORG_GRADLE_PROJECT_androidDebugOrigin: origin },
@@ -121,6 +141,15 @@ async function run() {
       stopped,
       exec('adb', ['reverse', '--remove', fixturePort]),
       exec('adb', ['reverse', '--remove', gatewayPort]),
+      ...(chromeSetupStarted
+        ? [
+            exec('adb', [
+              'shell',
+              `am clear-debug-app; rm -f ${chromeCommandLine}; am force-stop ${chromePackage}; ` +
+                'wm size reset; wm density reset; settings delete global hide_error_dialogs',
+            ]),
+          ]
+        : []),
     ]);
 
     await rm(directory, { recursive: true, force: true });

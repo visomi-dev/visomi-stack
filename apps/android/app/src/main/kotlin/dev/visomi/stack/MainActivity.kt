@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         accept(intent)
-        session.start()
+        session.restore()
         setContent {
             SessionScreen(session, ::openBrowser)
         }
@@ -72,7 +72,9 @@ class MainActivity : ComponentActivity() {
     private fun openBrowser() {
         val url = session.signIn(resources.configuration.locales[0].language)
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+            )
         } catch (_: ActivityNotFoundException) {
             session.browserFailed()
         }
@@ -90,9 +92,15 @@ private fun SessionScreen(session: SessionModel, openBrowser: () -> Unit) {
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(PAGE_PADDING_DP.dp),
-        verticalArrangement = Arrangement.spacedBy(SPACING_DP.dp),
+        verticalArrangement = Arrangement.spacedBy(SPACING_DP.dp)
     ) {
-        BasicText(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = titleText)
+        BasicText(
+            stringResource(R.string.app_name),
+            Modifier.semantics {
+                heading()
+            },
+            style = titleText
+        )
         when (val state = session.state) {
             SessionState.Checking -> Status(stringResource(R.string.checking_session))
             SessionState.SignedOut -> {
@@ -111,7 +119,7 @@ private fun SessionScreen(session: SessionModel, openBrowser: () -> Unit) {
             }
             SessionState.ReadFailed -> {
                 Status(stringResource(R.string.session_read_failed))
-                SessionButton(stringResource(R.string.retry), session::restore)
+                SessionButton(stringResource(R.string.retry)) { session.restore(retry = true) }
                 SessionButton(stringResource(R.string.sign_out), session::signOut)
             }
             is SessionState.SignedIn -> {
@@ -139,7 +147,7 @@ private fun SessionButton(label: String, onClick: () -> Unit) {
             .background(Color.Black)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = SPACING_DP.dp, vertical = (SPACING_DP / 2).dp),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         BasicText(label, style = bodyText.copy(color = Color.White))
     }

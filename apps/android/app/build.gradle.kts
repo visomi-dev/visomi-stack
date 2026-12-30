@@ -13,26 +13,38 @@ fun authOrigin(value: String, local: Boolean): String {
     val uri = requireNotNull(runCatching { URI(value) }.getOrNull()) { "Use a valid auth origin." }
     val host = uri.host
     require(
-        host != null && host == host.lowercase() && host.isNotEmpty() &&
+        host != null &&
+            host == host.lowercase() &&
+            host.isNotEmpty() &&
             (uri.scheme == "https" || (local && uri.scheme == "http" && host == "127.0.0.1")) &&
             (uri.port == -1 || uri.port in 1..65535) &&
-            uri.port != (if (uri.scheme == "https") 443 else 80),
+            uri.port != (if (uri.scheme == "https") 443 else 80)
     ) { "Use an HTTPS auth origin, or http://127.0.0.1:<port> for androidDebugOrigin." }
     val port = if (uri.port == -1) "" else ":${uri.port}"
-    require(value == "${uri.scheme}://$host$port") { "Use an auth origin without a path, query, or credentials." }
+    require(value == "${uri.scheme}://$host$port") {
+        "Use an auth origin without a path, query, or credentials."
+    }
     return value
 }
 
-val debugOrigin = authOrigin(providers.gradleProperty("androidDebugOrigin").getOrElse("http://127.0.0.1:4206"), true)
+val debugOrigin =
+    authOrigin(
+        providers.gradleProperty("androidDebugOrigin").getOrElse("http://127.0.0.1:4206"),
+        true
+    )
 val releaseOrigin = providers.gradleProperty("androidReleaseOrigin").orElse("")
 
 val validateReleaseOrigin = tasks.register("validateReleaseOrigin") {
     inputs.property("androidReleaseOrigin", releaseOrigin)
     doLast {
-        require(releaseOrigin.get().isNotBlank()) { "Set -PandroidReleaseOrigin to the HTTPS auth origin for release." }
+        require(releaseOrigin.get().isNotBlank()) {
+            "Set -PandroidReleaseOrigin to the HTTPS auth origin for release."
+        }
     }
 }
-tasks.matching { it.name == "preReleaseBuild" || it.name == "generateReleaseBuildConfig" }.configureEach {
+tasks.matching {
+    it.name == "preReleaseBuild" || it.name == "generateReleaseBuildConfig"
+}.configureEach {
     dependsOn(validateReleaseOrigin)
 }
 
@@ -54,7 +66,9 @@ android {
             buildConfigField("String", "AUTH_ORIGIN", "\"$debugOrigin\"")
         }
         release {
-            val origin = releaseOrigin.get().takeIf(String::isNotBlank)?.let { authOrigin(it, false) }.orEmpty()
+            val origin = releaseOrigin.get().takeIf(String::isNotBlank)?.let {
+                authOrigin(it, false)
+            }.orEmpty()
             buildConfigField("String", "AUTH_ORIGIN", "\"$origin\"")
         }
     }

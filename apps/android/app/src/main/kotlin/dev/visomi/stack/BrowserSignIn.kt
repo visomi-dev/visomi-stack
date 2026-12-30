@@ -14,11 +14,12 @@ private val codePattern = Regex("[A-Za-z0-9_-]{43}")
 internal fun pkceChallenge(verifier: String): String =
     base64Url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
 
-private fun base64Url(bytes: ByteArray): String = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
+private fun base64Url(bytes: ByteArray): String =
+    Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
 
 internal class BrowserSignIn(
     val state: String = randomToken(),
-    val verifier: String = randomToken(),
+    val verifier: String = randomToken()
 ) {
     private var consumed = false
 
@@ -36,7 +37,8 @@ internal class BrowserSignIn(
             uri.toString().substringBefore('?') == CALLBACK &&
             query.size == 2 &&
             query.count { it == "state=$state" } == 1 &&
-            code != null && codePattern.matches(code)
+            code != null &&
+            codePattern.matches(code)
         return if (valid && !consumed) {
             consumed = true
             code
@@ -49,4 +51,5 @@ internal class BrowserSignIn(
         mapOf("app" to APP_ID, "redirect" to CALLBACK, "code" to code, "verifier" to verifier)
 }
 
-private fun randomToken(): String = base64Url(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
+private fun randomToken(): String =
+    base64Url(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))

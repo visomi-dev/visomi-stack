@@ -25,7 +25,9 @@ internal class SessionCookies(origin: String) {
     fun header(url: URI, now: Long = System.currentTimeMillis()): String? =
         header.takeIf { sameOrigin(url) && now < expiresAt }
 
-    fun encode(): ByteArray? = header(scope)?.let { "$expiresAt\n$it".toByteArray(Charsets.US_ASCII) }
+    fun encode(): ByteArray? = header(scope)?.let {
+        "$expiresAt\n$it".toByteArray(Charsets.US_ASCII)
+    }
 
     fun restore(data: ByteArray) {
         val (expiry, pair) = data.toString(Charsets.US_ASCII).split('\n', limit = 2).let {
@@ -38,22 +40,27 @@ internal class SessionCookies(origin: String) {
         header = pair
     }
 
-    private fun sameOrigin(url: URI): Boolean =
-        url.scheme == scope.scheme && url.host == scope.host && url.port == scope.port && url.userInfo == null
+    private fun sameOrigin(url: URI): Boolean = url.scheme == scope.scheme &&
+        url.host == scope.host &&
+        url.port == scope.port &&
+        url.userInfo == null
 
-    private fun names(): Set<String> =
-        if (scope.scheme == "https") {
-            setOf("__Host-visomi.sid", "__Host-visomi.auth")
-        } else {
-            setOf("visomi.sid", "visomi.auth")
-        }
+    private fun names(): Set<String> = if (scope.scheme == "https") {
+        setOf("__Host-visomi.sid", "__Host-visomi.auth")
+    } else {
+        setOf("visomi.sid", "visomi.auth")
+    }
 
     // Ignore a malformed server header without retaining its contents.
     @Suppress("SwallowedException")
     private fun parse(value: String): HttpCookie? = try {
         HttpCookie.parse(value).singleOrNull()?.takeIf {
-            it.name in names() && it.domain == null && it.path == "/" && it.isHttpOnly &&
-                it.secure == (scope.scheme == "https") && (it.maxAge == 0L || cookieValue.matches(it.value))
+            it.name in names() &&
+                it.domain == null &&
+                it.path == "/" &&
+                it.isHttpOnly &&
+                it.secure == (scope.scheme == "https") &&
+                (it.maxAge == 0L || cookieValue.matches(it.value))
         }
     } catch (_: IllegalArgumentException) {
         null

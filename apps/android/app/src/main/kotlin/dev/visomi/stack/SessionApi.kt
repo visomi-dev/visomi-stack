@@ -18,7 +18,13 @@ internal class SessionApi(private val origin: String) {
     fun exchange(attempt: BrowserSignIn, code: String, cookies: SessionCookies): String {
         val anonymous = request(SESSION, cookies)
         val body = JSONObject(attempt.exchange(code))
-        request("/api/auth/native/exchange", cookies, body, anonymous.token(), exchange = true).token()
+        request(
+            "/api/auth/native/exchange",
+            cookies,
+            body,
+            anonymous.token(),
+            exchange = true
+        ).token()
         return read(cookies) ?: throw IOException("The session was not established")
     }
 
@@ -41,15 +47,15 @@ internal class SessionApi(private val origin: String) {
         }
     }
 
-    private fun JSONObject.token(): String =
-        optString("csrfToken").takeIf(String::isNotBlank) ?: throw IOException("Missing session proof")
+    private fun JSONObject.token(): String = optString("csrfToken").takeIf(String::isNotBlank)
+        ?: throw IOException("Missing session proof")
 
     private fun request(
         path: String,
         cookies: SessionCookies,
         body: JSONObject? = null,
         csrf: String? = null,
-        exchange: Boolean = false,
+        exchange: Boolean = false
     ): JSONObject {
         val url = URI(origin + path)
         val connection = url.toURL().openConnection() as HttpURLConnection
@@ -65,11 +71,13 @@ internal class SessionApi(private val origin: String) {
             val status = connection.responseCode
             val expected = if (path == "/api/auth/logout") NO_CONTENT else HttpURLConnection.HTTP_OK
             if (status != expected) throw IOException("The session request failed")
-            connection.headerFields.forEach { (name, values) ->
-                if ("Set-Cookie".equals(name, ignoreCase = true)) values.forEach { cookies.receive(url, it) }
-            }
-            return if (status == NO_CONTENT) JSONObject() else connection.inputStream.use {
-                JSONObject(it.readBounded(MAX_JSON_BYTES).toString(Charsets.UTF_8))
+            connection.receiveCookies(url, cookies)
+            return if (status == NO_CONTENT) {
+                JSONObject()
+            } else {
+                connection.inputStream.use {
+                    JSONObject(it.readBounded(MAX_JSON_BYTES).toString(Charsets.UTF_8))
+                }
             }
         } catch (error: JSONException) {
             throw IOException("Invalid session response", error)
@@ -79,7 +87,12 @@ internal class SessionApi(private val origin: String) {
     }
 }
 
-private fun HttpURLConnection.writeJson(body: JSONObject, origin: String, csrf: String, exchange: Boolean) {
+private fun HttpURLConnection.writeJson(
+    body: JSONObject,
+    origin: String,
+    csrf: String,
+    exchange: Boolean
+) {
     val bytes = body.toString().toByteArray(Charsets.UTF_8)
     requestMethod = "POST"
     doOutput = true
@@ -89,6 +102,14 @@ private fun HttpURLConnection.writeJson(body: JSONObject, origin: String, csrf: 
     if (exchange) setRequestProperty("X-Client-Platform", "android")
     setFixedLengthStreamingMode(bytes.size)
     outputStream.use { it.write(bytes) }
+}
+
+private fun HttpURLConnection.receiveCookies(url: URI, cookies: SessionCookies) {
+    headerFields.forEach { (name, values) ->
+        if ("Set-Cookie".equals(name, ignoreCase = true)) {
+            values.forEach { cookies.receive(url, it) }
+        }
+    }
 }
 
 internal fun InputStream.readBounded(limit: Int): ByteArray {

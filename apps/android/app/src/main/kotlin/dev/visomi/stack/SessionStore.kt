@@ -36,7 +36,11 @@ class SessionStore(context: Context, origin: String) {
         val key = keyStore().getKey(SESSION_ALIAS, null) as? SecretKey
             ?: throw GeneralSecurityException("Missing session key")
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, ciphertext.copyOf(IV_BYTES)))
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            key,
+            GCMParameterSpec(TAG_BITS, ciphertext.copyOf(IV_BYTES))
+        )
         cipher.updateAAD(aad)
         cipher.doFinal(ciphertext, IV_BYTES, ciphertext.size - IV_BYTES)
     } catch (_: IOException) {
@@ -81,7 +85,7 @@ class SessionStore(context: Context, origin: String) {
     private fun newKey(): SecretKey {
         val spec = KeyGenParameterSpec.Builder(
             SESSION_ALIAS,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setKeySize(KEY_BITS)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)

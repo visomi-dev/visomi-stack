@@ -51,7 +51,10 @@ class KeystoreTest {
 // The standalone test APK loads the real store from the target without a second copy of the app.
 internal class StoredSession(context: Context, origin: String) {
     private val type = context.classLoader.loadClass("dev.visomi.stack.SessionStore")
-    private val store = type.getConstructor(Context::class.java, String::class.java).newInstance(context, origin)
+    private val store = type.getConstructor(
+        Context::class.java,
+        String::class.java
+    ).newInstance(context, origin)
     val file = File(context.noBackupFilesDir, "native-session")
 
     fun load(): ByteArray? = type.getMethod("load").invoke(store) as? ByteArray

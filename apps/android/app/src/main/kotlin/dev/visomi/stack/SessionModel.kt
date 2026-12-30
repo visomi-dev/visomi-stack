@@ -37,11 +37,9 @@ internal class SessionModel(application: Application) : AndroidViewModel(applica
     var state by mutableStateOf<SessionState>(SessionState.Checking)
         private set
 
-    fun start() {
-        if (!started) restore()
-    }
+    fun restore(retry: Boolean = false) {
+        if (started && !retry) return
 
-    fun restore() {
         started = true
         perform(SessionState.Checking, SessionState.ReadFailed) {
             val cookies = savedCookies()

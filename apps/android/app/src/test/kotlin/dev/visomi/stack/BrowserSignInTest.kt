@@ -29,7 +29,7 @@ class BrowserSignInTest {
             "$RETURN?$RETURNED&code=$VERIFIER",
             "$RETURN?code=$VERIFIER",
             "$RETURN?state=$STATE",
-            "$RETURN?$RETURNED#unexpected",
+            "$RETURN?$RETURNED#unexpected"
         ).forEach { assertNull(attempt.takeCode(URI(it))) }
         assertEquals(VERIFIER, attempt.takeCode(URI("$RETURN?$RETURNED")))
     }
