@@ -285,7 +285,9 @@ jobs:
         if: matrix.language == 'swift'
         run: |
           cd "$RUNNER_TEMP/client-smoke"
-          cp "$OPENAPI_DOCUMENT" Sources/ContractSmoke/openapi.json
+          # OpenAPIKit rejects base64url as a content encoding.
+          jq 'walk(if type == "object" and .contentEncoding == "base64url"
+            then del(.contentEncoding) else . end)' "$OPENAPI_DOCUMENT" > Sources/ContractSmoke/openapi.json
           swift build
       - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
         if: matrix.language == 'kotlin'

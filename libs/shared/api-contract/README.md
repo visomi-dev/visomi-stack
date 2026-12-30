@@ -36,6 +36,8 @@ The [CI workflow](../../../.github/workflows/ci.yml) generates each client in a 
 
 Configure generator compatibility in the client build. The contract uses the API's request and response schemas as defined.
 
+The Swift smoke build removes `contentEncoding: base64url` from a temporary copy because OpenAPIKit cannot parse that value, and the vault passkey `credentialIds` remain strings.
+
 ### Kiota limitations
 
 The Go smoke build removes the `base64url` format hint from string array items in a temporary copy. Kiota otherwise treats the vault passkey `credentialIds` as a collection of byte arrays, for which the Go runtime lacks a serialization writer method. The Go client handles these IDs as strings. The copy preserves the encoding and pattern, and the published document retains the format hint. [Kiota type mappings](https://learn.microsoft.com/en-us/openapi/kiota/serialization#types-mapping), [Go writer interface](https://github.com/microsoft/kiota-abstractions-go/blob/v1.12.4/serialization/serialization_writer.go)
