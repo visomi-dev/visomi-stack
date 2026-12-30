@@ -38,13 +38,18 @@ let backupObjects: BackupObjects | undefined;
 
 try {
   if (process.env.DATABASE_URL) {
-    const { GOOGLE_AUTH_CLIENT_ID: googleClientId, AUTH_TOTP_ENCRYPTION_KEY: totpKey } = process.env;
+    const {
+      GOOGLE_AUTH_CLIENT_ID: googleClientId,
+      AUTH_TOTP_ENCRYPTION_KEY: totpKey,
+      AUTH_ANDROID_PASSKEY_ORIGINS: androidPasskeyOrigins,
+    } = process.env;
     const config = authConfig({
       origin: process.env.AUTH_ORIGIN!,
       rpId: process.env.AUTH_RP_ID!,
       secret: process.env.SESSION_SECRET!,
       googleClientId: googleClientId?.length ? googleClientId : undefined,
       totpKey: totpKey?.length ? totpKey : undefined,
+      androidPasskeyOrigins: androidPasskeyOrigins ? androidPasskeyOrigins.split(',') : undefined,
     });
 
     if (process.env.QUEUE_REDIS_URL) {
