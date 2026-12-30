@@ -115,9 +115,16 @@ declared in `project.json` under `apps/` and `libs/`.
 
 ### Layout app path
 
-`layout/app-path` requires app roots at `apps/<platform>/<name>`. Use `web`
-for HTTP or WebSocket applications, `jobs` for workers, and `cli` for command
-line applications. Assign the platform by the application's primary interface.
+`layout/app-path` requires app roots at `apps/<platform>/<name>`. Assign the
+platform by the application's primary interface.
+
+- `web` holds HTTP or WebSocket applications.
+- `jobs` holds workers.
+- `cli` holds command-line applications.
+- `apple` holds native iOS and macOS apps built from one Swift code base.
+- `android` holds native Android apps.
+- `windows` holds native Windows apps.
+- `linux` holds native Linux apps.
 
 ### Layout kebab case
 

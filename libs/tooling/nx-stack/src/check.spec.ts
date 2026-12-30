@@ -95,15 +95,44 @@ describe('v0 rules', () => {
     }
   });
 
+  it.each(['apple', 'android', 'windows', 'linux'])('accepts a %s app and its E2E sibling', (platform) => {
+    const snapshot = fixture({
+      [`apps/${platform}/demo/project.json`]: JSON.stringify({ name: `${platform}-demo` }),
+      [`apps/${platform}/demo-e2e/project.json`]: JSON.stringify({ name: `${platform}-demo-e2e` }),
+    });
+
+    expect(checkRepository(snapshot).report).toEqual({ findings: [], problems: [], failed: false });
+  });
+
+  it.each(['apps/ios/demo', 'apps/macos/demo', 'apps/android', 'apps/android/demo/nested', 'apps/Android/demo'])(
+    'rejects the app path %s',
+    (path) => {
+      const { report } = checkRepository(fixture({ [`${path}/project.json`]: '{"name":"demo"}' }));
+
+      expect(report.findings).toContainEqual(
+        expect.objectContaining({
+          rule: 'layout/app-path',
+          path,
+          message: 'Place the application at apps/<web|jobs|cli|apple|android|windows|linux>/<name>.',
+          status: 'open',
+          severity: 'error',
+        }),
+      );
+      expect(report.failed).toBe(true);
+    },
+  );
+
   it.each([
     ['layout/app-path', 'apps/worker', worker],
     ['layout/kebab-case', 'libs/Bad_Path/db', { 'libs/Bad_Path/db/project.json': '{"name":"database"}' }],
+    ['layout/kebab-case', 'apps/android/Demo', { 'apps/android/Demo/project.json': '{"name":"android-Demo"}' }],
     [
       'layout/e2e-sibling',
       'apps/web/helper',
       { 'apps/web/helper/project.json': '{"name":"helper","tags":["type:e2e"]}' },
     ],
     ['layout/project-name', 'apps/web/api', { 'apps/web/api/project.json': '{"name":"api"}' }],
+    ['layout/project-name', 'apps/android/demo', { 'apps/android/demo/project.json': '{"name":"demo"}' }],
     [
       'versions/package-manager',
       'package.json',
