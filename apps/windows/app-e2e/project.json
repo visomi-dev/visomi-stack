@@ -1,0 +1,53 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "windows-app-e2e",
+  "sourceRoot": "apps/windows/app-e2e",
+  "projectType": "application",
+  "tags": ["scope:windows", "type:e2e", "platform:windows"],
+  "implicitDependencies": ["windows-app"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "...",
+        "{workspaceRoot}/apps/windows/global.json",
+        "{workspaceRoot}/apps/windows/Directory.Build.props",
+        "{workspaceRoot}/apps/windows/.editorconfig"
+      ],
+      "options": {
+        "cwd": "apps/windows/app",
+        "command": "node check.mjs windows-app-e2e lint"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "...",
+        "{workspaceRoot}/apps/windows/global.json",
+        "{workspaceRoot}/apps/windows/Directory.Build.props",
+        "{workspaceRoot}/apps/windows/.editorconfig"
+      ],
+      "options": {
+        "cwd": "apps/windows/app",
+        "command": "node check.mjs windows-app-e2e typecheck"
+      }
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "...",
+        "{workspaceRoot}/apps/windows/global.json",
+        "{workspaceRoot}/apps/windows/Directory.Build.props",
+        "{workspaceRoot}/apps/windows/.editorconfig"
+      ],
+      "dependsOn": ["^build"],
+      "options": {
+        "cwd": "apps/windows/app",
+        "command": "node check.mjs windows-app-e2e e2e"
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "apple-app-e2e",
+  "sourceRoot": "apps/apple/app-e2e",
+  "projectType": "application",
+  "tags": ["scope:apple", "type:e2e", "platform:apple"],
+  "implicitDependencies": ["apple-app"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/apple/app",
+        "command": "sh check.sh apple-app-e2e lint"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/apple/app",
+        "command": "sh check.sh apple-app-e2e typecheck"
+      }
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/apple/app",
+        "command": "sh check.sh apple-app-e2e e2e"
+      }
+    }
+  }
+}

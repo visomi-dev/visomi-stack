@@ -1,0 +1,42 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "android-app",
+  "sourceRoot": "apps/android/app",
+  "projectType": "application",
+  "tags": ["scope:android", "type:app", "platform:android"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": ["...", "{workspaceRoot}/apps/android/.editorconfig"],
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app lint"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app typecheck"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app test"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app build"
+      }
+    }
+  }
+}

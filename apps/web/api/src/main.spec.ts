@@ -108,6 +108,22 @@ afterEach(() => {
 });
 
 describe('API executable lifecycle', () => {
+  const androidOrigins = [1, 2].map((byte) => `android:apk-key-hash:${Buffer.alloc(32, byte).toString('base64url')}`);
+
+  it.each([undefined, '', androidOrigins.join(',')])(
+    'passes the Android passkey origin list %s to auth',
+    async (value) => {
+      vi.stubEnv('DATABASE_URL', 'postgresql://synthetic/unused');
+      vi.stubEnv('AUTH_ANDROID_PASSKEY_ORIGINS', value);
+
+      await import('./main');
+
+      expect(boundary.authConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ androidPasskeyOrigins: value ? androidOrigins : undefined }),
+      );
+    },
+  );
+
   it.each([false, true])(
     'uses the mail producer and still closes PostgreSQL if closing it fails: %s',
     async (fails) => {

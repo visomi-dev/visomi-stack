@@ -3,6 +3,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { boundary, start, stop } from '../tests/support/main-mocks';
 
 describe('gateway executable ownership', () => {
+  const androidOrigins = [1, 2].map((byte) => `android:apk-key-hash:${Buffer.alloc(32, byte).toString('base64url')}`);
+
+  it.each([undefined, '', androidOrigins.join(',')])(
+    'passes the Android passkey origin list %s to auth',
+    async (value) => {
+      vi.stubEnv('DATABASE_URL', 'postgresql://synthetic/unused');
+      vi.stubEnv('AUTH_ANDROID_PASSKEY_ORIGINS', value);
+
+      await start();
+
+      expect(boundary.api.authConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ androidPasskeyOrigins: value ? androidOrigins : undefined }),
+      );
+    },
+  );
+
   it('keeps upstream HTTP connections open past a 60-second proxy idle timeout', async () => {
     await start();
 

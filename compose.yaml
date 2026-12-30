@@ -119,6 +119,7 @@ services:
       GOOGLE_AUTH_CLIENT_ID: ${GOOGLE_AUTH_CLIENT_ID:-}
       NATIVE_APPS: ${NATIVE_APPS:-}
       AUTH_TOTP_ENCRYPTION_KEY: ${AUTH_TOTP_ENCRYPTION_KEY:-}
+      AUTH_ANDROID_PASSKEY_ORIGINS: ${AUTH_ANDROID_PASSKEY_ORIGINS:-}
       # Set APP_DATABASE_URL for URL-encoded credentials; use postgres:5432 as the host.
       DATABASE_URL: ${APP_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-local-development-only}@postgres:5432/${POSTGRES_DB:-visomi}}
     ports:

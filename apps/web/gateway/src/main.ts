@@ -152,7 +152,11 @@ async function configureAuthentication(api: ApiModule, databaseUrl: string, orig
     );
   }
 
-  const { GOOGLE_AUTH_CLIENT_ID: googleClientId, AUTH_TOTP_ENCRYPTION_KEY: totpKey } = process.env;
+  const {
+    GOOGLE_AUTH_CLIENT_ID: googleClientId,
+    AUTH_TOTP_ENCRYPTION_KEY: totpKey,
+    AUTH_ANDROID_PASSKEY_ORIGINS: androidPasskeyOrigins,
+  } = process.env;
   const config = api.authConfig({
     origin: origins.mode === 'split' ? origins.auth : origins.site,
     rpId: new URL(origins.mode === 'split' ? origins.auth : origins.site).hostname,
@@ -164,6 +168,7 @@ async function configureAuthentication(api: ApiModule, databaseUrl: string, orig
     ...(origins.mode === 'single' ? { googleClientSecret: process.env['GOOGLE_AUTH_CLIENT_SECRET'] } : {}),
     totpKey: totpKey?.length ? totpKey : undefined,
     nativeAppsJson: process.env['NATIVE_APPS'],
+    androidPasskeyOrigins: androidPasskeyOrigins ? androidPasskeyOrigins.split(',') : undefined,
   });
 
   if (process.env.QUEUE_REDIS_URL) {

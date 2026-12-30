@@ -597,6 +597,42 @@ The hooks use the Node version in `.node-version` when fnm is available. Otherwi
 they use the Node and pnpm available on `PATH`. The API owns its Playwright E2E
 configuration and directory; no separate E2E project is needed.
 
+### Native app checks
+
+From the workspace root, run `pnpm nx run <platform>-app:<target>` for
+`linux`, `android`, `apple` or `windows`. Each app provides `lint`, `typecheck`,
+`test` and `build`. GitHub CI runs the native builds and tests with their
+platform toolchains.
+
+- `pnpm nx run linux-app-e2e:e2e` builds the app and checks its window and
+  title on AT-SPI in a headless Labwc session. It requires Qt 6 with Wayland
+  and Kirigami. The Linux unit tests only require Go.
+- `pnpm nx run android-app-e2e:e2e` runs the sibling Gradle test module on
+  a running Android emulator. Use `pnpm nx run android-app-e2e:<target>` with
+  `lint` or `typecheck` to check that module. The Android checks use Java 17, Android SDK
+  platform 35 and build tools 35.0.0. GitHub provisions Gradle 8.13 with
+  `setup-gradle`. The wrapper properties record the distribution checksum
+  for when the wrapper JAR is available.
+- `pnpm nx run apple-app-e2e:e2e` runs XCUITest on macOS and the iPhone 17
+  simulator. CI uses Xcode 26.5, the iOS 26.5 simulator, toolchain swift-format,
+  and SwiftLint 0.63.2. Xcode uses ad hoc signing on macOS and disables signing
+  for the simulator. The app's Swift Testing suite runs on macOS.
+- `pnpm nx run windows-app-e2e:e2e` publishes the unpackaged x64 app and
+  checks its window and title in an interactive Windows desktop using FlaUI
+  and UIA3. The SDK is pinned in `apps/windows/global.json`. The class library
+  and unit tests also build and run with plain .NET on other systems.
+
+Pre-push runs affected native lint and type checks. If the required toolchain
+or operating system is unavailable outside CI, those targets warn and pass
+uncached. CI requires the toolchains, and native builds, unit tests and E2E
+fail when their prerequisites are absent.
+
+CI uses the affected Nx graph and each project's `platform:*` tag to select
+native jobs. Keep platform-specific CI inputs inside the app or E2E project.
+Manual runs, main pushes with no previous successful CI run, and edits to
+`ci.yml` or the native selector run every configured native platform. Changes
+to the published OpenAPI contract still select the native client generation job.
+
 ## Configuration and data hygiene
 
 The current API uses `HOST` and `PORT` from its process environment for networking;

@@ -33,6 +33,7 @@ jobs:
       has-container: ${{ steps.selection.outputs.has-container }}
       has-api-contract: ${{ steps.selection.outputs.has-api-contract }}
       has-go-vault: ${{ steps.selection.outputs.has-go-vault }}
+      native-platforms: ${{ steps.selection.outputs.native-platforms }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,7 +68,7 @@ jobs:
         run: |
           test ! -e dist
           pnpm nx run web-app-e2e:e2e-impact-check
-      - name: Select affected E2E, container, native client and vault checks
+      - name: Select affected E2E, container, native platform, client and vault checks
         id: selection
         env:
           FULL_CHECK: ${{ github.event_name == 'workflow_dispatch' }}
@@ -86,6 +87,8 @@ jobs:
           pnpm exec tsx tools/e2e-impact/cli.ts ci "$E2E_MODE" "$PR_BASE_SHA" "$PR_HEAD_SHA" > "$RUNNER_TEMP/e2e-selection.json"
           pnpm nx show projects "${selection[@]}" -t container-check --json > "$RUNNER_TEMP/container-projects.json"
           pnpm nx show projects "${selection[@]}" -p shared-api-contract --json > "$RUNNER_TEMP/api-contract-projects.json"
+          native_platforms=$(sh tools/checks/native-platforms.sh "$E2E_MODE")
+          echo "native-platforms=$native_platforms" >> "$GITHUB_OUTPUT"
           echo "e2e-projects=$(jq -c .e2e "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "auth-e2e-projects=$(jq -c .auth "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-e2e=$(jq '.e2e | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
@@ -126,6 +129,8 @@ jobs:
         run: sh tools/checks/verify.sh tests
       - name: Verify the Stack npm package
         run: pnpm nx run nx-stack:pack --parallel=2
+      - name: Verify native platform selection
+        run: sh tools/checks/native-platforms.spec.sh
 
   e2e:
     needs: verify
@@ -451,12 +456,12 @@ jobs:
           swift test --package-path tests/swift
       - name: Set Android Java version
         if: matrix.platform == 'Kotlin'
-        run: |
+        run: &set-android-java |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         if: matrix.platform == 'Kotlin'
-        with:
+        with: &android-gradle
           gradle-version: '8.13'
           dependency-graph: disabled
       - name: Build the Android binding
@@ -471,7 +476,7 @@ jobs:
             -o tests/android/vault.aar ./vaultbridge ./conformancebridge
       - name: Grant the emulator KVM access
         if: matrix.platform == 'Kotlin'
-        run: |
+        run: &grant-emulator-kvm |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -481,10 +486,10 @@ jobs:
         if: matrix.platform == 'Kotlin'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          disable-animations: true
+          api-level: &android-api-level 35
+          arch: &android-emulator-arch x86_64
+          target: &android-emulator-target google_apis
+          disable-animations: &android-disable-animations true
           script: bash libs/go/vault/tests/android/run-connected.sh
 
   vault-csharp:
@@ -520,9 +525,199 @@ jobs:
             throw "Expected two passing xUnit tests"
           }
 
+  native-linux:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.native-platforms || '[]'), 'linux')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: ubuntu:26.04@sha256:19fcd1bf268f02b60aca3bd30bd8a6d9a11759a430e32921833e65f16d87348a
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The snapshot pins Ubuntu packages and their transitive dependencies.
+      UBUNTU_SNAPSHOT: 20261229T000000Z
+      DEBIAN_FRONTEND: noninteractive
+      CGO_ENABLED: '1'
+      CGO_CXXFLAGS: '-O0 -g0'
+      GOFLAGS: '-p=2'
+      GOTOOLCHAIN: local
+      GOMODCACHE: /tmp/native-linux-go/mod
+      GOCACHE: /tmp/native-linux-go/build
+    steps:
+      - name: Prepare checkout and cache tools
+        run: |
+          # The minimal image needs a CA bundle before accessing the HTTPS snapshot.
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates=20260223
+          apt-get --snapshot "$UBUNTU_SNAPSHOT" update
+          apt-get --snapshot "$UBUNTU_SNAPSHOT" install -y --no-install-recommends ca-certificates git zstd
+      - *vault-checkout
+      - name: Install Qt and prepare a Wayland session user
+        run: |
+          # Checkout registers its safe directory only in a temporary Git config.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          sh apps/linux/app/ci-packages.sh
+          echo /usr/lib/qt6/bin >> "$GITHUB_PATH"
+          useradd --create-home --home-dir /tmp/native-linux-home native-e2e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/linux/app/go.mod
+          cache: false
+      - name: Identify Go and Qt toolchain versions
+        id: linux-toolchain
+        run: |
+          versions=$({
+            go version
+            g++ -dumpfullversion
+            pkg-config --modversion Qt6Core Qt6Qml
+            dpkg-query -W libc6-dev qt6-base-dev qt6-declarative-dev
+            printenv UBUNTU_SNAPSHOT CGO_CXXFLAGS
+          } | sha256sum)
+          echo "key=${versions%% *}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ env.GOMODCACHE }}
+            ${{ env.GOCACHE }}
+          key: native-linux-${{ runner.arch }}-${{ steps.linux-toolchain.outputs.key }}-${{ hashFiles('apps/linux/app/go.mod', 'apps/linux/app/go.sum') }}
+      - name: Install golangci-lint
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - &native-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - &native-pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+        with:
+          cache: true
+      - &native-install-node-dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify the Linux app
+        run: pnpm nx run-many -p linux-app -t lint typecheck test --parallel=1
+      - name: Build and test the app over Wayland
+        run: pnpm nx run linux-app-e2e:e2e
+
+  native-android:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.native-platforms || '[]'), 'android')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - *vault-checkout
+      - *native-node
+      - *native-pnpm
+      - *native-install-node-dependencies
+      - name: Set Android Java version
+        run: *set-android-java
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with: *android-gradle
+      - name: Install Android platform and build tools
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Verify the Android app and emulator test
+        run: |
+          pnpm nx run-many -p android-app,android-app-e2e -t lint typecheck --parallel=1
+          pnpm nx run-many -p android-app -t test build --parallel=1
+      - name: Grant the emulator KVM access
+        run: *grant-emulator-kvm
+      - name: Run the Compose UI test on the Android emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: *android-api-level
+          arch: *android-emulator-arch
+          target: *android-emulator-target
+          disable-animations: *android-disable-animations
+          script: pnpm nx run android-app-e2e:e2e
+
+  native-apple:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.native-platforms || '[]'), 'apple')
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+      IOS_SIMULATOR_OS: '26.5'
+    steps:
+      - *vault-checkout
+      - *native-node
+      - *native-pnpm
+      - *native-install-node-dependencies
+      - name: Verify Xcode and install SwiftLint
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+          archive="$RUNNER_TEMP/portable_swiftlint.zip"
+          destination="$RUNNER_TEMP/swiftlint"
+          curl --fail --silent --show-error --location \
+            https://github.com/realm/SwiftLint/releases/download/0.63.2/portable_swiftlint.zip -o "$archive"
+          printf '%s  %s\n' 'c59a405c85f95b92ced677a500804e081596a4cae4a6a485af76065557d6ed29' "$archive" |
+            shasum -a 256 -c
+          unzip -q "$archive" -d "$destination"
+          echo "$destination" >> "$GITHUB_PATH"
+      - name: Verify the Apple app and UI tests
+        run: |
+          pnpm nx run-many -p apple-app,apple-app-e2e -t lint typecheck --parallel=1
+          pnpm nx run-many -p apple-app -t test build --parallel=1
+      - name: Run the SwiftUI title test on macOS and the iOS simulator
+        run: pnpm nx run apple-app-e2e:e2e
+
+  native-windows:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.native-platforms || '[]'), 'windows')
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - *vault-checkout
+      - *native-node
+      - *native-pnpm
+      - *native-install-node-dependencies
+      - uses: actions/setup-dotnet@2016bd2012dba4e32de620c46fe006a3ac9f0602 # v5.0.1
+        with:
+          global-json-file: apps/windows/global.json
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.nuget/packages
+          key: native-windows-${{ runner.arch }}-${{ hashFiles('apps/windows/global.json', 'apps/windows/Directory.Build.props', 'apps/windows/**/*.csproj') }}
+      - name: Verify the Windows app and UI tests
+        run: |
+          pnpm nx run-many -p windows-app,windows-app-e2e -t lint typecheck --parallel=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm nx run windows-app:test
+      - name: Build the Windows app and run the UI Automation title test
+        run: pnpm nx run windows-app-e2e:e2e
+
   required:
     if: always()
-    needs: [verify, e2e, auth-e2e, container, native-clients, go-vault, vault-mobile, vault-csharp]
+    needs:
+      [
+        verify,
+        e2e,
+        auth-e2e,
+        container,
+        native-clients,
+        go-vault,
+        vault-mobile,
+        vault-csharp,
+        native-linux,
+        native-android,
+        native-apple,
+        native-windows,
+      ]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected verification job
@@ -540,6 +735,11 @@ jobs:
           GO_VAULT_RESULT: ${{ needs.go-vault.result }}
           VAULT_MOBILE_RESULT: ${{ needs.vault-mobile.result }}
           VAULT_CSHARP_RESULT: ${{ needs.vault-csharp.result }}
+          NATIVE_PLATFORMS: ${{ needs.verify.outputs.native-platforms }}
+          NATIVE_LINUX_RESULT: ${{ needs.native-linux.result }}
+          NATIVE_ANDROID_RESULT: ${{ needs.native-android.result }}
+          NATIVE_APPLE_RESULT: ${{ needs.native-apple.result }}
+          NATIVE_WINDOWS_RESULT: ${{ needs.native-windows.result }}
         run: |
           test "$VERIFY_RESULT" = success
           if [ "$HAS_E2E" = true ]; then
@@ -572,3 +772,16 @@ jobs:
               test "$result" = skipped
             fi
           done
+          # Validate the selector's output before comparing job results.
+          jq -e 'type == "array" and all(.[]; . == "linux" or . == "android" or . == "apple" or . == "windows")' <<< "$NATIVE_PLATFORMS" > /dev/null
+          require_platform() {
+            local platform=$1 result=$2 expected=skipped
+            if jq -e --arg platform "$platform" 'index($platform) != null' <<< "$NATIVE_PLATFORMS" > /dev/null; then
+              expected=success
+            fi
+            test "$result" = "$expected"
+          }
+          require_platform linux "$NATIVE_LINUX_RESULT"
+          require_platform android "$NATIVE_ANDROID_RESULT"
+          require_platform apple "$NATIVE_APPLE_RESULT"
+          require_platform windows "$NATIVE_WINDOWS_RESULT"
