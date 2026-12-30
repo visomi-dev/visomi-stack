@@ -46,8 +46,9 @@ internal class VaultWriter(private val crypto: VaultCrypto, private val replica:
         replica.state.optJSONObject("pending")?.getBoolean("needsRebase") == true
 
     private fun acknowledgeSeen(): String? {
-        val pending = replica.state.optJSONObject("pending") ?: return null
-        if (!pending.getBoolean("seen") || pending.getBoolean("needsRebase")) return null
+        val pending = replica.state.optJSONObject("pending")
+            ?.takeIf { it.getBoolean("seen") && !it.getBoolean("needsRebase") }
+            ?: return null
         val write = pending.getJSONObject("write")
         replica.transition("acknowledge", "operationId" to write.getString("operationId"))
         revision = write.getInt("expectedRevision") + 1
@@ -62,10 +63,12 @@ internal class VaultWriter(private val crypto: VaultCrypto, private val replica:
         val samePosition = sameHead(write.getJSONObject("head"), pin) &&
             authorization.getInt("epoch") == pin.getInt("epoch") &&
             authorization.getJSONObject("key").getInt("generation") == pin.getInt("generation")
-        if (attempted == note && samePosition && !pending.getBoolean("needsRebase")) return write
-
-        replica.discardPending()
-        return null
+        return if (attempted == note && samePosition && !pending.getBoolean("needsRebase")) {
+            write
+        } else {
+            replica.discardPending()
+            null
+        }
     }
 
     private fun prepare(note: String, expected: Int): JSONObject {

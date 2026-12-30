@@ -59,6 +59,10 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
@@ -109,7 +113,7 @@ val bindVault = tasks.register<Exec>("bindVault") {
     commandLine(
         "gomobile",
         "bind",
-        "-target=android",
+        "-target=android/arm64,android/amd64",
         "-androidapi=24",
         "-o",
         vaultAar.get().asFile.absolutePath,

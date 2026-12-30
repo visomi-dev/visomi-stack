@@ -60,12 +60,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        session.vault.checkInactivity()
+        session.vault.inactivity.checkInactivity()
     }
 
     override fun onUserInteraction() {
         super.onUserInteraction()
-        session.vault.checkInactivity(interaction = true)
+        session.vault.inactivity.checkInactivity(interaction = true)
     }
 
     override fun onNewIntent(intent: Intent) {

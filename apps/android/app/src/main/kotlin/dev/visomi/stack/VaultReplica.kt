@@ -143,13 +143,17 @@ internal fun VaultReplica.note(): String {
     val envelope = unit?.optJSONObject("envelope") ?: return ""
     val context = envelope.getJSONObject("context")
     check(context.getInt("schemaVersion") == 1)
-    if (context.getString("kind") == "tombstone") return ""
-    check(context.getString("kind") == "record")
-    val key = dataKey(context.getJSONObject("key").getInt("generation"))
-    return crypto.bytes(
-        "open",
-        json("key" to key.wire(), "context" to context, "envelope" to envelope)
-    ).useBytes { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(it)).toString() }
+    val kind = context.getString("kind")
+    check(kind == "record" || kind == "tombstone")
+    return if (kind == "tombstone") {
+        ""
+    } else {
+        val key = dataKey(context.getJSONObject("key").getInt("generation"))
+        crypto.bytes(
+            "open",
+            json("key" to key.wire(), "context" to context, "envelope" to envelope)
+        ).useBytes { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(it)).toString() }
+    }
 }
 
 internal fun VaultReplica.action(id: String): JSONObject = json(

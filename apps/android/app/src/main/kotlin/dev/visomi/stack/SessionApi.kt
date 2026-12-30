@@ -9,6 +9,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val SESSION = "/api/auth/session"
+private const val NATIVE_EXCHANGE = "/api/auth/native/exchange"
 private const val TIMEOUT_MS = 10_000
 private const val MAX_JSON_BYTES = 16_384
 private const val BUFFER_BYTES = 4096
@@ -24,11 +25,10 @@ internal class SessionApi(
         val anonymous = request(SESSION, cookies)
         val body = JSONObject(attempt.exchange(code))
         request(
-            "/api/auth/native/exchange",
+            NATIVE_EXCHANGE,
             cookies,
             body,
-            anonymous.token(),
-            exchange = true
+            anonymous.token()
         ).token()
         return read(cookies) ?: throw IOException("The session was not established")
     }
@@ -69,7 +69,6 @@ internal class SessionApi(
         cookies: SessionCookies,
         body: JSONObject? = null,
         csrf: String? = null,
-        exchange: Boolean = false,
         responseLimit: Int = MAX_JSON_BYTES
     ): JSONObject {
         val url = URI(origin + path)
@@ -82,7 +81,7 @@ internal class SessionApi(
             if (vaultPage) connection.setRequestProperty("X-Vault-Page", "1")
             cookies.header(url)?.let { connection.setRequestProperty("Cookie", it) }
             if (body != null) {
-                connection.writeJson(body, origin, requireNotNull(csrf), exchange)
+                connection.writeJson(body, origin, requireNotNull(csrf), path == NATIVE_EXCHANGE)
             }
             val status = connection.responseCode
             val expected = if (path == "/api/auth/logout") NO_CONTENT else HttpURLConnection.HTTP_OK

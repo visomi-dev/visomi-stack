@@ -2,7 +2,6 @@ package dev.visomi.stack
 
 import android.app.Application
 import android.os.Handler
-import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,8 +13,7 @@ internal class VaultModel(
     private val main: Handler,
     private val connect: (String, () -> Unit) -> VaultHttp
 ) {
-    private val inactivity = VaultInactivity(SystemClock::elapsedRealtime)
-    private val checkDeadline = Runnable { checkInactivity() }
+    val inactivity = VaultDeadline(main, ::expire)
     private var owner: String? = null
     @Volatile
     private var lifetime = 0
@@ -63,7 +61,6 @@ internal class VaultModel(
     fun select(entry: VaultEntry?) {
         if (busy || dirty) return
         inactivity.close()
-        main.removeCallbacks(checkDeadline)
         selected = entry
         notice = null
         conflicted = false
@@ -101,16 +98,15 @@ internal class VaultModel(
             saved = note
             opened = true
             inactivity.open()
-            checkInactivity()
         }
     }
 
     fun edit(text: String) {
-        if (!busy && checkInactivity(interaction = true)) draft = text
+        if (!busy && inactivity.checkInactivity(interaction = true)) draft = text
     }
 
     fun save(keepMine: Boolean = false) {
-        if (!checkInactivity()) return
+        if (!inactivity.checkInactivity()) return
         val text = draft
         perform({ http, _ ->
             checkNotNull(active).writer.save(http, text, keepMine)
@@ -122,7 +118,7 @@ internal class VaultModel(
     }
 
     fun latest() {
-        if (!checkInactivity()) return
+        if (!inactivity.checkInactivity()) return
         perform({ http, _ -> checkNotNull(active).writer.latest(http) }) { note ->
             draft = note
             saved = note
@@ -130,20 +126,8 @@ internal class VaultModel(
         }
     }
 
-    fun checkInactivity(interaction: Boolean = false): Boolean {
-        val remaining = inactivity.remaining(interaction) ?: return false
-        main.removeCallbacks(checkDeadline)
-        if (remaining == 0L) {
-            expire()
-            return false
-        }
-        main.postDelayed(checkDeadline, remaining)
-        return true
-    }
-
     fun lock(inactivityNotice: VaultNotice? = null) {
         inactivity.close()
-        main.removeCallbacks(checkDeadline)
         lifetime++
         if (inactivityNotice == null) owner = null
         visible = false
@@ -163,7 +147,6 @@ internal class VaultModel(
     }
 
     private fun expire() {
-        inactivity.close()
         if (!dirty) {
             lock(VaultNotice.InactivityLocked)
             return

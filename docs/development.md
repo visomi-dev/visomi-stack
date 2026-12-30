@@ -610,7 +610,8 @@ platform toolchains.
 - `pnpm nx run android-app-e2e:e2e` runs the sibling Gradle test module on
   a running Android emulator. Use `pnpm nx run android-app-e2e:<target>` with
   `lint` or `typecheck` to check that module. The Android checks use Java 17, Android SDK
-  platform 35 and build tools 35.0.0. GitHub provisions Gradle 8.13 with
+  platform 35 and build tools 35.0.0. The app requires a 64-bit Android device
+  or emulator (`arm64-v8a` or `x86_64`). GitHub provisions Gradle 8.13 with
   `setup-gradle`. The wrapper properties record the distribution checksum
   for when the wrapper JAR is available. The debug auth origin defaults to
   `http://127.0.0.1:4206`. Override it with `-PandroidDebugOrigin` or
