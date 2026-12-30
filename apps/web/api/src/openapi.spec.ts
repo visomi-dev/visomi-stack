@@ -69,6 +69,9 @@ describe('authentication contracts and injectable HTTP controllers', () => {
         origin: 'http://localhost:3000',
         rpId: 'localhost',
         secret: 'synthetic-test-authentication-secret',
+        nativeAppsJson: JSON.stringify([
+          { id: 'desktop', name: 'Synthetic App', returnUrls: ['http://127.0.0.1/auth/return'] },
+        ]),
       }),
     });
     const registrations = vi.mocked(routes.register);

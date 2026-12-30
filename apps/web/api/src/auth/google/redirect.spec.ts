@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { describe, expect, it } from 'vitest';
 
+import { googleContracts } from './contract';
 import {
   authorizationRequest,
   googleDestination,
@@ -71,6 +72,25 @@ describe('Google redirect protocol', () => {
       result: 'failed',
     });
     expect(googleReply(new URLSearchParams({ code: 'synthetic-code' }))).toBeUndefined();
+  });
+
+  it.each([
+    { scenario: 'a 512-character ordinary path', body: { returnTo: '/'.padEnd(512, 'x') }, accepted: true },
+    { scenario: 'a 513-character ordinary path', body: { returnTo: '/'.padEnd(513, 'x') }, accepted: false },
+    {
+      scenario: 'an 8192-character native path',
+      body: { returnTo: '/native/sign-in?request='.padEnd(8192, 'x') },
+      accepted: true,
+    },
+    {
+      scenario: 'an 8193-character native path',
+      body: { returnTo: '/native/sign-in?request='.padEnd(8193, 'x') },
+      accepted: false,
+    },
+    { scenario: 'null returnTo', body: { returnTo: null }, accepted: true },
+    { scenario: 'omitted returnTo', body: {}, accepted: true },
+  ])('parses a Google start request with $scenario (accepted: $accepted)', ({ body, accepted }) => {
+    expect(googleContracts.startGoogle.request.safeParse({ body }).success).toBe(accepted);
   });
 
   it.each([
