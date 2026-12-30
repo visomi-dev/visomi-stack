@@ -15,6 +15,11 @@ export XDG_SESSION_TYPE=wayland
 export LIBGL_ALWAYS_SOFTWARE=1
 capture_display=${DISPLAY:-}
 unset DISPLAY WAYLAND_DISPLAY
+wayland_socket=wayland-0
+
+# D-Bus is already running and needs the session environment for services such as AT-SPI.
+WAYLAND_DISPLAY=$wayland_socket dbus-update-activation-environment \
+    XDG_RUNTIME_DIR XDG_SESSION_TYPE WAYLAND_DISPLAY
 
 pids=()
 cleanup() {
@@ -37,6 +42,20 @@ wait_for() {
     done
 }
 
+compositor_ready() {
+    local status=1
+    if kill -0 "$compositor_pid" 2>/dev/null &&
+        timeout 2s wayland-info >"$artifacts/wayland.log" 2>&1; then
+        status=0
+    fi
+    if ! kill -0 "$compositor_pid" 2>/dev/null; then
+        echo 'Wayland compositor exited before it was ready' >&2
+        cat "$artifacts/compositor.log"
+        exit 1
+    fi
+    return "$status"
+}
+
 dbus_has_name() {
     [[ $(gdbus call --session --timeout 2 --dest org.freedesktop.DBus \
         --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner \
@@ -48,7 +67,7 @@ case "$desktop" in
         echo 'kwin_wayland nested on Xvfb' >"$artifacts/session.log"
         export XDG_CURRENT_DESKTOP=KDE
         KWIN_COMPOSE=Q kwin_wayland --x11-display "$capture_display" \
-            --socket wayland-0 --no-lockscreen --width 1280 --height 800 \
+            --socket "$wayland_socket" --no-lockscreen --width 1280 --height 800 \
             >"$artifacts/compositor.log" 2>&1 &
         ;;
     xfce)
@@ -65,9 +84,8 @@ esac
 compositor_pid=$!
 pids+=("$compositor_pid")
 
-export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software
-wait_for 25 'the Wayland compositor' timeout 2s wayland-info >"$artifacts/wayland.log" 2>&1
-kill -0 "$compositor_pid"
+export WAYLAND_DISPLAY=$wayland_socket QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software
+wait_for 25 'the Wayland compositor' compositor_ready
 
 if [[ $desktop == plasma ]]; then
     plasmashell >"$artifacts/plasmashell.log" 2>&1 &
@@ -82,9 +100,16 @@ else
     echo 'xfce4-session registered on D-Bus' >>"$artifacts/session.log"
 fi
 
+# Request toolkit accessibility on the session bus before Qt starts.
+echo 'AT-SPI status before requesting toolkit accessibility' >>"$artifacts/session.log"
+gdbus call --session --timeout 10 --dest org.a11y.Bus --object-path /org/a11y/bus \
+    --method org.freedesktop.DBus.Properties.GetAll org.a11y.Status >>"$artifacts/session.log"
+gdbus call --session --timeout 10 --dest org.a11y.Bus --object-path /org/a11y/bus \
+    --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>' >/dev/null
+echo 'Set org.a11y.Status.IsEnabled to true before app launch' >>"$artifacts/session.log"
 gdbus call --session --timeout 10 --dest org.a11y.Bus --object-path /org/a11y/bus \
     --method org.a11y.Bus.GetAddress >/dev/null
-QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_QUICK_CONTROLS_STYLE=Basic \
+QT_QUICK_CONTROLS_STYLE=Basic \
     ./vis-683 >"$artifacts/app.log" 2>&1 &
 app_pid=$!
 pids+=("$app_pid")

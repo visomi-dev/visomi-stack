@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p artifacts
           if [[ $DESKTOP == plasma ]]; then
-            desktop_packages=(kwin-wayland plasma-workspace plasma-desktop xvfb xauth imagemagick)
+            desktop_packages=(kwin-wayland plasma-workspace plasma-desktop xvfb xauth imagemagick libcap2-bin)
           else
             {
               echo 'APT policy for xfwl4 (an empty result means no matching package)'
@@ -109,8 +109,15 @@ jobs:
         env:
           DESKTOP: ${{ matrix.desktop }}
         run: |
+          # Xvfb and Labwc's Xwayland both use this socket directory.
+          install -d -o root -g root -m 1777 /tmp/.X11-unix
           if [[ $DESKTOP == plasma ]]; then
-            install -d -o root -g root -m 1777 /tmp/.X11-unix
+            kwin_capabilities=$(getcap /usr/bin/kwin_wayland)
+            printf 'KWin file capabilities before session setup: %s\n' "${kwin_capabilities:-none}"
+            if [[ -n $kwin_capabilities ]]; then
+              # A file capability outside the container bounding set can prevent exec.
+              setcap -r /usr/bin/kwin_wayland
+            fi
           fi
           useradd --create-home --home-dir /tmp/vis683-home vis683
           chown vis683 artifacts
@@ -118,6 +125,17 @@ jobs:
             HOME=/tmp/vis683-home USER=vis683 LOGNAME=vis683 LANG=C.UTF-8 PATH=/usr/bin:/bin \
             dbus-run-session -- bash run-session.sh "$DESKTOP" "$PWD/artifacts" \
             2>&1 | tee artifacts/runner.log
+
+      - name: Print session logs on failure
+        if: failure()
+        working-directory: spike/kde
+        run: |
+          for log in compositor.log session.log wayland.log app.log xvfb.log plasmashell.log screenshot.log; do
+            if [[ -f artifacts/$log ]]; then
+              printf '\n--- %s ---\n' "$log"
+              cat "artifacts/$log"
+            fi
+          done
 
       - name: Upload session logs and screenshot
         if: always()
