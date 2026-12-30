@@ -44,6 +44,49 @@ describe('trusted authentication configuration', () => {
   });
 });
 
+describe('Android passkey origins', () => {
+  const input = { origin: 'https://auth.example.test', rpId: 'auth.example.test', secret };
+  const prefix = 'android:apk-key-hash:';
+  const hash = Buffer.alloc(32).toString('base64url');
+  const origin = `${prefix}${hash}`;
+
+  it('defaults to a frozen empty allowlist', () => {
+    const { androidPasskeyOrigins } = authConfig(input);
+
+    expect(androidPasskeyOrigins).toEqual([]);
+    expect(Object.isFrozen(androidPasskeyOrigins)).toBe(true);
+  });
+
+  it('accepts distinct canonical origins and freezes a copy', () => {
+    const configured = [origin, `${prefix}${Buffer.alloc(32, 255).toString('base64url')}`];
+    const { androidPasskeyOrigins } = authConfig({ ...input, androidPasskeyOrigins: configured });
+
+    expect(androidPasskeyOrigins).toEqual(configured);
+    expect(androidPasskeyOrigins).not.toBe(configured);
+    expect(Object.isFrozen(androidPasskeyOrigins)).toBe(true);
+  });
+
+  it.each([
+    { name: 'duplicate', origins: [origin, origin] },
+    { name: 'web origin', origins: [input.origin] },
+    { name: 'wildcard', origins: ['*'] },
+    { name: 'hash wildcard', origins: [`${prefix}*`] },
+    { name: 'empty comma-separated entry', origins: [origin, ''] },
+    { name: 'whitespace-only entry', origins: [' \t'] },
+    { name: 'leading whitespace', origins: [` ${origin}`] },
+    { name: 'trailing whitespace', origins: [`${origin}\n`] },
+    { name: 'missing hash', origins: [prefix] },
+    { name: 'short hash', origins: [`${prefix}${hash.slice(1)}`] },
+    { name: 'long hash', origins: [`${origin}AA`] },
+    { name: 'padded hash', origins: [`${origin}=`] },
+    { name: 'standard base64 alphabet', origins: [`${prefix}+${hash.slice(1)}`] },
+    { name: 'invalid hash character', origins: [`${prefix}.${hash.slice(1)}`] },
+    { name: 'noncanonical final character', origins: [`${origin.slice(0, -1)}B`] },
+  ])('rejects a $name with the generic startup error', ({ origins }) => {
+    expect(() => authConfig({ ...input, androidPasskeyOrigins: origins })).toThrow(/^auth_configuration_invalid$/);
+  });
+});
+
 it.each(['http', 'https'])('uses separate session-signing keys and cookie names on %s', (protocol) => {
   const origin = `${protocol}://auth.stack.localhost`;
   const app = `${protocol}://app.stack.localhost`;
