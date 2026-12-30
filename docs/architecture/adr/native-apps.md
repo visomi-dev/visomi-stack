@@ -1,6 +1,6 @@
 ---
 title: Native applications
-status: Proposed; decisions below taken by the product owner, document pending approval
+status: Accepted
 date: 2026-12-30
 owners: Product owner
 related: [VIS-683, VIS-335]
