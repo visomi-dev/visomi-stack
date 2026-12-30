@@ -192,19 +192,20 @@ provision the restricted role and grant that login membership with
 Make the changes together in the gateway environment. Keep the four domain
 attachments, `NG_ALLOWED_HOSTS`, `/healthz`, database and session secret.
 
-| Variable                    | Single mode                                                  | Split mode                                        |
-| --------------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
-| `SITE_ORIGIN`               | `https://stack.visomi.dev`                                   | `https://stack.visomi.dev`                        |
-| `AUTH_ORIGIN`               | Remove                                                       | `https://auth-stack.visomi.dev`                   |
-| `APP_ORIGIN`                | Remove                                                       | `https://app-stack.visomi.dev`                    |
-| `VAULT_ORIGIN`              | Remove                                                       | `https://vault-stack.visomi.dev`                  |
-| `REDIRECT_AUTH_ORIGIN`      | `https://auth-stack.visomi.dev`                              | Remove                                            |
-| `REDIRECT_APP_ORIGIN`       | `https://app-stack.visomi.dev`                               | Remove                                            |
-| `REDIRECT_VAULT_ORIGIN`     | `https://vault-stack.visomi.dev`                             | Remove                                            |
-| `AUTH_RP_ID`                | `stack.visomi.dev`                                           | `auth-stack.visomi.dev`                           |
-| `VAULT_RP_ID`               | `stack.visomi.dev`                                           | `vault-stack.visomi.dev`                          |
-| `GOOGLE_AUTH_CLIENT_ID`     | Keep or supply the OAuth web client ID                       | Keep or supply the GIS web client ID              |
-| `GOOGLE_AUTH_CLIENT_SECRET` | Supply the matching client secret privately to enable Google | Ignored. Keep it for a future switch or remove it |
+| Variable                       | Single mode                                                  | Split mode                                        |
+| ------------------------------ | ------------------------------------------------------------ | ------------------------------------------------- |
+| `SITE_ORIGIN`                  | `https://stack.visomi.dev`                                   | `https://stack.visomi.dev`                        |
+| `AUTH_ORIGIN`                  | Remove                                                       | `https://auth-stack.visomi.dev`                   |
+| `APP_ORIGIN`                   | Remove                                                       | `https://app-stack.visomi.dev`                    |
+| `VAULT_ORIGIN`                 | Remove                                                       | `https://vault-stack.visomi.dev`                  |
+| `REDIRECT_AUTH_ORIGIN`         | `https://auth-stack.visomi.dev`                              | Remove                                            |
+| `REDIRECT_APP_ORIGIN`          | `https://app-stack.visomi.dev`                               | Remove                                            |
+| `REDIRECT_VAULT_ORIGIN`        | `https://vault-stack.visomi.dev`                             | Remove                                            |
+| `AUTH_RP_ID`                   | `stack.visomi.dev`                                           | `auth-stack.visomi.dev`                           |
+| `VAULT_RP_ID`                  | `stack.visomi.dev`                                           | `vault-stack.visomi.dev`                          |
+| `AUTH_ANDROID_PASSKEY_ORIGINS` | Optional comma-separated Android passkey origins             | Same as single mode                               |
+| `GOOGLE_AUTH_CLIENT_ID`        | Keep or supply the OAuth web client ID                       | Keep or supply the GIS web client ID              |
+| `GOOGLE_AUTH_CLIENT_SECRET`    | Supply the matching client secret privately to enable Google | Ignored. Keep it for a future switch or remove it |
 
 Before enabling Google in single mode, register this exact authorized redirect
 URI on the OAuth web client: `https://stack.visomi.dev/api/auth/google/callback`.
@@ -212,6 +213,24 @@ The API exchanges the authorization code on the server. If either credential
 is missing, the Google button is hidden and other sign-in methods remain
 available. For split mode, authorize `https://auth-stack.visomi.dev` as a
 JavaScript origin for GIS. The API callback URI is unused in split mode.
+
+Set `AUTH_ANDROID_PASSKEY_ORIGINS` on the gateway or standalone API to allow
+Android passkey registration, sign-in and vault unlock alongside the web
+origin for each ceremony. Use one `android:apk-key-hash:` origin per app signing
+certificate, separated by commas with no whitespace. Leave the variable empty
+for web-only ceremonies.
+
+Copy the installed app's signing certificate SHA-256 fingerprint, for example
+from Play Console if Google Play signs the app. Convert the colon-delimited hex
+fingerprint directly to 43 unpadded base64url characters and add the origin
+prefix. With the fingerprint in the shell variable `fingerprint`, run
+
+```sh
+node -p '"android:apk-key-hash:" + Buffer.from(process.argv[1].replaceAll(":", ""), "hex").toString("base64url")' "$fingerprint"
+```
+
+Never configure debug certificates in production. The native client still sends
+the web `Origin` header for the corresponding surface on HTTP mutations.
 
 Before changing modes, confirm that users have a sign-in method or account
 recovery for the destination RP ID and a way to re-enroll their vault devices.

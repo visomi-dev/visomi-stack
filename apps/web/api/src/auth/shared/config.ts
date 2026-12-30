@@ -16,6 +16,7 @@ export function authConfig(input: {
   googleClientId?: string;
   googleClientSecret?: string;
   totpKey?: string;
+  androidPasskeyOrigins?: readonly string[];
 }) {
   let origin: URL;
 
@@ -44,6 +45,7 @@ export function authConfig(input: {
 
   return Object.freeze({
     ...input,
+    androidPasskeyOrigins: validatedAndroidPasskeyOrigins(input.androidPasskeyOrigins),
     ...(input.singleOrigin && !(input.googleClientId?.trim() && input.googleClientSecret?.trim())
       ? { googleClientId: undefined }
       : {}),
@@ -54,6 +56,27 @@ export function authConfig(input: {
     challengeMaxAge: 3 * 60_000,
     freshMaxAge: 5 * 60_000,
   });
+}
+
+function validatedAndroidPasskeyOrigins(origins: readonly string[] = []): readonly string[] {
+  if (new Set(origins).size !== origins.length || !origins.every(validAndroidPasskeyOrigin)) {
+    throw new Error('auth_configuration_invalid');
+  }
+
+  return Object.freeze([...origins]);
+}
+
+function validAndroidPasskeyOrigin(origin: string): boolean {
+  const prefix = 'android:apk-key-hash:';
+
+  if (!origin.startsWith(prefix)) {
+    return false;
+  }
+
+  const hash = origin.slice(prefix.length);
+  const decoded = Buffer.from(hash, 'base64url');
+
+  return decoded.length === 32 && decoded.toString('base64url') === hash;
 }
 
 function requiresSecureSessionCookie(origin: URL): boolean {
