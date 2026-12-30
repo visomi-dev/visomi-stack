@@ -62,3 +62,9 @@ __screenshots__/
 
 # Generated infrastructure plans are reviewed in CI artifacts.
 /railway-plan*.json
+
+# Native app build output and Xcode user state
+/apps/apple/**/xcuserdata/
+/apps/windows/**/bin/
+/apps/windows/**/obj/
+/apps/windows/**/TestResults/

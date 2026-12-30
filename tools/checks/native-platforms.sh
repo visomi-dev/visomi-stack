@@ -29,7 +29,7 @@ else
 fi
 
 platforms=
-for platform in android linux; do
+for platform in android apple linux windows; do
   projects=$(pnpm nx show projects "$@" -p "tag:platform:$platform" --json)
   count=$(printf '%s\n' "$projects" | jq -e 'length')
   if [ "$count" -gt 0 ]; then

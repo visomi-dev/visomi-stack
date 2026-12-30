@@ -1,0 +1,216 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000001 /* App proxy for unit tests */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000040 /* Project */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000030;
+			remoteInfo = VisomiStack;
+		};
+		A00000000000000000000002 /* App proxy for UI tests */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000040 /* Project */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000030;
+			remoteInfo = VisomiStack;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A00000000000000000000011 /* VisomiStack.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = VisomiStack.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000012 /* VisomiStackTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = VisomiStackTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000013 /* VisomiStackUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = VisomiStackUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A00000000000000000000021 /* Sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000022 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000023 /* UI Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = "UI Tests";
+			path = "../app-e2e/Tests";
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000024 /* Main group */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000021 /* Sources */,
+				A00000000000000000000022 /* Tests */,
+				A00000000000000000000023 /* UI Tests */,
+				A00000000000000000000025 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000025 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000011 /* VisomiStack.app */,
+				A00000000000000000000012 /* VisomiStackTests.xctest */,
+				A00000000000000000000013 /* VisomiStackUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000030 /* VisomiStack */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000071 /* App configurations */;
+			buildPhases = (A00000000000000000000051 /* Sources */, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A00000000000000000000021 /* Sources */, );
+			name = VisomiStack;
+			productName = VisomiStack;
+			productReference = A00000000000000000000011 /* VisomiStack.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000031 /* VisomiStackTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000072 /* Unit test configurations */;
+			buildPhases = (A00000000000000000000052 /* Sources */, );
+			buildRules = ();
+			dependencies = (A00000000000000000000054 /* Unit test app dependency */, );
+			fileSystemSynchronizedGroups = (A00000000000000000000022 /* Tests */, );
+			name = VisomiStackTests;
+			productName = VisomiStackTests;
+			productReference = A00000000000000000000012 /* VisomiStackTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A00000000000000000000032 /* VisomiStackUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000073 /* UI test configurations */;
+			buildPhases = (A00000000000000000000053 /* Sources */, );
+			buildRules = ();
+			dependencies = (A00000000000000000000055 /* UI test app dependency */, );
+			fileSystemSynchronizedGroups = (A00000000000000000000023 /* UI Tests */, );
+			name = VisomiStackUITests;
+			productName = VisomiStackUITests;
+			productReference = A00000000000000000000013 /* VisomiStackUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000040 /* Project */ = {
+			isa = PBXProject;
+			attributes = {
+				TargetAttributes = {
+					A00000000000000000000031 = {TestTargetID = A00000000000000000000030; };
+					A00000000000000000000032 = {TestTargetID = A00000000000000000000030; };
+				};
+			};
+			buildConfigurationList = A00000000000000000000070 /* Project configurations */;
+			developmentRegion = en;
+			knownRegions = (en, Base, );
+			mainGroup = A00000000000000000000024 /* Main group */;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000025 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000030 /* VisomiStack */,
+				A00000000000000000000031 /* VisomiStackTests */,
+				A00000000000000000000032 /* VisomiStackUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000051 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000052 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000053 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00000000000000000000054 /* Unit test app dependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000030 /* VisomiStack */;
+			targetProxy = A00000000000000000000001 /* App proxy for unit tests */;
+		};
+		A00000000000000000000055 /* UI test app dependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000030 /* VisomiStack */;
+			targetProxy = A00000000000000000000002 /* App proxy for UI tests */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000060 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				"TARGETED_DEVICE_FAMILY[sdk=iphone*]" = "1,2";
+			};
+			name = Debug;
+		};
+		A00000000000000000000061 /* App Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_KEY_CFBundleDisplayName = "Visomi Stack";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.visomi.stack;
+			};
+			name = Debug;
+		};
+		A00000000000000000000062 /* Unit test Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.visomi.stack.tests;
+				"TEST_HOST[sdk=iphonesimulator*]" = "$(BUILT_PRODUCTS_DIR)/VisomiStack.app/VisomiStack";
+				"TEST_HOST[sdk=macosx*]" = "$(BUILT_PRODUCTS_DIR)/VisomiStack.app/Contents/MacOS/VisomiStack";
+			};
+			name = Debug;
+		};
+		A00000000000000000000063 /* UI test Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = dev.visomi.stack.uitests;
+				TEST_TARGET_NAME = VisomiStack;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000070 /* Project configurations */ = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000060, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		A00000000000000000000071 /* App configurations */ = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000061, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		A00000000000000000000072 /* Unit test configurations */ = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000062, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		A00000000000000000000073 /* UI test configurations */ = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000063, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+/* End XCConfigurationList section */
+
+	};
+	rootObject = A00000000000000000000040 /* Project */;
+}

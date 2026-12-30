@@ -1,0 +1,41 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "apple-app",
+  "sourceRoot": "apps/apple/app",
+  "projectType": "application",
+  "tags": ["scope:apple", "type:app", "platform:apple"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/apple/app",
+        "command": "sh check.sh apple-app lint"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/apple/app",
+        "command": "sh check.sh apple-app typecheck"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/apple/app",
+        "command": "sh check.sh apple-app test"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/apple/app",
+        "command": "sh check.sh apple-app build"
+      }
+    }
+  }
+}
