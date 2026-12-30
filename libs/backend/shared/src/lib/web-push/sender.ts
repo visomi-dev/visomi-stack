@@ -19,7 +19,8 @@ function postPush(url: URL, { method, headers, body }: PushRequest): Promise<num
   return new Promise((resolve, reject) => {
     // Use a single HTTPS request with a deadline covering DNS, connection and response headers.
     const outgoing = request(url, { method, headers, agent: false, signal: AbortSignal.timeout(5000) }, (response) => {
-      resolve(response.statusCode ?? 0);
+      // The HTTPS client sets the parsed status code before invoking the response callback.
+      resolve(response.statusCode!);
       response.destroy();
     });
 
