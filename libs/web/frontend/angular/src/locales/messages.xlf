@@ -5488,6 +5488,122 @@
       <trans-unit id="vaultDiscardNote" datatype="html">
         <source>Leave this page and discard the unsaved vault note?</source>
       </trans-unit>
+      <trans-unit id="pushNotifications" datatype="html">
+        <source>Notifications</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/notifications.html</context>
+          <context context-type="linenumber">2</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">libs/web/frontend/angular/src/app/layouts/authenticated-shell/authenticated-shell.html</context>
+          <context context-type="linenumber">456</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushUnavailable" datatype="html">
+        <source>Notifications are not available here.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/notifications.html</context>
+          <context context-type="linenumber">8</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushDeviceLabel" datatype="html">
+        <source>Notifications on this device</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">13</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushInstall" datatype="html">
+        <source>In Safari, tap Share, choose Add to Home Screen, then open the app from its icon and sign in.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushUnsupported" datatype="html">
+        <source>This browser does not support push notifications.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">23</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushDenied" datatype="html">
+        <source>Notifications are blocked. Allow notifications for this site in your browser or device settings.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">25</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushBusy" datatype="html">
+        <source>Updating notification settings…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">27</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushExpired" datatype="html">
+        <source>This subscription expired. Turn on notifications again to renew it.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">29</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushError" datatype="html">
+        <source>Could not update notifications. Try again.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">31</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushSent" datatype="html">
+        <source>Test notification sent.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushOn" datatype="html">
+        <source>On</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">35</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushOff" datatype="html">
+        <source>Off</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushSendTest" datatype="html">
+        <source>Send a test notification</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushRetry" datatype="html">
+        <source>Try again</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">apps/web/vault/src/app/notifications/push-preference/push-preference.html</context>
+          <context context-type="linenumber">47</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushNoticeTest" datatype="html">
+        <source>Notifications work on this device.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">libs/web/frontend/angular/src/app/notifications/push-definition.ts</context>
+          <context context-type="linenumber">9</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="pushNoticeActivity" datatype="html">
+        <source>You have new activity</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">libs/web/frontend/angular/src/app/notifications/push-definition.ts</context>
+          <context context-type="linenumber">10</context>
+        </context-group>
+      </trans-unit>
     </body>
   </file>
 </xliff>

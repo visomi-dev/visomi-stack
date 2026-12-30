@@ -14,6 +14,7 @@ import { sessionsContracts } from './auth/sessions/contract';
 import { totpContracts } from './auth/totp/contract';
 import { exampleVaultDeleteContract } from './db/contracts';
 import { examplePath } from './example/router';
+import { pushContracts } from './notifications/contract';
 import { observabilityContracts } from './observability/router';
 
 export const homeContract = defineRoute({
@@ -73,6 +74,7 @@ export function createOpenApiDocument(basePath = '/', examples: readonly RouteCo
     homeContract,
     documentationContract,
     ...authContracts,
+    ...Object.values(pushContracts),
     ...examples,
     ...observabilityContracts,
   ]);
@@ -121,6 +123,7 @@ export function apiOperationContracts(examples: readonly RouteContract[]) {
     homeContract,
     documentationContract,
     ...authContracts,
+    ...Object.values(pushContracts),
     ...observabilityContracts,
     ...examples,
     ...(examples.length

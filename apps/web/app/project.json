@@ -14,7 +14,18 @@
         "outputPath": "dist/apps/web/app",
         "browser": "apps/web/app/src/main.ts",
         "tsConfig": "apps/web/app/tsconfig.app.json",
+        "loader": { ".xlf": "text" },
         "assets": [
+          {
+            "glob": "push-worker.js",
+            "input": "libs/web/frontend/angular/src/push-assets",
+            "output": "."
+          },
+          {
+            "glob": "push-*.png",
+            "input": "assets/brand",
+            "output": "brand"
+          },
           {
             "glob": "*.svg",
             "input": "assets/brand",
@@ -214,6 +225,7 @@
       "{projectRoot}/**/*",
       "sharedGlobals",
       "{workspaceRoot}/assets/brand/*.svg",
+      "{workspaceRoot}/assets/brand/push-*.png",
       "{workspaceRoot}/assets/brand/google-g.png"
     ]
   }

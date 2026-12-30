@@ -627,11 +627,14 @@ or operating system is unavailable outside CI, those targets warn and pass
 uncached. CI requires the toolchains, and native builds, unit tests and E2E
 fail when their prerequisites are absent.
 
-CI uses the affected Nx graph and each project's `platform:*` tag to select
-native jobs. Keep platform-specific CI inputs inside the app or E2E project.
-Manual runs, main pushes with no previous successful CI run, and edits to
-`ci.yml` or the native selector run every configured native platform. Changes
-to the published OpenAPI contract still select the native client generation job.
+Pull request CI uses the affected Nx graph and each project's `platform:*` tag
+to select native jobs. Keep platform-specific CI inputs inside the app or E2E project.
+Pull requests that edit `ci.yml` or the native selector run every configured
+native platform. Changes to the published OpenAPI contract select the native
+client generation job on pull requests.
+Manual `workflow_dispatch` runs on `main` still select every native check. Only
+those runs can refresh the shared Linux app Go, Android Gradle, and Windows app
+NuGet caches on `main`.
 
 ## Configuration and data hygiene
 

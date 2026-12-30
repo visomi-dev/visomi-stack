@@ -2857,6 +2857,70 @@
         <source>Leave this page and discard the unsaved vault note?</source>
         <target>¿Salir de esta página y descartar la nota de la bóveda sin guardar?</target>
       </trans-unit>
+      <trans-unit id="pushNotifications" datatype="html">
+        <source>Notifications</source>
+        <target>Notificaciones</target>
+      </trans-unit>
+      <trans-unit id="pushUnavailable" datatype="html">
+        <source>Notifications are not available here.</source>
+        <target>Las notificaciones no están disponibles aquí.</target>
+      </trans-unit>
+      <trans-unit id="pushDeviceLabel" datatype="html">
+        <source>Notifications on this device</source>
+        <target>Notificaciones en este dispositivo</target>
+      </trans-unit>
+      <trans-unit id="pushInstall" datatype="html">
+        <source>In Safari, tap Share, choose Add to Home Screen, then open the app from its icon and sign in.</source>
+        <target>En Safari, toca Compartir, elige Agregar a pantalla de inicio, abre la app desde su icono e inicia sesión.</target>
+      </trans-unit>
+      <trans-unit id="pushUnsupported" datatype="html">
+        <source>This browser does not support push notifications.</source>
+        <target>Este navegador no admite notificaciones push.</target>
+      </trans-unit>
+      <trans-unit id="pushDenied" datatype="html">
+        <source>Notifications are blocked. Allow notifications for this site in your browser or device settings.</source>
+        <target>Las notificaciones están bloqueadas. Permite las notificaciones de este sitio en los ajustes del navegador o del dispositivo.</target>
+      </trans-unit>
+      <trans-unit id="pushBusy" datatype="html">
+        <source>Updating notification settings…</source>
+        <target>Actualizando los ajustes de notificaciones…</target>
+      </trans-unit>
+      <trans-unit id="pushExpired" datatype="html">
+        <source>This subscription expired. Turn on notifications again to renew it.</source>
+        <target>Esta suscripción venció. Activa las notificaciones de nuevo para renovarla.</target>
+      </trans-unit>
+      <trans-unit id="pushError" datatype="html">
+        <source>Could not update notifications. Try again.</source>
+        <target>No se pudieron actualizar las notificaciones. Inténtalo de nuevo.</target>
+      </trans-unit>
+      <trans-unit id="pushSent" datatype="html">
+        <source>Test notification sent.</source>
+        <target>Notificación de prueba enviada.</target>
+      </trans-unit>
+      <trans-unit id="pushOn" datatype="html">
+        <source>On</source>
+        <target>Activadas</target>
+      </trans-unit>
+      <trans-unit id="pushOff" datatype="html">
+        <source>Off</source>
+        <target>Desactivadas</target>
+      </trans-unit>
+      <trans-unit id="pushSendTest" datatype="html">
+        <source>Send a test notification</source>
+        <target>Enviar una notificación de prueba</target>
+      </trans-unit>
+      <trans-unit id="pushRetry" datatype="html">
+        <source>Try again</source>
+        <target>Intentar de nuevo</target>
+      </trans-unit>
+      <trans-unit id="pushNoticeTest" datatype="html">
+        <source>Notifications work on this device.</source>
+        <target>Las notificaciones funcionan en este dispositivo.</target>
+      </trans-unit>
+      <trans-unit id="pushNoticeActivity" datatype="html">
+        <source>You have new activity</source>
+        <target>Tienes actividad nueva</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

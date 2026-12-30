@@ -10,6 +10,8 @@ export type WebOrigins =
   { mode: 'single'; site: string; retired?: Partial<Record<Surface, string>> } | ({ mode: 'split' } & SplitOrigins);
 
 const surfaces = ['auth', 'app', 'vault'] as const;
+const pushAssetPath =
+  /^\/app\/(?:en|es)\/(?:push-worker\.js|push-config\.js|push\.webmanifest|brand\/push-(?:192|512)\.png)$/;
 
 export function webOrigins(environment: NodeJS.ProcessEnv, port: number): WebOrigins {
   const site = originValue(environment, 'SITE_ORIGIN');
@@ -166,7 +168,11 @@ export function privateDocument(request: Request): boolean {
   const legacy = legacyDocument(path.toLowerCase());
   const query = new URLSearchParams(request.originalUrl.slice(request.path.length));
 
-  return isVaultPath(path) || Boolean(legacy && singleLegacyVaultPath(currentPath('auth', legacy.path), query));
+  return (
+    pushAssetPath.test(path) ||
+    isVaultPath(path) ||
+    Boolean(legacy && singleLegacyVaultPath(currentPath('auth', legacy.path), query))
+  );
 }
 
 export function singleLegacyVaultPath(path: string, query: URLSearchParams): boolean {
@@ -233,7 +239,7 @@ export function continuationPath(value: unknown): string | undefined {
   const path = legacy ? `/${legacy.locale}${currentPath('vault', legacy.path)}` : requested;
 
   if (
-    /^\/(?:en|es)\/(?:$|(?:home|account|security(?:\/(?:passkeys|password|totp|recovery-codes|sessions|devices\/review))?|admin\/observability|db-example(?:\/cloud(?:\/(?:join|[\da-f-]{36}\/[\da-f-]{36}))?|(?:\/[\da-f-]{36}){3})?|unlock)\/?$)/.test(
+    /^\/(?:en|es)\/(?:$|(?:home|account|notifications|security(?:\/(?:passkeys|password|totp|recovery-codes|sessions|devices\/review))?|admin\/observability|db-example(?:\/cloud(?:\/(?:join|[\da-f-]{36}\/[\da-f-]{36}))?|(?:\/[\da-f-]{36}){3})?|unlock)\/?$)/.test(
       path,
     )
   ) {

@@ -4,6 +4,6 @@
     "outDir": "../../../dist/out-tsc",
     "types": ["node", "@angular/localize"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "../../../libs/web/frontend/angular/src/push-locales.d.ts"],
   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
 }

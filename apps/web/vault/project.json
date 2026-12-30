@@ -14,7 +14,18 @@
         "outputPath": "dist/apps/web/vault",
         "browser": "apps/web/vault/src/main.ts",
         "tsConfig": "apps/web/vault/tsconfig.app.json",
+        "loader": { ".xlf": "text" },
         "assets": [
+          {
+            "glob": "push-worker.js",
+            "input": "libs/web/frontend/angular/src/push-assets",
+            "output": "."
+          },
+          {
+            "glob": "push-*.png",
+            "input": "assets/brand",
+            "output": "brand"
+          },
           {
             "glob": "*.svg",
             "input": "assets/brand",
@@ -130,6 +141,11 @@
     }
   },
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/assets/brand/*.svg"]
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "{workspaceRoot}/assets/brand/*.svg",
+      "{workspaceRoot}/assets/brand/push-*.png"
+    ]
   }
 }

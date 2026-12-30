@@ -37,6 +37,7 @@ import { Logout } from '../../auth/session/logout';
 import { Hosts } from '../../hosts';
 import { AuthNavigation } from '../../auth/shared/navigation';
 import { LanguageSwitcher } from '../../i18n/language-switcher/language-switcher';
+import { PushPreferences } from '../../notifications/push-preferences';
 import { BrowserPrivacy } from '../../observability/browser-privacy/browser-privacy';
 import { ConsentNotice } from '../../observability/consent-notice/consent-notice';
 import { PrivacyLink } from '../../observability/privacy-link/privacy-link';
@@ -86,6 +87,7 @@ export class AuthenticatedShell {
 
   protected readonly session = inject(Session);
   protected readonly hosts = inject(Hosts);
+  protected readonly pushPreferences = inject(PushPreferences);
 
   protected readonly sidebarCompact = signal(false);
   protected readonly accountOpen = signal(false);

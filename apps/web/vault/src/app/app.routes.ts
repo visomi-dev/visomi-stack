@@ -13,6 +13,10 @@ export const vaultRoutes: Routes = [
     canActivateChild: [fullGuard],
     loadComponent: () => import('./layouts/vault-layout/vault-layout').then((m) => m.VaultLayout),
     children: [
+      {
+        path: 'notifications',
+        loadComponent: () => import('./notifications/notifications').then((m) => m.Notifications),
+      },
       { path: 'security', loadComponent: () => import('./auth/session/security/security').then((m) => m.Security) },
       {
         path: 'db-example',

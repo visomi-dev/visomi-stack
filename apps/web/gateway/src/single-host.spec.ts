@@ -92,6 +92,7 @@ describe('single public origin', () => {
     ['/app/es/db-example/vault?example=safe', '/app/es/vault?example=safe'],
     ['/app/en/security?tenantId=synthetic', '/app/en/vault/security?tenantId=synthetic'],
     ['/app/en/security?sample=vault-backup', '/app/en/vault/security?sample=vault-backup'],
+    ['/app/en/notifications', '/app/en/vault/notifications'],
   ])('redirects old %s to %s', async (from, to) => {
     const redirect = await receive(fixture(), from);
 
@@ -236,6 +237,11 @@ describe('single public origin', () => {
       const vault = await receive(app, '/app/en/vault');
 
       expect(vault).toMatchObject({ status: 200 });
+
+      const notifications = await receive(app, '/app/en/vault/notifications');
+
+      expect(notifications).toMatchObject({ status: 200 });
+
       const credentials = await receive(app, '/api/auth/passkeys/vault-credentials');
 
       expect(credentials).toMatchObject({

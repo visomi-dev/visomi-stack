@@ -52,11 +52,14 @@ activation requirements.
    and CSS in both domain modes, runs the gateway with a read-only filesystem
    and temporary `/tmp`, verifies its unprivileged user and absence of build tools, and checks SIGTERM exit.
 
+Pushes to `main` skip the native app, native client generation, and vault
+binding jobs so Railway can deploy without waiting for native runners.
 Manual `workflow_dispatch` runs use `run-many` for a full workspace check and
-select every E2E project and the container. Actions are pinned to verified
-upstream commit SHAs; update those SHAs deliberately with their version comments.
+select every E2E project, the container, and all native and vault jobs. Actions
+are pinned to verified upstream commit SHAs; update those SHAs deliberately with
+their version comments.
 
-The `required` job always runs. It accepts a skipped E2E/container job only when
+The `required` job always runs. It accepts a skipped conditional job only when
 selection explicitly said there was no work for that job. Missing selection,
 failed verification, failed jobs, and cancelled jobs fail the gate. A docs-only
 change can therefore pass without building unrelated applications. Do not add
@@ -241,6 +244,43 @@ Deploy a new release with the staged configuration and run the smoke command
 for that mode. To go back, apply the split column together and run the split
 smoke check. Credentials and custody created on the shared origin remain
 bound to it.
+
+## Web Push
+
+Apply the database migrations, then configure these optional variables on the
+API process or on the gateway process when it embeds the API.
+
+- `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY` hold the same VAPID key pair.
+- `WEB_PUSH_SUBJECT` is the operator contact as a `mailto:` address or an
+  `https:` URL. Keep the private key in the deployment's secret store.
+
+The Railway definition in `.railway/railway.ts` preserves all three values on
+`web-gateway` when applying the configuration.
+
+Leave all three unset to disable delivery, hide the switch, and suppress
+installation metadata. Partial or invalid configuration prevents startup. The
+gateway uses the embedded API's validated configuration to enable install links,
+the manifest, and the worker configuration. A separately hosted API does not
+provide this signal, so install links and these two URLs stay disabled by default.
+
+An intentional key rotation requires browsers to renew their subscriptions. The
+service worker scope is `/app/{en,es}/` in single-origin mode and `/{en,es}/` on
+the vault host in split mode.
+Preserve the scoped manifest and worker routes and their revalidation headers.
+On iPhone or iPad, add the site to the Home Screen and open that installation
+before enabling notifications in the account menu's Notifications page.
+
+A derived project can omit the three variables. To omit the feature from the
+code as well, remove the push router and contracts from API composition and its
+routes from the gateway allowlist. Remove the vault Notifications route and its
+account menu link, the two browser initializers for `PushPreferences`, both
+applications' `pushAssets` registration and asset entries, and the push icons,
+locale units, test fixture setup, and test mappings. The demo's
+system-notification copy uses the plain-text `pushNoticeTest` and
+`pushNoticeActivity` units in the Angular locale catalogs.
+Remove the shared push modules and the database schema and migration when
+starting with a fresh database. For a database that already ran the migration,
+use a follow-up migration to drop its triggers, functions and table.
 
 ## Vault recovery rollout
 

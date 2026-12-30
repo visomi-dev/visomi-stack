@@ -172,6 +172,7 @@ export class AuthNavigation {
     const surface =
       isVaultPath(pathname) ||
       pathname === '/' ||
+      pathname === '/notifications' ||
       /^\/(?:db-example(?!\/cloud(?:\/|$))|unlock)(?:\/|$)/.test(pathname) ||
       (pathname === '/security' && searchParams.has('tenantId'))
         ? 'vault'
