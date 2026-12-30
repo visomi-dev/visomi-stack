@@ -5,7 +5,7 @@ import { dispatch } from '../tests/support/dispatch';
 
 import type { ApiModule } from './api-module';
 import { createGatewayApp } from './app';
-import { continuationPath, hasHost, webOrigins } from './web-origins';
+import { continuationPath, continuationSurface, hasHost, webOrigins } from './web-origins';
 
 describe('web origins', () => {
   it('uses a checkout-local origin when no origins are configured', () => {
@@ -202,10 +202,17 @@ describe('document boundaries', () => {
     expect(continuationPath('/en/account?token=synthetic')).toBe('/en/account');
   });
 
+  it('keeps notifications on the vault and drops extra continuation data', () => {
+    expect(continuationPath('/en/notifications?token=synthetic')).toBe('/en/notifications');
+    expect(continuationSurface('/en/notifications')).toBe('vault');
+    expect(continuationPath('/en/notifications/other')).toBeUndefined();
+  });
+
   it.each([
     ['/app/en/home', '/en/home'],
     ['/app/es/db-example/vault?tenantId=invalid', '/es/'],
     ['/app/es/vault/unlock?outside=private', '/es/unlock'],
+    ['/app/es/vault/notifications', '/es/notifications'],
     ['/app/en/auth/sign-in', undefined],
     ['/app/fr/home', undefined],
   ])('translates legacy continuation target %s', (path, expected) => {

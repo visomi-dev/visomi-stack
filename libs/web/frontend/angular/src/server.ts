@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 import { AngularNodeAppEngine, writeResponseToNodeResponse } from '@angular/ssr/node';
 import express, { Router, static as serveStatic } from 'express';
-import type { Request } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 import type { AuthRenderContext } from './app/auth/session/models';
@@ -32,6 +32,8 @@ export function createAngularApp(
     errorMode?: 'managed' | 'inherited';
     helmetMode?: 'managed' | 'inherited';
     trustProxy?: string[] | 1;
+    webPushEnabled?: boolean;
+    pushAssets?: RequestHandler;
     authContext?: (request: Request) => AuthRenderContext;
   } = {},
 ) {
@@ -104,7 +106,19 @@ export function createAngularApp(
 
   app.get('/', (_request, response) => response.redirect(302, '/en/'));
 
-  const serveAssets = serveStatic(clientDirectory, { index: false, redirect: false });
+  if (options.pushAssets) {
+    app.use(options.pushAssets);
+  }
+
+  const serveAssets = serveStatic(clientDirectory, {
+    index: false,
+    redirect: false,
+    setHeaders: (response, file) => {
+      if (file.endsWith('/push-worker.js')) {
+        response.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  });
 
   app.use(`${mount}/brand`, serveStatic(resolve(clientDirectory, 'en/brand'), { index: false, redirect: false }));
 
@@ -212,7 +226,12 @@ export function createAngularApp(
           headers.delete('content-length');
           const base = mount + (/^\/(?:en|es)(?:\/|$)/.exec(localPath(request))?.[0]?.replace(/\/?$/, '/') ?? '/en/');
           // Resolve CLI assets without a base element, which the document policy forbids.
+          const installLinks =
+            options.webPushEnabled && options.pushAssets
+              ? `<link rel="manifest" href="${base}push.webmanifest"><link rel="apple-touch-icon" href="${base}brand/push-192.png">`
+              : '';
           const document = html
+            .replace('</head>', `${installLinks}</head>`)
             .replace(/<base\b[^>]*>/i, '')
             .replaceAll(/(<(?:script|link)\b[^>]*?\s(?:src|href)=")(?![\w-]+:|\/|#)([^"]+)"/gi, `$1${base}$2"`)
             .replaceAll('__VISOMI_CSP_NONCE__', nonce);

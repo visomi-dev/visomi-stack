@@ -1,0 +1,66 @@
+@if (push.visible()) {
+  <div class="flex flex-col gap-3">
+    @if (push.support() === 'available') {
+      <label class="flex min-h-11 cursor-pointer items-center gap-3">
+        <input
+          appUI="switch"
+          type="checkbox"
+          [checked]="push.on()"
+          [disabled]="!push.ready() || push.busy() || push.permission() === 'denied'"
+          aria-describedby="push-device-status"
+          (click)="toggle($event)"
+        />
+
+        <span i18n="@@pushDeviceLabel">Notifications on this device</span>
+      </label>
+    } @else {
+      <p i18n="@@pushDeviceLabel">Notifications on this device</p>
+    }
+
+    <div id="push-device-status" role="status" class="text-sm">
+      @if (push.support() === 'install') {
+        <p i18n="@@pushInstall">
+          In Safari, tap Share, choose Add to Home Screen, then open the app from its icon and sign in.
+        </p>
+      } @else if (push.support() === 'unsupported') {
+        <p i18n="@@pushUnsupported">This browser does not support push notifications.</p>
+      } @else if (push.permission() === 'denied') {
+        <p i18n="@@pushDenied">
+          Notifications are blocked. Allow notifications for this site in your browser or device settings.
+        </p>
+      } @else if (push.busy()) {
+        <p i18n="@@pushBusy">Updating notification settings…</p>
+      } @else if (push.feedback() === 'expired') {
+        <p i18n="@@pushExpired">This subscription expired. Turn on notifications again to renew it.</p>
+      } @else if (push.feedback() === 'error') {
+        <p i18n="@@pushError">Could not update notifications. Try again.</p>
+      } @else if (push.feedback() === 'sent') {
+        <p i18n="@@pushSent">Test notification sent.</p>
+      } @else if (push.on()) {
+        <p i18n="@@pushOn">On</p>
+      } @else {
+        <p i18n="@@pushOff">Off</p>
+      }
+    </div>
+
+    @if (push.on()) {
+      <button
+        appUI
+        type="button"
+        variant="secondary"
+        class="self-start"
+        [disabled]="push.busy()"
+        (click)="push.sendTest()"
+        i18n="@@pushSendTest"
+      >
+        Send a test notification
+      </button>
+    }
+
+    @if (push.feedback() === 'error' && !push.ready()) {
+      <button appUI type="button" variant="secondary" class="self-start" (click)="push.refresh()" i18n="@@pushRetry">
+        Try again
+      </button>
+    }
+  </div>
+}

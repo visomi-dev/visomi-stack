@@ -33,6 +33,7 @@ jobs:
       has-container: ${{ steps.selection.outputs.has-container }}
       has-api-contract: ${{ steps.selection.outputs.has-api-contract }}
       has-go-vault: ${{ steps.selection.outputs.has-go-vault }}
+      has-vault-bindings: ${{ steps.selection.outputs.has-vault-bindings }}
       native-platforms: ${{ steps.selection.outputs.native-platforms }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,6 +73,7 @@ jobs:
         id: selection
         env:
           FULL_CHECK: ${{ github.event_name == 'workflow_dispatch' }}
+          CHECK_NATIVE: ${{ github.event_name != 'push' }}
           # Main pushes compare against the last successful CI push before HEAD.
           E2E_MODE: >-
             ${{ (github.event_name == 'workflow_dispatch' ||
@@ -86,15 +88,11 @@ jobs:
           fi
           pnpm exec tsx tools/e2e-impact/cli.ts ci "$E2E_MODE" "$PR_BASE_SHA" "$PR_HEAD_SHA" > "$RUNNER_TEMP/e2e-selection.json"
           pnpm nx show projects "${selection[@]}" -t container-check --json > "$RUNNER_TEMP/container-projects.json"
-          pnpm nx show projects "${selection[@]}" -p shared-api-contract --json > "$RUNNER_TEMP/api-contract-projects.json"
-          native_platforms=$(sh tools/checks/native-platforms.sh "$E2E_MODE")
-          echo "native-platforms=$native_platforms" >> "$GITHUB_OUTPUT"
           echo "e2e-projects=$(jq -c .e2e "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "auth-e2e-projects=$(jq -c .auth "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-e2e=$(jq '.e2e | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-auth-e2e=$(jq '.auth | length > 0' "$RUNNER_TEMP/e2e-selection.json")" >> "$GITHUB_OUTPUT"
           echo "has-container=$(jq 'length > 0' "$RUNNER_TEMP/container-projects.json")" >> "$GITHUB_OUTPUT"
-          echo "has-api-contract=$(jq 'length > 0' "$RUNNER_TEMP/api-contract-projects.json")" >> "$GITHUB_OUTPUT"
           vault=false
           if [ "$E2E_MODE" = full ]; then
             vault=true
@@ -117,6 +115,19 @@ jobs:
             fi
           fi
           echo "has-go-vault=$vault" >> "$GITHUB_OUTPUT"
+          native_platforms='[]'
+          api_contract=false
+          vault_bindings=false
+          # PRs gate native checks before Railway deploys main.
+          if [ "$CHECK_NATIVE" = true ]; then
+            pnpm nx show projects "${selection[@]}" -p shared-api-contract --json > "$RUNNER_TEMP/api-contract-projects.json"
+            api_contract=$(jq 'length > 0' "$RUNNER_TEMP/api-contract-projects.json")
+            native_platforms=$(sh tools/checks/native-platforms.sh "$E2E_MODE")
+            vault_bindings=$vault
+          fi
+          echo "native-platforms=$native_platforms" >> "$GITHUB_OUTPUT"
+          echo "has-api-contract=$api_contract" >> "$GITHUB_OUTPUT"
+          echo "has-vault-bindings=$vault_bindings" >> "$GITHUB_OUTPUT"
       - name: Check formatting, lint, types and generated contracts
         # Check email freshness before builds and tests can regenerate the templates.
         run: sh tools/checks/verify.sh static
@@ -422,7 +433,7 @@ jobs:
   vault-mobile:
     name: Vault ${{ matrix.platform }}
     needs: verify
-    if: needs.verify.outputs.has-go-vault == 'true'
+    if: needs.verify.outputs.has-vault-bindings == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -495,7 +506,7 @@ jobs:
 
   vault-csharp:
     needs: verify
-    if: needs.verify.outputs.has-go-vault == 'true'
+    if: needs.verify.outputs.has-vault-bindings == 'true'
     runs-on: windows-2025
     timeout-minutes: 20
     permissions:
@@ -739,6 +750,7 @@ jobs:
           HAS_CONTAINER: ${{ needs.verify.outputs.has-container }}
           HAS_API_CONTRACT: ${{ needs.verify.outputs.has-api-contract }}
           HAS_GO_VAULT: ${{ needs.verify.outputs.has-go-vault }}
+          HAS_VAULT_BINDINGS: ${{ needs.verify.outputs.has-vault-bindings }}
           GO_VAULT_RESULT: ${{ needs.go-vault.result }}
           VAULT_MOBILE_RESULT: ${{ needs.vault-mobile.result }}
           VAULT_CSHARP_RESULT: ${{ needs.vault-csharp.result }}
@@ -771,11 +783,17 @@ jobs:
             test "$HAS_API_CONTRACT" = false
             test "$NATIVE_CLIENTS_RESULT" = skipped
           fi
-          for result in "$GO_VAULT_RESULT" "$VAULT_MOBILE_RESULT" "$VAULT_CSHARP_RESULT"; do
-            if [ "$HAS_GO_VAULT" = true ]; then
+          if [ "$HAS_GO_VAULT" = true ]; then
+            test "$GO_VAULT_RESULT" = success
+          else
+            test "$HAS_GO_VAULT" = false
+            test "$GO_VAULT_RESULT" = skipped
+          fi
+          for result in "$VAULT_MOBILE_RESULT" "$VAULT_CSHARP_RESULT"; do
+            if [ "$HAS_VAULT_BINDINGS" = true ]; then
               test "$result" = success
             else
-              test "$HAS_GO_VAULT" = false
+              test "$HAS_VAULT_BINDINGS" = false
               test "$result" = skipped
             fi
           done

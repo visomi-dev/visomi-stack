@@ -11,6 +11,10 @@ it('allows an incomplete activation and only checks drafts when leaving the vaul
 
   expect(confirmVaultExit(null, route, current, account)).toBe(true);
   expect(confirmVaultExit({ canLeave }, route, current, { url: '/vault/security' } as RouterStateSnapshot)).toBe(true);
+  expect(confirmVaultExit({ canLeave }, route, current, { url: '/vault/notifications' } as RouterStateSnapshot)).toBe(
+    true,
+  );
+
   expect(canLeave).not.toHaveBeenCalled();
   expect(confirmVaultExit({ canLeave }, route, current, account)).toBe(false);
   expect(canLeave).toHaveBeenCalledOnce();

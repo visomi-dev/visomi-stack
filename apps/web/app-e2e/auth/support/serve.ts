@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
+import { generateVAPIDKeys } from 'web-push';
 import { workspaceRoot } from '@nx/devkit';
 import { resolvePorts } from '@visomi-stack/dev-testing/ports';
 import { runTestCompose, testPostgres } from '@visomi-stack/dev-testing/postgres';
@@ -107,12 +108,26 @@ async function serve(): Promise<void> {
 
     controller.signal.throwIfAborted();
     stage = 'gateway';
-    const launch = (port: number, googleClientId: string, googleClientSecret = '') =>
+    const keys = generateVAPIDKeys();
+    const inherited = { ...process.env };
+
+    delete inherited['WEB_PUSH_PUBLIC_KEY'];
+    delete inherited['WEB_PUSH_PRIVATE_KEY'];
+    delete inherited['WEB_PUSH_SUBJECT'];
+
+    const launch = (port: number, googleClientId: string, googleClientSecret = '', push = false) =>
       spawn(process.execPath, gatewayArgs, {
         cwd: workspaceRoot,
         stdio: 'inherit',
         env: {
-          ...process.env,
+          ...inherited,
+          ...(push
+            ? {
+                WEB_PUSH_PUBLIC_KEY: keys.publicKey,
+                WEB_PUSH_PRIVATE_KEY: keys.privateKey,
+                WEB_PUSH_SUBJECT: 'mailto:push@example.test',
+              }
+            : {}),
           NODE_OPTIONS: '',
           NODE_ENV: 'test',
           E2E_TELEMETRY_ISOLATION: 'true',
@@ -163,7 +178,7 @@ async function serve(): Promise<void> {
       : [ports.e2eAuth, ports.e2eAuthGoogle];
     const gatewayPorts = android ? [main] : [main, secondary];
     const google = single && !android;
-    const gateways = [launch(main, google ? 'synthetic-client' : '', google ? 'synthetic-secret' : '')];
+    const gateways = [launch(main, google ? 'synthetic-client' : '', google ? 'synthetic-secret' : '', true)];
 
     if (!android) {
       gateways.push(launch(secondary, 'synthetic-client'));

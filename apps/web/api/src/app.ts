@@ -12,11 +12,14 @@ import {
 } from '@visomi-stack/web-backend-shared';
 import express, { Router, type RequestHandler } from 'express';
 import type { BackupObjects } from '@visomi-stack/backend-db';
+import { webPushConfig, type WebPushConfig, type PushSender } from '@visomi-stack/backend-shared/web-push';
 
 import { authErrorHandler, createAuthRouter } from './auth/router';
 import type { AuthRuntime } from './auth/runtime';
 import { apiOperationContracts, createOpenApiDocument, documentationContract, homeContract } from './openapi';
 import { createExampleRouter, examplePath } from './example/router';
+import { createPushRouter } from './notifications/router';
+import { PushNotifications } from './notifications/service';
 import { createObservabilityRouter, observabilityPath, privateObservability } from './observability/router';
 
 export { createAuthentication } from './auth/runtime';
@@ -38,10 +41,12 @@ export type AppOptions = {
   basePath?: string;
   exampleHarness?: boolean;
   backupObjects?: BackupObjects;
+  push?: { config?: WebPushConfig; send?: PushSender };
 };
 
 export function createApp(options: AppOptions = {}) {
   const app = express();
+  const push = options.push ?? { config: webPushConfig(process.env) };
   const examples = options.auth
     ? createExampleRouter(options.auth, options.exampleHarness, options.backupObjects)
     : undefined;
@@ -61,6 +66,14 @@ export function createApp(options: AppOptions = {}) {
 
   registerAuthentication(app, options);
 
+  if (options.auth) {
+    app.use(createPushRouter(options.auth, new PushNotifications(options.auth.database, push.config, push.send)));
+  } else {
+    app.use('/notifications/push', (_request, response) =>
+      response.set('Cache-Control', 'private, no-store').status(503).json({ error: 'push_unavailable' }),
+    );
+  }
+
   if (examples) {
     app.use(examplePath, examples.router);
   }
@@ -77,7 +90,7 @@ export function createApp(options: AppOptions = {}) {
     app.use(httpErrorHandler);
   }
 
-  return app;
+  return Object.assign(app, { webPushEnabled: Boolean(options.auth && push.config) });
 }
 
 function registerAuthentication(app: ReturnType<typeof express>, options: AppOptions): void {
@@ -124,7 +137,9 @@ function observeApi(
   instrumentation.use((request, _response, next) => {
     const callback = auth?.config.singleOrigin && /^\/auth\/google\/callback\/?$/i.test(request.path);
 
-    next(callback || observeRequest?.(request) === false ? 'router' : undefined);
+    const push = /^\/notifications(?:\/|$)/i.test(request.path);
+
+    next(callback || push || observeRequest?.(request) === false ? 'router' : undefined);
   });
   instrumentation.use(observe, operationRoutes(contracts));
   app.use(instrumentation);

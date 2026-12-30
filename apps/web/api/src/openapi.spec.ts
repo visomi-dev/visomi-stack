@@ -19,6 +19,7 @@ import { loginPasswordSchema, newPasswordSchema } from './auth/password/schema';
 import { SessionResponses } from './auth/sessions/response';
 import { AUTHORIZATION_POLICY, Authorization, denyPermissions } from './auth/shared/authorization';
 import { exampleContracts } from './example/router';
+import { pushContracts } from './notifications/contract';
 import { observabilityContracts } from './observability/router';
 import { apiOperationContracts, authContracts, createOpenApiDocument } from './openapi';
 
@@ -88,6 +89,10 @@ describe('authentication contracts and injectable HTTP controllers', () => {
 
       expect(feature, operationId).toBeDefined();
 
+      if (path.startsWith('/notifications/')) {
+        expect(feature, operationId).toBe('vault');
+      }
+
       if (path.startsWith('/example/cloud/')) {
         expect(feature, operationId).toBe('cloud');
       }
@@ -109,7 +114,9 @@ describe('authentication contracts and injectable HTTP controllers', () => {
     expect(standalone.body.servers).toEqual([{ url: '/' }]);
     expect(embedded.body.servers).toEqual([{ url: '/api' }]);
     expect(Object.keys(standalone.body.paths!)).toHaveLength(
-      new Set([...authContracts, ...observabilityContracts].map((contract) => contract.path)).size + 2,
+      new Set(
+        [...authContracts, ...observabilityContracts, ...Object.values(pushContracts)].map((contract) => contract.path),
+      ).size + 2,
     );
     for (const contract of observabilityContracts) {
       expect(standalone.body.paths![contract.path].get).toMatchObject({

@@ -8,6 +8,7 @@ import { principal, type Principal, type Transaction, type User } from '../../sr
 import { encryptSecret, totpSetup } from '../../src/auth/totp/secrets';
 
 export function storage(results: unknown[] = []) {
+  const step = vi.fn<(name: string, ...args: unknown[]) => void>();
   const run = vi.fn(async () => {
     const next = results.shift();
 
@@ -22,8 +23,22 @@ export function storage(results: unknown[] = []) {
       then: (resolve: (value: unknown) => void, reject: (error: unknown) => void) => run().then(resolve, reject),
     };
 
-    for (const name of ['from', 'where', 'for', 'orderBy', 'values', 'set', 'returning', 'onConflictDoUpdate']) {
-      chain[name] = () => chain;
+    for (const name of [
+      'from',
+      'innerJoin',
+      'where',
+      'for',
+      'orderBy',
+      'values',
+      'set',
+      'returning',
+      'onConflictDoUpdate',
+    ]) {
+      chain[name] = (...args: unknown[]) => {
+        step(name, ...args);
+
+        return chain;
+      };
     }
 
     return chain;
@@ -37,7 +52,7 @@ export function storage(results: unknown[] = []) {
     transaction: async (callback: (tx: unknown) => unknown) => callback(db),
   } as unknown as Database;
 
-  return { db, tx: db as unknown as Transaction, run };
+  return { db, tx: db as unknown as Transaction, run, step };
 }
 
 export const config = authConfig({

@@ -35,7 +35,7 @@ export function csrf(config: AuthConfig): RequestHandler {
   };
 }
 
-export function rateLimit(store: RequestLimitStore, config: AuthConfig, scope?: 'vault-data'): Router {
+export function rateLimit(store: RequestLimitStore, config: AuthConfig, scope?: 'vault-data' | 'web-push'): Router {
   const router = Router();
   const options = {
     windowMs: 60_000,
