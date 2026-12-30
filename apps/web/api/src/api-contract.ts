@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
+import { keyDomainSchema } from '@visomi-stack/shared-db';
+
 import { exampleVaultDeleteContract } from './db/contracts';
 import { exampleContracts, examplePath } from './example/router';
 import { authContracts, createDocumentForContracts } from './openapi';
@@ -10,11 +12,15 @@ export function createNativeApiDocument() {
       operationId !== 'persistence_maintenance' && operationId !== 'cloud_example_persistence_maintenance',
   );
 
-  return createDocumentForContracts('/api', [
-    ...authContracts,
-    ...examples,
-    { ...exampleVaultDeleteContract, path: `${examplePath}/vault${exampleVaultDeleteContract.path}` },
-  ]);
+  return createDocumentForContracts(
+    '/api',
+    [
+      ...authContracts,
+      ...examples,
+      { ...exampleVaultDeleteContract, path: `${examplePath}/vault${exampleVaultDeleteContract.path}` },
+    ],
+    { VaultKeyDomain: keyDomainSchema },
+  );
 }
 
 function serializeDocumentValue(_key: string, value: unknown) {

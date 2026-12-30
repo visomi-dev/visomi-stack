@@ -47,6 +47,28 @@ describe('native API contract', () => {
     expect(paths.filter((path) => path.startsWith('/example/vault/') && path.includes('/records'))).toEqual([]);
   });
 
+  it('uses one VaultKeyDomain component for requests and responses', () => {
+    const { components, ...document } = createNativeApiDocument();
+    const keyDomainProperties = ['domain', 'generation', 'product', 'scope'];
+
+    function expectNoInlineKeyDomain(value: unknown) {
+      if (typeof value !== 'object' || value === null) {
+        return;
+      }
+
+      if ('properties' in value && typeof value.properties === 'object' && value.properties !== null) {
+        expect(Object.keys(value.properties).sort()).not.toEqual(keyDomainProperties);
+      }
+
+      Object.values(value).forEach(expectNoInlineKeyDomain);
+    }
+
+    expect(components?.schemas?.['VaultKeyDomain']).toMatchObject({ type: 'object' });
+    expect(components?.schemas?.['VaultKeyDomainOutput']).toBeUndefined();
+    expect(JSON.stringify(document)).toContain('"$ref":"#/components/schemas/VaultKeyDomain"');
+    expectNoInlineKeyDomain(document);
+  });
+
   it('generates deterministic bytes and checks drift without writing to the file', () => {
     const directory = mkdtempSync(join(tmpdir(), 'api-contract-'));
     const path = join(directory, 'openapi.json');
