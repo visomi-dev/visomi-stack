@@ -1,0 +1,117 @@
+name: VIS-683 Wayland spike
+
+on:
+  push:
+    branches: [spike/vis-683-kde-wayland]
+
+permissions:
+  contents: read
+
+jobs:
+  wayland:
+    name: Wayland (${{ matrix.desktop }})
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [plasma, xfce]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: '1'
+      CGO_CXXFLAGS: '-O0 -g0'
+      GOTOOLCHAIN: local
+      GOMODCACHE: ${{ github.workspace }}/.vis683-cache/mod
+      GOCACHE: ${{ github.workspace }}/.vis683-cache/build
+      DEBIAN_FRONTEND: noninteractive
+
+    steps:
+      - name: Prepare checkout tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git zstd
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Go, Qt and session packages
+        id: packages
+        working-directory: spike/kde
+        env:
+          DESKTOP: ${{ matrix.desktop }}
+        run: |
+          mkdir -p artifacts
+          if [[ $DESKTOP == plasma ]]; then
+            desktop_packages=(kwin-wayland plasma-workspace plasma-desktop xvfb xauth imagemagick)
+          else
+            {
+              echo 'APT policy for xfwl4 (an empty result means no matching package)'
+              apt-cache policy xfwl4
+            } > artifacts/xfwl4-package.log 2>&1
+            desktop_packages=(labwc xfce4-session xfce4-panel xfce4-settings xfdesktop4 grim)
+          fi
+          apt-get install -y --no-install-recommends \
+            build-essential golang-go pkg-config qt6-base-dev qt6-declarative-dev qt6-wayland \
+            qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window \
+            qml6-module-org-kde-kirigami fonts-dejavu-core libgl1-mesa-dri \
+            dbus libglib2.0-bin at-spi2-core python3-pyatspi wayland-utils \
+            "${desktop_packages[@]}" 2>&1 | tee artifacts/packages.log
+          {
+            go version
+            g++ -dumpfullversion
+            pkg-config --modversion Qt6Core Qt6Qml
+            dpkg-query -W -f='${Package}=${Version}\n' libc6-dev qt6-base-dev qt6-declarative-dev
+            printenv CGO_CXXFLAGS
+          } > artifacts/toolchain.log
+          toolchain=$(sha256sum artifacts/toolchain.log)
+          printf 'toolchain=%s\n' "${toolchain%% *}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Go modules and build cache
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ env.GOMODCACHE }}
+            ${{ env.GOCACHE }}
+          key: vis683-${{ runner.arch }}-${{ steps.packages.outputs.toolchain }}-${{ hashFiles('spike/kde/go.mod', 'spike/kde/go.sum') }}
+
+      - name: Build the spike
+        working-directory: spike/kde
+        run: |
+          {
+            go mod download
+            go build -mod=readonly -p 2 -o vis-683 .
+          } 2>&1 | tee artifacts/build.log
+
+      - name: Save Go modules and build cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ env.GOMODCACHE }}
+            ${{ env.GOCACHE }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Test ${{ matrix.desktop }} over Wayland
+        working-directory: spike/kde
+        env:
+          DESKTOP: ${{ matrix.desktop }}
+        run: |
+          useradd --create-home --home-dir /tmp/vis683-home vis683
+          chown vis683 artifacts
+          timeout --kill-after=10s 4m runuser -u vis683 -- env -i \
+            HOME=/tmp/vis683-home USER=vis683 LOGNAME=vis683 LANG=C.UTF-8 PATH=/usr/bin:/bin \
+            dbus-run-session -- bash run-session.sh "$DESKTOP" "$PWD/artifacts" \
+            2>&1 | tee artifacts/runner.log
+
+      - name: Upload session logs and screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vis683-${{ matrix.desktop }}
+          path: spike/kde/artifacts/
