@@ -1,0 +1,8 @@
+/tests/android/.gradle/
+/tests/android/build/
+/tests/android/vault.aar
+/tests/android/vault-sources.jar
+/tests/swift/.build/
+/tests/swift/VaultMobile.xcframework/
+/tests/csharp/bin/
+/tests/csharp/obj/
