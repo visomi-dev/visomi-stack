@@ -11,7 +11,7 @@ NX_DAEMON=false pnpm nx run web-api:api-contract-generate
 NX_DAEMON=false pnpm nx run web-api:api-contract-check
 ```
 
-Generation sorts object keys recursively, preserves array ordering, and uses the repository's JSON formatting. The check compares the full file and fails on drift or a missing copy.
+Generation sorts object keys recursively, preserves array ordering, and writes two-space-indented JSON with a trailing newline. The check compares the full file and fails on drift or a missing copy.
 
 ## Production routes
 

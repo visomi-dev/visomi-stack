@@ -47,32 +47,29 @@ describe('native API contract', () => {
     expect(paths.filter((path) => path.startsWith('/example/vault/') && path.includes('/records'))).toEqual([]);
   });
 
-  it('generates deterministic bytes and checks drift without writing to the file', async () => {
+  it('generates deterministic bytes and checks drift without writing to the file', () => {
     const directory = mkdtempSync(join(tmpdir(), 'api-contract-'));
     const path = join(directory, 'openapi.json');
     const regenerate = 'pnpm nx run web-api:api-contract-generate';
 
     try {
-      await expect(updateApiContract(path, true)).rejects.toThrow(regenerate);
-
+      expect(() => updateApiContract(path, true)).toThrow(regenerate);
       expect(existsSync(path)).toBe(false);
 
-      await updateApiContract(path, false);
+      updateApiContract(path, false);
 
       const expected = readFileSync(path, 'utf8');
 
-      await expect(updateApiContract(path, true)).resolves.toBeUndefined();
+      expect(updateApiContract(path, true)).toBeUndefined();
 
       const drifted = `${expected}\n`;
 
       writeFileSync(path, drifted);
 
-      await expect(updateApiContract(path, true)).rejects.toThrow(regenerate);
-
+      expect(() => updateApiContract(path, true)).toThrow(regenerate);
       expect(readFileSync(path, 'utf8')).toBe(drifted);
 
-      await updateApiContract(path, false);
-
+      updateApiContract(path, false);
       expect(readFileSync(path, 'utf8')).toBe(expected);
     } finally {
       rmSync(directory, { recursive: true, force: true });

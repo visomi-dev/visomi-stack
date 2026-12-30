@@ -1,7 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-import { format, resolveConfig } from 'prettier';
-
 import { exampleVaultDeleteContract } from './db/contracts';
 import { exampleContracts, examplePath } from './example/router';
 import { authContracts, createDocumentForContracts } from './openapi';
@@ -33,10 +31,8 @@ function sortKeys(_key: string, value: unknown) {
   return value;
 }
 
-export async function updateApiContract(path: string, check: boolean) {
-  const document = JSON.stringify(createNativeApiDocument(), sortKeys);
-  const config = await resolveConfig(path);
-  const expected = await format(document, { ...config, parser: 'json' });
+export function updateApiContract(path: string, check: boolean) {
+  const expected = `${JSON.stringify(createNativeApiDocument(), sortKeys, 2)}\n`;
 
   if (!check) {
     writeFileSync(path, expected);

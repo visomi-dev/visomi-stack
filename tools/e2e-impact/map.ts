@@ -245,6 +245,7 @@ export const noE2e = [
   'apps/web/api/{src/api-contract*.ts,tools/api-contract.mjs}',
   'libs/shared/api-contract/**',
   '.env.example',
+  '.prettierignore',
   '**/eslint.config.{js,cjs,mjs,ts,cts,mts}',
   'libs/tooling/**',
   '.github/workflows/release-stack.yml',
