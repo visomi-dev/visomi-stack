@@ -11,10 +11,11 @@ import { testBackupS3 } from '@visomi-stack/dev-testing/s3';
 import { localSingleWebOrigin, localWebOrigins } from '@visomi-stack/dev-testing/loopback-origins';
 
 const noop = () => undefined;
-const single = process.env['E2E_AUTH'] === 'single';
+const android = process.env['E2E_AUTH'] === 'android';
+const single = android || process.env['E2E_AUTH'] === 'single';
 
 async function waitForGateway(port: number, signal: AbortSignal): Promise<void> {
-  const origin = single ? localSingleWebOrigin(port).SITE_ORIGIN : localWebOrigins(port).APP_ORIGIN;
+  const origin = single ? gatewayOrigins(port).SITE_ORIGIN : localWebOrigins(port).APP_ORIGIN;
   const url = `${origin}/healthz`;
 
   while (!signal.aborted) {
@@ -101,7 +102,7 @@ async function serve(): Promise<void> {
     const gatewayArgs = [
       '--import',
       './apps/web/app-e2e/auth/support/s3-virtual-host.ts',
-      ...(single ? ['--import', './apps/web/app-e2e/auth/support/google-redirect-provider.ts'] : []),
+      ...(single && !android ? ['--import', './apps/web/app-e2e/auth/support/google-redirect-provider.ts'] : []),
       'dist/apps/web/gateway/main.js',
     ];
 
@@ -136,6 +137,9 @@ async function serve(): Promise<void> {
           REALTIME_REDIS_URL: '',
           NATIVE_APPS: JSON.stringify([
             { id: 'desktop', name: 'Visomi Desktop', returnUrls: ['https://native-return.example.test/auth/return'] },
+            ...(android
+              ? [{ id: 'android', name: 'Visomi Stack', returnUrls: ['dev.visomi.stack:/auth/return'] }]
+              : []),
           ]),
           SESSION_SECRET: 'synthetic-auth-ui-session-secret-32-bytes',
           ...gatewayOrigins(port),
@@ -169,13 +173,16 @@ async function serve(): Promise<void> {
         },
       });
 
-    const gatewayPorts = single
+    const [main, secondary] = single
       ? [ports.e2eAuthSingle, ports.e2eAuthSingleWithoutSecret]
       : [ports.e2eAuth, ports.e2eAuthGoogle];
-    const [main, secondary] = gatewayPorts;
-    const gateways = single
-      ? [launch(main, 'synthetic-client', 'synthetic-secret', true), launch(secondary, 'synthetic-client')]
-      : [launch(main, '', '', true), launch(secondary, 'synthetic-client')];
+    const gatewayPorts = android ? [main] : [main, secondary];
+    const google = single && !android;
+    const gateways = [launch(main, google ? 'synthetic-client' : '', google ? 'synthetic-secret' : '', true)];
+
+    if (!android) {
+      gateways.push(launch(secondary, 'synthetic-client'));
+    }
 
     for (const child of gateways) {
       children.push(child);
@@ -229,7 +236,7 @@ function gatewayOrigins(port: number) {
   }
 
   return {
-    ...localSingleWebOrigin(port),
+    ...(android ? { SITE_ORIGIN: `http://127.0.0.1:${port}` } : localSingleWebOrigin(port)),
     AUTH_ORIGIN: '',
     APP_ORIGIN: '',
     VAULT_ORIGIN: '',

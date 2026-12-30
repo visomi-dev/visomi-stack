@@ -227,11 +227,14 @@ export function vaultPage(path: string): string {
 function surfacePage(surface: 'APP' | 'AUTH' | 'SITE' | 'VAULT', path: string): string {
   const { ports } = resolvePorts();
 
-  if (process.env['E2E_AUTH'] !== 'single') {
+  const mode = process.env['E2E_AUTH'];
+
+  if (mode !== 'single' && mode !== 'android') {
     return localWebOrigins(ports.e2eAuth)[`${surface}_ORIGIN`] + path;
   }
 
-  const { SITE_ORIGIN: origin } = localSingleWebOrigin(ports.e2eAuthSingle);
+  const { e2eAuthSingle: port } = ports;
+  const origin = mode === 'android' ? `http://127.0.0.1:${port}` : localSingleWebOrigin(port).SITE_ORIGIN;
 
   if (surface === 'SITE') {
     return origin + path;

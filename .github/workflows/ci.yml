@@ -640,14 +640,18 @@ jobs:
           pnpm nx run-many -p android-app -t test build --parallel=1
       - name: Grant the emulator KVM access
         run: *grant-emulator-kvm
-      - name: Run the Compose UI test on the Android emulator
+      - name: Build the gateway and install the fixture browser
+        run: |
+          pnpm nx run web-gateway:build --parallel=1
+          pnpm exec playwright install --with-deps chromium
+      - name: Run Android browser-session and Keystore tests
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: *android-api-level
           arch: *android-emulator-arch
-          target: *android-emulator-target
+          target: google_apis_playstore
           disable-animations: *android-disable-animations
-          script: pnpm nx run android-app-e2e:e2e
+          script: TSX_TSCONFIG_PATH=apps/web/app-e2e/tsconfig.json node --import tsx apps/web/app-e2e/auth/support/android-session.ts
 
   native-apple:
     needs: verify

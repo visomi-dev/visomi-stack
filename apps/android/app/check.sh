@@ -31,19 +31,25 @@ case "$project:$target" in
   android-app-e2e:e2e)
     [ -x "$sdk/platform-tools/adb" ] || missing "Android SDK platform tools"
     command -v python3 >/dev/null 2>&1 || missing "Python 3"
+    started=$(python3 -c 'import time; print(time.time_ns())')
     gradle --no-daemon :app-e2e:connectedDebugAndroidTest
-    python3 - <<'PY'
+    python3 - "$started" <<'PY'
 from pathlib import Path
+from sys import argv
 from xml.etree.ElementTree import parse
 
-reports = Path("../app-e2e/build/outputs/androidTest-results").rglob("TEST-*.xml")
+expected = {
+    "showsAccessibleTitle",
+    "rejectsTamperingAndMissingKey",
+    "signsInThroughChromeAndRevokesSession",
+}
+root = Path("../app-e2e/build/outputs/androidTest-results")
+reports = [path for path in root.rglob("TEST-*.xml") if path.stat().st_mtime_ns >= int(argv[1])]
 cases = [case for path in reports for case in parse(path).iter("testcase")]
-if not any(
-    case.get("name") == "showsAccessibleTitle"
-    and all(case.find(status) is None for status in ("skipped", "error", "failure"))
-    for case in cases
-):
-    raise SystemExit("The Compose title test did not pass on the emulator.")
+for name in sorted(expected):
+    matches = [case for case in cases if case.get("name") == name]
+    if len(matches) != 1 or any(matches[0].find(status) is not None for status in ("skipped", "error", "failure")):
+        raise SystemExit(f"The emulator test {name} did not report a pass.")
 PY
     exit 0
     ;;

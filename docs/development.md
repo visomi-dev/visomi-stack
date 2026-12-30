@@ -612,7 +612,16 @@ platform toolchains.
   `lint` or `typecheck` to check that module. The Android checks use Java 17, Android SDK
   platform 35 and build tools 35.0.0. GitHub provisions Gradle 8.13 with
   `setup-gradle`. The wrapper properties record the distribution checksum
-  for when the wrapper JAR is available.
+  for when the wrapper JAR is available. The debug auth origin defaults to
+  `http://127.0.0.1:4206`. Override it with `-PandroidDebugOrigin` or
+  `ORG_GRADLE_PROJECT_androidDebugOrigin`. Release builds require
+  `-PandroidReleaseOrigin=https://…`. Register app ID `android` and
+  `dev.visomi.stack:/auth/return` on the auth gateway for the chosen origin.
+  The Android CI job builds the gateway first. With a running emulator with
+  Chrome, a built gateway and Playwright Chromium, use
+  `TSX_TSCONFIG_PATH=apps/web/app-e2e/tsconfig.json node --import tsx apps/web/app-e2e/auth/support/android-session.ts`
+  to run the isolated gateway/mailbox and emulator tests. The script forwards
+  loopback ports with `adb reverse` and cleans up its fixtures.
 - `pnpm nx run apple-app-e2e:e2e` runs XCUITest on macOS and the iPhone 17
   simulator. CI uses Xcode 26.5, the iOS 26.5 simulator, toolchain swift-format,
   and SwiftLint 0.63.2. Xcode uses ad hoc signing on macOS and disables signing
