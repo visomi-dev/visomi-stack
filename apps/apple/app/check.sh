@@ -68,7 +68,9 @@ case "$target" in
     if [ "$project" = apple-app ]; then
       set -- Sources Tests
     else
-      set -- ../app-e2e/Tests
+      # swift-format strips the working directory as a string prefix.
+      cd ../app-e2e
+      set -- Tests
     fi
     swift format lint --strict --recursive "$@"
     swiftlint lint --strict "$@"
