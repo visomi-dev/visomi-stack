@@ -24,25 +24,29 @@ private const val IV_BYTES = 12
 private const val MAX_FILE_BYTES = 4096
 private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
-class SessionStore(context: Context, origin: String) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, SESSION_FILE))
-    private val aad = "visomi.android.session.v1\n$origin".toByteArray(Charsets.UTF_8)
+class SessionStore internal constructor(
+    context: Context,
+    name: String,
+    private val alias: String,
+    binding: String,
+    private val maxBytes: Int
+) {
+    constructor(context: Context, origin: String) :
+        this(
+            context,
+            SESSION_FILE,
+            SESSION_ALIAS,
+            "visomi.android.session.v1\n$origin",
+            MAX_FILE_BYTES
+        )
+
+    private val file = AtomicFile(File(context.noBackupFilesDir, name))
+    private val aad = binding.toByteArray(Charsets.UTF_8)
 
     // A missing or unauthentic store is an empty session.
     @Suppress("SwallowedException")
     fun load(): ByteArray? = try {
-        val ciphertext = file.openRead().use { it.readBounded(MAX_FILE_BYTES) }
-        require(ciphertext.size >= IV_BYTES + TAG_BYTES)
-        val key = keyStore().getKey(SESSION_ALIAS, null) as? SecretKey
-            ?: throw GeneralSecurityException("Missing session key")
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            key,
-            GCMParameterSpec(TAG_BITS, ciphertext.copyOf(IV_BYTES))
-        )
-        cipher.updateAAD(aad)
-        cipher.doFinal(ciphertext, IV_BYTES, ciphertext.size - IV_BYTES)
+        read()
     } catch (_: IOException) {
         clear()
         null
@@ -57,17 +61,35 @@ class SessionStore(context: Context, origin: String) {
         null
     }
 
+    // Vault custody fails closed if the file exists but cannot be authenticated.
+    internal fun read(): ByteArray {
+        val ciphertext = file.openRead().use { it.readBounded(maxBytes) }
+        require(ciphertext.size >= IV_BYTES + TAG_BYTES)
+        val key = keyStore().getKey(alias, null) as? SecretKey
+            ?: throw GeneralSecurityException("Missing storage key")
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            key,
+            GCMParameterSpec(TAG_BITS, ciphertext.copyOf(IV_BYTES))
+        )
+        cipher.updateAAD(aad)
+        return ciphertext.useBytes { cipher.doFinal(it, IV_BYTES, it.size - IV_BYTES) }
+    }
+
+    internal fun exists(): Boolean = file.baseFile.exists()
+
     fun save(data: ByteArray) {
-        val key = keyStore().getKey(SESSION_ALIAS, null) as? SecretKey ?: newKey()
+        val key = keyStore().getKey(alias, null) as? SecretKey ?: newKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         cipher.updateAAD(aad)
         val sealed = cipher.iv + cipher.doFinal(data)
-        check(cipher.iv.size == IV_BYTES && sealed.size <= MAX_FILE_BYTES)
+        check(cipher.iv.size == IV_BYTES && sealed.size <= maxBytes)
         val output = file.startWrite()
         var written = false
         try {
-            output.write(sealed)
+            sealed.useBytes { output.write(it) }
             file.finishWrite(output)
             written = true
         } finally {
@@ -77,14 +99,14 @@ class SessionStore(context: Context, origin: String) {
 
     fun clear() {
         file.delete()
-        keyStore().deleteEntry(SESSION_ALIAS)
+        keyStore().deleteEntry(alias)
     }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     private fun newKey(): SecretKey {
         val spec = KeyGenParameterSpec.Builder(
-            SESSION_ALIAS,
+            alias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setKeySize(KEY_BITS)

@@ -441,7 +441,8 @@ jobs:
     steps:
       - *vault-checkout
       - *vault-setup-go
-      - name: Install pinned gomobile and gobind
+      - &vault-install-gomobile
+        name: Install pinned gomobile and gobind
         working-directory: libs/go/vault
         run: |
           mobile_version=$(go list -m -f '{{.Version}}' golang.org/x/mobile)
@@ -611,6 +612,8 @@ jobs:
       contents: read
     steps:
       - *vault-checkout
+      - *vault-setup-go
+      - *vault-install-gomobile
       - *native-node
       - *native-pnpm
       - *native-install-node-dependencies
@@ -618,11 +621,11 @@ jobs:
         run: *set-android-java
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with: *android-gradle
-      - name: Install Android platform and build tools
+      - name: Install Android platform, build tools, and NDK
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
-          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-35' 'build-tools;35.0.0'
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.0.12077973'
       - name: Verify the Android app and emulator test
         run: |
           pnpm nx run-many -p android-app,android-app-e2e -t lint typecheck --parallel=1
@@ -633,7 +636,7 @@ jobs:
         run: |
           pnpm nx run web-gateway:build --parallel=1
           pnpm exec playwright install --with-deps chromium
-      - name: Run Android browser-session and Keystore tests
+      - name: Run Android session, Keystore, and vault tests
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: *android-api-level

@@ -42,6 +42,7 @@ expected = {
     "showsAccessibleTitle",
     "rejectsTamperingAndMissingKey",
     "signsInThroughChromeAndRevokesSession",
+    "opensAndEditsWebVault",
 }
 root = Path("../app-e2e/build/outputs/androidTest-results")
 reports = [path for path in root.rglob("TEST-*.xml") if path.stat().st_mtime_ns >= int(argv[1])]

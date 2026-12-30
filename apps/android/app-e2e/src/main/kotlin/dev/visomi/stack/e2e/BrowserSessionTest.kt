@@ -20,10 +20,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val MAIN_ACTIVITY = "dev.visomi.stack.MainActivity"
+internal const val MAIN_ACTIVITY = "dev.visomi.stack.MainActivity"
 private const val CHROME = "com.android.chrome"
-private const val FIXTURES = "http://127.0.0.1:8766"
-private const val WAIT_MS = 15_000L
+internal const val FIXTURES = "http://127.0.0.1:8766"
+internal const val WAIT_MS = 15_000L
 private const val HTTP_TIMEOUT_MS = 15_000
 
 @RunWith(AndroidJUnit4::class)
@@ -132,7 +132,7 @@ private fun fullSession(origin: String, cookie: String): Boolean =
             it.optBoolean("authenticated")
     }
 
-private fun json(url: String, cookie: String? = null): JSONObject {
+internal fun json(url: String, cookie: String? = null): JSONObject {
     val connection = URI(url).toURL().openConnection() as HttpURLConnection
     try {
         connection.instanceFollowRedirects = false

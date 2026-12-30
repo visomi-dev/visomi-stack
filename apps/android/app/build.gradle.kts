@@ -84,6 +84,39 @@ android {
     }
 }
 
+val vaultModule = rootProject.file("../../../libs/go/vault")
+val vaultOutput = layout.buildDirectory.dir("generated/vault")
+val vaultAar = vaultOutput.map { it.file("vault.aar") }
+val vaultSdk = androidComponents.sdkComponents.sdkDirectory
+val vaultNdk = vaultSdk.map { it.dir("ndk/27.0.12077973") }
+
+val bindVault = tasks.register<Exec>("bindVault") {
+    workingDir(vaultModule)
+    inputs.files(
+        fileTree(vaultModule) {
+            include("**/*.go", "go.mod", "go.sum", "eff-large-wordlist.txt")
+        }
+    )
+    inputs.file(vaultNdk.map { it.file("source.properties") })
+    outputs.dir(vaultOutput)
+
+    doFirst {
+        vaultOutput.get().asFile.mkdirs()
+        environment("ANDROID_HOME", vaultSdk.get().asFile.absolutePath)
+        environment("ANDROID_NDK_HOME", vaultNdk.get().asFile.absolutePath)
+    }
+    environment("GOTOOLCHAIN", "local")
+    commandLine(
+        "gomobile",
+        "bind",
+        "-target=android",
+        "-androidapi=24",
+        "-o",
+        vaultAar.get().asFile.absolutePath,
+        "./vaultbridge"
+    )
+}
+
 kotlin {
     jvmToolchain(17)
 }
@@ -93,6 +126,7 @@ ktlint {
 }
 
 dependencies {
+    implementation(files(vaultAar).builtBy(bindVault))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.foundation:foundation:1.8.3")
     testImplementation("junit:junit:4.13.2")

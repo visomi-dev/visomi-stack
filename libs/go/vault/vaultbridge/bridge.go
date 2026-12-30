@@ -212,7 +212,7 @@ func invoke(operation string, data []byte) ([]byte, error) {
 			}
 			return identity.ExportMaterial()
 		})
-	case "identity-public", "prove", "sign-action", "sign-membership", "sign-read", "sign-write":
+	case "identity-public", "prove", "sign-action", "sign-membership", "sign-read", "sign-write", "identity-open-delivery":
 		return identityOperation(operation, data)
 	case "verify-proof":
 		return with(data, func(proof vault.DeviceProof) ([]byte, error) {
@@ -220,6 +220,13 @@ func invoke(operation string, data []byte) ([]byte, error) {
 				return nil, vault.Corrupt
 			}
 			return result(true, nil)
+		})
+	case "recipient":
+		return with(data, func(p struct {
+			Challenge vault.DeviceChallenge `json:"challenge"`
+			Key       vault.KeyDomain       `json:"key"`
+		}) ([]byte, error) {
+			return result(vault.Recipient(p.Challenge, p.Key))
 		})
 	case "seal-delivery":
 		return with(data, func(p struct {
@@ -301,6 +308,17 @@ func identityOperation(operation string, data []byte) ([]byte, error) {
 			return nil, err
 		}
 		switch operation {
+		case "identity-open-delivery":
+			return with(p.Argument, func(a struct {
+				Binding  vault.DeliveryBinding `json:"binding"`
+				Delivery raw                   `json:"delivery"`
+			}) ([]byte, error) {
+				delivery, err := vault.ParseDelivery(a.Delivery)
+				if err != nil {
+					return nil, err
+				}
+				return i.OpenDelivery(a.Binding, delivery)
+			})
 		case "identity-public":
 			if p.Argument != nil {
 				return nil, vault.Malformed

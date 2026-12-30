@@ -229,17 +229,31 @@ func (s *suite) proof(p vault.DeviceProof, expectedMessage string) {
 	s.equal(s.call("verify-proof", p), []byte("true"))
 }
 
-func (s *suite) delivery(data raw, challenge vault.DeviceChallenge, private, label string, expected []byte) {
+func (s *suite) delivery(data raw, challenge vault.DeviceChallenge, keys deviceFixture, label string, expected []byte) {
 	d, err := vault.ParseDelivery(data)
 	s.require(err)
-	expectedBinding, err := vault.Recipient(challenge, d.Binding.Key)
-	s.require(err)
+	expectedBinding := read[vault.DeliveryBinding](s, s.call("recipient", map[string]any{
+		"challenge": challenge, "key": d.Binding.Key,
+	}))
 	s.check(expectedBinding == d.Binding, "recipient binding differs")
 	msg, err := vault.DeliveryLabel(d.Binding)
 	s.require(err)
 	s.equal(msg, []byte(label))
-	opened := s.call("open-delivery", map[string]any{"privateKey": private, "binding": expectedBinding, "delivery": data})
+	opened := s.call("open-delivery", map[string]any{"privateKey": keys.EncryptionPrivate, "binding": expectedBinding, "delivery": data})
 	s.equal(opened, expected)
+
+	identity, err := vault.ImportIdentity(s.bytes(keys.SigningPrivate), s.bytes(keys.EncryptionPrivate))
+	s.require(err)
+	material, err := identity.ExportMaterial()
+	s.require(err)
+	defer clear(material)
+	argument := map[string]any{"binding": expectedBinding, "delivery": data}
+	args := map[string]any{"material": b64(material), "argument": argument}
+	s.equal(s.call("identity-open-delivery", args), expected)
+	expectedBinding.Key.Generation++
+	argument["binding"] = expectedBinding
+	_, err = s.invoke("identity-open-delivery", args)
+	s.code(err, "context-mismatch")
 }
 
 func (s *suite) devices() {
@@ -248,7 +262,7 @@ func (s *suite) devices() {
 		s.proof(vault.DeviceProof{DeviceChallenge: f.Challenge, Proof: f.Proof}, f.Message)
 	})
 	s.test("delivery", func() {
-		s.delivery(f.Delivery, f.Challenge, f.EncryptionPrivate, f.Label, bytes.Repeat([]byte{7}, 32))
+		s.delivery(f.Delivery, f.Challenge, f, f.Label, bytes.Repeat([]byte{7}, 32))
 	})
 }
 
@@ -257,11 +271,11 @@ func (s *suite) history() {
 	keys := read[deviceFixture](s, s.file(f.KeysFixture))
 	s.test("proof", func() { s.proof(f.Proof, f.Message) })
 	s.test("current", func() {
-		s.delivery(f.Delivery, f.Proof.DeviceChallenge, keys.EncryptionPrivate, f.CurrentLabel, s.hex(f.CurrentDataKeyHex))
+		s.delivery(f.Delivery, f.Proof.DeviceChallenge, keys, f.CurrentLabel, s.hex(f.CurrentDataKeyHex))
 	})
 	for index, delivery := range f.History {
 		s.test(fmt.Sprintf("historical-%d", index), func() {
-			s.delivery(delivery, f.Proof.DeviceChallenge, keys.EncryptionPrivate, f.HistoricalLabel, s.hex(f.HistoricalDataKeyHex))
+			s.delivery(delivery, f.Proof.DeviceChallenge, keys, f.HistoricalLabel, s.hex(f.HistoricalDataKeyHex))
 		})
 	}
 }

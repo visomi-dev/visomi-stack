@@ -373,6 +373,20 @@ func OpenDelivery(pkcs8 []byte, expected DeliveryBinding, d Delivery) ([]byte, e
 	return openDelivery(key, d)
 }
 
+// OpenDelivery opens a grant using the encryption key already held by the identity.
+func (i *Identity) OpenDelivery(expected DeliveryBinding, d Delivery) ([]byte, error) {
+	if !i.valid() {
+		return nil, KeyInvalid
+	}
+	if !d.valid() || !expected.valid() {
+		return nil, Malformed
+	}
+	if d.Binding != expected {
+		return nil, ContextMismatch
+	}
+	return openDelivery(i.encryption, d)
+}
+
 func openDelivery(key *rsa.PrivateKey, d Delivery) ([]byte, error) {
 	label, err := DeliveryLabel(d.Binding)
 	if err != nil {
