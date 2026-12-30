@@ -87,7 +87,8 @@ class BrowserSessionTest {
         val originalWindowGone = Condition<UiDevice, Boolean> {
             var gone = false
             instrumentation.runOnMainSync {
-                gone = firstActivity.isFinishing && firstActivity.isDestroyed &&
+                gone = firstActivity.isFinishing &&
+                    firstActivity.isDestroyed &&
                     !firstActivity.window.decorView.isAttachedToWindow
             }
             gone
