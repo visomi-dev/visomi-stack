@@ -242,9 +242,15 @@ export const nxProjectConfig = '{apps,libs}/**/project.json';
 export const noE2e = [
   'docs/**',
   '**/*.md',
+  'apps/web/api/{src/api-contract*.ts,tools/api-contract.mjs}',
+  'libs/shared/api-contract/**',
   '.env.example',
+  '.prettierignore',
   '**/eslint.config.{js,cjs,mjs,ts,cts,mts}',
   'libs/tooling/**',
+  // Native vault conformance runs in the platform CI jobs.
+  'libs/go/vault/.gitignore',
+  'libs/go/vault/**',
   '.github/workflows/release-stack.yml',
   // Deployment and operator commands have their own checks.
   'tools/deployment/{affected.spec,bimi-check,bimi-check.spec,branding-cli.spec,jaeger-check,reset-all-data,reset-all-data.spec,reset-all-data.integration,resolve-browser-error,resolve-browser-error.spec,smoke,telemetry-report,telemetry-report.spec}.mjs',
