@@ -1,0 +1,35 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "android-app-e2e",
+  "sourceRoot": "apps/android/app-e2e",
+  "projectType": "application",
+  "tags": ["scope:android", "type:e2e", "platform:android"],
+  "implicitDependencies": ["android-app"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": ["...", "{workspaceRoot}/apps/android/.editorconfig"],
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app-e2e lint"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app-e2e typecheck"
+      }
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app-e2e e2e"
+      }
+    }
+  }
+}
