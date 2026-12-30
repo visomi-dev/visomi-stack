@@ -53,12 +53,19 @@ The server can see the data it needs for syncing: account, vault and device iden
 
 You can delete the whole vault from the app. This deletes the encrypted copies in the cloud and their records in the live database. Encrypted copies can remain on your devices. If you delete a single item, its encrypted data is kept for at least 30 days. There is currently no automatic cleanup after that period. While the vault exists, a minimal record without the content also remains.
 
+Browser notifications are optional and off by default. You can turn them on under **Notifications**.
+
+- **What we keep.** We keep a subscription identifier, the date it was created, the delivery address and the language. We also keep a public key and a secret to encrypt messages. We link the subscription to your account and session. If the browser provides a Vault device identifier, we link it to that device too.
+- **What we send.** The message is encrypted for your browser. It contains only a version number and the type of notice. Your browser shows a preset message. You can send yourself a test notice.
+- **When we delete it.** We delete the server record when you turn notifications off in Stack, replace the subscription or sign out. We also delete it when the session or linked Vault device is revoked or deleted, when the push service reports the subscription is gone, or when your account is deleted. If your session expires, it stops receiving notices. Session expiry and blocking notifications in your browser don't automatically delete the server record.
+
 ## Cookies and data in your browser
 
 - **Session cookie.** When you use your account, Stack uses one necessary cookie of its own to keep you signed in. It lasts up to 30 days, and scripts on the page can't read it. We don't use advertising cookies.
 - **Preferences.** Your browser keeps your theme and your choice about sharing usage data until you change or clear them.
 - **Temporary data.** A tab can keep an invitation or a pending step while you finish signing in or setting up the vault.
 - **Vault.** Your browser keeps encrypted notes, protected keys and pairing and sync data. They have no expiry date.
+- **Notifications.** Your browser keeps your notification permission, the subscription and the code that runs in the background to show notices. When you turn notifications off in Stack, we ask your browser to remove its subscription. The subscription can stay in your browser after the server record is deleted, for example when you sign out.
 
 If you clear the site's data, you can lose vault keys that exist only in that browser.
 
@@ -77,7 +84,8 @@ We use these providers to run Stack:
 - **Railway:** hosts the application, the database and the encrypted files. The servers are in Virginia, United States.
 - **Cloudflare:** receives connections to the site and passes them to our server.
 - **Mailgun:** sends verification, sign-in, security and invitation emails. It receives your email address and the content of the message.
-- **Google:** takes part only if you choose to sign in with Google.
+- **Google:** handles Google sign-in if you choose it.
+- **Browser push services:** the service your browser uses, such as Google, Mozilla, Apple or Microsoft, delivers the encrypted message. It receives the delivery address and the type of notice.
 
 This means your data is processed outside Mexico. Railway and Cloudflare also receive technical data about your connection, such as your IP address, to deliver the site. Providers can keep technical logs and backups under their own rules.
 

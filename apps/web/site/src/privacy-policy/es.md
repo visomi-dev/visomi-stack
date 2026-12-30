@@ -53,12 +53,19 @@ El servidor sí puede ver los datos necesarios para sincronizar: identificadores
 
 Puedes eliminar la bóveda completa desde la app. Al hacerlo, se borran las copias cifradas de la nube y sus registros en la base de datos en uso. Pueden quedar copias cifradas en tus dispositivos. Si eliminas solo un elemento, sus datos cifrados se conservan al menos 30 días. Hoy no hay una limpieza automática después de ese plazo. Mientras exista la bóveda, también queda un registro mínimo sin el contenido.
 
+Las notificaciones del navegador son opcionales y vienen desactivadas. Puedes activarlas en **Notificaciones**.
+
+- **Qué guardamos.** Guardamos un identificador de la suscripción, la fecha en que se creó, la dirección de entrega y el idioma. También guardamos una clave pública y un secreto para cifrar los mensajes. Vinculamos la suscripción a tu cuenta y a tu sesión. Si el navegador envía un identificador de dispositivo de Vault, también la vinculamos a ese dispositivo.
+- **Qué enviamos.** El mensaje va cifrado para tu navegador. Solo contiene un número de versión y el tipo de aviso. Tu navegador muestra un mensaje predefinido. Puedes enviarte un aviso de prueba.
+- **Cuándo lo borramos.** Borramos el registro del servidor cuando desactivas las notificaciones en Stack, reemplazas la suscripción o cierras sesión. También lo borramos cuando se revoca o se elimina la sesión o el dispositivo de Vault vinculado, cuando el servicio de notificaciones avisa que la suscripción ya no existe o cuando se elimina tu cuenta. Si tu sesión vence, deja de recibir avisos. El registro del servidor no se borra de forma automática si tu sesión vence o si bloqueas las notificaciones en tu navegador.
+
 ## Cookies y datos en tu navegador
 
 - **Cookie de sesión.** Al usar tu cuenta, Stack usa una cookie propia y necesaria para mantenerla abierta. Dura hasta 30 días y los scripts de la página no pueden leerla. No usamos cookies publicitarias.
 - **Preferencias.** Tu navegador guarda el tema y tu decisión sobre compartir datos de uso hasta que los cambies o los borres.
 - **Datos temporales.** Una pestaña puede guardar una invitación o un paso pendiente mientras terminas de entrar o de configurar la bóveda.
 - **Vault.** Tu navegador guarda notas cifradas, claves protegidas y datos de vinculación y sincronización. No tienen fecha de vencimiento.
+- **Notificaciones.** Tu navegador guarda el permiso de notificaciones, la suscripción y el código que se ejecuta en segundo plano para mostrar los avisos. Cuando desactivas las notificaciones en Stack, le pedimos a tu navegador que quite su suscripción. La suscripción puede quedarse en tu navegador aunque se borre el registro del servidor, por ejemplo, al cerrar sesión.
 
 Si borras los datos del sitio, puedes perder claves de la bóveda que solo existan en ese navegador.
 
@@ -77,7 +84,8 @@ Usamos estos proveedores para que Stack funcione:
 - **Railway:** aloja la aplicación, la base de datos y los archivos cifrados. Los servidores están en Virginia, Estados Unidos.
 - **Cloudflare:** recibe las conexiones al sitio y las lleva a nuestro servidor.
 - **Mailgun:** envía los correos de verificación, acceso, seguridad e invitación. Recibe tu correo y el contenido del mensaje.
-- **Google:** participa solo si eliges entrar con Google.
+- **Google:** se encarga del inicio de sesión con Google si eliges esa opción.
+- **Servicios de notificaciones del navegador:** el servicio que usa tu navegador, como Google, Mozilla, Apple o Microsoft, entrega el mensaje cifrado. Recibe la dirección de entrega y el tipo de aviso.
 
 Esto significa que tus datos se procesan fuera de México. Railway y Cloudflare también reciben datos técnicos de tu conexión, como tu dirección IP, para entregar el sitio. Los proveedores pueden conservar registros técnicos y respaldos según sus propias reglas.
 
