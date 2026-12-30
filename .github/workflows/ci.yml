@@ -93,7 +93,19 @@ jobs:
           if [ "$E2E_MODE" = full ]; then
             vault=true
           else
-            git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/go/vault libs/shared/db/fixtures > "$RUNNER_TEMP/vault-paths"
+            # These imports belong to the interoperability check, outside the Go project graph.
+            git diff --name-only "$NX_BASE" "$NX_HEAD" -- \
+              libs/go/vault \
+              libs/shared/db/fixtures \
+              apps/web/vault/src/app/db/example-pairing-code.ts \
+              libs/shared/db/src/index.ts \
+              libs/shared/db/src/lib/crypto-contract.ts \
+              libs/shared/db/src/lib/device-contract.ts \
+              libs/shared/db/src/lib/vault-contract.ts \
+              libs/web/frontend/db/src/index.ts \
+              libs/web/frontend/db/src/lib/crypto/cipher.ts \
+              libs/web/frontend/db/src/lib/crypto/devices.ts > "$RUNNER_TEMP/vault-paths"
+            git diff --name-only -G'@serenity-kit/opaque' "$NX_BASE" "$NX_HEAD" -- package.json >> "$RUNNER_TEMP/vault-paths"
             if [ -s "$RUNNER_TEMP/vault-paths" ]; then
               vault=true
             fi

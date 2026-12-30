@@ -4,6 +4,7 @@
   "sourceRoot": "libs/go/vault",
   "projectType": "library",
   "tags": ["scope:shared", "type:util"],
+  "implicitDependencies": ["!web-vault", "!web-frontend-db"],
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
