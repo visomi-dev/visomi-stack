@@ -360,28 +360,50 @@ test('opens an activity notification in the current document', { tag: '@push' },
 
   await page.locator('html').evaluate((html) => html.setAttribute('data-push-document', 'original'));
 
+  const workerUrl = `${scope}push-worker.js`;
+  const isPushWorker = (candidate: Worker) => candidate.url() === workerUrl;
+  const worker = await (context.serviceWorkers().find(isPushWorker) ??
+    context.waitForEvent('serviceworker', isPushWorker));
+
+  type PushWorkerGlobal = {
+    registration: ServiceWorkerRegistration;
+    notificationShown: Promise<void>;
+  };
+
+  await worker.evaluate(() => {
+    const service = globalThis as unknown as PushWorkerGlobal;
+    const { registration } = service;
+    const showNotification = registration.showNotification.bind(registration);
+
+    service.notificationShown = new Promise<void>((resolve) => {
+      registration.showNotification = (...args) => {
+        const shown = showNotification(...args);
+
+        resolve(shown);
+
+        return shown;
+      };
+    });
+  });
+
   await cdp.send('ServiceWorker.deliverPushMessage', {
     origin,
     registrationId: registrationId!,
     data: JSON.stringify({ v: 1, kind: 'activity' }),
   });
 
-  const workerUrl = `${scope}push-worker.js`;
-  const isPushWorker = (candidate: Worker) => candidate.url() === workerUrl;
-  const worker = await (context.serviceWorkers().find(isPushWorker) ??
-    context.waitForEvent('serviceworker', isPushWorker));
+  const bodies = await worker.evaluate(async () => {
+    const { registration, notificationShown } = globalThis as unknown as PushWorkerGlobal;
 
-  await expect
-    .poll(() =>
-      worker.evaluate(async () => {
-        const { registration } = globalThis as unknown as { registration: ServiceWorkerRegistration };
+    // Querying Chromium's notifications can interfere with an in-flight showNotification call.
+    await notificationShown;
 
-        const notices = await registration.getNotifications({ tag: 'activity' });
+    const notices = await registration.getNotifications({ tag: 'activity' });
 
-        return notices.map(({ body }) => body);
-      }),
-    )
-    .toContain('You have new activity');
+    return notices.map(({ body }) => body);
+  });
+
+  expect(bodies).toContain('You have new activity');
 
   await clickNotification(worker);
 
