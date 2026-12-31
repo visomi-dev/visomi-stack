@@ -1,6 +1,7 @@
 package dev.visomi.stack
 
 import android.util.Base64
+import androidx.annotation.StringRes
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketException
@@ -17,37 +18,46 @@ private const val RATE_LIMITED = 429
 private const val PRODUCT = "visomi-stack"
 private const val DOMAIN = "private-resources"
 
-internal enum class VaultNotice {
-    WordsRejected,
-    SessionExpired,
-    VerifySession,
-    Offline,
-    Conflict,
-    RateLimited,
-    NoVault,
-    Saved,
-    InactivityLocked,
-    InactivitySaveUnconfirmed,
-    RotationRequired,
-    Unavailable
+internal enum class VaultNotice(@get:StringRes val message: Int) {
+    WordsRejected(R.string.vault_words_rejected),
+    SessionExpired(R.string.vault_session_expired),
+    VerifySession(R.string.vault_verify_session),
+    Offline(R.string.vault_offline),
+    Conflict(R.string.vault_conflict),
+    RateLimited(R.string.vault_rate_limited),
+    NoVault(R.string.vault_no_existing),
+    Saved(R.string.vault_saved),
+    InactivityLocked(R.string.vault_inactivity_locked),
+    InactivitySaveUnconfirmed(R.string.vault_inactivity_save_unconfirmed),
+    RotationRequired(R.string.vault_rotation_required),
+    Unavailable(R.string.vault_unavailable),
+    PasskeyUnsupported(R.string.vault_passkey_unsupported),
+    PasskeyCancelled(R.string.vault_passkey_cancelled),
+    PasskeyMissing(R.string.vault_passkey_missing),
+    PasskeyAssociation(R.string.vault_passkey_association),
+    PasskeyAdded(R.string.vault_passkey_added),
+    PasskeyRemoved(R.string.vault_passkey_removed)
 }
 
 internal class VaultFailure(val notice: VaultNotice) : IOException("Vault operation failed")
 
 internal fun vaultNotice(error: Exception): VaultNotice = when (error) {
     is VaultFailure -> error.notice
-    is HttpFailure -> when {
-        error.code == "reauthentication_required" -> VaultNotice.VerifySession
-        error.status == HttpURLConnection.HTTP_UNAUTHORIZED -> VaultNotice.SessionExpired
-        error.code == "csrf_invalid" -> VaultNotice.SessionExpired
-        error.code == "key_scope_uninitialized" -> VaultNotice.NoVault
-        error.code == "rotation_required" || error.code == "nonce_budget_exhausted" ->
-            VaultNotice.RotationRequired
-        error.code in conflictCodes -> VaultNotice.Conflict
-        error.status == RATE_LIMITED -> VaultNotice.RateLimited
-        else -> VaultNotice.Unavailable
-    }
+    is HttpFailure -> httpVaultNotice(error)
     is UnknownHostException, is SocketException, is SocketTimeoutException -> VaultNotice.Offline
+    else -> VaultNotice.Unavailable
+}
+
+private fun httpVaultNotice(error: HttpFailure): VaultNotice = when {
+    error.code == "reauthentication_required" -> VaultNotice.VerifySession
+    error.status == HttpURLConnection.HTTP_UNAUTHORIZED -> VaultNotice.SessionExpired
+    error.code == "csrf_invalid" -> VaultNotice.SessionExpired
+    error.code == "passkey_invalid" -> VaultNotice.PasskeyAssociation
+    error.code == "key_scope_uninitialized" -> VaultNotice.NoVault
+    error.code == "rotation_required" || error.code == "nonce_budget_exhausted" ->
+        VaultNotice.RotationRequired
+    error.code in conflictCodes -> VaultNotice.Conflict
+    error.status == RATE_LIMITED -> VaultNotice.RateLimited
     else -> VaultNotice.Unavailable
 }
 
@@ -64,7 +74,7 @@ internal class VaultHttp(
     private val cookies: SessionCookies,
     val origin: String,
     owner: String,
-    private val current: () -> Unit
+    val current: () -> Unit
 ) {
     val csrf: String
 
@@ -73,6 +83,13 @@ internal class VaultHttp(
         val (account, proof) = api.authenticated(cookies)
         if (account.id != owner) throw VaultFailure(VaultNotice.SessionExpired)
         csrf = proof
+    }
+
+    fun passkey(path: String, body: JSONObject): JSONObject {
+        current()
+        val result = api.request("/api/auth/passkeys/vault$path", cookies, body, csrf)
+        current()
+        return result
     }
 
     fun call(path: String, body: JSONObject? = null): JSONObject {
@@ -132,7 +149,17 @@ internal class VaultCrypto : AutoCloseable {
     fun bytes(operation: String, argument: JSONObject = JSONObject()): ByteArray =
         argument.toString().toByteArray(Charsets.UTF_8).useBytes {
             val result = session.invoke(operation, it)
-            val data = result.data ?: byteArrayOf()
+            val delivered = result.data ?: byteArrayOf()
+            val data = if (operation == "passkey-assertion") {
+                try {
+                    delivered.copyOf()
+                } finally {
+                    delivered.fill(0)
+                    result.clear()
+                }
+            } else {
+                delivered
+            }
             if (result.code.isNotEmpty()) {
                 data.fill(0)
                 val notice = when (result.code) {
@@ -142,6 +169,12 @@ internal class VaultCrypto : AutoCloseable {
                         VaultNotice.Unavailable
                     }
                     "revision-conflict" -> VaultNotice.Conflict
+                    "passkey-prf-unavailable" -> VaultNotice.PasskeyUnsupported
+                    "context-mismatch" -> if (operation.startsWith("passkey-")) {
+                        VaultNotice.PasskeyAssociation
+                    } else {
+                        VaultNotice.Unavailable
+                    }
                     else -> VaultNotice.Unavailable
                 }
                 throw VaultFailure(notice)

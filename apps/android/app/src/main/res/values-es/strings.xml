@@ -37,4 +37,32 @@
     <string name="vault_unavailable">La bóveda no está disponible en este momento. Vuelve a intentarlo.</string>
     <string name="vault_open_changed">La bóveda cambió mientras la abrías. Vuelve a intentarlo.</string>
     <string name="vault_rotation_required">Hay que actualizar la clave de la bóveda. Ábrela en la web antes de volver a intentarlo.</string>
+    <string name="vault_passkey_open">Abrir con una llave de acceso</string>
+    <string name="vault_passkey_add">Añadir una llave de acceso para la bóveda</string>
+    <string name="vault_passkey_remove">Quitar el desbloqueo con llave de acceso</string>
+    <string name="vault_passkey_words_replace">
+        Si usas las palabras de recuperación, este teléfono se vinculará como un dispositivo
+        nuevo. Después podrás configurar otra llave de acceso. El dispositivo anterior seguirá
+        en la lista hasta que lo quites en la web.
+    </string>
+    <string name="vault_passkey_unsupported">
+        Este proveedor de llaves de acceso no admite el desbloqueo de la bóveda privada. Puedes
+        usar las palabras de recuperación.
+    </string>
+    <string name="vault_passkey_cancelled">Se canceló la solicitud de la llave de acceso.</string>
+    <string name="vault_passkey_missing">
+        La llave de acceso de la bóveda no está disponible. Usa tus palabras de recuperación
+        para continuar.
+    </string>
+    <string name="vault_passkey_association">
+        No se pudo verificar la llave de acceso para esta aplicación y bóveda. Revisa la
+        configuración de la aplicación y el dominio, o usa las palabras de recuperación.
+    </string>
+    <string name="vault_passkey_added">
+        Ya puedes abrir esta bóveda con una llave de acceso en este teléfono.
+    </string>
+    <string name="vault_passkey_removed">
+        Se quitó el desbloqueo con llave de acceso de esta bóveda en este teléfono. Puedes
+        borrar la credencial en tu proveedor de llaves de acceso.
+    </string>
 </resources>

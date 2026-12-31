@@ -219,6 +219,23 @@ func WrappingAAD(c WrappingContext) ([]byte, error) {
 		c.Key.Generation, c.OwnerID, c.DeviceID, c.Method, c.MethodID, c.Origin})
 }
 
+// PasskeyPRFInput computes the WebAuthn PRF input for a passkey wrapping context.
+func PasskeyPRFInput(context WrappingContext) ([]byte, error) {
+	if context.Method != "passkey-prf" {
+		return nil, Malformed
+	}
+	aad, err := WrappingAAD(context)
+	if err != nil {
+		return nil, err
+	}
+	input, err := encode([]any{"visomi.prf", 1, string(aad)})
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256(input)
+	return digest[:], nil
+}
+
 type WrappedKey struct {
 	Format     string          `json:"format"`
 	Version    int             `json:"version"`

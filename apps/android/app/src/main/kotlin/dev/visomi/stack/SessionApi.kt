@@ -81,10 +81,15 @@ internal class SessionApi(private val origin: String, private val vaultPage: Boo
                 connection.writeJson(body, origin, requireNotNull(csrf), path == NATIVE_EXCHANGE)
             }
             val status = connection.responseCode
-            val expected = if (path == "/api/auth/logout") NO_CONTENT else HttpURLConnection.HTTP_OK
+            val expected = when (path) {
+                "/api/auth/passkeys/vault/registration/verify" -> HttpURLConnection.HTTP_CREATED
+                "/api/auth/passkeys/vault/authentication/verify",
+                "/api/auth/logout" -> NO_CONTENT
+                else -> HttpURLConnection.HTTP_OK
+            }
             if (status != expected) throw connection.failure(status)
             connection.receiveCookies(url, cookies)
-            return if (status == NO_CONTENT) {
+            return if (status == NO_CONTENT || status == HttpURLConnection.HTTP_CREATED) {
                 JSONObject()
             } else {
                 connection.inputStream.use {

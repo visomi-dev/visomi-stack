@@ -6,6 +6,7 @@ import android.os.SystemClock
 private const val VAULT_IDLE_MS = 5 * 60_000L
 
 internal class VaultInactivity(private val elapsedRealtime: () -> Long) {
+    @Volatile
     private var deadline: Long? = null
 
     fun open() {
@@ -33,6 +34,8 @@ internal class VaultInactivity(private val elapsedRealtime: () -> Long) {
 internal class VaultDeadline(private val main: Handler, private val onExpire: () -> Unit) {
     private val inactivity = VaultInactivity(SystemClock::elapsedRealtime)
     private val checkDeadline = Runnable { checkInactivity() }
+    val hasTime: Boolean
+        get() = (inactivity.remaining() ?: 0L) > 0L
 
     fun open() {
         inactivity.open()

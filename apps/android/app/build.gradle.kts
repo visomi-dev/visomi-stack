@@ -133,5 +133,7 @@ dependencies {
     implementation(files(vaultAar).builtBy(bindVault))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.foundation:foundation:1.8.3")
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     testImplementation("junit:junit:4.13.2")
 }

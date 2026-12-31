@@ -40,9 +40,9 @@ private const val NOTE_MIN_LINES = 3
 private const val NOTE_MAX_LINES = 8
 
 @Composable
-internal fun VaultScreen(vault: VaultModel, renew: () -> Unit) {
+internal fun VaultScreen(vault: VaultModel, renew: () -> Unit, prompt: () -> VaultPrompt) {
     if (!vault.visible) {
-        vault.notice?.let { Status(stringResource(it.message())) }
+        vault.notice?.let { Status(stringResource(it.message)) }
         SessionButton(stringResource(R.string.vault_title)) { vault.list() }
         return
     }
@@ -56,7 +56,7 @@ internal fun VaultScreen(vault: VaultModel, renew: () -> Unit) {
     val message = if (notice == VaultNotice.Conflict && !vault.opened) {
         R.string.vault_open_changed
     } else {
-        notice?.message()
+        notice?.message
     }
     if (message != null) Status(stringResource(message))
     if (vault.busy) Status(stringResource(R.string.vault_working))
@@ -71,8 +71,9 @@ internal fun VaultScreen(vault: VaultModel, renew: () -> Unit) {
     val entry = vault.selected
     when {
         entry == null -> Directory(vault)
-        vault.opened -> Note(vault)
-        else -> key(entry.target) { Recovery(vault) }
+        vault.opened -> Note(vault, prompt)
+        vault.passkeyConfigured == null && vault.busy -> Unit
+        else -> key(entry.target) { Recovery(vault, prompt) }
     }
 }
 
@@ -98,8 +99,14 @@ private fun Directory(vault: VaultModel) {
 }
 
 @Composable
-private fun Recovery(vault: VaultModel) {
+private fun Recovery(vault: VaultModel, prompt: () -> VaultPrompt) {
     var words by remember { mutableStateOf("") }
+    if (vault.passkeyConfigured == true) {
+        SessionButton(stringResource(R.string.vault_passkey_open), enabled = !vault.busy) {
+            vault.access(VaultAccess.Passkey, prompt = prompt())
+        }
+        BasicText(stringResource(R.string.vault_passkey_words_replace), style = bodyText)
+    }
     BasicText(stringResource(R.string.vault_recovery_explanation), style = bodyText)
     PrivateField(
         stringResource(R.string.vault_recovery_words),
@@ -111,14 +118,14 @@ private fun Recovery(vault: VaultModel) {
         stringResource(R.string.vault_unlock),
         enabled = !vault.busy && words.isNotBlank()
     ) {
-        vault.unlock(words)
+        vault.access(VaultAccess.Words, words = words)
         words = ""
     }
     SessionButton(stringResource(R.string.vault_back), enabled = !vault.busy) { vault.select(null) }
 }
 
 @Composable
-private fun Note(vault: VaultModel) {
+private fun Note(vault: VaultModel, prompt: () -> VaultPrompt) {
     val conflict = vault.conflicted
     val label = stringResource(R.string.vault_note)
     BasicText(label, Modifier.semantics { heading() }, style = bodyText)
@@ -140,10 +147,25 @@ private fun Note(vault: VaultModel) {
         ) { vault.save() }
     }
     if (!vault.dirty) {
+        PasskeyControl(vault, prompt)
         SessionButton(
             stringResource(R.string.vault_back),
             enabled = !vault.busy
         ) { vault.select(null) }
+    }
+}
+
+@Composable
+private fun PasskeyControl(vault: VaultModel, prompt: () -> VaultPrompt) {
+    val enabled = !vault.busy && !vault.conflicted
+    if (vault.passkeyConfigured == true) {
+        SessionButton(stringResource(R.string.vault_passkey_remove), enabled = enabled) {
+            vault.access(VaultAccess.Remove)
+        }
+    } else if (BuildConfig.AUTH_ORIGIN.startsWith("https://")) {
+        SessionButton(stringResource(R.string.vault_passkey_add), enabled = enabled) {
+            vault.access(VaultAccess.Add, prompt = prompt())
+        }
     }
 }
 
@@ -208,19 +230,4 @@ private fun localDate(value: String, locale: Locale): String {
     val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.ROOT)
     val date = format.parse(value, ParsePosition(0)) ?: return value
     return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale).format(date)
-}
-
-private fun VaultNotice.message(): Int = when (this) {
-    VaultNotice.WordsRejected -> R.string.vault_words_rejected
-    VaultNotice.SessionExpired -> R.string.vault_session_expired
-    VaultNotice.VerifySession -> R.string.vault_verify_session
-    VaultNotice.Offline -> R.string.vault_offline
-    VaultNotice.Conflict -> R.string.vault_conflict
-    VaultNotice.RateLimited -> R.string.vault_rate_limited
-    VaultNotice.NoVault -> R.string.vault_no_existing
-    VaultNotice.Saved -> R.string.vault_saved
-    VaultNotice.InactivityLocked -> R.string.vault_inactivity_locked
-    VaultNotice.InactivitySaveUnconfirmed -> R.string.vault_inactivity_save_unconfirmed
-    VaultNotice.RotationRequired -> R.string.vault_rotation_required
-    VaultNotice.Unavailable -> R.string.vault_unavailable
 }
