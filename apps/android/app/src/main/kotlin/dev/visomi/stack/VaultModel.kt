@@ -15,9 +15,9 @@ internal class VaultModel(
 ) {
     val inactivity = VaultDeadline(main, ::expire)
     private var owner: String? = null
+    private var openPrompt: VaultPrompt? = null
 
-    @Volatile
-    private var lifetime = 0
+    private val lifetime = VaultLifetime()
 
     // Owned by the session executor, including its teardown.
     private var active: OpenVault? = null
@@ -37,6 +37,8 @@ internal class VaultModel(
         private set
     var opened by mutableStateOf(false)
         private set
+    var passkeyConfigured by mutableStateOf<Boolean?>(null)
+        private set
     var draft by mutableStateOf("")
         private set
     private var saved by mutableStateOf("")
@@ -53,7 +55,9 @@ internal class VaultModel(
 
     fun list(after: String? = null) {
         visible = true
-        perform({ http, _ -> readVaultDirectory(http, after) }) { page ->
+        perform({ account, current ->
+            readVaultDirectory(connect(account, current), after)
+        }) { page ->
             entries = if (after == null) page.entries else entries + page.entries
             nextPage = page.next
             if (entries.isEmpty()) notice = VaultNotice.NoVault
@@ -64,6 +68,7 @@ internal class VaultModel(
         if (busy || dirty) return
         inactivity.close()
         selected = entry
+        passkeyConfigured = null
         notice = null
         conflicted = false
         opened = false
@@ -73,33 +78,49 @@ internal class VaultModel(
             active?.close()
             active = null
         }
+        if (entry != null) {
+            perform({ account, _ ->
+                VaultDevice.load(app, BuildConfig.AUTH_ORIGIN, account, entry.target)?.use {
+                    it.passkey != null
+                } == true
+            }) { passkeyConfigured = it }
+        }
     }
 
-    fun unlock(words: String) {
+    fun access(mode: VaultAccess, words: String = "", prompt: VaultPrompt? = null) {
         val target = selected?.target ?: return
-        if (opened) return
-        perform({ http, account ->
-            val crypto = VaultCrypto()
-            var replica: VaultReplica? = null
-            var keep = false
-            try {
-                val openedReplica = VaultEnrollment(app, crypto, target, account).open(http, words)
-                replica = openedReplica
-                val note = openedReplica.note()
-                active = OpenVault(crypto, openedReplica, VaultWriter(crypto, openedReplica))
-                keep = true
-                note
-            } finally {
-                if (!keep) {
-                    replica?.close()
-                    crypto.close()
+        if (!mode.available(opened, passkeyConfigured == true, busy) ||
+            (mode.requiresOpen && !inactivity.checkInactivity())
+        ) return
+
+        perform(
+            { account, current ->
+                when (mode) {
+                    VaultAccess.Add -> checkNotNull(active).addPasskey(
+                        app,
+                        connect(account, current),
+                        checkNotNull(prompt)
+                    )
+                    VaultAccess.Remove -> checkNotNull(active).removePasskey()
+                    VaultAccess.Words, VaultAccess.Passkey -> {
+                        val request = VaultOpenRequest(words, prompt)
+                        val http = connect(account, current)
+                        val vault = openVault(app, http, target, account, request)
+                        active = vault
+                        VaultAccessResult(vault.configured, vault.takeNote())
+                    }
                 }
+            },
+            prompt = prompt
+        ) { result ->
+            passkeyConfigured = result.configured
+            notice = result.notice
+            result.note?.let { note ->
+                draft = note
+                saved = note
+                opened = true
+                inactivity.open()
             }
-        }) { note ->
-            draft = note
-            saved = note
-            opened = true
-            inactivity.open()
         }
     }
 
@@ -110,8 +131,8 @@ internal class VaultModel(
     fun save(keepMine: Boolean = false) {
         if (!inactivity.checkInactivity()) return
         val text = draft
-        perform({ http, _ ->
-            checkNotNull(active).writer.save(http, text, keepMine)
+        perform({ account, current ->
+            checkNotNull(active).writer.save(connect(account, current), text, keepMine)
         }) {
             saved = text
             conflicted = false
@@ -121,7 +142,9 @@ internal class VaultModel(
 
     fun latest() {
         if (!inactivity.checkInactivity()) return
-        perform({ http, _ -> checkNotNull(active).writer.latest(http) }) { note ->
+        perform({ account, current ->
+            checkNotNull(active).writer.latest(connect(account, current))
+        }) { note ->
             draft = note
             saved = note
             conflicted = false
@@ -129,14 +152,17 @@ internal class VaultModel(
     }
 
     fun lock(inactivityNotice: VaultNotice? = null) {
+        lifetime.advance()
         inactivity.close()
-        lifetime++
+        openPrompt?.cancel()
+        openPrompt = null
         if (inactivityNotice == null) owner = null
         visible = false
         busy = false
         entries = emptyList()
         nextPage = null
         selected = null
+        passkeyConfigured = null
         notice = inactivityNotice
         conflicted = false
         opened = false
@@ -164,7 +190,9 @@ internal class VaultModel(
         draft = ""
         saved = ""
         perform(
-            { http, _ -> checkNotNull(active).writer.save(http, text, keepMine = false) },
+            { account, current ->
+                checkNotNull(active).writer.save(connect(account, current), text, keepMine = false)
+            },
             failure = { lock(VaultNotice.InactivitySaveUnconfirmed) }
         ) { lock(VaultNotice.InactivityLocked) }
     }
@@ -172,19 +200,24 @@ internal class VaultModel(
     // Localize all transport, protocol and platform failures without logging payloads.
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun <T> perform(
-        work: (VaultHttp, String) -> T,
+        work: (String, () -> Unit) -> T,
+        prompt: VaultPrompt? = null,
         failure: (VaultNotice) -> Unit = { notice = it },
         success: (T) -> Unit
     ) {
         val account = owner ?: return
         if (busy) return
-        val ticket = lifetime
+        val ticket = lifetime.ticket
+        val watchDeadline = prompt != null && opened
+        openPrompt = prompt
         busy = true
         requests.execute {
             val finish: () -> Unit = try {
-                val current: () -> Unit = { check(lifetime == ticket) }
+                val current: () -> Unit = {
+                    check(lifetime.isCurrent(ticket, !watchDeadline || inactivity.hasTime))
+                }
                 current()
-                val result = work(connect(account, current), account)
+                val result = work(account, current)
                 val apply = { success(result) }
                 apply
             } catch (error: Exception) {
@@ -196,24 +229,16 @@ internal class VaultModel(
                 apply
             }
             main.post {
-                if (lifetime == ticket) {
+                if (lifetime.isCurrent(ticket) &&
+                    (!watchDeadline || inactivity.checkInactivity())
+                ) {
+                    openPrompt = null
                     notice = null
                     busy = false
                     finish()
                 }
             }
         }
-    }
-}
-
-private class OpenVault(
-    private val crypto: VaultCrypto,
-    private val replica: VaultReplica,
-    val writer: VaultWriter
-) : AutoCloseable {
-    override fun close() {
-        replica.close()
-        crypto.close()
     }
 }
 

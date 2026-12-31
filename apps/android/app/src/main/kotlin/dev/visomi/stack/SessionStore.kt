@@ -5,6 +5,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -62,8 +64,21 @@ class SessionStore internal constructor(
     }
 
     // Vault custody fails closed if the file exists but cannot be authenticated.
-    internal fun read(): ByteArray {
-        val ciphertext = file.openRead().use { it.readBounded(maxBytes) }
+    internal fun read(): ByteArray = decrypt(file.openRead())
+
+    internal fun readIfPresent(): ByteArray? {
+        // openRead restores the previous record after an interrupted atomic write.
+        val input = try {
+            file.openRead()
+        } catch (error: FileNotFoundException) {
+            if (file.baseFile.exists()) throw error
+            null
+        }
+        return input?.let(::decrypt)
+    }
+
+    private fun decrypt(input: FileInputStream): ByteArray {
+        val ciphertext = input.use { it.readBounded(maxBytes) }
         require(ciphertext.size >= IV_BYTES + TAG_BYTES)
         val key = keyStore().getKey(alias, null) as? SecretKey
             ?: throw GeneralSecurityException("Missing storage key")
@@ -76,8 +91,6 @@ class SessionStore internal constructor(
         cipher.updateAAD(aad)
         return ciphertext.useBytes { cipher.doFinal(it, IV_BYTES, it.size - IV_BYTES) }
     }
-
-    internal fun exists(): Boolean = file.baseFile.exists()
 
     fun save(data: ByteArray) {
         val key = keyStore().getKey(alias, null) as? SecretKey ?: newKey()

@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         accept(intent)
         session.restore()
         setContent {
-            SessionScreen(session, ::openBrowser)
+            SessionScreen(session, ::openBrowser) { VaultPrompt(this) }
         }
     }
 
@@ -97,7 +97,11 @@ class MainActivity : ComponentActivity() {
 // Compose UI functions use PascalCase.
 @Suppress("FunctionNaming")
 @Composable
-private fun SessionScreen(session: SessionModel, openBrowser: () -> Unit) {
+private fun SessionScreen(
+    session: SessionModel,
+    openBrowser: () -> Unit,
+    prompt: () -> VaultPrompt
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -139,7 +143,7 @@ private fun SessionScreen(session: SessionModel, openBrowser: () -> Unit) {
             is SessionState.SignedIn -> {
                 Status(stringResource(R.string.signed_in_as, state.account.email))
                 SessionButton(stringResource(R.string.sign_out), onClick = session::signOut)
-                VaultScreen(session.vault, openBrowser)
+                VaultScreen(session.vault, openBrowser, prompt)
             }
         }
     }

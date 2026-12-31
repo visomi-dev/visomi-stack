@@ -40,7 +40,7 @@ private const val NOTE_MIN_LINES = 3
 private const val NOTE_MAX_LINES = 8
 
 @Composable
-internal fun VaultScreen(vault: VaultModel, renew: () -> Unit) {
+internal fun VaultScreen(vault: VaultModel, renew: () -> Unit, prompt: () -> VaultPrompt) {
     if (!vault.visible) {
         vault.notice?.let { Status(stringResource(it.message())) }
         SessionButton(stringResource(R.string.vault_title)) { vault.list() }
@@ -71,8 +71,9 @@ internal fun VaultScreen(vault: VaultModel, renew: () -> Unit) {
     val entry = vault.selected
     when {
         entry == null -> Directory(vault)
-        vault.opened -> Note(vault)
-        else -> key(entry.target) { Recovery(vault) }
+        vault.opened -> Note(vault, prompt)
+        vault.passkeyConfigured == null && vault.busy -> Unit
+        else -> key(entry.target) { Recovery(vault, prompt) }
     }
 }
 
@@ -98,8 +99,14 @@ private fun Directory(vault: VaultModel) {
 }
 
 @Composable
-private fun Recovery(vault: VaultModel) {
+private fun Recovery(vault: VaultModel, prompt: () -> VaultPrompt) {
     var words by remember { mutableStateOf("") }
+    if (vault.passkeyConfigured == true) {
+        SessionButton(stringResource(R.string.vault_passkey_open), enabled = !vault.busy) {
+            vault.access(VaultAccess.Passkey, prompt = prompt())
+        }
+        BasicText(stringResource(R.string.vault_passkey_words_replace), style = bodyText)
+    }
     BasicText(stringResource(R.string.vault_recovery_explanation), style = bodyText)
     PrivateField(
         stringResource(R.string.vault_recovery_words),
@@ -111,14 +118,14 @@ private fun Recovery(vault: VaultModel) {
         stringResource(R.string.vault_unlock),
         enabled = !vault.busy && words.isNotBlank()
     ) {
-        vault.unlock(words)
+        vault.access(VaultAccess.Words, words = words)
         words = ""
     }
     SessionButton(stringResource(R.string.vault_back), enabled = !vault.busy) { vault.select(null) }
 }
 
 @Composable
-private fun Note(vault: VaultModel) {
+private fun Note(vault: VaultModel, prompt: () -> VaultPrompt) {
     val conflict = vault.conflicted
     val label = stringResource(R.string.vault_note)
     BasicText(label, Modifier.semantics { heading() }, style = bodyText)
@@ -144,6 +151,19 @@ private fun Note(vault: VaultModel) {
             stringResource(R.string.vault_back),
             enabled = !vault.busy
         ) { vault.select(null) }
+    }
+}
+
+@Composable
+private fun PasskeyControl(vault: VaultModel, prompt: () -> VaultPrompt) {
+    if (vault.passkeyConfigured == true) {
+        SessionButton(stringResource(R.string.vault_passkey_remove), enabled = !vault.busy) {
+            vault.access(VaultAccess.Remove)
+        }
+    } else if (BuildConfig.AUTH_ORIGIN.startsWith("https://")) {
+        SessionButton(stringResource(R.string.vault_passkey_add), enabled = !vault.busy) {
+            vault.access(VaultAccess.Add, prompt = prompt())
+        }
     }
 }
 
@@ -223,4 +243,10 @@ private fun VaultNotice.message(): Int = when (this) {
     VaultNotice.InactivitySaveUnconfirmed -> R.string.vault_inactivity_save_unconfirmed
     VaultNotice.RotationRequired -> R.string.vault_rotation_required
     VaultNotice.Unavailable -> R.string.vault_unavailable
+    VaultNotice.PasskeyUnsupported -> R.string.vault_passkey_unsupported
+    VaultNotice.PasskeyCancelled -> R.string.vault_passkey_cancelled
+    VaultNotice.PasskeyMissing -> R.string.vault_passkey_missing
+    VaultNotice.PasskeyAssociation -> R.string.vault_passkey_association
+    VaultNotice.PasskeyAdded -> R.string.vault_passkey_added
+    VaultNotice.PasskeyRemoved -> R.string.vault_passkey_removed
 }

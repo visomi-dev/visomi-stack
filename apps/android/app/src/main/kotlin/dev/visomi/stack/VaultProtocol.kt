@@ -29,7 +29,13 @@ internal enum class VaultNotice {
     InactivityLocked,
     InactivitySaveUnconfirmed,
     RotationRequired,
-    Unavailable
+    Unavailable,
+    PasskeyUnsupported,
+    PasskeyCancelled,
+    PasskeyMissing,
+    PasskeyAssociation,
+    PasskeyAdded,
+    PasskeyRemoved
 }
 
 internal class VaultFailure(val notice: VaultNotice) : IOException("Vault operation failed")
@@ -40,6 +46,7 @@ internal fun vaultNotice(error: Exception): VaultNotice = when (error) {
         error.code == "reauthentication_required" -> VaultNotice.VerifySession
         error.status == HttpURLConnection.HTTP_UNAUTHORIZED -> VaultNotice.SessionExpired
         error.code == "csrf_invalid" -> VaultNotice.SessionExpired
+        error.code == "passkey_invalid" -> VaultNotice.PasskeyAssociation
         error.code == "key_scope_uninitialized" -> VaultNotice.NoVault
         error.code == "rotation_required" || error.code == "nonce_budget_exhausted" ->
             VaultNotice.RotationRequired
@@ -64,7 +71,7 @@ internal class VaultHttp(
     private val cookies: SessionCookies,
     val origin: String,
     owner: String,
-    private val current: () -> Unit
+    val current: () -> Unit
 ) {
     val csrf: String
 
@@ -73,6 +80,13 @@ internal class VaultHttp(
         val (account, proof) = api.authenticated(cookies)
         if (account.id != owner) throw VaultFailure(VaultNotice.SessionExpired)
         csrf = proof
+    }
+
+    fun passkey(path: String, body: JSONObject): JSONObject {
+        current()
+        val result = api.request("/api/auth/passkeys/vault$path", cookies, body, csrf)
+        current()
+        return result
     }
 
     fun call(path: String, body: JSONObject? = null): JSONObject {
@@ -132,7 +146,17 @@ internal class VaultCrypto : AutoCloseable {
     fun bytes(operation: String, argument: JSONObject = JSONObject()): ByteArray =
         argument.toString().toByteArray(Charsets.UTF_8).useBytes {
             val result = session.invoke(operation, it)
-            val data = result.data ?: byteArrayOf()
+            val delivered = result.data ?: byteArrayOf()
+            val data = if (operation == "passkey-assertion") {
+                try {
+                    delivered.copyOf()
+                } finally {
+                    delivered.fill(0)
+                    result.clear()
+                }
+            } else {
+                delivered
+            }
             if (result.code.isNotEmpty()) {
                 data.fill(0)
                 val notice = when (result.code) {
@@ -142,6 +166,12 @@ internal class VaultCrypto : AutoCloseable {
                         VaultNotice.Unavailable
                     }
                     "revision-conflict" -> VaultNotice.Conflict
+                    "passkey-prf-unavailable" -> VaultNotice.PasskeyUnsupported
+                    "context-mismatch" -> if (operation.startsWith("passkey-")) {
+                        VaultNotice.PasskeyAssociation
+                    } else {
+                        VaultNotice.Unavailable
+                    }
                     else -> VaultNotice.Unavailable
                 }
                 throw VaultFailure(notice)

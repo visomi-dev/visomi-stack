@@ -37,4 +37,30 @@
     <string name="vault_unavailable">The vault is unavailable right now. Try again.</string>
     <string name="vault_open_changed">The vault changed while you were opening it. Try again.</string>
     <string name="vault_rotation_required">The vault needs a key update. Open it on the web before trying again.</string>
+    <string name="vault_passkey_open">Open with passkey</string>
+    <string name="vault_passkey_add">Add a vault passkey</string>
+    <string name="vault_passkey_remove">Remove passkey unlock</string>
+    <string name="vault_passkey_words_replace">
+        Using recovery words links this phone as a new vault device. Set up a passkey again
+        afterwards. The old device stays listed until you remove it on the web.
+    </string>
+    <string name="vault_passkey_unsupported">
+        This passkey provider doesn’t support private vault unlock. You can still use recovery
+        words.
+    </string>
+    <string name="vault_passkey_cancelled">The passkey request was canceled.</string>
+    <string name="vault_passkey_missing">
+        The vault passkey is unavailable. Use your recovery words to continue.
+    </string>
+    <string name="vault_passkey_association">
+        Couldn’t verify the passkey for this app and vault. Check the app and domain setup, or
+        use recovery words.
+    </string>
+    <string name="vault_passkey_added">
+        Passkey unlock is ready for this vault on this phone.
+    </string>
+    <string name="vault_passkey_removed">
+        Passkey unlock was removed from this vault on this phone. You can delete the credential
+        in your passkey provider.
+    </string>
 </resources>

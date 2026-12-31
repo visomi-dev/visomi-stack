@@ -646,6 +646,37 @@ Manual `workflow_dispatch` runs on `main` still select every native check. Only
 those runs can refresh the shared Linux app Go, Android Gradle, and Windows app
 NuGet caches on `main`.
 
+#### Android vault passkey phone setup
+
+Build `:assembleRelease` from `apps/android/app` with
+`-PandroidReleaseOrigin=https://stack.visomi.dev`. Sign the unsigned release APK
+with an existing stable signing key. Get the SHA-256 fingerprint from
+`apksigner verify --print-certs "<signed.apk>"` or, for a Play-signed build,
+the app signing certificate in Play Console.
+
+Merge this entry into the gateway's [native apps configuration](deployment.md#native-sign-in):
+
+```json
+[
+  {
+    "id": "android",
+    "name": "Visomi Stack for Android",
+    "returnUrls": ["dev.visomi.stack:/auth/return"],
+    "android": {
+      "package": "dev.visomi.stack",
+      "sha256": ["<colon-separated-SHA-256-fingerprint>"]
+    }
+  }
+]
+```
+
+The vault RP ID is `stack.visomi.dev`. Its Digital Asset Links document
+must associate the package and signing certificate. Configure
+`AUTH_ANDROID_PASSKEY_ORIGINS=android:apk-key-hash:<base64url-certificate-sha256>`
+for server-verified Android **vault and account passkeys**. Follow the
+[origin conversion in deployment.md](deployment.md#switch-domain-modes).
+Test with a phone provider that implements WebAuthn PRF.
+
 ## Configuration and data hygiene
 
 The current API uses `HOST` and `PORT` from its process environment for networking;

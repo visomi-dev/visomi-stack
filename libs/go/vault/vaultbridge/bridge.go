@@ -44,10 +44,19 @@ type Result struct {
 	Code string
 }
 
+// Clear erases result bytes after the native caller has taken its copy.
+func (r *Result) Clear() {
+	clear(r.Data)
+	r.Data = nil
+}
+
 // Invoke accepts an operation and its JSON argument. The result's data is
 // compact JSON for structured results and raw bytes for plaintext and keys.
 func (s *Session) Invoke(operation string, input []byte) *Result {
 	data, err := s.call(operation, input)
+	if err == errNoPRF {
+		return &Result{Code: "passkey-prf-unavailable"}
+	}
 	return &Result{Data: data, Code: vault.ErrorCode(err)}
 }
 
@@ -150,6 +159,18 @@ func invoke(operation string, data []byte) ([]byte, error) {
 			Envelope string `json:"envelope"`
 		}) ([]byte, error) {
 			return result(vault.DeserializeDataEnvelope([]byte(p.Envelope)))
+		})
+	case "random-key":
+		return with(data, func(_ struct{}) ([]byte, error) { return randomKey(), nil })
+	case "passkey-create-options", "passkey-local-options", "passkey-assertion-options":
+		return passkeyOptions(operation, data)
+	case "passkey-registration", "passkey-assertion":
+		return checkPasskeyReply(operation, data)
+	case "passkey-prf-input":
+		return with(data, func(p struct {
+			Context vault.WrappingContext `json:"context"`
+		}) ([]byte, error) {
+			return vault.PasskeyPRFInput(p.Context)
 		})
 	case "wrap":
 		return with(data, func(p struct {
