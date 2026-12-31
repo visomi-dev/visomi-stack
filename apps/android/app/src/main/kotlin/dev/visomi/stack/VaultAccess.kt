@@ -8,14 +8,13 @@ internal enum class VaultAccess(val requiresOpen: Boolean) {
     Add(true),
     Remove(true);
 
-    fun available(opened: Boolean, configured: Boolean, busy: Boolean): Boolean =
-        !busy &&
-            opened == requiresOpen &&
-            when (this) {
-                Words -> true
-                Passkey, Remove -> configured
-                Add -> !configured
-            }
+    fun available(opened: Boolean, configured: Boolean, busy: Boolean): Boolean = !busy &&
+        opened == requiresOpen &&
+        when (this) {
+            Words -> true
+            Passkey, Remove -> configured
+            Add -> !configured
+        }
 }
 
 internal class VaultLifetime {
