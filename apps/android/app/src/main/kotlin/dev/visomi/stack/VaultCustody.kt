@@ -83,21 +83,19 @@ internal class VaultCustody(
         }
     }
 
-    private fun seal(dek: ByteArray, material: ByteArray): JSONObject =
-        crypto.obj(
-            "seal",
-            json("key" to dek.wire(), "context" to dataContext, "plaintext" to material.wire())
-        )
+    private fun seal(dek: ByteArray, material: ByteArray): JSONObject = crypto.obj(
+        "seal",
+        json("key" to dek.wire(), "context" to dataContext, "plaintext" to material.wire())
+    )
 
-    private fun open(dek: ByteArray, stored: JSONObject): ByteArray =
-        crypto.bytes(
-            "open",
-            json(
-                "key" to dek.wire(),
-                "context" to dataContext,
-                "envelope" to stored.getJSONObject("envelope")
-            )
+    private fun open(dek: ByteArray, stored: JSONObject): ByteArray = crypto.bytes(
+        "open",
+        json(
+            "key" to dek.wire(),
+            "context" to dataContext,
+            "envelope" to stored.getJSONObject("envelope")
         )
+    )
 }
 
 internal class VaultRecovery(val challenge: JSONObject, val material: ByteArray) {

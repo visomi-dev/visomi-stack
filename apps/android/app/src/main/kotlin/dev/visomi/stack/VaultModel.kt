@@ -45,6 +45,9 @@ internal class VaultModel(
     val dirty: Boolean
         get() = draft != saved
 
+    private val canChangePasskey: Boolean
+        get() = inactivity.checkInactivity() && opened && !dirty && !conflicted
+
     fun bindAccount(id: String) {
         if (owner != id) lock()
         if (notice == VaultNotice.SessionExpired || notice == VaultNotice.VerifySession) {
@@ -89,9 +92,12 @@ internal class VaultModel(
 
     fun access(mode: VaultAccess, words: String = "", prompt: VaultPrompt? = null) {
         val target = selected?.target ?: return
-        if (!mode.available(opened, passkeyConfigured == true, busy) ||
-            (mode.requiresOpen && (!inactivity.checkInactivity() || dirty || conflicted))
-        ) return
+        if (
+            !mode.available(opened, passkeyConfigured == true, busy) ||
+            (mode.requiresOpen && !canChangePasskey)
+        ) {
+            return
+        }
 
         perform(
             { account, current ->

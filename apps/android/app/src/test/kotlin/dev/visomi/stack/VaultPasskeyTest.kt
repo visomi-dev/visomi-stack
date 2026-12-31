@@ -5,6 +5,9 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import java.net.SocketTimeoutException
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeoutException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,9 +63,13 @@ class VaultPasskeyTest {
     @Test
     fun distinguishesCancellationMissingProviderAndAssociationFailures() {
         val failures = listOf(
+            CancellationException() to VaultNotice.PasskeyCancelled,
+            TimeoutException() to VaultNotice.PasskeyCancelled,
             CreateCredentialCancellationException() to VaultNotice.PasskeyCancelled,
             GetCredentialCancellationException() to VaultNotice.PasskeyCancelled,
             NoCredentialException() to VaultNotice.PasskeyMissing,
+            ExecutionException(NoCredentialException()) to VaultNotice.PasskeyMissing,
+            ExecutionException(TimeoutException()) to VaultNotice.Unavailable,
             GetCredentialUnsupportedException() to VaultNotice.PasskeyUnsupported,
             SecurityException() to VaultNotice.PasskeyAssociation
         )

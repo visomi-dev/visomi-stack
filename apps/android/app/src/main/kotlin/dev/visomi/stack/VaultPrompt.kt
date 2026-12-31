@@ -40,26 +40,24 @@ internal class VaultPrompt(private val activity: Activity) {
     private val pending = AtomicReference<CompletableFuture<String>?>()
     private val callbackExecutor = Executor { it.run() }
 
-    fun create(options: String): String =
-        ask<CreateCredentialResponse, CreateCredentialException>(
-            read = { (it as? CreatePublicKeyCredentialResponse)?.registrationResponseJson }
-        ) { callback ->
-            manager.createCredentialAsync(
-                activity,
-                CreatePublicKeyCredentialRequest(options),
-                signal,
-                callbackExecutor,
-                callback
-            )
-        }
+    fun create(options: String): String = ask<CreateCredentialResponse, CreateCredentialException>(
+        read = { (it as? CreatePublicKeyCredentialResponse)?.registrationResponseJson }
+    ) { callback ->
+        manager.createCredentialAsync(
+            activity,
+            CreatePublicKeyCredentialRequest(options),
+            signal,
+            callbackExecutor,
+            callback
+        )
+    }
 
-    fun get(options: String): String =
-        ask<GetCredentialResponse, GetCredentialException>(
-            read = { (it.credential as? PublicKeyCredential)?.authenticationResponseJson }
-        ) { callback ->
-            val request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options)))
-            manager.getCredentialAsync(activity, request, signal, callbackExecutor, callback)
-        }
+    fun get(options: String): String = ask<GetCredentialResponse, GetCredentialException>(
+        read = { (it.credential as? PublicKeyCredential)?.authenticationResponseJson }
+    ) { callback ->
+        val request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options)))
+        manager.getCredentialAsync(activity, request, signal, callbackExecutor, callback)
+    }
 
     fun cancel() {
         pending.get()?.cancel(false)
@@ -79,18 +77,19 @@ internal class VaultPrompt(private val activity: Activity) {
                 start(answer, read, launch)
             }
         }
-        return try {
-            answer.get(SHEET_SECONDS, TimeUnit.SECONDS)
-        } catch (_: CancellationException) {
-            throw VaultFailure(VaultNotice.PasskeyCancelled)
-        } catch (_: TimeoutException) {
+        val result: Result<String> = try {
+            Result.success(answer.get(SHEET_SECONDS, TimeUnit.SECONDS))
+        } catch (error: CancellationException) {
+            Result.failure(error)
+        } catch (error: TimeoutException) {
             cancel()
-            throw VaultFailure(VaultNotice.PasskeyCancelled)
+            Result.failure(error)
         } catch (error: ExecutionException) {
-            throw VaultFailure(promptNotice(error.cause))
+            Result.failure(error)
         } finally {
             pending.compareAndSet(answer, null)
         }
+        return result.getOrElse { throw VaultFailure(promptNotice(it)) }
     }
 
     private fun <T : Any, E : Exception> start(
@@ -125,20 +124,25 @@ internal class VaultPrompt(private val activity: Activity) {
     }
 }
 
-internal fun promptNotice(error: Throwable?): VaultNotice = when (error) {
-    is VaultFailure -> error.notice
-    is CreateCredentialCancellationException,
-    is GetCredentialCancellationException -> VaultNotice.PasskeyCancelled
-    is NoCredentialException,
-    is CreateCredentialNoCreateOptionException -> VaultNotice.PasskeyMissing
-    is CreateCredentialProviderConfigurationException,
-    is GetCredentialProviderConfigurationException,
-    is CreateCredentialUnsupportedException,
-    is GetCredentialUnsupportedException -> VaultNotice.PasskeyUnsupported
-    is CreatePublicKeyCredentialDomException -> domNotice(error.domError is SecurityError)
-    is GetPublicKeyCredentialDomException -> domNotice(error.domError is SecurityError)
-    is SecurityException -> VaultNotice.PasskeyAssociation
-    else -> VaultNotice.Unavailable
+internal fun promptNotice(error: Throwable?): VaultNotice {
+    if (error is CancellationException || error is TimeoutException) {
+        return VaultNotice.PasskeyCancelled
+    }
+    return when (val failure = (error as? ExecutionException)?.cause ?: error) {
+        is VaultFailure -> failure.notice
+        is CreateCredentialCancellationException,
+        is GetCredentialCancellationException -> VaultNotice.PasskeyCancelled
+        is NoCredentialException,
+        is CreateCredentialNoCreateOptionException -> VaultNotice.PasskeyMissing
+        is CreateCredentialProviderConfigurationException,
+        is GetCredentialProviderConfigurationException,
+        is CreateCredentialUnsupportedException,
+        is GetCredentialUnsupportedException -> VaultNotice.PasskeyUnsupported
+        is CreatePublicKeyCredentialDomException -> domNotice(failure.domError is SecurityError)
+        is GetPublicKeyCredentialDomException -> domNotice(failure.domError is SecurityError)
+        is SecurityException -> VaultNotice.PasskeyAssociation
+        else -> VaultNotice.Unavailable
+    }
 }
 
 private fun domNotice(security: Boolean): VaultNotice =

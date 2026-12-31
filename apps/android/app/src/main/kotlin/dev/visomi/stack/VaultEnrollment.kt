@@ -97,20 +97,18 @@ internal class VaultEnrollment(
         membership: VaultMembership,
         device: VaultDevice,
         recovery: VaultRecovery
-    ): VaultReplica {
-        return prepareReplica(crypto, target, owner, device) { replica ->
-            val enrollment = membership.enrollment(device.id)
-            if (enrollment == DeviceEnrollment.Revoked) device.replaceIdentity(crypto)
-            if (enrollment == DeviceEnrollment.Active) {
-                replica.install(membership)
-            } else {
-                val approval = approve(http, membership, device, recovery)
-                replica.refresh(http, approval)
-            }
-            replica.pull(http)
-            http.current()
-            device.commit()
+    ): VaultReplica = prepareReplica(crypto, target, owner, device) { replica ->
+        val enrollment = membership.enrollment(device.id)
+        if (enrollment == DeviceEnrollment.Revoked) device.replaceIdentity(crypto)
+        if (enrollment == DeviceEnrollment.Active) {
+            replica.install(membership)
+        } else {
+            val approval = approve(http, membership, device, recovery)
+            replica.refresh(http, approval)
         }
+        replica.pull(http)
+        http.current()
+        device.commit()
     }
 
     private fun roster(http: VaultHttp): JSONObject = http.call("${target.path}/devices")

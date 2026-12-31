@@ -1,6 +1,7 @@
 package dev.visomi.stack
 
 import android.util.Base64
+import androidx.annotation.StringRes
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketException
@@ -17,44 +18,46 @@ private const val RATE_LIMITED = 429
 private const val PRODUCT = "visomi-stack"
 private const val DOMAIN = "private-resources"
 
-internal enum class VaultNotice {
-    WordsRejected,
-    SessionExpired,
-    VerifySession,
-    Offline,
-    Conflict,
-    RateLimited,
-    NoVault,
-    Saved,
-    InactivityLocked,
-    InactivitySaveUnconfirmed,
-    RotationRequired,
-    Unavailable,
-    PasskeyUnsupported,
-    PasskeyCancelled,
-    PasskeyMissing,
-    PasskeyAssociation,
-    PasskeyAdded,
-    PasskeyRemoved
+internal enum class VaultNotice(@get:StringRes val message: Int) {
+    WordsRejected(R.string.vault_words_rejected),
+    SessionExpired(R.string.vault_session_expired),
+    VerifySession(R.string.vault_verify_session),
+    Offline(R.string.vault_offline),
+    Conflict(R.string.vault_conflict),
+    RateLimited(R.string.vault_rate_limited),
+    NoVault(R.string.vault_no_existing),
+    Saved(R.string.vault_saved),
+    InactivityLocked(R.string.vault_inactivity_locked),
+    InactivitySaveUnconfirmed(R.string.vault_inactivity_save_unconfirmed),
+    RotationRequired(R.string.vault_rotation_required),
+    Unavailable(R.string.vault_unavailable),
+    PasskeyUnsupported(R.string.vault_passkey_unsupported),
+    PasskeyCancelled(R.string.vault_passkey_cancelled),
+    PasskeyMissing(R.string.vault_passkey_missing),
+    PasskeyAssociation(R.string.vault_passkey_association),
+    PasskeyAdded(R.string.vault_passkey_added),
+    PasskeyRemoved(R.string.vault_passkey_removed)
 }
 
 internal class VaultFailure(val notice: VaultNotice) : IOException("Vault operation failed")
 
 internal fun vaultNotice(error: Exception): VaultNotice = when (error) {
     is VaultFailure -> error.notice
-    is HttpFailure -> when {
-        error.code == "reauthentication_required" -> VaultNotice.VerifySession
-        error.status == HttpURLConnection.HTTP_UNAUTHORIZED -> VaultNotice.SessionExpired
-        error.code == "csrf_invalid" -> VaultNotice.SessionExpired
-        error.code == "passkey_invalid" -> VaultNotice.PasskeyAssociation
-        error.code == "key_scope_uninitialized" -> VaultNotice.NoVault
-        error.code == "rotation_required" || error.code == "nonce_budget_exhausted" ->
-            VaultNotice.RotationRequired
-        error.code in conflictCodes -> VaultNotice.Conflict
-        error.status == RATE_LIMITED -> VaultNotice.RateLimited
-        else -> VaultNotice.Unavailable
-    }
+    is HttpFailure -> httpVaultNotice(error)
     is UnknownHostException, is SocketException, is SocketTimeoutException -> VaultNotice.Offline
+    else -> VaultNotice.Unavailable
+}
+
+private fun httpVaultNotice(error: HttpFailure): VaultNotice = when {
+    error.code == "reauthentication_required" -> VaultNotice.VerifySession
+    error.status == HttpURLConnection.HTTP_UNAUTHORIZED -> VaultNotice.SessionExpired
+    error.code == "csrf_invalid" -> VaultNotice.SessionExpired
+    error.code == "passkey_invalid" -> VaultNotice.PasskeyAssociation
+    error.code == "key_scope_uninitialized" -> VaultNotice.NoVault
+    error.code == "rotation_required" || error.code == "nonce_budget_exhausted" ->
+        VaultNotice.RotationRequired
+    error.code in conflictCodes -> VaultNotice.Conflict
+    error.status == RATE_LIMITED -> VaultNotice.RateLimited
     else -> VaultNotice.Unavailable
 }
 

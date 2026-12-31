@@ -42,7 +42,7 @@ private const val NOTE_MAX_LINES = 8
 @Composable
 internal fun VaultScreen(vault: VaultModel, renew: () -> Unit, prompt: () -> VaultPrompt) {
     if (!vault.visible) {
-        vault.notice?.let { Status(stringResource(it.message())) }
+        vault.notice?.let { Status(stringResource(it.message)) }
         SessionButton(stringResource(R.string.vault_title)) { vault.list() }
         return
     }
@@ -56,7 +56,7 @@ internal fun VaultScreen(vault: VaultModel, renew: () -> Unit, prompt: () -> Vau
     val message = if (notice == VaultNotice.Conflict && !vault.opened) {
         R.string.vault_open_changed
     } else {
-        notice?.message()
+        notice?.message
     }
     if (message != null) Status(stringResource(message))
     if (vault.busy) Status(stringResource(R.string.vault_working))
@@ -230,25 +230,4 @@ private fun localDate(value: String, locale: Locale): String {
     val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.ROOT)
     val date = format.parse(value, ParsePosition(0)) ?: return value
     return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale).format(date)
-}
-
-private fun VaultNotice.message(): Int = when (this) {
-    VaultNotice.WordsRejected -> R.string.vault_words_rejected
-    VaultNotice.SessionExpired -> R.string.vault_session_expired
-    VaultNotice.VerifySession -> R.string.vault_verify_session
-    VaultNotice.Offline -> R.string.vault_offline
-    VaultNotice.Conflict -> R.string.vault_conflict
-    VaultNotice.RateLimited -> R.string.vault_rate_limited
-    VaultNotice.NoVault -> R.string.vault_no_existing
-    VaultNotice.Saved -> R.string.vault_saved
-    VaultNotice.InactivityLocked -> R.string.vault_inactivity_locked
-    VaultNotice.InactivitySaveUnconfirmed -> R.string.vault_inactivity_save_unconfirmed
-    VaultNotice.RotationRequired -> R.string.vault_rotation_required
-    VaultNotice.Unavailable -> R.string.vault_unavailable
-    VaultNotice.PasskeyUnsupported -> R.string.vault_passkey_unsupported
-    VaultNotice.PasskeyCancelled -> R.string.vault_passkey_cancelled
-    VaultNotice.PasskeyMissing -> R.string.vault_passkey_missing
-    VaultNotice.PasskeyAssociation -> R.string.vault_passkey_association
-    VaultNotice.PasskeyAdded -> R.string.vault_passkey_added
-    VaultNotice.PasskeyRemoved -> R.string.vault_passkey_removed
 }
