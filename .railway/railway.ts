@@ -139,6 +139,8 @@ export default defineRailway(() => {
       SESSION_SECRET: preserve(),
       GOOGLE_AUTH_CLIENT_ID: preserve(),
       GOOGLE_AUTH_CLIENT_SECRET: preserve(),
+      NATIVE_APPS: preserve(),
+      AUTH_ANDROID_PASSKEY_ORIGINS: preserve(),
       // One sanitizing HTTP ingress; no raw TCP exposure and only trusted private callers.
       AUTH_TRUST_PROXY: '1-hop',
       REALTIME_REDIS_URL: broker.env.REDIS_URL,

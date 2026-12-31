@@ -648,11 +648,16 @@ NuGet caches on `main`.
 
 #### Android vault passkey phone setup
 
-Build `:assembleRelease` from `apps/android/app` with
-`-PandroidReleaseOrigin=https://stack.visomi.dev`. Sign the unsigned release APK
-with an existing stable signing key. Get the SHA-256 fingerprint from
-`apksigner verify --print-certs "<signed.apk>"` or, for a Play-signed build,
-the app signing certificate in Play Console.
+Configure the `android-release` GitHub environment with `ANDROID_SIGNING_KEYSTORE`
+(a base64-encoded PKCS12 keystore with the alias `visomi-stack`) and
+`ANDROID_SIGNING_PASSWORD` (the shared keystore and key password). Keep the same
+signing key across versions so Android accepts updates and the passkey association
+stays valid.
+
+Manually run [Signed Android APK](../.github/workflows/android-signed-apk.yml) from
+`main`. Download `visomi-stack-android.apk` from the `visomi-stack-android` artifact
+and install it on the phone. Use the signing certificate SHA-256 fingerprint from
+the workflow summary for the gateway configuration below.
 
 Merge this entry into the gateway's [native apps configuration](deployment.md#native-sign-in):
 

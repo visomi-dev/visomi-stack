@@ -1,0 +1,128 @@
+name: Signed Android APK
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-signed-apk
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: libs/go/vault/go.mod
+          cache: false
+      - name: Install pinned gomobile and gobind
+        working-directory: libs/go/vault
+        run: |
+          mobile_version=$(go list -m -f '{{.Version}}' golang.org/x/mobile)
+          go install "golang.org/x/mobile/cmd/gomobile@$mobile_version" "golang.org/x/mobile/cmd/gobind@$mobile_version"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - run: pnpm install --frozen-lockfile
+      - name: Set Android Java version
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '8.13'
+          dependency-graph: disabled
+          cache-disabled: true
+      - name: Install Android platform, build tools, and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.0.12077973'
+      - run: pnpm nx run android-app:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned-apk
+          path: apps/android/app/build/outputs/apk/release/*-release-unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: android-release
+    permissions:
+      actions: read
+    steps:
+      - name: Download the unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name android-unsigned-apk --dir "$RUNNER_TEMP/android-unsigned"
+      - name: Set Android Java version
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Ensure Android build tools are installed
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses < <(yes) > /dev/null
+            "$sdkmanager" --sdk_root="$ANDROID_HOME" --install 'build-tools;35.0.0'
+          fi
+      - name: Sign the release APK
+        env:
+          ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          unsigned=("$RUNNER_TEMP/android-unsigned/"*-release-unsigned.apk)
+          if [[ ${#unsigned[@]} -ne 1 || ! -f "${unsigned[0]}" ]]; then
+            echo '::error::Expected exactly one unsigned release APK.'
+            exit 1
+          fi
+
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/android-signing.XXXXXX")
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE" | base64 --decode > "$keystore"
+          unset ANDROID_SIGNING_KEYSTORE
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$keystore" --ks-type PKCS12 --ks-key-alias visomi-stack \
+            --ks-pass env:ANDROID_SIGNING_PASSWORD --key-pass env:ANDROID_SIGNING_PASSWORD \
+            --out visomi-stack-android.apk "${unsigned[0]}"
+      - name: Verify the release APK and record fingerprints
+        run: |
+          apk=visomi-stack-android.apk
+          certificate=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" |
+            awk -F ': ' '/^Signer #[0-9]+ certificate SHA-256 digest: / { print $2 }')
+          if [[ "$certificate" != bc13cd7b4536f5f497040e31e91a4869644fa93d8034f2cd2e3fde20482a56c0 ]]; then
+            echo '::error::The APK signing certificate SHA-256 did not match the expected fingerprint.'
+            exit 1
+          fi
+
+          checksum=$(sha256sum -- "$apk")
+          {
+            printf 'APK SHA-256: `%s`\n\n' "${checksum%% *}"
+            printf 'Signing certificate SHA-256: `%s`\n' "$certificate"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visomi-stack-android
+          path: visomi-stack-android.apk
+          retention-days: 14
+          if-no-files-found: error

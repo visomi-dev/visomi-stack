@@ -37,6 +37,7 @@ case "$project:$target" in
   android-app:typecheck) set -- :compileDebugKotlin :compileDebugUnitTestKotlin ;;
   android-app:test) set -- :testDebugUnitTest ;;
   android-app:build) set -- :assembleDebug ;;
+  android-app:package) set -- :assembleRelease -PandroidReleaseOrigin=https://stack.visomi.dev ;;
   android-app-e2e:lint) set -- :app-e2e:ktlintCheck :app-e2e:detekt ;;
   android-app-e2e:typecheck) set -- :app-e2e:compileDebugKotlin ;;
   android-app-e2e:e2e)

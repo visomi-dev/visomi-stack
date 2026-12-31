@@ -640,7 +640,7 @@ jobs:
       - name: Verify the Android app and emulator test
         run: |
           pnpm nx run-many -p android-app,android-app-e2e -t lint typecheck --parallel=1
-          pnpm nx run-many -p android-app -t test build --parallel=1
+          pnpm nx run-many -p android-app -t test build package --parallel=1
       - name: Grant the emulator KVM access
         run: *grant-emulator-kvm
       - name: Build the gateway and install the fixture browser
