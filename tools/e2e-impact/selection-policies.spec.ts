@@ -61,6 +61,7 @@ describe('selection rules for startup specs and tooling', () => {
     'apps/web/app/eslint.config.mjs',
     'libs/backend/db/eslint.config.mjs',
     'eslint.config.mjs',
+    '.github/workflows/android-signed-apk.yml',
     'tools/deployment/container.sh',
     'tools/deployment/smoke.mjs',
     'tools/deployment/jaeger-check.mjs',

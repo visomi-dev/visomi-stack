@@ -38,6 +38,14 @@
         "cwd": "apps/android/app",
         "command": "sh check.sh android-app build"
       }
+    },
+    "package": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/android/app",
+        "command": "sh check.sh android-app package"
+      }
     }
   }
 }
