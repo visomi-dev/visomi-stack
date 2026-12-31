@@ -9,26 +9,123 @@ import { promisify } from 'node:util';
 
 import { readMailCode } from '@visomi-stack/dev-testing';
 import { resolvePorts } from '@visomi-stack/dev-testing/ports';
-import { chromium } from '@playwright/test';
+import { chromium, expect, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { password, signup } from './fixtures';
+import { password, saveRecoveryWords, signup, vaultPage, vaultUnlockUrl } from './fixtures';
+import { localPin, pin, saveVaultNote, setUpVaultWithPin } from './vault-recovery-setup';
 
 const exec = promisify(execFile);
 const fixturePort = 'tcp:8766';
 const chromePackage = 'com.android.chrome';
 const chromeCommandLine = '/data/local/tmp/chrome-command-line';
 
-async function seedAccount() {
-  const browser = await chromium.launch();
+const beforeEdit = 'Synthetic note created on the web';
+const afterEdit = 'Synthetic note edited on Android';
+
+async function seedAccount(browser: Browser) {
+  const context = await browser.newContext();
 
   try {
-    const page = await browser.newPage();
+    const page = await context.newPage();
     const email = await signup(page);
 
     return email;
   } finally {
-    await browser.close();
+    await context.close();
   }
+}
+
+function vaultVerificationFacts(editor: Locator) {
+  return editor
+    .evaluateAll(
+      ([field], { before, after }) => {
+        const value = field instanceof HTMLTextAreaElement ? field.value : undefined;
+        let note = 'other';
+
+        if (value === undefined) {
+          note = 'missing';
+        } else if (value === before) {
+          note = 'before';
+        } else if (value === after) {
+          note = 'after';
+        }
+
+        const status = document.querySelector('app-vault-sync-indicator [role="status"]')?.textContent?.trim();
+        const knownStatuses = [
+          'Syncing Vault…',
+          'Vault synced',
+          'Vault sync failed',
+          'Waiting for backup',
+          'Vault offline',
+        ];
+
+        return { note, sync: status && knownStatuses.includes(status) ? status : 'unknown' };
+      },
+      { before: beforeEdit, after: afterEdit },
+    )
+    .catch(() => ({ note: 'unavailable', sync: 'unavailable' }));
+}
+
+async function verifyVault(page: Page, workspace: string): Promise<void> {
+  const editor = page.getByLabel('Your note', { exact: true });
+  const unlockUrl = vaultUnlockUrl(workspace);
+  let stage = 'reload';
+
+  try {
+    await page.reload();
+
+    stage = 'unlock-url';
+
+    await expect(page).toHaveURL(unlockUrl);
+
+    stage = 'enter-pin';
+
+    await localPin(page).fill(pin);
+
+    stage = 'edited-note';
+
+    await expect(editor).toHaveValue(afterEdit);
+  } catch {
+    const facts = await vaultVerificationFacts(editor);
+    const details = JSON.stringify({ ...facts, atUnlockUrl: page.url() === unlockUrl });
+
+    process.stderr.write(`Android vault web verification failed at ${stage}. ${details}\n`);
+
+    throw new Error('android_vault_web_verification_failed');
+  }
+}
+
+async function seedVault(browser: Browser, origin: string) {
+  const page = await browser.newPage();
+  const email = await signup(page);
+
+  await page.goto(vaultPage('/en/'));
+
+  await setUpVaultWithPin(page, 'Set up my vault');
+
+  const words = await saveRecoveryWords(page);
+
+  await saveVaultNote(page, beforeEdit);
+
+  const url = page.url();
+  const cookies = await page.context().cookies(origin);
+  const session = cookies.find(({ name }) => name === 'visomi.sid' || name === 'visomi.auth');
+
+  if (!session || session.expires <= 0) {
+    throw new Error('android_vault_fixture_session_unavailable');
+  }
+
+  return {
+    fixture: {
+      origin,
+      email,
+      words,
+      beforeEdit,
+      afterEdit,
+      session: `${Math.floor(session.expires * 1000)}\n${session.name}=${session.value}`,
+    },
+    verify: () => verifyVault(page, url),
+  };
 }
 
 async function run() {
@@ -53,6 +150,8 @@ async function run() {
   });
   const lines = createInterface({ input: gateway.stdout });
   let email: string | undefined;
+  let browser: Browser | undefined;
+  let vault: Awaited<ReturnType<typeof seedVault>> | undefined;
   let chromeSetupStarted = false;
   const fixtures = createServer((request, response) => {
     response.setHeader('Cache-Control', 'no-store');
@@ -60,6 +159,8 @@ async function run() {
 
     if (request.method === 'GET' && request.url === '/account' && email) {
       response.end(JSON.stringify({ origin, email, password }));
+    } else if (request.method === 'GET' && request.url === '/vault' && vault) {
+      response.end(JSON.stringify(vault.fixture));
     } else if (request.method === 'GET' && request.url === '/code' && email) {
       void readMailCode(email, 'Confirm your sign-in').then(
         (code) => response.end(JSON.stringify({ code })),
@@ -88,9 +189,15 @@ async function run() {
       void stopped.then(abort);
     });
 
-    const account = await seedAccount();
+    const activeBrowser = await chromium.launch();
+
+    browser = activeBrowser;
+
+    const account = await seedAccount(activeBrowser);
+    const seededVault = await seedVault(activeBrowser, origin);
 
     email = account;
+    vault = seededVault;
     fixtures.listen(0, '127.0.0.1');
 
     await once(fixtures, 'listening', { signal: controller.signal });
@@ -132,6 +239,8 @@ async function run() {
     if (status !== 0) {
       throw new Error('android_session_tests_failed');
     }
+
+    await seededVault.verify();
   } finally {
     fixtures.close();
     lines.close();
@@ -139,6 +248,7 @@ async function run() {
 
     await Promise.allSettled([
       stopped,
+      browser?.close(),
       exec('adb', ['reverse', '--remove', fixturePort]),
       exec('adb', ['reverse', '--remove', gatewayPort]),
       ...(chromeSetupStarted
@@ -160,6 +270,6 @@ async function run() {
 }
 
 void run().catch(() => {
-  process.stderr.write('Android browser-session E2E failed.\n');
+  process.stderr.write('Android session or vault E2E failed.\n');
   process.exitCode = 1;
 });

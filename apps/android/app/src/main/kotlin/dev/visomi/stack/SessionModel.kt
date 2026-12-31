@@ -22,17 +22,23 @@ internal sealed interface SessionState {
     data object SigningOut : SessionState
     data object SignInFailed : SessionState
     data object ReadFailed : SessionState
-    data class SignedIn(val email: String) : SessionState
+    data class SignedIn(val account: SessionAccount) : SessionState
 }
 
 internal class SessionModel(application: Application) : AndroidViewModel(application) {
     private val origin = BuildConfig.AUTH_ORIGIN
     private val api = SessionApi(origin)
+    private val vaultApi = SessionApi(origin, vaultPage = true)
     private val store = SessionStore(application, origin)
     private val requests = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var pending: BrowserSignIn? = null
     private var started = false
+
+    val vault = VaultModel(application, requests, main) { owner, current ->
+        val cookies = savedCookies() ?: throw VaultFailure(VaultNotice.SessionExpired)
+        VaultHttp(vaultApi, cookies, origin, owner, current)
+    }
 
     var state by mutableStateOf<SessionState>(SessionState.Checking)
         private set
@@ -43,9 +49,9 @@ internal class SessionModel(application: Application) : AndroidViewModel(applica
         started = true
         perform(SessionState.Checking, SessionState.ReadFailed) {
             val cookies = savedCookies()
-            val email = cookies?.let(api::read)
-            if (email == null) store.clear()
-            if (email != null) SessionState.SignedIn(email) else SessionState.SignedOut
+            val account = cookies?.let(api::read)
+            if (account == null) store.clear()
+            if (account != null) SessionState.SignedIn(account) else SessionState.SignedOut
         }
     }
 
@@ -79,13 +85,15 @@ internal class SessionModel(application: Application) : AndroidViewModel(applica
     }
 
     fun signOut() {
+        val logoutApi = if (vault.visible) vaultApi else api
+        vault.lock()
         perform(SessionState.SigningOut, SessionState.SignedOut) {
             val cookies = try {
                 savedCookies()
             } finally {
                 store.clear()
             }
-            cookies?.let(api::logout)
+            cookies?.let(logoutApi::logout)
             SessionState.SignedOut
         }
     }
@@ -94,14 +102,14 @@ internal class SessionModel(application: Application) : AndroidViewModel(applica
         pending = null
         perform(SessionState.Exchanging, SessionState.SignInFailed) {
             val cookies = SessionCookies(origin)
-            val email = api.exchange(attempt, code, cookies)
+            val account = api.exchange(attempt, code, cookies)
             val data = cookies.encode() ?: throw IOException("Missing session cookie")
             try {
                 store.save(data)
             } finally {
                 data.fill(0)
             }
-            SessionState.SignedIn(email)
+            SessionState.SignedIn(account)
         }
     }
 
@@ -121,6 +129,7 @@ internal class SessionModel(application: Application) : AndroidViewModel(applica
 
     override fun onCleared() {
         pending = null
+        vault.lock()
         requests.shutdown()
         super.onCleared()
     }
@@ -140,7 +149,10 @@ internal class SessionModel(application: Application) : AndroidViewModel(applica
                 failed
             }
             main.post {
-                if (!requests.isShutdown && state == working) state = next
+                if (!requests.isShutdown && state == working) {
+                    if (next is SessionState.SignedIn) vault.bindAccount(next.account.id)
+                    state = next
+                }
             }
         }
     }

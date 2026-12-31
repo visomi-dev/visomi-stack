@@ -4,6 +4,7 @@
   "sourceRoot": "apps/android/app",
   "projectType": "application",
   "tags": ["scope:android", "type:app", "platform:android"],
+  "implicitDependencies": ["go-vault"],
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
