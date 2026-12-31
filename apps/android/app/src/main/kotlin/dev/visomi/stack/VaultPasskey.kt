@@ -106,7 +106,8 @@ internal class VaultPasskey(
     private fun requireAppOrigin(verified: JSONObject) {
         val valid = matchesApkOrigin(verified.getString("origin")) { fingerprint ->
             val hash = fingerprint.wireBytes()
-            hash.size == PRF_BYTES && hash.wire() == fingerprint &&
+            hash.size == PRF_BYTES &&
+                hash.wire() == fingerprint &&
                 PackageInfoCompat.hasSignatures(
                     app.packageManager,
                     app.packageName,

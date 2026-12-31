@@ -73,7 +73,8 @@ internal class VaultEnrollment(
     ): VaultDevice {
         val previous = stored.replacement
         val pendingId = previous?.getString("deviceId")
-        val resume = previous != null && pendingId != null &&
+        val resume = previous != null &&
+            pendingId != null &&
             previous.getString("recoveryId") == recovery.id &&
             membership.enrollment(pendingId) != DeviceEnrollment.Revoked
         val id = if (resume) checkNotNull(pendingId) else UUID.randomUUID().toString()
