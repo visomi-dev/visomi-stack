@@ -147,6 +147,7 @@ private fun Note(vault: VaultModel, prompt: () -> VaultPrompt) {
         ) { vault.save() }
     }
     if (!vault.dirty) {
+        PasskeyControl(vault, prompt)
         SessionButton(
             stringResource(R.string.vault_back),
             enabled = !vault.busy
@@ -156,12 +157,13 @@ private fun Note(vault: VaultModel, prompt: () -> VaultPrompt) {
 
 @Composable
 private fun PasskeyControl(vault: VaultModel, prompt: () -> VaultPrompt) {
+    val enabled = !vault.busy && !vault.conflicted
     if (vault.passkeyConfigured == true) {
-        SessionButton(stringResource(R.string.vault_passkey_remove), enabled = !vault.busy) {
+        SessionButton(stringResource(R.string.vault_passkey_remove), enabled = enabled) {
             vault.access(VaultAccess.Remove)
         }
     } else if (BuildConfig.AUTH_ORIGIN.startsWith("https://")) {
-        SessionButton(stringResource(R.string.vault_passkey_add), enabled = !vault.busy) {
+        SessionButton(stringResource(R.string.vault_passkey_add), enabled = enabled) {
             vault.access(VaultAccess.Add, prompt = prompt())
         }
     }

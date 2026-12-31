@@ -90,7 +90,7 @@ internal class VaultModel(
     fun access(mode: VaultAccess, words: String = "", prompt: VaultPrompt? = null) {
         val target = selected?.target ?: return
         if (!mode.available(opened, passkeyConfigured == true, busy) ||
-            (mode.requiresOpen && !inactivity.checkInactivity())
+            (mode.requiresOpen && (!inactivity.checkInactivity() || dirty || conflicted))
         ) return
 
         perform(
